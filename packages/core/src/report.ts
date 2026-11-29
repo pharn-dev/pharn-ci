@@ -695,7 +695,15 @@ export function buildReport(input: BuildReportInput): Report {
       messages.push({
         level: "error",
         code: "CONFIG_BASE_UNREADABLE",
-        text: `The pharn-ci config ${codeSpan(config)} could not be read at the merge base (for example a shallow checkout without the base commit, or no regular file of at most 1 MiB of UTF-8 text there), and this change edits, deletes or renames it away, so this check fails: it cannot run with the config the repository has. On a shallow checkout, check out the full history (${codeSpan("fetch-depth: 0")} on actions/checkout) so it can be read. A copy at the merge base that is not such a file fails every change to it, the change that replaces it included, until such a change is merged.`,
+        // Joined at run time, so the bundler keeps the pieces apart and no line of the dist passes 400 characters.
+        text: [
+          `The pharn-ci config ${codeSpan(config)} could not be read at the merge base (for example a shallow checkout`,
+          " without the base commit, or no regular file of at most 1 MiB of UTF-8 text there), and this change edits,",
+          " deletes or renames it away, so this check fails: it cannot run with the config the repository has. On a",
+          ` shallow checkout, check out the full history (${codeSpan("fetch-depth: 0")} on actions/checkout) so it`,
+          " can be read. A copy at the merge base that is not such a file fails every change to it, the change that",
+          " replaces it included, until such a change is merged.",
+        ].join(""),
       });
     }
   }
