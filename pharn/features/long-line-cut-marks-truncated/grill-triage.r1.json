@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "274de6faf6eb2e358c30cedde935f338e991d43891ed0d46bac6d8076f1349a9",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "proceed",
+      "reason": "The plan already runs the full suite and says an existing fixture that changes is an intended output change for the PR description; the grill read found no digest or opaque-head assertion that breaks, so the build only needs to mention both fixtures in the PR description."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "proceed",
+      "reason": "The working-tree copy as the head source is how headConfigExclude has been read since CORE-95, the Action (the gate) checks out HEAD so the two agree there, and the SPEC states no stricter source; an accepted bound of a local CLI run, not a plan change."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "The plan widens TI01's cutCode for a deleted test file cut at a long line but declares no test of it; add a case to diff-long-line-cut.test.ts (or a TI01 test) where a deleted JS/TS test file with one long non-whitespace-padded line and no kept test-defining line makes TI01 fire, so a missing cutCode edit fails the suite."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "The SPEC puts the fix hint and the message code out of scope and fixes the long-line text to say test integrity reads the first 400 characters of a line, with the accept label and mode warn already documented; better remedy wording is a follow-up, not needed for this build."
+    }
+  ]
+}

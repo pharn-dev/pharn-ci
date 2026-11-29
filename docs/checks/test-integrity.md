@@ -81,7 +81,7 @@ The JS/TS test files of the same change are still compared. When TI02 and TI05, 
 not run at all because the test text could not be read (a shallow checkout, or `pr-number` mode), or because no
 Python was found, that message is an error in `test-integrity: block`, so the check fails closed. A test file the
 change modifies that cannot be read at HEAD (nested too deeply, over 512 KiB, pushed past the 200-file cap) is an
-error in `block` too, and a file cut past 5000 changed lines makes `TEST_INTEGRITY_TEXT_TRUNCATED` an error in mode `block` for every file it names: a test file in JS/TS, Python or Go, modified or added, a workflow, a modified or renamed `package.json`, a pytest config file, a source file or the pharn-ci config. The accept label lowers both. So is a modified test file the sources dropped on one side
+error in `block` too, and a file cut past 5000 changed lines or at a changed line longer than 400 characters with a character other than a space, a tab or a carriage return past character 400 makes `TEST_INTEGRITY_TEXT_TRUNCATED` an error in mode `block` for every file it names: a test file in JS/TS, Python or Go, modified or added, a workflow, a modified or renamed `package.json`, a pytest config file, a source file or the pharn-ci config. The accept label lowers both. So is a modified test file the sources dropped on one side
 past the 200-file or the 16 MiB total cap, or as too large, non-UTF-8 or an unsafe path while the other side was read.
 An added JS/TS test file that cannot be read stays a warning, and so does a file already out of reach on both sides (too
 large or non-UTF-8 at the merge base and at HEAD), while an added test file cut past 5000 changed lines is an error in

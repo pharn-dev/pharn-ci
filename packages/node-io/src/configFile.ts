@@ -151,6 +151,8 @@ export interface ConfigInUse {
   config: PharnConfig;
   configSource?: ConfigSource;
   headConfigExclude?: string[];
+  /** The `coverage.exclude` patterns of the merge-base copy (`[]` for an added config); TI14 compares them with the head's. */
+  baseConfigExclude?: string[];
 }
 
 /**
@@ -179,7 +181,8 @@ export async function loadConfig(
  * with no diff, or a diff that leaves it alone, the working tree's copy is read as `loadConfig` reads it. A copy at the
  * merge base that cannot be read runs with none, and core says so; one that does not parse is a `ConfigError`. When the
  * check does not run with the working tree's copy, that copy's exclusions are kept for TI14 alone (`headConfigExclude`);
- * a copy that does not parse gives none.
+ * a copy that does not parse gives none. TI14 compares them with the merge-base copy's (`baseConfigExclude`, CORE-406):
+ * `[]` for a config the change adds, none for an unreadable base copy or the working tree's copy.
  */
 export async function loadConfigInUse(
   deps: ConfigFileGitDeps & { readFile(path: string): Promise<string | null> },
@@ -200,9 +203,13 @@ export async function loadConfigInUse(
   if (copy.source === "working-tree") return { config: await loadConfig(deps, location) };
   const headConfigExclude = headExclusions(await deps.readFile(location.path));
   const head = headConfigExclude === undefined ? {} : { headConfigExclude };
+  // An added config has an empty base list; an unreadable base copy has none, so TI14 falls back to the diff lines.
+  if (copy.source === "absent") return { config: {}, configSource: "absent", baseConfigExclude: [], ...head };
   if (copy.source !== "merge-base") return { config: {}, configSource: copy.source, ...head };
   try {
-    return { config: parseConfig(copy.text), configSource: "merge-base", ...head };
+    const config = parseConfig(copy.text);
+    const baseConfigExclude = config.coverage?.exclude ?? [];
+    return { config, configSource: "merge-base", baseConfigExclude, ...head };
   } catch (err) {
     throw new ConfigError(`${copy.path} at the merge base: ${errorText(err)}`);
   }

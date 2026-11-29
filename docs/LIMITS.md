@@ -34,7 +34,7 @@ see [`THREAT-MODEL.md`](./THREAT-MODEL.md).
   `src/cart.test.ts` renamed to `src/__tests__/cart.ts` still runs): a known false block, cleared
   with the accept label. (4) A test file emptied but not deleted is not TI01; TI02 reports
   the tests it removed. (5) Text is kept for at most 5000 lines per file and 400 characters per
-  line; a deleted JS/TS, Python or Go file cut at that bound with no test-defining line kept still
+  line; a deleted JS/TS, Python or Go file cut at that bound (past 5000 lines, or at a long line) with no test-defining line kept still
   counts, so a huge test file is never waved through, while a cut fixture, snapshot or data file
   under a test directory does not. (6) Only deleted JS/TS and Python source files of the package make a deleted test
   file `info` (a deleted `NOTES.md` or data file does not), and only when no JS/TS or Python file remains under the
@@ -138,6 +138,13 @@ TI14 reads the added and removed lines of the pharn-ci config in use, one line a
   `coverage.exclude` patterns of the copy the change leaves (CORE-95). So a pattern also given by the workflow input
   can make an item added to `coverage.file` read as an exclusion, and an exclusion appended to a list is missed when
   neither names it (a copy the change leaves that does not parse names none).
+- **Two copies compared.** When the CLI or the Action has both copies, TI14 also compares the `coverage.exclude` lists
+  of the config's copy at the merge base and the copy the change leaves, so an added exclusion is found whatever the
+  length of the line, even when the line is padded past the kept-line cap. Both copies here means the copy at the merge
+  base (or none for a config the change adds, an empty list) and a copy the change leaves that parses. It falls back to
+  the diff lines alone when there is no readable copy at the merge base, when the copy the change leaves does not parse,
+  is gone or has no list, and when a diff reaches `check()` without them. There is at most one exclusion finding per
+  config, the diff-line one when both rules fire.
 - **What it reports applies later.** Since 0.12.0 a change that edits the config is checked with the config at the
   merge base, so a looser setting TI14 reports does not loosen this pull request's own check; it applies to every pull
   request after this one merges, which is what the finding asks the reviewer to confirm.
@@ -158,7 +165,8 @@ TI14 reads the added and removed lines of the pharn-ci config in use, one line a
 - **Any new pattern counts.** An exclusion that swaps one generated directory for another is reported like one that
   hides source; the finding is a prompt for a reviewer, and the exclusion's pattern is not judged.
 - **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8). A diff that reaches
-  `check()` already parsed without kept text (not through `readDiffChunks` or a diff text) yields no TI14.
+  `check()` already parsed without kept text (not through `readDiffChunks` or a diff text) yields no TI14. The
+  comparison of the two copies does not depend on the cap.
 
 ### What TI11 misses
 
@@ -2148,12 +2156,18 @@ limited by git, Node or GitHub alone.
 - **The diff.** From local git (the CLI, and the Action when the checkout has the base) it is read
   line by line as git writes it, with no fixed limit. Memory holds the changed paths and their added
   line numbers, plus the text of added and removed lines for test files, the pharn-ci config in use, workflow files, every `package.json` and the JavaScript, TypeScript and Python source files only, capped at 5000 lines
-  per file and 400 characters per line (`textTruncated` marks a file cut at the cap). The pytest config files
+  per file and 400 characters per line (`textTruncated` marks a file cut at 5000 lines, `textLineCut` one with a cut
+  line, below). The pytest config files
   (`pytest.ini`, `pyproject.toml`, `setup.cfg` and `tox.ini`) keep their text too, for TI08. A finding past the cut is not
   seen. When a signal reads the cut file (a test file in JS/TS, Python or Go, a workflow, a modified `package.json`, a
   pytest config file, a source file or the pharn-ci config) and the file is not deleted, the report adds `TEST_INTEGRITY_TEXT_TRUNCATED`
   naming it (`warn`, or an error in mode `block` for every file it names, not only a modified test file), so a change cannot pass in silence by padding a file past the cut. A cut generated file (a generated source file or workflow) therefore fails `block` on every pull request that changes it past the cut. A reviewer who is not the PR author can lower it to a warning with the accept label (Action only), and mode `warn` keeps it a warning; these are two ways past it, and the check does not close every padding route. A deleted file is not named:
-  TI01 already counts a cut test file. For the prompt-injection scan it also keeps the full text of the added lines
+  TI01 already counts a cut test file. A changed line longer than 400 characters whose part past character 400 holds
+  a character other than a space, a tab or a carriage return marks the file as cut too (`textLineCut`, beside
+  `textTruncated` for the 5000-line cut), and `TEST_INTEGRITY_TEXT_TRUNCATED` names it the same way: a minified or
+  generated line over 400 characters in a test file is therefore an error in mode `block`, which the accept label
+  lowers. A line padded only with spaces, tabs or carriage returns past character 400 is not marked. For the
+  prompt-injection scan it also keeps the full text of the added lines
   of every file outside the scan's default exemptions, apart from that: at most 50,000 lines per file and 8,000,000
   characters across the diff for agent instruction and Markdown files plus 8,000,000 for all other files
   (`addedTextCut` marks a file cut there, and `INJECTION_TEXT_TRUNCATED` names it). The 120 s git

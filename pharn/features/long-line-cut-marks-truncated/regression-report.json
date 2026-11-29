@@ -1,0 +1,113 @@
+{
+  "base": "33ebb9d574a3bd368042af90bc2daeae82264df2",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/checks/test-integrity.md",
+    "docs/output.md",
+    "packages/action/dist/index.js",
+    "packages/action/src/run.ts",
+    "packages/cli/src/main.ts",
+    "packages/core/src/check.ts",
+    "packages/core/src/diff/unified.ts",
+    "packages/core/src/report.ts",
+    "packages/core/src/signals/signalFiles.ts",
+    "packages/core/src/signals/ti01.ts",
+    "packages/core/src/signals/ti14.ts",
+    "packages/node-io/src/configFile.ts",
+    "packages/action/test/ac-long-line-cut-action.test.ts",
+    "packages/cli/test/ac-long-line-cut-cli.test.ts",
+    "packages/core/test/ac-long-line-cut-docs.test.ts",
+    "packages/core/test/ac-long-line-cut.test.ts",
+    "packages/core/test/diff-long-line-cut.test.ts",
+    "packages/core/test/ti14-exclude-copies.test.ts",
+    "packages/node-io/test/config-base-exclude.test.ts",
+    "pharn/features/long-line-cut-marks-truncated/AC-TESTS.lock.json",
+    "pharn/features/long-line-cut-marks-truncated/AC-TESTS.md",
+    "pharn/features/long-line-cut-marks-truncated/BUILD.md",
+    "pharn/features/long-line-cut-marks-truncated/GRILL.md",
+    "pharn/features/long-line-cut-marks-truncated/GRILL.r1.md",
+    "pharn/features/long-line-cut-marks-truncated/PLAN.md",
+    "pharn/features/long-line-cut-marks-truncated/PLAN.r1.md",
+    "pharn/features/long-line-cut-marks-truncated/SPEC.md",
+    "pharn/features/long-line-cut-marks-truncated/grill-findings.json",
+    "pharn/features/long-line-cut-marks-truncated/grill-findings.r1.json",
+    "pharn/features/long-line-cut-marks-truncated/grill-triage.json",
+    "pharn/features/long-line-cut-marks-truncated/grill-triage.r1.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "9df2b2aad996d1b7894c686fe5ffb7f44a9981624cc064d737035f6f68c4ea7a",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256+entry-feature-dir",
+        "final": "ae6a452e0d5a2530fa3dfdb7b1b68bd681b4e9a63e57b0ccdac6758b79c7dd0a"
+      }
+    },
+    "head": {
+      "stamp_sha256": "c167f278e29f867feaaac719accc04d5ae5fd0ffaf24495fd459baff1b29e99a",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "63d0b8ddaf77317653110d418a2e8bfa8457a67fe06be3df3fcf3d56fba855e3"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "f31eea60d1d3ed661934772680138f0a2e638c32cd624b7bb37db43645df142a",
+    "recorded": false,
+    "source": "entry",
+    "entry": {
+      "used": true,
+      "miss": null,
+      "offer_sha256": "8abdf1de99fa81fa3f22b913a5ef42459676a19e954004974a9f500629f8f24a",
+      "entry_stamp_sha256": "1e5984ef3f7c8b03d0774a8dc14132aae58e3f482d56801aaf634298e10d609a",
+      "base": "33ebb9d574a3bd368042af90bc2daeae82264df2",
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "78bcf4f697050c1bb2e04ed11eb7465708640fd25bfd6d350013cffe01822ec7"
+      },
+      "reused_ids": [
+        "test",
+        "build"
+      ],
+      "no_files_ids": [],
+      "ignored_ids": [
+        "lint",
+        "test"
+      ]
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit"
+}
