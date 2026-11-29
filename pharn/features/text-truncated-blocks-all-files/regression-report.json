@@ -1,0 +1,106 @@
+{
+  "base": "f974b692cf071de16c618be582da6363036c3e1e",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/checks/test-integrity.md",
+    "docs/output.md",
+    "packages/action/dist/index.js",
+    "packages/core/src/check.ts",
+    "packages/core/src/report.ts",
+    "packages/core/src/signals/signalFiles.ts",
+    "packages/core/test/ac-text-truncated.test.ts",
+    "packages/core/test/ac-unreadable-fails-level-table.test.ts",
+    "packages/core/test/ac-cut-blocks-all-files-docs.test.ts",
+    "packages/core/test/ac-cut-blocks-all-files.test.ts",
+    "pharn/features/text-truncated-blocks-all-files/AC-TESTS.lock.json",
+    "pharn/features/text-truncated-blocks-all-files/AC-TESTS.md",
+    "pharn/features/text-truncated-blocks-all-files/BUILD.md",
+    "pharn/features/text-truncated-blocks-all-files/GRILL.md",
+    "pharn/features/text-truncated-blocks-all-files/GRILL.r1.md",
+    "pharn/features/text-truncated-blocks-all-files/GRILL.r2.md",
+    "pharn/features/text-truncated-blocks-all-files/PLAN.md",
+    "pharn/features/text-truncated-blocks-all-files/PLAN.r1.md",
+    "pharn/features/text-truncated-blocks-all-files/PLAN.r2.md",
+    "pharn/features/text-truncated-blocks-all-files/SPEC.md",
+    "pharn/features/text-truncated-blocks-all-files/grill-findings.json",
+    "pharn/features/text-truncated-blocks-all-files/grill-findings.r1.json",
+    "pharn/features/text-truncated-blocks-all-files/grill-findings.r2.json",
+    "pharn/features/text-truncated-blocks-all-files/grill-triage.json",
+    "pharn/features/text-truncated-blocks-all-files/grill-triage.r1.json",
+    "pharn/features/text-truncated-blocks-all-files/grill-triage.r2.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "e03b287301833a02dbfc24a6c422b56ea78a274e1cc0d8b807870d37bfb9b4fb",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "e4c4cd99ab9e1c4f66ca5291845e47029dc892c2e49d93acd99762762fb30b3b"
+      }
+    },
+    "head": {
+      "stamp_sha256": "e855fca81d6e49b3affe6cd551a7a4624e97d8243764c304057729625fd92b2d",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "fa278a5fc171aaf0b8c79b6e4c4775d6f203529ccf6a5552883680dd3dd2bdbf"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "cd856f089ce147f0a235aedfbd63e2c9d49cf7b3d4a24853f09610d5c5f443ab",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "shape-mismatch",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "feb90a0460c74d566dcf6e5683cb8b3416bdd66c9770c61970ae1751977bd64c"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

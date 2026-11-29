@@ -26799,7 +26799,7 @@ function buildReport(input) {
   const cut = input.textTruncatedFiles ?? [];
   if (cut.length > 0 && testIntegrity2?.mode !== "off") {
     messages.push({
-      level: testIntegrity2?.mode === "block" && (input.textTruncatedTestFiles ?? []).length > 0 ? "error" : "warn",
+      level: testIntegrity2?.mode === "block" ? "error" : "warn",
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
       text: `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`
     });
@@ -33865,15 +33865,6 @@ function textCutSignalFiles(diff, configPath, repoRoot) {
     const test2 = isTestFile(path);
     const read = test2 && testLanguage(path) !== null || isWorkflowFile(path) || isPackageJsonFile(path) && file.status !== "added" || isPytestConfigFile(path) || !test2 && coverageSourceLanguage(path) !== null || config !== null && path === config;
     if (read) cut.add(path);
-  }
-  return [...cut].sort(byCodeUnit);
-}
-function textCutModifiedTestFiles(diff) {
-  const cut = /* @__PURE__ */ new Set();
-  for (const file of diff) {
-    if (file.textTruncated !== true || file.binary === true) continue;
-    if (file.status !== "modified" && !(file.status === "renamed" && isTestFile(file.oldPath))) continue;
-    if (isTestFile(file.path) && testLanguage(file.path) !== null) cut.add(file.path);
   }
   return [...cut].sort(byCodeUnit);
 }
@@ -43173,7 +43164,6 @@ function check(input) {
   const noInterpreter = pythonIndex === void 0 ? input.testSources !== void 0 && pythonTestSourceFiles(input.testSources).length > 0 : !pythonIndex.available && (pythonIndex.reason === "python-not-found" || pythonIndex.reason === "python-too-old");
   const testExercise = parsedDiff !== null && touched !== null && touched.notRun === null && input.testSources !== void 0 && !("unavailable" in input.testSources.head) ? detectUnexercisedChanges(parsedDiff, touched, input.repoFiles, isExcluded, !noInterpreter) ?? void 0 : void 0;
   const textTruncatedFiles = parsedDiff === null || testIntegrity2.mode === "off" ? [] : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
-  const textTruncatedTestFiles = parsedDiff === null || testIntegrity2.mode === "off" ? [] : textCutModifiedTestFiles(parsedDiff);
   const coverageInput = input.coverage;
   const files = "files" in coverageInput ? coverageInput.files : "missingFile" in coverageInput ? [coverageInput] : [];
   let trackedCoverage = null;
@@ -43301,7 +43291,6 @@ function check(input) {
     testIntegrity: testIntegrity2,
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
-    textTruncatedTestFiles,
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,

@@ -58,7 +58,7 @@ import { summarizeAgentSetup } from "./setup/summary.js";
 import { detectUnexercisedChanges } from "./signals/exercise.js";
 import { capFindings } from "./signals/findingCap.js";
 import { applySignalOverrides } from "./signals/overrides.js";
-import { keepSignalFileText, textCutModifiedTestFiles, textCutSignalFiles } from "./signals/signalFiles.js";
+import { keepSignalFileText, textCutSignalFiles } from "./signals/signalFiles.js";
 import { summarizeTestChanges } from "./signals/testChanges.js";
 import { matchTests } from "./signals/testMatch.js";
 import { binaryTouchedTestFiles, indexTouchedTestFiles, withBinaryTestFiles } from "./signals/testPairs.js";
@@ -482,15 +482,13 @@ export function check(input: CheckInput): Report {
     !("unavailable" in input.testSources.head)
       ? (detectUnexercisedChanges(parsedDiff, touched, input.repoFiles, isExcluded, !noInterpreter) ?? undefined)
       : undefined;
-  // A file whose kept text was cut can hide a finding past the cut; the report names it rather than stay silent.
+  // A file whose kept text was cut can hide a finding past the cut; the report names it rather than stay silent. In
+  // mode block the message is an error for every cut file it names, because a change can pad any file a signal reads
+  // past the bound to hide a finding. Computed from the diff alone, so it holds without `testSources`.
   const textTruncatedFiles =
     parsedDiff === null || testIntegrity.mode === "off"
       ? []
       : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
-  // In mode block a cut test file the change modifies is an error: a change can pad a test file past the bound to hide
-  // a weakened test. Computed from the diff alone, so it holds without `testSources`.
-  const textTruncatedTestFiles =
-    parsedDiff === null || testIntegrity.mode === "off" ? [] : textCutModifiedTestFiles(parsedDiff);
   // A missing single file is several files with one entry, so there is one path through the check; discovery that found
   // no report has no file to read or name.
   const coverageInput = input.coverage;
@@ -700,7 +698,6 @@ export function check(input: CheckInput): Report {
     testIntegrity,
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
-    textTruncatedTestFiles,
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,

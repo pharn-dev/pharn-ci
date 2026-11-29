@@ -160,13 +160,13 @@ function rows(): Row[] {
       "src/cutnew.test.ts",
       cutLines((i) => `// line ${i}`),
     ),
-    false,
+    true,
   );
   cutRow(
     "a source file",
     "src/app.ts",
     cutModified("src/app.ts", (i) => `export const v${i} = ${i};`),
-    false,
+    true,
   );
   return out;
 }
@@ -202,7 +202,7 @@ describe("CORE-69: the level of the unreadable and cut messages, by mode", () =>
 
   // One test for the whole table, so the rows that already hold today (the warn rows) run in the same test as the
   // rows that must change, and every row's mismatch shows in one diff.
-  it("AC-15: each row gives error / warn / absent in block / warn / off for a listed HEAD reason on a file indexed at base or dropped there as over-file-cap and for a cut modified test file, and warn / warn / absent for every other row", async () => {
+  it("AC-15: each row gives error / warn / absent in block / warn / off for a listed HEAD reason on a file indexed at base or dropped there as over-file-cap and for every cut file, and warn / warn / absent for every other row", async () => {
     const actual: Record<string, unknown> = {};
     const expected: Record<string, unknown> = {};
     for (const row of rows()) {

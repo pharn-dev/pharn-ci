@@ -438,17 +438,11 @@ export interface BuildReportInput {
   testIntegritySignals?: readonly TestIntegritySignal[] | undefined;
   /**
    * The files whose kept diff text was cut at the bound where a signal reads the added lines (see
-   * `textCutSignalFiles`), so a finding past the cut is not seen. Adds one `TEST_INTEGRITY_TEXT_TRUNCATED` warn
-   * message unless the mode is off (an error in mode `block` when `textTruncatedTestFiles` is not empty). Absent or
-   * empty adds nothing.
+   * `textCutSignalFiles`), so a finding past the cut is not seen. Adds one `TEST_INTEGRITY_TEXT_TRUNCATED` message
+   * unless the mode is off: a warning, or an error in mode `block` for every file it names, which the accept label
+   * lowers to a warning. Absent or empty adds nothing.
    */
   textTruncatedFiles?: readonly string[] | undefined;
-  /**
-   * The cut files of `textTruncatedFiles` that are test files the change modifies (see `textCutModifiedTestFiles`). With
-   * at least one and mode `block`, the `TEST_INTEGRITY_TEXT_TRUNCATED` message is an error, which the accept label
-   * lowers to a warning. A build input only; it never reaches the report.
-   */
-  textTruncatedTestFiles?: readonly string[] | undefined;
   /** The sorted languages of the test files the base-and-head signals indexed; fills `testIntegrity.languages`. */
   testIntegrityLanguages?: readonly ("ts" | "js" | "py" | "go")[] | undefined;
   /** Findings the per-file cap left out of `testIntegrity.signals`; the TI02, TI05, TI06, TI09 and TI12 messages say how many. */
@@ -760,7 +754,7 @@ export function buildReport(input: BuildReportInput): Report {
   const cut = input.textTruncatedFiles ?? [];
   if (cut.length > 0 && testIntegrity?.mode !== "off") {
     messages.push({
-      level: testIntegrity?.mode === "block" && (input.textTruncatedTestFiles ?? []).length > 0 ? "error" : "warn",
+      level: testIntegrity?.mode === "block" ? "error" : "warn",
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
       text: `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`,
     });

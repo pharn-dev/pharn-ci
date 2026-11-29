@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "b38fd189198db56cee67dcb96d4c5178cab8a7a671b6dd382e82208693630a33",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "The docs/checks/test-integrity.md step words the new clause without the anchor phrase the Approach tells the AC-5 test to look for. Re-plan should make the step use the anchor wording (error in mode `block` for every file it names), so the step and the AC-5 anchors agree."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "proceed",
+      "reason": "The SPEC's AC-5 does not require an 'only' check, and untouched docs text already holds the word. Which substring checks the docs test makes is a test-authoring detail the build owns, so the plan stands; the build must not add a check that fails on untouched text."
+    },
+    {
+      "id": "G2-3",
+      "disposition": "proceed",
+      "reason": "Which coverage input and threshold the new tests pass is a test-authoring detail the build owns. The SPEC's ACs say exactly one TEXT_TRUNCATED message at error and the verdict, so the build keeps coverage out of the diff-coverage threshold in those tests; the plan's files and steps do not change."
+    },
+    {
+      "id": "G2-4",
+      "disposition": "replan",
+      "reason": "The planned CHANGELOG line lists a bare `package.json`, but an added package.json is never named. Re-plan should say a modified or renamed `package.json` there, as the SPEC scope and the docs steps do."
+    }
+  ]
+}
