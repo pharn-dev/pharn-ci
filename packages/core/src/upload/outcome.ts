@@ -4,6 +4,24 @@ import { type Message, type Report, verdictOf } from "../report.js";
 /** The largest `report.json` the Action offers for upload, in bytes of the gzip-free archive text. */
 export const UPLOAD_REPORT_MAX_BYTES = 5_242_880;
 
+/**
+ * The refusals pharn.dev answers with a `403` and a `code` for a repository its GitHub App sees (CORE-443), which the
+ * comment's footer explains: the repository is not turned on in its workspace, it is over the workspace plan's
+ * repository limit, or the App's installation is suspended. A closed list; any other code is not explained.
+ */
+export const UPLOAD_REFUSAL_CODES = ["repo_not_enabled", "repo_over_plan_limit", "installation_suspended"] as const;
+export type UploadRefusalCode = (typeof UPLOAD_REFUSAL_CODES)[number];
+
+/**
+ * A refused upload the Action explains: the app's code and where to act — the workspace's repository list when the
+ * app named one on its own origin, else the app's origin (`https://pharn.dev/`). The Action validates `url` (an https
+ * URL of printable ASCII on the app origin, `/<slug>/repos` or `/`); only the Action reads it, never the report.
+ */
+export interface UploadRefusal {
+  code: UploadRefusalCode;
+  url: string;
+}
+
 /** How the upload of a run ended. `reason` is for the log; the report carries only the status (and the URL). */
 export type UploadOutcome =
   /**
@@ -13,7 +31,8 @@ export type UploadOutcome =
    */
   | { status: "ok"; runUrl: string; junit?: boolean; appCommented?: boolean }
   | { status: "skipped"; reason: "input-never" | "pull-request-target" | "no-meta" | "no-oidc" | "no-installation" }
-  | { status: "failed"; reason: string }
+  /** `refusal` is set when the app refused the run with one of `UPLOAD_REFUSAL_CODES` (CORE-443). */
+  | { status: "failed"; reason: string; refusal?: UploadRefusal }
   | { status: "too_large"; maxBytes: number | null };
 
 const TOO_LARGE_TAIL = "The check ran in full; only the history on pharn.dev misses this run.";

@@ -64,7 +64,7 @@ export { consistencySeverity } from "./policy/rules/p07.js";
 export { selectSelfModificationPaths } from "./policy/selfmod/paths.js";
 export { policySettingsPaths } from "./policy/settings/paths.js";
 export type { PolicySettingsDrop, PolicySettingsSources } from "./policy/settings/types.js";
-export { renderMarkdown } from "./render/markdown.js";
+export { type RenderMarkdownOptions, renderMarkdown } from "./render/markdown.js";
 export type { Report, ReportMeta, ReportMetaEvent } from "./report.js";
 export { type AgentConfigSources, agentConfigSecretPaths } from "./secrets/scan.js";
 export { agentInstructionPaths } from "./setup/instructions.js";
@@ -103,6 +103,13 @@ export { byCodeUnit, escapeLogLine, escapeLogText, utf8ByteLength } from "./text
 export { buildUploadBundle } from "./upload/bundle.js";
 export { buildJunitResultsXml, UPLOAD_JUNIT_MAX_BYTES, UPLOAD_JUNIT_NAME } from "./upload/junit.js";
 export { buildUploadMeta } from "./upload/meta.js";
-export { UPLOAD_REPORT_MAX_BYTES, type UploadOutcome, withUploadOutcome } from "./upload/outcome.js";
+export {
+  UPLOAD_REFUSAL_CODES,
+  UPLOAD_REPORT_MAX_BYTES,
+  type UploadOutcome,
+  type UploadRefusal,
+  type UploadRefusalCode,
+  withUploadOutcome,
+} from "./upload/outcome.js";
 export { buildUploadTar } from "./upload/tar.js";
 export { VERSION } from "./version.js";

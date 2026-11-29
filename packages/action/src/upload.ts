@@ -8,8 +8,11 @@ import {
   type Report,
   UPLOAD_JUNIT_MAX_BYTES,
   UPLOAD_JUNIT_NAME,
+  UPLOAD_REFUSAL_CODES,
   UPLOAD_REPORT_MAX_BYTES,
   type UploadOutcome,
+  type UploadRefusal,
+  type UploadRefusalCode,
   VERSION,
 } from "@pharn-ci/core";
 import { type AppResult, appRequest, errorClassOf, requestAppToken } from "./app-client.js";
@@ -45,6 +48,24 @@ const JSON_CONTENT_TYPE = /^application\/json\s*(?:;|$)/i;
 const OBJECT_KEY = /^[A-Za-z0-9/_.=-]{1,512}$/;
 /** The PUT statuses that mean storage took the bundle. */
 const PUT_OK = [200, 201, 204];
+/**
+ * The `code`s a 403 from the app may carry that the reason names (CORE-443; the app's list is in its
+ * ACTION-APP-CONTRACT.md). Any other code, or none, keeps the old reason `<step>:repo_not_in_installation`.
+ */
+const KNOWN_403_CODES: ReadonlySet<string> = new Set([
+  "repo_not_in_installation",
+  "run_mismatch",
+  "object_key_mismatch",
+  ...UPLOAD_REFUSAL_CODES,
+]);
+/** A workspace's repository list on the app origin: `/<slug>/repos`, the slug of unreserved characters. */
+const REPOSITORIES_PATH = /^\/[A-Za-z0-9._~-]{1,100}\/repos$/;
+/** What the log line says each refusal means and what to do (CORE-443). Fixed words. */
+const REFUSAL_LOG_REASON: Record<UploadRefusalCode, string> = {
+  repo_not_enabled: "this repository is not checked by Pharn; turn it on at",
+  repo_over_plan_limit: "this repository is over the workspace plan's repository limit; see",
+  installation_suspended: "the Pharn GitHub App installation is suspended; see",
+};
 
 /** What `runUpload` reads from the Action's deps: the app client's, the clock and the upload's deadline. */
 export type UploadDeps = Pick<
@@ -125,6 +146,10 @@ function logOutcome(deps: UploadDeps, step: Step): void {
     deps.warning(
       `pharn-ci: the run was not uploaded to pharn.dev (failed: ${outcome.reason}${detail}); the check is not affected`,
     );
+    if (outcome.refusal !== undefined) {
+      const { code, url } = outcome.refusal;
+      deps.info(`pharn-ci: pharn.dev refused the run with ${code}: ${REFUSAL_LOG_REASON[code]} ${url}`);
+    }
   } else {
     deps.warning("pharn-ci: the run was not uploaded to pharn.dev (too_large); the check is not affected");
   }
@@ -186,6 +211,7 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
+    readForbiddenBody: true,
     body: JSON.stringify({
       repository: m.repository,
       headSha: m.headSha,
@@ -205,7 +231,7 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
     return { outcome: { status: "too_large", maxBytes: null }, ...urlId };
   }
   if (urlResult.kind !== "response" || urlResult.status !== 200) {
-    return failed(failReason("upload-url", urlResult, remainingMs()), urlId);
+    return failedRequest("upload-url", urlResult, remainingMs(), urlId, input.appOrigin);
   }
   const urlAnswer = readUploadUrlAnswer(urlResult);
   if (urlAnswer === null) return failed("upload-url:malformed", urlId);
@@ -227,6 +253,7 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
+    readForbiddenBody: true,
     body: JSON.stringify({
       objectKey: urlAnswer.objectKey,
       repository: m.repository,
@@ -243,7 +270,7 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
   });
   const runsId = requestIdOf(runsResult);
   if (runsResult.kind !== "response" || ![200, 201, 202].includes(runsResult.status)) {
-    return failed(failReason("runs", runsResult, remainingMs()), runsId);
+    return failedRequest("runs", runsResult, remainingMs(), runsId, input.appOrigin);
   }
   const runs = readRunsAnswer(runsResult, input.appOrigin);
   if (runs === null) return failed("runs:malformed", runsId);
@@ -265,17 +292,58 @@ function requestIdOf(result: AppResult): { requestId?: string } {
 }
 
 /**
- * The reason of a request that did not end in an answer the step accepts: the status, or timeout and network. A
- * timeout with none of the upload's deadline left (`remaining`) is `deadline`.
+ * A request that did not end in an answer the step accepts, as a failed step: its reason, and for a 403 whose `code` is
+ * one of `UPLOAD_REFUSAL_CODES` the refusal the comment explains (CORE-443).
  */
-function failReason(step: "upload-url" | "runs", result: AppResult, remaining: number): string {
+function failedRequest(
+  step: "upload-url" | "runs",
+  result: AppResult,
+  remaining: number,
+  id: { requestId?: string },
+  origin: URL,
+): Step {
+  const code = result.kind === "response" && result.status === 403 ? forbiddenCode(result) : undefined;
+  const refusal = code === undefined ? undefined : refusalOf(code, result, origin);
+  return {
+    outcome: { status: "failed", reason: failReason(step, result, remaining, code), ...(refusal ? { refusal } : {}) },
+    ...id,
+  };
+}
+
+/** A 403 answer's `code` when it is one the reason may name (`KNOWN_403_CODES`); unknown, missing or unreadable: none. */
+function forbiddenCode(result: Extract<AppResult, { kind: "response" }>): string | undefined {
+  const code = jsonObject(result)?.code;
+  return typeof code === "string" && KNOWN_403_CODES.has(code) ? code : undefined;
+}
+
+/**
+ * The refusal of a 403 whose code the comment explains, with the link: the answer's `url` when it is an https URL of
+ * printable ASCII on the app origin whose path is a workspace's repository list (`/<slug>/repos`, no query or
+ * fragment), else the app origin's root. Never quoted from the answer otherwise.
+ */
+function refusalOf(code: string, result: AppResult, origin: URL): UploadRefusal | undefined {
+  if (!(UPLOAD_REFUSAL_CODES as readonly string[]).includes(code)) return undefined;
+  const fallback = `${origin.origin}/`;
+  const raw = result.kind === "response" ? jsonObject(result)?.url : undefined;
+  const url = typeof raw === "string" ? httpsUrl(raw, 2048) : null;
+  const usable =
+    url !== null && url.origin === origin.origin && url.search === "" && REPOSITORIES_PATH.test(url.pathname);
+  return { code: code as UploadRefusalCode, url: usable ? url.href : fallback };
+}
+
+/**
+ * The reason of a request that did not end in an answer the step accepts: the status, or timeout and network. A
+ * timeout with none of the upload's deadline left (`remaining`) is `deadline`. A 403 names the answer's known `code`
+ * (`forbiddenCode`), else `repo_not_in_installation` as before CORE-443.
+ */
+function failReason(step: "upload-url" | "runs", result: AppResult, remaining: number, code?: string): string {
   if (result.kind === "timeout") return remaining <= 0 ? `${step}:deadline` : `${step}:timeout`;
   if (result.kind === "network") return `${step}:network`;
   switch (result.status) {
     case 401:
       return `${step}:token_invalid`;
     case 403:
-      return `${step}:repo_not_in_installation`;
+      return `${step}:${code ?? "repo_not_in_installation"}`;
     case 429:
       return `${step}:rate-limited`;
     case 409:
