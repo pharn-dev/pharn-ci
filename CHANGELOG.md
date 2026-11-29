@@ -22,6 +22,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 - `TEST_INTEGRITY_TEXT_TRUNCATED` is now an error in mode `block` for every file it names (a workflow, a source file, a
   modified or renamed `package.json`, a pytest config file, the pharn-ci config, an added test file), not only for a
   modified test file. The accept label still lowers it to a warning, and mode `warn` keeps it a warning (CORE-407).
+- A file a test-integrity signal reads, with a changed line longer than 400 characters that holds more than whitespace
+  past character 400, is now named in `TEST_INTEGRITY_TEXT_TRUNCATED` (an error in mode `block`, lowered by the accept
+  label), so a marker padded past the line cap no longer goes unseen. TI14 also compares the `coverage.exclude` lists of
+  the config at the merge base and the copy the change leaves, so a padded one-line exclusion list is caught (CORE-406).
 
 ### Security
 

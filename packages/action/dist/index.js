@@ -26286,6 +26286,7 @@ function createUnifiedDiffReader(options = {}) {
       hunks: [],
       keptLines: 0,
       truncated: false,
+      lineCut: false,
       keepAdded: void 0,
       priority: false,
       addedText: [],
@@ -26336,6 +26337,7 @@ function createUnifiedDiffReader(options = {}) {
       return;
     }
     e.keptLines++;
+    if (text.length > MAX_KEPT_LINE_CHARS && !e.lineCut) e.lineCut = hasInkFrom(text, MAX_KEPT_LINE_CHARS);
     hunk[kind].push({ line, text: text.length > MAX_KEPT_LINE_CHARS ? text.slice(0, MAX_KEPT_LINE_CHARS) : text });
   };
   const push2 = (line) => {
@@ -26434,6 +26436,7 @@ function createUnifiedDiffReader(options = {}) {
         ...e.removed > 0 ? { removedCount: e.removed } : {},
         ...decideKeep(e) ? { hunks: e.hunks } : {},
         ...e.truncated ? { textTruncated: true } : {},
+        ...e.lineCut ? { textLineCut: true } : {},
         ...e.status !== "deleted" && decideKeepAdded(e) ? { addedText: e.addedText } : {},
         ...e.addedCut ? { addedTextCut: true } : {}
       });
@@ -26441,6 +26444,13 @@ function createUnifiedDiffReader(options = {}) {
     return files;
   };
   return { push: push2, finish: finish3 };
+}
+function hasInkFrom(text, from) {
+  for (let i = from; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c !== 32 && c !== 9 && c !== 13) return true;
+  }
+  return false;
 }
 function parseMarkerPath(raw) {
   const value = unquote(stripTabSuffix(raw));
@@ -26802,7 +26812,7 @@ function buildReport(input) {
     messages.push({
       level: cutLevel,
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
-      text: `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`
+      text: textTruncatedText(cut, input.textLineCutFiles ?? [])
     });
   }
   const exercise = testIntegrity2?.mode === "off" || input.testExercise === void 0 || input.testExercise.notExercised.length === 0 ? void 0 : input.testExercise;
@@ -26991,6 +27001,13 @@ function configName(path) {
 function textTruncatedLevel(mode, cutFiles) {
   if (cutFiles.length === 0 || mode === "off") return null;
   return mode === "block" ? "error" : "warn";
+}
+function textTruncatedText(cut, lineCut) {
+  const head = `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first`;
+  if (lineCut.length === 0)
+    return `${head} ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`;
+  const reads = `${MAX_KEPT_LINES} changed lines of a file and the first ${MAX_KEPT_LINE_CHARS} characters of a line`;
+  return `${head} ${reads}, so a weakened test past them is not seen.`;
 }
 function pathList(paths) {
   const named = paths.slice(0, MAX_NAMED_PATHS).map(codeSpan).join(", ");
@@ -33862,10 +33879,16 @@ function keepSignalFileText(configPath, repoRoot) {
   return (file) => keepTestFileText(file) || isWorkflowFile(file.path) || isWorkflowFile(file.oldPath) || isPackageJsonFile(file.path) || isPackageJsonFile(file.oldPath) || isPytestConfigFile(file.path) || isPytestConfigFile(file.oldPath) || coverageSourceLanguage(file.path) !== null || coverageSourceLanguage(file.oldPath) !== null || config !== null && (file.path === config || file.oldPath === config);
 }
 function textCutSignalFiles(diff, configPath, repoRoot) {
+  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textTruncated === true || file.textLineCut === true);
+}
+function lineCutSignalFiles(diff, configPath, repoRoot) {
+  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textLineCut === true);
+}
+function cutFilesRead(diff, configPath, repoRoot, isCut) {
   const config = configRepoPath(configPath, repoRoot);
   const cut = /* @__PURE__ */ new Set();
   for (const file of diff) {
-    if (file.textTruncated !== true || file.status === "deleted" || file.binary === true) continue;
+    if (!isCut(file) || file.status === "deleted" || file.binary === true) continue;
     const { path } = file;
     const test2 = isTestFile(path);
     const read = test2 && testLanguage(path) !== null || isWorkflowFile(path) || isPackageJsonFile(path) && file.status !== "added" || isPytestConfigFile(path) || !test2 && coverageSourceLanguage(path) !== null || config !== null && path === config;
@@ -38208,7 +38231,7 @@ function detectTI01(diff, mode, moved = /* @__PURE__ */ new Set(), compared2 = /
       continue;
     }
     const defined = removedTests(file);
-    const cutCode = file.textTruncated === true && (testLanguage(path) !== null || coverageSourceLanguage(path) !== null);
+    const cutCode = (file.textTruncated === true || file.textLineCut === true) && (testLanguage(path) !== null || coverageSourceLanguage(path) !== null);
     const counts2 = defined === "yes" || defined === "unknown" || cutCode || renamedAway;
     if (!counts2) continue;
     const stem = testStem(path);
@@ -42304,6 +42327,21 @@ function removedValues(hunks) {
   }
   return values;
 }
+var EXCLUSION_ADDED_DETAIL = "A coverage exclusion was added to the check config, so changed files it matches leave diff coverage.";
+function widened(copies) {
+  const base = new Set(copies.base.map(normalizedPattern));
+  return copies.head.some((item) => !base.has(normalizedPattern(item)));
+}
+function firstExcludeLine(hunks) {
+  let first = null;
+  for (const hunk of hunks) {
+    for (const entry of hunk.added) {
+      if (keyValue(entry.text)?.key === "exclude") return entry.line;
+      first ??= entry.line;
+    }
+  }
+  return first;
+}
 function detectTI14(diff, options) {
   const config = configRepoPath(options.configPath, options.repoRoot);
   if (config === null) return [];
@@ -42367,14 +42405,9 @@ function detectTI14(diff, options) {
     const fresh = addedExclusions(file.hunks, known2).find(
       (candidate) => !removed.has(normalizedPattern(candidate.value))
     );
-    if (fresh !== void 0) {
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: fresh.line,
-        detail: "A coverage exclusion was added to the check config, so changed files it matches leave diff coverage."
-      });
+    const line = fresh !== void 0 ? fresh.line : options.copies !== void 0 && widened(options.copies) ? firstExcludeLine(file.hunks) : void 0;
+    if (line !== void 0) {
+      signals.push({ id: "TI14", severity: options.mode, path, line, detail: EXCLUSION_ADDED_DETAIL });
     }
   }
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
@@ -43102,7 +43135,8 @@ function check(input) {
       configPath: input.configPath,
       repoRoot: input.repoRoot,
       exclude: [...input.exclude ?? [], ...input.headConfigExclude ?? []],
-      mode: testIntegrity2.mode
+      mode: testIntegrity2.mode,
+      ...input.baseConfigExclude !== void 0 && input.headConfigExclude !== void 0 ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } } : {}
     }),
     ...detectTI16(parsedDiff),
     ...detectTI17(parsedDiff)
@@ -43168,7 +43202,9 @@ function check(input) {
   const pythonIndex = input.pythonTestIndex;
   const noInterpreter = pythonIndex === void 0 ? input.testSources !== void 0 && pythonTestSourceFiles(input.testSources).length > 0 : !pythonIndex.available && (pythonIndex.reason === "python-not-found" || pythonIndex.reason === "python-too-old");
   const testExercise = parsedDiff !== null && touched !== null && touched.notRun === null && input.testSources !== void 0 && !("unavailable" in input.testSources.head) ? detectUnexercisedChanges(parsedDiff, touched, input.repoFiles, isExcluded, !noInterpreter) ?? void 0 : void 0;
-  const textTruncatedFiles = parsedDiff === null || testIntegrity2.mode === "off" ? [] : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
+  const cutOff = parsedDiff === null || testIntegrity2.mode === "off";
+  const textTruncatedFiles = cutOff ? [] : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
+  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
   const coverageInput = input.coverage;
   const files = "files" in coverageInput ? coverageInput.files : "missingFile" in coverageInput ? [coverageInput] : [];
   let trackedCoverage = null;
@@ -43296,6 +43332,7 @@ function check(input) {
     testIntegrity: testIntegrity2,
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
+    textLineCutFiles,
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,
@@ -46936,9 +46973,12 @@ async function loadConfigInUse(deps, location) {
   if (copy.source === "working-tree") return { config: await loadConfig(deps, location) };
   const headConfigExclude = headExclusions(await deps.readFile(location.path));
   const head = headConfigExclude === void 0 ? {} : { headConfigExclude };
+  if (copy.source === "absent") return { config: {}, configSource: "absent", baseConfigExclude: [], ...head };
   if (copy.source !== "merge-base") return { config: {}, configSource: copy.source, ...head };
   try {
-    return { config: parseConfig(copy.text), configSource: "merge-base", ...head };
+    const config = parseConfig(copy.text);
+    const baseConfigExclude = config.coverage?.exclude ?? [];
+    return { config, configSource: "merge-base", baseConfigExclude, ...head };
   } catch (err) {
     throw new ConfigError(`${copy.path} at the merge base: ${errorText(err)}`);
   }
@@ -49554,7 +49594,7 @@ async function runUnsafe(deps) {
   const prNumberMode = !pr && prNumber !== void 0;
   const earlyDiff = prNumberMode ? void 0 : await getDiff(baseRefInput, deps, void 0, configInput);
   const configName2 = configInput || DEFAULT_CONFIG;
-  const { config, configSource, headConfigExclude } = await loadConfigInUse(deps, {
+  const { config, configSource, headConfigExclude, baseConfigExclude } = await loadConfigInUse(deps, {
     path: deps.resolvePath(deps.workspace, configName2),
     name: configName2,
     explicit: configInput !== "",
@@ -49673,6 +49713,7 @@ async function runUnsafe(deps) {
     configPath: configInput || void 0,
     configSource,
     headConfigExclude,
+    baseConfigExclude,
     policy: appliedPolicy,
     policyFileBase,
     policyIgnored: application?.ignored,

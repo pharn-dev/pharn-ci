@@ -32,6 +32,13 @@ export interface DiffFile {
    */
   textTruncated?: true;
   /**
+   * Set (to `true`) only on a file whose text was kept and one of whose kept added or removed lines was longer than
+   * `MAX_KEPT_LINE_CHARS` with a character other than a space, a tab or a carriage return past that length, so `hunks`
+   * holds that line without them. A line padded only with those three characters past the cap does not set it. It is
+   * apart from `textTruncated`, which keeps its meaning (the 5000-line bound). Absent otherwise.
+   */
+  textLineCut?: true;
+  /**
    * The full text of every added line, in order, for the content scan (the prompt-injection signals PI01 to PI04).
    * Present only when the caller selected this file with the `keepAddedText` option; then it is always an array. It is
    * kept apart from `hunks`, which only the test-integrity signals read, and is bounded per file
@@ -80,7 +87,10 @@ export interface UnifiedDiffOptions {
 
 /** Most lines (added plus removed) whose text is kept for one file, and the most hunks kept for it. */
 export const MAX_KEPT_LINES = 5000;
-/** Most characters of one line that are kept. */
+/**
+ * Most characters of one line that are kept. A cut that drops a character other than a space, a tab or a carriage
+ * return marks the file `textLineCut`.
+ */
 export const MAX_KEPT_LINE_CHARS = 400;
 /** Most added lines whose full text `addedText` keeps for one file. */
 export const MAX_ADDED_TEXT_LINES = 50000;
@@ -108,6 +118,8 @@ interface Entry {
   hunks: DiffHunk[];
   keptLines: number;
   truncated: boolean;
+  /** A kept line lost a character other than a space, a tab or a carriage return to `MAX_KEPT_LINE_CHARS`. */
+  lineCut: boolean;
   /** Decided with `keep`, by `keepAddedText`; undefined until then. */
   keepAdded: boolean | undefined;
   /** Decided with `keepAdded`, by `priorityAddedText`: whether the file counts against the priority budget. */
@@ -170,6 +182,7 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       hunks: [],
       keptLines: 0,
       truncated: false,
+      lineCut: false,
       keepAdded: undefined,
       priority: false,
       addedText: [],
@@ -228,6 +241,7 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       return;
     }
     e.keptLines++;
+    if (text.length > MAX_KEPT_LINE_CHARS && !e.lineCut) e.lineCut = hasInkFrom(text, MAX_KEPT_LINE_CHARS);
     hunk[kind].push({ line, text: text.length > MAX_KEPT_LINE_CHARS ? text.slice(0, MAX_KEPT_LINE_CHARS) : text });
   };
 
@@ -332,6 +346,7 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
         ...(e.removed > 0 ? { removedCount: e.removed } : {}),
         ...(decideKeep(e) ? { hunks: e.hunks } : {}),
         ...(e.truncated ? { textTruncated: true as const } : {}),
+        ...(e.lineCut ? { textLineCut: true as const } : {}),
         ...(e.status !== "deleted" && decideKeepAdded(e) ? { addedText: e.addedText } : {}),
         ...(e.addedCut ? { addedTextCut: true as const } : {}),
       });
@@ -340,6 +355,18 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
   };
 
   return { push, finish };
+}
+
+/**
+ * Whether `text` holds, at index `from` or later, a code unit other than a space, a tab or a carriage return. One pass
+ * over the tail, with no copy of it, so a multi-megabyte minified line costs one scan.
+ */
+function hasInkFrom(text: string, from: number): boolean {
+  for (let i = from; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c !== 32 && c !== 9 && c !== 13) return true;
+  }
+  return false;
 }
 
 /** `a/foo.ts`, `"b/sp\303\251cial.ts"`, `/dev/null` (-> null). Strips one prefix segment. */

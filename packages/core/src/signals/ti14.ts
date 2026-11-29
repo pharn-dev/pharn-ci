@@ -14,6 +14,11 @@ export interface TI14Options {
   exclude: readonly string[];
   /** The effective mode; the block rules take it as their severity. */
   mode: "block" | "warn";
+  /**
+   * The `coverage.exclude` lists of the config's copy at the merge base (`base`, `[]` for a config the change adds) and
+   * of the copy the change leaves (`head`). Absent when either is not known, then only the diff lines decide.
+   */
+  copies?: { base: readonly string[]; head: readonly string[] } | undefined;
 }
 
 /**
@@ -99,13 +104,39 @@ function removedValues(hunks: ReadonlyArray<{ removed: DiffLineText[] }>): Set<s
   return values;
 }
 
+const EXCLUSION_ADDED_DETAIL =
+  "A coverage exclusion was added to the check config, so changed files it matches leave diff coverage.";
+
+/** Whether the head list holds a pattern (normalized) that the base list does not. */
+function widened(copies: { base: readonly string[]; head: readonly string[] }): boolean {
+  const base = new Set(copies.base.map(normalizedPattern));
+  return copies.head.some((item) => !base.has(normalizedPattern(item)));
+}
+
+/** The line of the first added `exclude:` key, else of the first added line, else null (no added line kept). */
+function firstExcludeLine(hunks: ReadonlyArray<{ added: DiffLineText[] }>): number | null {
+  let first: number | null = null;
+  for (const hunk of hunks) {
+    for (const entry of hunk.added) {
+      if (keyValue(entry.text)?.key === "exclude") return entry.line;
+      first ??= entry.line;
+    }
+  }
+  return first;
+}
+
 /**
- * TI14, the diff-coverage exclusions widened or the threshold lowered in the pharn-ci config in use. It reads only the
- * added and removed lines of that file. A `threshold:` line removed with a smaller one added, with one whose value it
+ * TI14, the diff-coverage exclusions widened or the threshold lowered in the pharn-ci config in use. It reads the
+ * added and removed lines of that file and, when `options.copies` is given, the `coverage.exclude` lists of the
+ * config's two copies. A `threshold:` line removed with a smaller one added, with one whose value it
  * cannot read as a plain number, or with none added (a deleted or renamed-away config included), is one finding; an exclusion pattern the base did not have (an
  * `exclude: [..]` flow list, block items after an added `exclude:` key, or an added list item that is one of the
  * patterns the check was given) is another. Both take the effective mode as their severity. One signal per rule, on its
  * first matching line; the detail is a fixed sentence plus, for the threshold, the two numbers.
+ *
+ * The comparison of the two copies (CORE-406) finds an exclusion whatever the length of its line, because it does not
+ * depend on the kept-line cap: when the head list holds a pattern the base list lacks, and the diff lines found none,
+ * it is the one exclusion finding. There is at most one exclusion finding per config, the diff-line one when both fire.
  *
  * A config that git shows as binary (a `-diff` or `binary` attribute, or non-text content; CORE-50) and that the change
  * modifies, renames or deletes has no line to read: it is one signal at the mode's severity, at the config's own path,
@@ -181,14 +212,15 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
     const fresh = addedExclusions(file.hunks, known).find(
       (candidate) => !removed.has(normalizedPattern(candidate.value)),
     );
-    if (fresh !== undefined) {
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: fresh.line,
-        detail: "A coverage exclusion was added to the check config, so changed files it matches leave diff coverage.",
-      });
+    // At most one exclusion finding per config: the diff-line one, else the one the comparison of the two copies gives.
+    const line =
+      fresh !== undefined
+        ? fresh.line
+        : options.copies !== undefined && widened(options.copies)
+          ? firstExcludeLine(file.hunks)
+          : undefined;
+    if (line !== undefined) {
+      signals.push({ id: "TI14", severity: options.mode, path, line, detail: EXCLUSION_ADDED_DETAIL });
     }
   }
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));

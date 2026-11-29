@@ -1,7 +1,7 @@
 import type { CoverageFormat } from "./coverage/types.js";
 import { coverageNotDiscoveredText } from "./coverageDiscovery.js";
 import type { ReportDependencies } from "./dependencies/check.js";
-import { MAX_KEPT_LINES } from "./diff/unified.js";
+import { MAX_KEPT_LINE_CHARS, MAX_KEPT_LINES } from "./diff/unified.js";
 import type { DiffCoverageFile, DiffCoverageResult } from "./diffCoverage.js";
 import { withFixHints } from "./fix/attach.js";
 import type { FixHint } from "./fix/table.js";
@@ -437,12 +437,18 @@ export interface BuildReportInput {
    */
   testIntegritySignals?: readonly TestIntegritySignal[] | undefined;
   /**
-   * The files whose kept diff text was cut at the bound where a signal reads the added lines (see
-   * `textCutSignalFiles`), so a finding past the cut is not seen. Adds one `TEST_INTEGRITY_TEXT_TRUNCATED` message
-   * unless the mode is off: a warning, or an error in mode `block` for every file it names, which the accept label
-   * lowers to a warning. Absent or empty adds nothing.
+   * The files whose kept diff text was cut, past 5000 lines or at a long line, where a signal reads the added lines
+   * (see `textCutSignalFiles`), so a finding past the cut is not seen. Adds one `TEST_INTEGRITY_TEXT_TRUNCATED`
+   * message unless the mode is off: a warning, or an error in mode `block` for every file it names, which the accept
+   * label lowers to a warning. Absent or empty adds nothing.
    */
   textTruncatedFiles?: readonly string[] | undefined;
+  /**
+   * The subset of `textTruncatedFiles` that was cut at a long line (see `lineCutSignalFiles`). It changes only the
+   * message text, which then also names the 400-character line cap. Absent or empty keeps the text of a cut past
+   * 5000 lines.
+   */
+  textLineCutFiles?: readonly string[] | undefined;
   /** The sorted languages of the test files the base-and-head signals indexed; fills `testIntegrity.languages`. */
   testIntegrityLanguages?: readonly ("ts" | "js" | "py" | "go")[] | undefined;
   /** Findings the per-file cap left out of `testIntegrity.signals`; the TI02, TI05, TI06, TI09 and TI12 messages say how many. */
@@ -757,7 +763,7 @@ export function buildReport(input: BuildReportInput): Report {
     messages.push({
       level: cutLevel,
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
-      text: `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`,
+      text: textTruncatedText(cut, input.textLineCutFiles ?? []),
     });
   }
   const exercise =
@@ -1054,7 +1060,7 @@ function configName(path: string | null | undefined): string {
  * carries no such message (no file was cut, or the mode is `off`). In mode `block` it is an error for every file the
  * message names, because a change can pad any file a signal reads past the bound to hide a finding (CORE-407); in
  * every other mode it is a warning. The accept label lowers the error afterwards. One rule for every kind of cut, so a
- * later kind of cut (a long line) reuses it instead of adding a second one.
+ * cut at a long line reuses it instead of adding a second one.
  */
 export function textTruncatedLevel(
   mode: TestIntegrityMode | undefined,
@@ -1062,6 +1068,18 @@ export function textTruncatedLevel(
 ): "error" | "warn" | null {
   if (cutFiles.length === 0 || mode === "off") return null;
   return mode === "block" ? "error" : "warn";
+}
+
+/**
+ * The text of `TEST_INTEGRITY_TEXT_TRUNCATED`. With no file cut at a long line it is the sentence for a cut past 5000
+ * lines, unchanged; otherwise it also names the 400-character line cap.
+ */
+function textTruncatedText(cut: readonly string[], lineCut: readonly string[]): string {
+  const head = `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first`;
+  if (lineCut.length === 0)
+    return `${head} ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`;
+  const reads = `${MAX_KEPT_LINES} changed lines of a file and the first ${MAX_KEPT_LINE_CHARS} characters of a line`;
+  return `${head} ${reads}, so a weakened test past them is not seen.`;
 }
 
 function pathList(paths: readonly string[]): string {

@@ -58,7 +58,7 @@ import { summarizeAgentSetup } from "./setup/summary.js";
 import { detectUnexercisedChanges } from "./signals/exercise.js";
 import { capFindings } from "./signals/findingCap.js";
 import { applySignalOverrides } from "./signals/overrides.js";
-import { keepSignalFileText, textCutSignalFiles } from "./signals/signalFiles.js";
+import { keepSignalFileText, lineCutSignalFiles, textCutSignalFiles } from "./signals/signalFiles.js";
 import { summarizeTestChanges } from "./signals/testChanges.js";
 import { matchTests } from "./signals/testMatch.js";
 import { binaryTouchedTestFiles, indexTouchedTestFiles, withBinaryTestFiles } from "./signals/testPairs.js";
@@ -156,6 +156,13 @@ export interface CheckInput {
    * never reach diff coverage or any other gate.
    */
   headConfigExclude?: readonly string[] | undefined;
+  /**
+   * The `coverage.exclude` patterns of the config's copy at the merge base (CORE-406): `[]` for a config the change
+   * adds, absent when there is no readable base copy. TI14 reads them only to compare with `headConfigExclude`, so an
+   * exclusion added to a padded line is found whatever the length of the line. They never reach diff coverage or any
+   * other gate.
+   */
+  baseConfigExclude?: readonly string[] | undefined;
   /** Run metadata from the caller (the Action), copied into the report as given. Absent adds no `meta`. */
   meta?: ReportMeta | undefined;
   /**
@@ -378,6 +385,9 @@ export function check(input: CheckInput): Report {
             repoRoot: input.repoRoot,
             exclude: [...(input.exclude ?? []), ...(input.headConfigExclude ?? [])],
             mode: testIntegrity.mode,
+            ...(input.baseConfigExclude !== undefined && input.headConfigExclude !== undefined
+              ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } }
+              : {}),
           }),
           ...detectTI16(parsedDiff),
           ...detectTI17(parsedDiff),
@@ -484,11 +494,11 @@ export function check(input: CheckInput): Report {
       : undefined;
   // A file whose kept text was cut can hide a finding past the cut; the report names it rather than stay silent. In
   // mode block the message is an error for every cut file it names, because a change can pad any file a signal reads
-  // past the bound to hide a finding. Computed from the diff alone, so it holds without `testSources`.
-  const textTruncatedFiles =
-    parsedDiff === null || testIntegrity.mode === "off"
-      ? []
-      : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
+  // past the bound to hide a finding. Computed from the diff alone, so it holds without `testSources`. A file cut at a
+  // long line (not only past 5000 lines) is also in `textLineCutFiles`, which changes the message text only.
+  const cutOff = parsedDiff === null || testIntegrity.mode === "off";
+  const textTruncatedFiles = cutOff ? [] : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
+  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
   // A missing single file is several files with one entry, so there is one path through the check; discovery that found
   // no report has no file to read or name.
   const coverageInput = input.coverage;
@@ -698,6 +708,7 @@ export function check(input: CheckInput): Report {
     testIntegrity,
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
+    textLineCutFiles,
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,
