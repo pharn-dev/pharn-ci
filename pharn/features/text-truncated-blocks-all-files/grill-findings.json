@@ -1,0 +1,15 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-blocks-all-files/PLAN.md:121",
+      "problem": "SPEC AC-5 asks each passage to say the message is an error for every file it names 'not only a modified test file', and the docs/LIMITS.md step carries that contrast, but the docs/output.md step (and the docs/checks/test-integrity.md step, which only lists the files) does not, and the AC-5 anchor checks only 'error in mode `block` for every file it names'; the human should confirm that wording is enough for AC-5, or the steps should carry the contrast in all three passages.",
+      "evidence": "The new wording says: `warn`, or an error in mode `block` for every file it names, which the accept label lowers to"
+    }
+  ]
+}

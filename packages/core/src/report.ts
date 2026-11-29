@@ -438,17 +438,11 @@ export interface BuildReportInput {
   testIntegritySignals?: readonly TestIntegritySignal[] | undefined;
   /**
    * The files whose kept diff text was cut at the bound where a signal reads the added lines (see
-   * `textCutSignalFiles`), so a finding past the cut is not seen. Adds one `TEST_INTEGRITY_TEXT_TRUNCATED` warn
-   * message unless the mode is off (an error in mode `block` when `textTruncatedTestFiles` is not empty). Absent or
-   * empty adds nothing.
+   * `textCutSignalFiles`), so a finding past the cut is not seen. Adds one `TEST_INTEGRITY_TEXT_TRUNCATED` message
+   * unless the mode is off: a warning, or an error in mode `block` for every file it names, which the accept label
+   * lowers to a warning. Absent or empty adds nothing.
    */
   textTruncatedFiles?: readonly string[] | undefined;
-  /**
-   * The cut files of `textTruncatedFiles` that are test files the change modifies (see `textCutModifiedTestFiles`). With
-   * at least one and mode `block`, the `TEST_INTEGRITY_TEXT_TRUNCATED` message is an error, which the accept label
-   * lowers to a warning. A build input only; it never reaches the report.
-   */
-  textTruncatedTestFiles?: readonly string[] | undefined;
   /** The sorted languages of the test files the base-and-head signals indexed; fills `testIntegrity.languages`. */
   testIntegrityLanguages?: readonly ("ts" | "js" | "py" | "go")[] | undefined;
   /** Findings the per-file cap left out of `testIntegrity.signals`; the TI02, TI05, TI06, TI09 and TI12 messages say how many. */
@@ -758,9 +752,10 @@ export function buildReport(input: BuildReportInput): Report {
     }
   }
   const cut = input.textTruncatedFiles ?? [];
-  if (cut.length > 0 && testIntegrity?.mode !== "off") {
+  const cutLevel = textTruncatedLevel(testIntegrity?.mode, cut);
+  if (cutLevel !== null) {
     messages.push({
-      level: testIntegrity?.mode === "block" && (input.textTruncatedTestFiles ?? []).length > 0 ? "error" : "warn",
+      level: cutLevel,
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
       text: `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`,
     });
@@ -1052,6 +1047,21 @@ function configSourceText(source: ConfigSource | undefined, config: string | nul
 function configName(path: string | null | undefined): string {
   if (path === undefined || path === ".pharn/ci.yml") return ".pharn/ci.yml";
   return path === null ? "The pharn-ci config" : codeSpan(path);
+}
+
+/**
+ * The level of `TEST_INTEGRITY_TEXT_TRUNCATED` for the files whose text a cut left unread, or `null` when the report
+ * carries no such message (no file was cut, or the mode is `off`). In mode `block` it is an error for every file the
+ * message names, because a change can pad any file a signal reads past the bound to hide a finding (CORE-407); in
+ * every other mode it is a warning. The accept label lowers the error afterwards. One rule for every kind of cut, so a
+ * later kind of cut (a long line) reuses it instead of adding a second one.
+ */
+export function textTruncatedLevel(
+  mode: TestIntegrityMode | undefined,
+  cutFiles: readonly string[],
+): "error" | "warn" | null {
+  if (cutFiles.length === 0 || mode === "off") return null;
+  return mode === "block" ? "error" : "warn";
 }
 
 function pathList(paths: readonly string[]): string {

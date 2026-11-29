@@ -81,11 +81,13 @@ The JS/TS test files of the same change are still compared. When TI02 and TI05, 
 not run at all because the test text could not be read (a shallow checkout, or `pr-number` mode), or because no
 Python was found, that message is an error in `test-integrity: block`, so the check fails closed. A test file the
 change modifies that cannot be read at HEAD (nested too deeply, over 512 KiB, pushed past the 200-file cap) is an
-error in `block` too, and so is a JS/TS, Python or Go test file the change modifies that has
-more than 5000 changed lines; the accept label lowers both. So is a modified test file the sources dropped on one side
+error in `block` too, and a file cut past 5000 changed lines makes `TEST_INTEGRITY_TEXT_TRUNCATED` an error in mode `block` for every file it names: a test file in JS/TS, Python or Go, modified or added, a workflow, a modified or renamed `package.json`, a pytest config file, a source file or the pharn-ci config. The accept label lowers both. So is a modified test file the sources dropped on one side
 past the 200-file or the 16 MiB total cap, or as too large, non-UTF-8 or an unsafe path while the other side was read.
-An added JS/TS test file and a file already out of reach on both sides (too large or non-UTF-8 at the merge base and at
-HEAD) stay a warning. A file renamed into a test path from a path that is not a test file counts as an added one. The
+An added JS/TS test file that cannot be read stays a warning, and so does a file already out of reach on both sides (too
+large or non-UTF-8 at the merge base and at HEAD), while an added test file cut past 5000 changed lines is an error in
+mode `block`. A cut generated file gets past `block` with the accept label, applied by a reviewer who is not the PR
+author (Action only), or with mode `warn`. The CLI has no accept label, so a `pharn-ci check` run in mode `block` exits 1
+on such a file, and mode `warn` keeps it a warning. A file renamed into a test path from a path that is not a test file counts as an added one. The
 test files the change modifies are read before the added and deleted ones.
 The Python parser has its own cap of 200 files, shared by the merge base and HEAD: a modified `.py` test file counts once on each side and an added
 or deleted one once, so about 100 modified `.py` test files (fewer when the change also adds or deletes some) can push

@@ -19,6 +19,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- `TEST_INTEGRITY_TEXT_TRUNCATED` is now an error in mode `block` for every file it names (a workflow, a source file, a
+  modified or renamed `package.json`, a pytest config file, the pharn-ci config, an added test file), not only for a
+  modified test file. The accept label still lowers it to a warning, and mode `warn` keeps it a warning (CORE-407).
+
 ### Security
 
 ## [0.12.0] - 2026-11-24

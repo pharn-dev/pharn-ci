@@ -5,8 +5,8 @@ import { messagesOf, runDiff, signalsOf } from "./ac-e1-fix-shared.js";
 import { expectValidReport } from "./schema.js";
 
 // The diff reader keeps at most 5000 changed lines of a file. When a signal reads that file, a finding past the cut is
-// not seen, and the report says so with TEST_INTEGRITY_TEXT_TRUNCATED (warn; an error in mode block for a test file the
-// change modifies, CORE-69) instead of passing in silence. The diffs
+// not seen, and the report says so with TEST_INTEGRITY_TEXT_TRUNCATED (warn; an error in mode block for every file it
+// names, CORE-69 and CORE-407) instead of passing in silence. The diffs
 // are built here, as in ac-ti01-diff-caps: a 5000-line fixture would make ac-stream-diff (which cuts every fixture at
 // every character) run for minutes.
 
@@ -50,7 +50,8 @@ describe("TEST_INTEGRITY_TEXT_TRUNCATED", () => {
     expect(signalsOf(report, "TI04")).toEqual([]);
     const messages = messagesOf(report, CODE);
     expect(messages).toHaveLength(1);
-    // CORE-69: a cut modified test file is an error in mode block (it was a warn); the same cut in warn stays a warn.
+    // CORE-69: a cut modified test file is an error in mode block (it was a warn), and since CORE-407 so is every other
+    // file the message names; the same cut in warn stays a warn.
     expect(messages[0]?.level).toBe("error");
     expect(messagesOf(await runDiff(ONLY_PAST_CUT, "warn"), CODE)[0]?.level).toBe("warn");
     expect(messages[0]?.text).toBe(

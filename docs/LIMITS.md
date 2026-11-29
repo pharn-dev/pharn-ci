@@ -1130,8 +1130,8 @@ run), an error the accept label never lowers. A head the index read, with a base
   the signals that read diff text cannot read its change; a modified test file that a long-standing attribute already
   marks therefore fails `block` on every PR that modifies it, until the attribute is removed or the accept label is
   applied.
-  `TEST_INTEGRITY_TEXT_TRUNCATED` is an error in mode `block` when a JavaScript, TypeScript, Python or Go test file the
-  change modifies has more than 5000 changed lines. A reviewer who is not the PR author can lower these per-file errors
+  `TEST_INTEGRITY_TEXT_TRUNCATED` is an error in mode `block` for every file it names (section 8 lists them), when a
+  file a signal reads has more than 5000 changed lines. A reviewer who is not the PR author can lower these per-file errors
   to warnings with the accept label; the did-not-run error stays. Two more per-file cases are errors in block (CORE-351).
   A modified test file the sources dropped on one side fails closed: as `over-file-cap` or `over-total-cap` on either
   side whatever the other side holds, and as `too-large`, `binary` or `unsafe-path` while the other side's text was
@@ -1145,8 +1145,7 @@ run), an error the accept label never lowers. A head the index read, with a base
   could not be read at the merge base either (for a reason other than `over-file-cap` or `over-total-cap`), the other
   reasons at HEAD of a JS/TS file (`syntax-error`, `syntax-error-heavy`, `parser-threw`) and `missing` when the base
   indexed, a `.py` file whose
-  head indexed while only its base was refused, the Python index's own `missing`, and a cut file that is not a
-  modified test file. The change can no longer use the cap to hide a modified test file: the test files it modifies
+  head indexed while only its base was refused, and the Python index's own `missing`. The change can no longer use the cap to hide a modified test file: the test files it modifies
   are read first, so only they fill the 16 MiB cap ahead of one another, and a change that pads the other test files
   it modifies (each under 512 KiB, sorting before the target) past 16 MiB has the target dropped at HEAD as
   `over-total-cap`, which now fails the run in block; the padded files are still in the diff for a reviewer to see. A
@@ -2072,7 +2071,7 @@ limited by git, Node or GitHub alone.
   (`pytest.ini`, `pyproject.toml`, `setup.cfg` and `tox.ini`) keep their text too, for TI08. A finding past the cut is not
   seen. When a signal reads the cut file (a test file in JS/TS, Python or Go, a workflow, a modified `package.json`, a
   pytest config file, a source file or the pharn-ci config) and the file is not deleted, the report adds `TEST_INTEGRITY_TEXT_TRUNCATED`
-  naming it (`warn`, or `error` in mode `block` for a JS/TS, Python or Go test file the change modifies), so a change cannot pass in silence by padding a file past the cut. A deleted file is not named:
+  naming it (`warn`, or an error in mode `block` for every file it names, not only a modified test file), so a change cannot pass in silence by padding a file past the cut. A cut generated file (a generated source file or workflow) therefore fails `block` on every pull request that changes it past the cut. A reviewer who is not the PR author can lower it to a warning with the accept label (Action only), and mode `warn` keeps it a warning; these are two ways past it, and the check does not close every padding route. A deleted file is not named:
   TI01 already counts a cut test file. For the prompt-injection scan it also keeps the full text of the added lines
   of every file outside the scan's default exemptions, apart from that: at most 50,000 lines per file and 8,000,000
   characters across the diff for agent instruction and Markdown files plus 8,000,000 for all other files
