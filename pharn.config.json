@@ -1,8 +1,8 @@
 {
   "pharnVersion": "0.22.0",
-  "skillsVersion": "7.26.1",
+  "skillsVersion": "7.26.2",
   "repo": "pharn-dev/pharn-oss",
-  "commit": "072f34ce22996bd95e2ff18f6b63a4b24f1e8718",
+  "commit": "97c967d702c403e7120092375bf272bf70a64d90",
   "installedAt": "2026-11-04T12:22:02.538Z",
   "models": {
     "stages": {
@@ -216,6 +216,6 @@
   "testResults": {
     "test": "vitest-json"
   },
-  "updatedAt": "2026-11-28T10:56:39.250Z",
+  "updatedAt": "2026-11-29T09:38:46.282Z",
   "ref": "latest"
 }
