@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "01552c28c03a491998f6164230438654744a657ce2f4d6c8cce7625b68703299",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "proceed",
+      "reason": "Accepted bound the SPEC states: CONFIG_CHANGED_IN_DIFF keeps its level and text (Out of scope, Assumptions), and the new CONFIG_BASE_UNREADABLE error says unconditionally that the check fails, so the report as a whole is not misleading."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "proceed",
+      "reason": "Minor wording scope: the new message and the code-table row say 'this change' and are not pull-request-only, and the SPEC scopes the rule by config change, not by event; the docs naming pull requests describe the common case, and a merge_group run on a shallow checkout gets the same error and the same fetch-depth: 0 fix, so the build does not need a plan change."
+    }
+  ]
+}

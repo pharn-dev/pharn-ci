@@ -1,0 +1,108 @@
+{
+  "base": "abe0f8109b61498c7bc151a6b4c322ea0af1246c",
+  "inside": [
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "docs/LIMITS.md",
+    "docs/THREAT-MODEL.md",
+    "docs/action.md",
+    "docs/config.md",
+    "docs/output.md",
+    "docs/quick-start.md",
+    "packages/action/dist/index.js",
+    "packages/cli/test/ac-config-at-merge-base-table.test.ts",
+    "packages/core/src/check.ts",
+    "packages/core/src/fix/table.ts",
+    "packages/core/src/report.ts",
+    "packages/core/test/ac-fix-hints-mapping.test.ts",
+    "packages/action/test/ac-config-base-unreadable-shallow.test.ts",
+    "packages/cli/test/ac-config-base-unreadable-symlink.test.ts",
+    "packages/core/test/ac-config-base-unreadable-check.test.ts",
+    "packages/core/test/ac-config-base-unreadable-docs.test.ts",
+    "pharn/features/config-base-unreadable/AC-TESTS.lock.json",
+    "pharn/features/config-base-unreadable/AC-TESTS.md",
+    "pharn/features/config-base-unreadable/BUILD.md",
+    "pharn/features/config-base-unreadable/GRILL.md",
+    "pharn/features/config-base-unreadable/GRILL.r1.md",
+    "pharn/features/config-base-unreadable/PLAN.md",
+    "pharn/features/config-base-unreadable/PLAN.r1.md",
+    "pharn/features/config-base-unreadable/SPEC.md",
+    "pharn/features/config-base-unreadable/grill-findings.json",
+    "pharn/features/config-base-unreadable/grill-findings.r1.json",
+    "pharn/features/config-base-unreadable/grill-triage.json",
+    "pharn/features/config-base-unreadable/grill-triage.r1.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "a2d78f529bfbe05b2d02f6b1639c863d52caef8c507cd5347af8be94461f74c0",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "f1bc0414c483c9485912cd416c7363e3dc1c995adb6ba3ccc1a0ed96e9b346dd"
+      }
+    },
+    "head": {
+      "stamp_sha256": "c7cbd642a09f86673527177d5e6dfc5af31258a23c7ea3a7eff5f9852e70fc56",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "f11b41d1e1164887e3564107c21eff736d6addf37444b7badfe62f7bc84ae2bc"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "10a14fb3b936cdac6b92396e2f65855e033da25f448545c1cd7907c51f39881e",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "shape-mismatch",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "917b0f216382ab6df894fc59a751c34843a12b08e315925829c0dace251bf667"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

@@ -144,9 +144,11 @@ export interface CheckInput {
   /**
    * Where the caller read the config in use from when the change touches it (CORE-95): `merge-base` (its copy at the
    * merge base: the change modifies or deletes it), `absent` (no config: the change adds it) or `unreadable` (no config:
-   * the copy at the merge base could not be read). Absent: the config was read from the working tree. It changes only
+   * the copy at the merge base could not be read). Absent: the config was read from the working tree. It changes
    * the `CONFIG_CHANGED_IN_DIFF` message, and only when that message names the config in use: its text says which copy
-   * was used, and for `unreadable` under a threshold or in test-integrity mode block its level is error.
+   * was used, and for `unreadable` under a threshold or in test-integrity mode block its level is error. For
+   * `unreadable`, in that case, the report also carries one `CONFIG_BASE_UNREADABLE` error, whatever the threshold, the
+   * test-integrity mode or the org policy.
    */
   configSource?: ConfigSource | undefined;
   /**

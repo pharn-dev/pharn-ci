@@ -43,7 +43,9 @@ const OPERATIONAL = ids(
     "INJECTION_TEXT_TRUNCATED JUNIT_NOT_FOUND JUNIT_INVALID JUNIT_TOO_LARGE FLAKY_QUARANTINED_FAILURES " +
     "DEPENDENCY_LOOKUP_UNAVAILABLE DEPENDENCY_CHECK_INCOMPLETE " +
     // CORE-118 (R5.1): the org policy held keys this version does not know; the fix is a newer pin, not a code change.
-    "POLICY_KEYS_UNKNOWN",
+    "POLICY_KEYS_UNKNOWN " +
+    // CORE-408: the fix is to the checkout or the base copy of the config, like DIFF_UNAVAILABLE.
+    "CONFIG_BASE_UNREADABLE",
 );
 
 /** The kind of every message code, from the SPEC's Data section. */

@@ -2029,9 +2029,10 @@ run. What it does not do:
   base, read from git objects without following a symbolic link (a link there is unreadable); added, none, so the
   inputs and defaults apply. When the copy at the merge base cannot be read (a shallow checkout without the base
   commit, no common history, a file there that is not a regular file of at most 1 MiB of UTF-8 text), the check runs
-  with no config: `CONFIG_CHANGED_IN_DIFF` is an error under a threshold or in `test-integrity: block`, otherwise a
-  warning, so in mode `warn` with no `threshold` input a change on a shallow checkout runs on the defaults, without the
-  base config's threshold. With no local diff (an unavailable diff, or PR-number mode, whose checkout is not the pull
+  with no config and fails with a `CONFIG_BASE_UNREADABLE` error under every input and policy, so a shallow checkout
+  fails every pull request that edits the config until the workflow sets `fetch-depth: 0`, and a base copy that is not
+  a readable regular file fails every change to the config until one that makes it one is merged past the failing
+  check. That is an availability cost, not a bypass. With no local diff (an unavailable diff, or PR-number mode, whose checkout is not the pull
   request) and in the CLI without `--base`, the working tree's config is read as before.
 - **A PR controls the inputs that grade it.** Besides the config and the workflow, it can add a
   committed coverage file or change `.gitattributes`: `*.ts -diff` makes `git diff` print
@@ -2040,7 +2041,8 @@ run. What it does not do:
   use or a file under `.github/workflows/`; the config edit itself applies only after merge), `COVERAGE_FILE_TRACKED`
   (the coverage file is a tracked file) and `DIFF_BINARY_COVERED_FILE` (the diff shows a file the coverage report
   knows as binary). `CONFIG_CHANGED_IN_DIFF` is a warning, never a `fail`, except when the config's copy at the merge
-  base could not be read under a threshold or in mode `block`, where it is an error. `DIFF_BINARY_COVERED_FILE` is an `error` when a
+  base could not be read under a threshold or in mode `block`, where it is an error; when that copy cannot be read,
+  `CONFIG_BASE_UNREADABLE` is also reported, always as an error. `DIFF_BINARY_COVERED_FILE` is an `error` when a
   diff-coverage threshold is set (0 included), because the gate cannot measure the binary file, and a warning without
   one. `COVERAGE_FILE_TRACKED` is a warning too, with one exception: with a threshold (0 included), a tracked coverage
   file that the diff adds, edits or renames to makes it an error, because the change then wrote the numbers it is

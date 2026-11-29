@@ -32,6 +32,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- A pull request that edits, deletes or renames away the pharn-ci config while its copy at the merge base cannot be
+  read now fails with the new error `CONFIG_BASE_UNREADABLE`, whatever the threshold, the `test-integrity` mode or the
+  org policy. Before, in mode `warn` with no threshold input, it ran on no config with only a warning. The usual cause
+  is the Action on the default depth-1 checkout: set `fetch-depth: 0` on `actions/checkout`. A base copy that is not a
+  regular file of at most 1 MiB of UTF-8 text (a symbolic link, for instance) fails every change to the config until a
+  change that makes it one is merged. The accept label does not lower it. `CONFIG_CHANGED_IN_DIFF` is unchanged
+  (CORE-408).
 - `TEST_INTEGRITY_TEXT_TRUNCATED` is now an error in mode `block` for every file it names (a workflow, a source file, a
   modified or renamed `package.json`, a pytest config file, the pharn-ci config, an added test file), not only for a
   modified test file. The accept label still lowers it to a warning, and mode `warn` keeps it a warning (CORE-407).

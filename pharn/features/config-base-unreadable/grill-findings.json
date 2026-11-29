@@ -1,0 +1,24 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/config-base-unreadable/PLAN.md:280",
+      "problem": "The plan keeps CONFIG_CHANGED_IN_DIFF's unreadable sentence unchanged (as the SPEC requires), but that sentence now says something untrue next to the new error: its warn form says the check ran on the inputs and the defaults and does not mention a failure, and its error form says 'With a threshold or test-integrity mode block in force, this fails the check', which reads as conditional while the run now fails under every input (report.ts configSourceText). Risks names only the repetition of fetch-depth: 0, not this conflict. The human should decide whether to accept it as stable-API cost or amend the SPEC so the build may reword that one sentence.",
+      "evidence": "Both `CONFIG_CHANGED_IN_DIFF` (with its own `fetch-depth: 0` sentence) and `CONFIG_BASE_UNREADABLE` appear on such a run. That repetition is intended (SPEC Assumptions: message codes are stable API)."
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/config-base-unreadable/PLAN.md:269",
+      "problem": "The availability cost and the 'merged past the failing check' way out are written for pull requests only, but a merge_group run on the default shallow checkout also takes the compare-API path (run.ts getDiff: base merge_group.base_sha does not resolve, so no revisions) and fails the same config change, and for a base copy that is not a regular file the queue run fails too; docs/quick-start.md already tells users to add merge_group, so the LIMITS, config.md and CHANGELOG text should say the merge queue run fails the same way and also has to be bypassed or given fetch-depth: 0.",
+      "evidence": "Availability cost (SPEC Assumptions): every repository on a depth-1 checkout now fails any pull request that edits `.pharn/ci.yml`, even one whose inputs already fix every setting."
+    }
+  ]
+}

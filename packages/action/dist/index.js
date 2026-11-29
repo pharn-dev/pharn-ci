@@ -25865,6 +25865,10 @@ var MESSAGE_FIXES = {
     kind: "request-review",
     hint: "Ask a reviewer to confirm that the change to the files that configure this check is meant, and protect `.pharn/ci.yml` and `.github/workflows/` with CODEOWNERS."
   },
+  CONFIG_BASE_UNREADABLE: {
+    kind: "none",
+    hint: "Check that the workflow checks out the full history (`fetch-depth: 0` on `actions/checkout`) and that the config at the merge base is a regular file of UTF-8 text, so it can be read."
+  },
   COVERAGE_FILE_TRACKED: {
     kind: "request-review",
     hint: "Ask a maintainer to stop tracking the coverage file (`git rm --cached` it, add it to `.gitignore`) and generate it in CI, so a change cannot supply its own numbers."
@@ -26748,6 +26752,13 @@ function buildReport(input) {
       code: "CONFIG_CHANGED_IN_DIFF",
       text: `This change edits files that configure this check: ${pathList(input.changedConfigPaths)}.${configSourceText(source, config, error2)} Review them before trusting the verdict.`
     });
+    if (source === "unreadable" && config !== null) {
+      messages.push({
+        level: "error",
+        code: "CONFIG_BASE_UNREADABLE",
+        text: `The pharn-ci config ${codeSpan(config)} could not be read at the merge base (for example a shallow checkout without the base commit, or no regular file of at most 1 MiB of UTF-8 text there), and this change edits, deletes or renames it away, so this check fails: it cannot run with the config the repository has. On a shallow checkout, check out the full history (${codeSpan("fetch-depth: 0")} on actions/checkout) so it can be read. A copy at the merge base that is not such a file fails every change to it, the change that replaces it included, until such a change is merged.`
+      });
+    }
   }
   if (input.trackedCoverageFile !== void 0) {
     const path = input.trackedCoverageFile;

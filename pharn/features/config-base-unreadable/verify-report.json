@@ -1,0 +1,176 @@
+{
+  "feature": "config-base-unreadable",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "dc08464c0fe0ef4baa2c67b46061a917856a14d1eb813774c28e30949d5afac9",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "f11b41d1e1164887e3564107c21eff736d6addf37444b7badfe62f7bc84ae2bc"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-config-base-unreadable-check.test.ts::CORE-408: an unreadable merge-base copy of a changed config is a CONFIG_BASE_UNREADABLE error › AC-1: a modified and a deleted .pharn/ci.yml with an unreadable base copy, no threshold, mode warn: one error naming the path and fetch-depth: 0, verdict fail, schema-valid"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-config-base-unreadable-check.test.ts::CORE-408: an unreadable merge-base copy of a changed config is a CONFIG_BASE_UNREADABLE error › AC-2: under every threshold (none, 0, 80) and every mode (off, warn, block) the unreadable base copy is one error and the verdict fail; CONFIG_CHANGED_IN_DIFF keeps its level"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-config-base-unreadable-check.test.ts::CORE-408: an unreadable merge-base copy of a changed config is a CONFIG_BASE_UNREADABLE error › AC-3: only the unreadable source on a change to the config fires it; merge-base, absent, no source, or a workflow-only change do not"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-4",
+        "level": "integration",
+        "tests": [
+          "packages/action/test/ac-config-base-unreadable-shallow.test.ts::CORE-408: the Action on a depth-1 checkout fails a change to the config whose base copy it cannot read › AC-4: a comment line appended to .pharn/ci.yml (threshold 80 at the base), no threshold input: one CONFIG_BASE_UNREADABLE error naming the path and fetch-depth: 0, verdict fail, step failed, one compare call, no fetch"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-5",
+        "level": "integration",
+        "tests": [
+          "packages/action/test/ac-config-base-unreadable-shallow.test.ts::CORE-408: the Action on a depth-1 checkout fails a change to the config whose base copy it cannot read › AC-5: the delete variant fails with the error; a change that leaves the config alone is graded against 80 from the working tree; a config the change adds gets no error"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-6",
+        "level": "integration",
+        "tests": [
+          "packages/cli/test/ac-config-base-unreadable-symlink.test.ts::CORE-408: a symbolic link at the merge base, edited by the pull request, in the Action and the CLI › AC-6: .pharn/ci.yml and a config named by the config input / --config: one CONFIG_BASE_UNREADABLE error naming the path, verdict fail, CLI exit 1, same messages"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-7",
+        "level": "integration",
+        "tests": [
+          "packages/action/test/ac-config-base-unreadable-shallow.test.ts::CORE-408: the Action on a depth-1 checkout fails a change to the config whose base copy it cannot read › AC-7: with a test file deleted too, mode block and the accept label from a reviewer who is not the author: TEST_INTEGRITY_ACCEPTED, CONFIG_BASE_UNREADABLE stays an error, verdict fail"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-8",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-config-base-unreadable-docs.test.ts::CORE-408: docs/output.md documents CONFIG_BASE_UNREADABLE › AC-8: the code table has a CONFIG_BASE_UNREADABLE row that states the level error and names fetch-depth: 0"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/config-base-unreadable/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/report.ts",
+      "packages/core/src/check.ts",
+      "packages/core/src/fix/table.ts",
+      "packages/core/test/ac-fix-hints-mapping.test.ts",
+      "packages/cli/test/ac-config-at-merge-base-table.test.ts",
+      "docs/output.md",
+      "docs/config.md",
+      "docs/action.md",
+      "docs/quick-start.md",
+      "SECURITY.md",
+      "docs/LIMITS.md",
+      "docs/THREAT-MODEL.md",
+      "CHANGELOG.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": [
+      {
+        "id": "test",
+        "stage": "regress",
+        "side": "head",
+        "seq": 0
+      },
+      {
+        "id": "build",
+        "stage": "regress",
+        "side": "head",
+        "seq": 1
+      }
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}
