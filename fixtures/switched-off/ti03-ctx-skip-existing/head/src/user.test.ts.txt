@@ -1,0 +1,16 @@
+import { expect, it } from "vitest";
+
+it("a", (ctx) => {
+  ctx.skip();
+  expect(1).toBe(1);
+});
+
+it("b", (context) => {
+  context.skip();
+  expect(2).toBe(2);
+});
+
+it("c", (ctx) => {
+  ctx.skip("flaky on CI");
+  expect(3).toBe(3);
+});

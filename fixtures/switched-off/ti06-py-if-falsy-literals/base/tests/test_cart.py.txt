@@ -1,0 +1,11 @@
+def test_a():
+    assert add(1, 2) == 3
+
+def test_b():
+    assert add(1, 2) == 3
+
+def test_c():
+    assert add(1, 2) == 3
+
+def test_d():
+    assert add(1, 2) == 3

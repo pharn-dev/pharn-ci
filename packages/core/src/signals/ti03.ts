@@ -13,6 +13,7 @@ import {
   testLanguage,
 } from "./testLines.js";
 import type { Ti03Aliases } from "./ti03Aliases.js";
+import { exitCallLines, isTestRunSetupFile, NODE_EXIT } from "./ti03Exit.js";
 import type { Ti03Category, Ti03Finding } from "./ti03Pairs.js";
 
 type Category = Ti03Category;
@@ -30,15 +31,23 @@ const DETAILS: Readonly<Record<Category, string>> = {
   "cannot-place":
     "A skip was added inside a test body or hook, where the diff cannot tell which test it stops or whether a condition guards it.",
   adds: "A skip was added to a test that no removed line of this file opens, so the diff shows it as new.",
+  "body-existing":
+    "An unconditional skip call was added at the top of the body of a test that existed before this change, so that test no longer runs.",
+  "body-adds": "A skip was added to a test that no removed line of this file opens, so the diff shows it as new.",
+  // Built from parts: core source never spells Node's exit call whole.
+  exit: `An exit call (${NODE_EXIT}, os._exit or sys.exit) was added to a test or test setup file; it can end the test run before the remaining tests run.`,
 };
 
 /** Which category wins when both passes, or two findings, fall on one line. */
 const STRENGTH: Readonly<Record<Category, number>> = {
-  existing: 4,
-  conditional: 3,
-  module: 2,
-  "cannot-place": 1,
-  adds: 0,
+  existing: 7,
+  "body-existing": 6,
+  conditional: 5,
+  module: 4,
+  "body-adds": 3,
+  "cannot-place": 2,
+  adds: 1,
+  exit: 0,
 };
 
 /**
@@ -210,8 +219,12 @@ function findingsOf(
  * the change does not add (the mode as its severity).
  *
  * The pair pass is `pairs`: what `detectTI03Pairs` found in the base-to-head test pairs, when the test files were
- * compared. Both passes give one finding per line, the stronger category winning (existing, conditional, cannot-place,
- * adds). At most 20 per file (`capFindings`): the existing ones first, then the rest, each on the lowest line numbers,
+ * compared. Both passes give one finding per line, the stronger category winning (existing, body-existing, conditional,
+ * module, body-adds, cannot-place, adds, exit). The pair pass also finds an unconditional `ctx.skip()` or `this.skip()`
+ * at the top of a test body (`body-existing`, or `body-adds` in a test no removed line opens). A third pass reads the
+ * added lines of every JS/TS and Python test file, and of every test setup file (`isTestRunSetupFile`), for an exit
+ * call no removed line accounts for (`exit`). The three newer categories are `warn` in every mode, `block` included;
+ * a policy's TI03 severity applies to them like any other TI03 finding. At most 20 per file (`capFindings`): the existing ones first, then the rest, each on the lowest line numbers,
  * so warn findings can never push a block out. The detail is one
  * fixed sentence per category; no test text reaches a signal.
  *
@@ -240,12 +253,20 @@ export function detectTI03(
     if (held === undefined || STRENGTH[category] > STRENGTH[held]) lines.set(line, category);
   };
   for (const file of diff) {
-    if (file.hunks === undefined || file.binary === true || !isTestFile(file.path)) continue;
+    if (file.hunks === undefined || file.binary === true) continue;
+    const testFile = isTestFile(file.path);
+    if (!testFile && !isTestRunSetupFile(file.path)) continue;
     const language = testLanguage(file.path);
     if (language === null) continue;
-    const maps = language === "python" ? (aliases?.forFile(file) ?? {}) : {};
-    for (const { line, category } of findingsOf(file, file.hunks, language, maps)) {
-      note(file.path, line, category);
+    if (testFile) {
+      const maps = language === "python" ? (aliases?.forFile(file) ?? {}) : {};
+      for (const { line, category } of findingsOf(file, file.hunks, language, maps)) {
+        note(file.path, line, category);
+      }
+    }
+    // An exit call added to a JS/TS or Python test file, or to a test setup file, in any directory.
+    if (language !== "go") {
+      for (const line of exitCallLines(file, language === "python")) note(file.path, line, "exit");
     }
   }
   for (const { path, line, category } of pairs) note(path, line, category);

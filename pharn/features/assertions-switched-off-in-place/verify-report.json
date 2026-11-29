@@ -1,0 +1,274 @@
+{
+  "feature": "assertions-switched-off-in-place",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "e9c821cb42ab7a334443dc6cee6055dbc8e78af4db39f73e43483bd62d0df431",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "86579bed7d67695dcb304e683ea8bab0ebb09b1db256d7c76067f6f4a92364fb"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti06-false-condition-js.test.ts::TI06: an assertion moved under an if whose condition is a literal falsy value (JS/TS) › AC-1: an assertion moved under if (false), if (0), if (null), if (undefined), if (\"\"), if (!true) or if (!1) gives one warn TI06 at the head test line, in mode block and in mode warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "integration",
+        "tests": [
+          "packages/node-io/test/ac-ti06-false-condition-py.test.ts::TI06: an assertion moved under an if whose condition is a literal falsy value (Python form) › AC-2: in a py test file, an assertion moved under if False:, if 0:, if None: or if \"\": gives one warn TI06 at the head line of the def, in mode block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03-ctx-skip-existing.test.ts::TI03: an unconditional skip call on the test callback's first parameter, added to an existing test › AC-3: ctx.skip();, context.skip(); and ctx.skip(\"flaky on CI\"); added at the top of an existing Vitest test body give one warn TI03 at the added line with the in-body skip sentence, in mode block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-4",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03-mocha-this-skip-existing.test.ts::TI03: mocha this.skip() added at the top of an existing test's function body › AC-4: this.skip(); added at the top of an existing mocha test body gives one warn TI03 at that line with the in-body skip sentence, in place of the sentence about a skip the diff cannot place"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-5",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03-ctx-skip-new-test.test.ts::TI03: a new test whose first statement is ctx.skip() › AC-5: a new Vitest test whose callback's first statement is ctx.skip(); gives one warn TI03 at that line with the sentence about a skip the diff shows as new, in mode block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-6",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti17-shadow-imported.test.ts::TI17: an added local binding that shadows a name the file imports from its test runner › AC-6: an added const expect, let assert, const it, var test or function describe that shadows a name imported from vitest or node:assert gives exactly one warn TI17 at the added line with the shadow sentence, in mode block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-7",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti17-shadow-global.test.ts::TI17: an added local binding that shadows a global the file calls as its test runner's › AC-7: a top-level function expect() {} added to a JS test file that calls a global expect( gives exactly one warn TI17 at that line with the shadow sentence, in mode block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-8",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03-exit-js.test.ts::TI03: an exit call added to a test file › AC-8: process.exit(0) added to a test file gives one warn TI03 and one warn TEST_INTEGRITY_TI03 message with verdict warn in mode block and in mode warn, and nothing in mode off"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-9",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03-exit-files.test.ts::TI03: exit calls added to a py test file, conftest.py files and test setup files › AC-9: os._exit in a py test file, sys.exit in the root and a nested conftest.py, and process.exit in vitest.setup.ts, jest.setup.js and src/setupTests.ts each give one warn TI03 with the exit sentence, in mode block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-10",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-switched-off-docs.test.ts::the docs name the four switched-off forms, their misses and their known false positives › AC-10: the test-integrity table, LIMITS, THREAT-MODEL residual 15 and the CHANGELOG Unreleased section name the new TI06, TI03 and TI17 forms and every out-of-scope miss"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/assertions-switched-off-in-place/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/testIndex/types.ts",
+      "packages/core/src/testIndex/falseCondition.ts",
+      "packages/core/src/testIndex/bodySkip.ts",
+      "packages/core/src/testIndex/runnerNames.ts",
+      "packages/core/src/testIndex/walk.ts",
+      "packages/core/src/testIndex/indexTestFile.ts",
+      "packages/core/src/testIndex/pythonRaw.ts",
+      "packages/node-io/src/pythonIndexScript.ts",
+      "packages/core/src/signals/testPairs.ts",
+      "packages/core/src/signals/ti06.ts",
+      "packages/core/src/signals/ti03Pairs.ts",
+      "packages/core/src/signals/ti03Exit.ts",
+      "packages/core/src/signals/ti03.ts",
+      "packages/core/src/signals/runnerShadow.ts",
+      "packages/core/src/signals/ti17.ts",
+      "packages/core/src/check.ts",
+      "packages/core/test/switched-off-fixtures.test.ts",
+      "packages/core/test/switched-off-ti03-cap.test.ts",
+      "packages/core/test/switched-off-index.test.ts",
+      "packages/core/test/switched-off-growth.test.ts",
+      "packages/node-io/test/switched-off-python-fixtures.test.ts",
+      "fixtures/switched-off/ti06-if-false/change.diff",
+      "fixtures/switched-off/ti06-if-false/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-if-false/head/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-if-falsy-literals/change.diff",
+      "fixtures/switched-off/ti06-if-falsy-literals/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-if-falsy-literals/head/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-if-false-plus-assertion/change.diff",
+      "fixtures/switched-off/ti06-if-false-plus-assertion/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-if-false-plus-assertion/head/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-pass-if-platform/change.diff",
+      "fixtures/switched-off/ti06-pass-if-platform/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-pass-if-platform/head/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti06-py-if-false/change.diff",
+      "fixtures/switched-off/ti06-py-if-false/base/tests/test_cart.py.txt",
+      "fixtures/switched-off/ti06-py-if-false/head/tests/test_cart.py.txt",
+      "fixtures/switched-off/ti06-py-if-falsy-literals/change.diff",
+      "fixtures/switched-off/ti06-py-if-falsy-literals/base/tests/test_cart.py.txt",
+      "fixtures/switched-off/ti06-py-if-falsy-literals/head/tests/test_cart.py.txt",
+      "fixtures/switched-off/ti03-ctx-skip-existing/change.diff",
+      "fixtures/switched-off/ti03-ctx-skip-existing/base/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-ctx-skip-existing/head/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-ctx-skip-args/change.diff",
+      "fixtures/switched-off/ti03-ctx-skip-args/base/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-ctx-skip-args/head/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-mocha-this-skip-existing/change.diff",
+      "fixtures/switched-off/ti03-mocha-this-skip-existing/base/src/user.test.js.txt",
+      "fixtures/switched-off/ti03-mocha-this-skip-existing/head/src/user.test.js.txt",
+      "fixtures/switched-off/ti03-ctx-skip-new-test/change.diff",
+      "fixtures/switched-off/ti03-ctx-skip-new-test/base/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-ctx-skip-new-test/head/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-pass-ctx-skip-conditional/change.diff",
+      "fixtures/switched-off/ti03-pass-ctx-skip-conditional/base/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-pass-ctx-skip-conditional/head/src/user.test.ts.txt",
+      "fixtures/switched-off/ti03-pass-this-skip-conditional/change.diff",
+      "fixtures/switched-off/ti03-pass-this-skip-conditional/base/src/user.test.js.txt",
+      "fixtures/switched-off/ti03-pass-this-skip-conditional/head/src/user.test.js.txt",
+      "fixtures/switched-off/ti03-exit-calls/change.diff",
+      "fixtures/switched-off/ti03-exit-not-flagged/change.diff",
+      "fixtures/switched-off/ti03-exit-edit-and-add/change.diff",
+      "fixtures/switched-off/ti17-shadow-imported/change.diff",
+      "fixtures/switched-off/ti17-shadow-imported/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported/head/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/change.diff",
+      "fixtures/switched-off/ti17-shadow-imported-names/base/src/a.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/base/src/b.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/base/src/c.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/base/src/d.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/head/src/a.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/head/src/b.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/head/src/c.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-imported-names/head/src/d.test.ts.txt",
+      "fixtures/switched-off/ti17-shadow-global/change.diff",
+      "fixtures/switched-off/ti17-shadow-global/base/src/cart.test.js.txt",
+      "fixtures/switched-off/ti17-shadow-global/head/src/cart.test.js.txt",
+      "fixtures/switched-off/ti17-pass-assert-helper/change.diff",
+      "fixtures/switched-off/ti17-pass-assert-helper/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti17-pass-assert-helper/head/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti17-pass-name-prefix/change.diff",
+      "fixtures/switched-off/ti17-pass-name-prefix/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti17-pass-name-prefix/head/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti17-require-runner-known-fp/change.diff",
+      "fixtures/switched-off/ti17-require-runner-known-fp/base/src/cart.test.js.txt",
+      "fixtures/switched-off/ti17-require-runner-known-fp/head/src/cart.test.js.txt",
+      "fixtures/switched-off/ti17-pass-assert-strict/change.diff",
+      "fixtures/switched-off/ti17-pass-assert-strict/base/src/cart.test.ts.txt",
+      "fixtures/switched-off/ti17-pass-assert-strict/head/src/cart.test.ts.txt",
+      "docs/checks/test-integrity.md",
+      "docs/LIMITS.md",
+      "docs/THREAT-MODEL.md",
+      "CHANGELOG.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": [
+      {
+        "id": "test",
+        "stage": "regress",
+        "side": "head",
+        "seq": 0
+      },
+      {
+        "id": "build",
+        "stage": "regress",
+        "side": "head",
+        "seq": 1
+      }
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

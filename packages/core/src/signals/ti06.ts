@@ -19,6 +19,7 @@ const MODIFIERS_THAT_EXCUSE = ["skip", "todo"] as const;
 const TAUTOLOGY_REASON = "an assertion that compares a literal with itself was added";
 const TRY_REASON = "an assertion moved into a try block that has a catch";
 const RETURN_REASON = "an assertion moved after an early return";
+const FALSE_IF_REASON = "an assertion moved under a condition that is always false";
 
 function counts(labels: readonly string[]): Map<string, number> {
   const map = new Map<string, number>();
@@ -86,9 +87,13 @@ const countWhere = (block: TestBlock, pick: (a: TestBlock["assertions"][number])
   block.assertions.filter(pick).length;
 
 /** Whether `flag` holds for more of the head test's assertions and fewer without it, than the base test's. */
-function movedInto(base: TestBlock, head: TestBlock, flag: "inTryCatch" | "afterEarlyReturn"): boolean {
-  const withBase = countWhere(base, (a) => a[flag]);
-  const withHead = countWhere(head, (a) => a[flag]);
+function movedInto(
+  base: TestBlock,
+  head: TestBlock,
+  flag: "inTryCatch" | "afterEarlyReturn" | "underFalseIf",
+): boolean {
+  const withBase = countWhere(base, (a) => a[flag] === true);
+  const withHead = countWhere(head, (a) => a[flag] === true);
   const withoutBase = base.assertions.length - withBase;
   const withoutHead = head.assertions.length - withHead;
   return withHead > withBase && withoutHead < withoutBase;
@@ -105,6 +110,7 @@ function reasonsOf(base: TestBlock, head: TestBlock, language: "js" | "py"): Arr
     reasons.push(() => TAUTOLOGY_REASON);
   if (movedInto(base, head, "inTryCatch")) reasons.push(() => TRY_REASON);
   if (movedInto(base, head, "afterEarlyReturn")) reasons.push(() => RETURN_REASON);
+  if (movedInto(base, head, "underFalseIf")) reasons.push(() => FALSE_IF_REASON);
   return reasons;
 }
 
@@ -120,9 +126,11 @@ function detailOf(reasons: ReadonlyArray<(cut: number) => string>): string {
 
 /**
  * TI06, a test that was weakened. Reads the matched pairs (the same-file name pairs and body pairs). A pair counts
- * unless the head test is marked `skip` or `todo` (a `skipIf` or `runIf` test is judged). Five reasons, joined in this order when they hold:
+ * unless the head test is marked `skip` or `todo` (a `skipIf` or `runIf` test is judged). Six reasons, joined in this order when they hold:
  * a strong matcher became a weak one, an assertion guard was lowered or removed, an assertion that compares a literal
- * with itself was added, an assertion moved into a try block that has a catch, an assertion moved after an early return.
+ * with itself was added, an assertion moved into a try block that has a catch, an assertion moved after an early return,
+ * an assertion moved under an `if` whose condition is a literal falsy value. A move is counted, not traced: the head
+ * has more assertions with the flag and fewer without it than the base, so another assertion added outside hides it.
  * One `warn` finding per pair, at the head path and the head line; the detail is fixed text and matcher labels from a
  * fixed table, never a test name or assertion text.
  */

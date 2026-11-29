@@ -1,0 +1,6 @@
+import { expect, test } from "vitest";
+
+test("c", () => {
+  var test = () => {};
+  expect(1).toBe(1);
+});

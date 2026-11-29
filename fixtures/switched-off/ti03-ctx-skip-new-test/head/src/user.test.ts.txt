@@ -1,0 +1,10 @@
+import { expect, it } from "vitest";
+
+it("t", () => {
+  expect(1).toBe(1);
+});
+
+it("new", (ctx) => {
+  ctx.skip();
+  expect(2).toBe(2);
+});

@@ -1,0 +1,13 @@
+import { expect, it } from "vitest";
+
+it("a", (ctx) => {
+  expect(1).toBe(1);
+});
+
+it("b", (context) => {
+  expect(2).toBe(2);
+});
+
+it("c", (ctx) => {
+  expect(3).toBe(3);
+});

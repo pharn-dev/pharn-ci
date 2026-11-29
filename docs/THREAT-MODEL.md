@@ -200,7 +200,11 @@ and the tests cite them.
     When the test index compared the test files, TI03 also reads the base-to-head test pairs and the `describe`,
     test-class and `pytestmark` modifiers around each test (the Python index reads `pytestmark` with `ast`, nothing
     run), so a renamed, wrapped or moved test that is now skipped is found whatever its line says; this too only adds
-    findings, with the same fixed sentences, one per line. **Residual:** a PR can write a skip or a focused-run marker
+    findings, with the same fixed sentences, one per line. TI03 also reads the added lines of the test setup files
+    (`conftest.py` in any directory, and `vitest.setup`, `jest.setup` and `setupTests` files with a JS/TS extension) and
+    of JS/TS and Python test files for an exit call; that text is already kept (residual 16), the read is the same
+    linear start-of-line scan, and a finding still holds only a path, a line and a fixed sentence.
+    **Residual:** a PR can write a skip or a focused-run marker
     in a form the scans and the index do not read, or, where the index cannot run, keep a matching line in the removed
     side of the file to excuse an added one; the findings are recorded prompts for a reviewer, and `docs/LIMITS.md`
     lists what TI03 and TI04 miss.
@@ -486,7 +490,9 @@ and the tests cite them.
     the signal is a `warn` that a pull request cannot use to lower its gate: an org policy replaces its severity and a
     policy file can only raise it. **Residual:** TI17 sees a matcher or helper only when the change adds it on
     consecutive lines of the same test file, so a definition elsewhere, a constant computed indirectly and any other
-    always-true form pass (`docs/LIMITS.md`, "What TI17 misses"); keep review on assertions a change weakens.
+    always-true form pass (`docs/LIMITS.md`, "What TI17 misses"); keep review on assertions a change weakens. Its
+    shadow form (a local binding that shadows the runner's name) reads the already-parsed test index (residual 19) and
+    the kept added lines: no new read, parse or input, at most one more finding per file with a fixed sentence.
 45. **An older build skips the policy keys it does not know.** (A6) The app serves one policy to every pinned version of
     the Action, so a build older than the policy meets keys, ids and agent tools it has no meaning for. Voiding the whole
     policy for them would drop the threshold, the mode and the protected paths of every older pin at once, so the build

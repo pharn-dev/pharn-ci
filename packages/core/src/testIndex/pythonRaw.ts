@@ -38,6 +38,8 @@ const BLOCK_KEYS: readonly string[] = [
 /** The keys a block may carry besides `BLOCK_KEYS`, each only when it holds (CORE-53). */
 const OPTIONAL_BLOCK_KEYS: readonly string[] = ["guarded", "emptyTable", "removedAt", "moduleSkip"];
 const ASSERTION_KEYS: readonly string[] = ["chain", "line", "awaited", "inTryCatch", "afterEarlyReturn"];
+/** The key an assertion may carry besides `ASSERTION_KEYS`, only when it holds: `underFalseIf`, exactly `true`. */
+const OPTIONAL_ASSERTION_KEYS: readonly string[] = ["underFalseIf"];
 const MOCK_KEYS: readonly string[] = ["callee", "specifier", "line"];
 
 /** A raw output that breaks the format. The detail names an entry and a field and never echoes the output. */
@@ -119,8 +121,12 @@ function switchOffFields(
 }
 
 function mapAssertion(value: unknown, where: string): TestAssertion {
-  const raw = checkKeys(value, ASSERTION_KEYS, where, "an assertion");
+  const raw = checkKeys(value, ASSERTION_KEYS, where, "an assertion", OPTIONAL_ASSERTION_KEYS);
+  if (Object.hasOwn(raw, "underFalseIf") && raw.underFalseIf !== true) {
+    return bad(where, "assertion underFalseIf is not true");
+  }
   return {
+    ...(Object.hasOwn(raw, "underFalseIf") ? { underFalseIf: true as const } : {}),
     chain: checkString(raw.chain, where, "assertion chain"),
     line: checkInt(raw.line, where, "assertion line", 1),
     awaited: checkBool(raw.awaited, where, "assertion awaited"),

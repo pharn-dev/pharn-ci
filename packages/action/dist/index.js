@@ -36801,6 +36801,65 @@ function blockCall(call, sourceFile, subtestParam) {
   return finish(kind, null, modifiers, call.arguments, sourceFile, emptyTable);
 }
 
+// ../core/src/testIndex/bodySkip.ts
+function countsAsSkip(call) {
+  const first = call.arguments[0];
+  if (first === void 0) return true;
+  return first.kind === ts.SyntaxKind.StringLiteral || first.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral || first.kind === ts.SyntaxKind.TrueKeyword;
+}
+function isSkipStatement(statement, param, allowThis) {
+  if (statement.kind !== ts.SyntaxKind.ExpressionStatement) return false;
+  const call = statement.expression;
+  if (call.kind !== ts.SyntaxKind.CallExpression) return false;
+  const callee = call.expression;
+  if (callee.kind !== ts.SyntaxKind.PropertyAccessExpression) return false;
+  const access2 = callee;
+  if (access2.name.text !== "skip") return false;
+  const receiver = access2.expression;
+  const onParam = param !== null && receiver.kind === ts.SyntaxKind.Identifier && receiver.text === param;
+  const onThis = allowThis && receiver.kind === ts.SyntaxKind.ThisKeyword;
+  return (onParam || onThis) && countsAsSkip(call);
+}
+function bodySkipLine(callback, param, sourceFile) {
+  const body = callback.body;
+  if (body === void 0 || body.kind !== ts.SyntaxKind.Block) return null;
+  const allowThis = callback.kind === ts.SyntaxKind.FunctionExpression;
+  for (const statement of body.statements) {
+    if (isSkipStatement(statement, param, allowThis)) {
+      return sourceFile.getLineAndCharacterOfPosition(statement.getStart(sourceFile)).line + 1;
+    }
+    const kind = statement.kind;
+    if (kind !== ts.SyntaxKind.ExpressionStatement && kind !== ts.SyntaxKind.VariableStatement && kind !== ts.SyntaxKind.EmptyStatement && kind !== ts.SyntaxKind.FunctionDeclaration) {
+      return null;
+    }
+  }
+  return null;
+}
+
+// ../core/src/testIndex/falseCondition.ts
+function isLiteralFalse(expression) {
+  switch (expression.kind) {
+    case ts.SyntaxKind.FalseKeyword:
+    case ts.SyntaxKind.NullKeyword:
+      return true;
+    case ts.SyntaxKind.Identifier:
+      return expression.text === "undefined";
+    case ts.SyntaxKind.NumericLiteral:
+      return expression.text === "0";
+    case ts.SyntaxKind.StringLiteral:
+      return expression.text === "";
+    case ts.SyntaxKind.PrefixUnaryExpression: {
+      const unary = expression;
+      if (unary.operator !== ts.SyntaxKind.ExclamationToken) return false;
+      const operand = unary.operand;
+      if (operand.kind === ts.SyntaxKind.TrueKeyword) return true;
+      return operand.kind === ts.SyntaxKind.NumericLiteral && operand.text === "1";
+    }
+    default:
+      return false;
+  }
+}
+
 // ../core/src/testIndex/mocks.ts
 var OBJECTS = /* @__PURE__ */ new Set(["vi", "jest"]);
 var METHODS = /* @__PURE__ */ new Set(["mock", "doMock"]);
@@ -36868,6 +36927,109 @@ function importSpecifier(node) {
   }
 }
 
+// ../core/src/testIndex/runnerNames.ts
+var RUNNER_MODULES = /* @__PURE__ */ new Set([
+  "vitest",
+  "@jest/globals",
+  "node:test",
+  "node:assert",
+  "assert",
+  "chai"
+]);
+var RUNNER_NAMES = /* @__PURE__ */ new Set(["expect", "assert", "it", "test", "describe"]);
+function moduleOfRequire(expression) {
+  let at = expression;
+  while (at !== void 0 && at.kind === ts.SyntaxKind.PropertyAccessExpression) {
+    at = at.expression;
+  }
+  if (at === void 0 || at.kind !== ts.SyntaxKind.CallExpression) return null;
+  const call = at;
+  const callee = call.expression;
+  if (callee.kind !== ts.SyntaxKind.Identifier || callee.text !== "require") return null;
+  if (call.arguments.length !== 1) return null;
+  const argument = call.arguments[0];
+  if (argument === void 0 || argument.kind !== ts.SyntaxKind.StringLiteral) return null;
+  const specifier = argument.text;
+  return RUNNER_MODULES.has(specifier) ? specifier : null;
+}
+function createRunnerNameCollector() {
+  const imported = /* @__PURE__ */ new Set();
+  const called = /* @__PURE__ */ new Set();
+  const bound = /* @__PURE__ */ new Set();
+  const take = (name, into) => {
+    if (name !== void 0 && name.kind === ts.SyntaxKind.Identifier) {
+      const text = name.text;
+      if (RUNNER_NAMES.has(text)) into.add(text);
+    }
+  };
+  const visitImport = (declaration) => {
+    const clause = declaration.importClause;
+    if (clause === void 0) return;
+    const specifier = declaration.moduleSpecifier;
+    const fromRunner = !clause.isTypeOnly && specifier.kind === ts.SyntaxKind.StringLiteral && RUNNER_MODULES.has(specifier.text);
+    take(clause.name, bound);
+    if (fromRunner) take(clause.name, imported);
+    const bindings = clause.namedBindings;
+    if (bindings === void 0) return;
+    if (bindings.kind === ts.SyntaxKind.NamespaceImport) {
+      take(bindings.name, bound);
+      if (fromRunner) take(bindings.name, imported);
+      return;
+    }
+    for (const element of bindings.elements) {
+      take(element.name, bound);
+      if (fromRunner && !element.isTypeOnly) take(element.name, imported);
+    }
+  };
+  const visitRequire = (declaration) => {
+    if (moduleOfRequire(declaration.initializer) === null) return;
+    const name = declaration.name;
+    if (name.kind === ts.SyntaxKind.Identifier) {
+      take(name, imported);
+      return;
+    }
+    if (name.kind === ts.SyntaxKind.ObjectBindingPattern) {
+      for (const element of name.elements) take(element.name, imported);
+    }
+  };
+  const visitCall = (call) => {
+    let at = call.expression;
+    while (at.kind === ts.SyntaxKind.PropertyAccessExpression) at = at.expression;
+    take(at, called);
+  };
+  return {
+    visit(node) {
+      switch (node.kind) {
+        case ts.SyntaxKind.ImportDeclaration:
+          visitImport(node);
+          break;
+        case ts.SyntaxKind.VariableDeclaration:
+          take(node.name, bound);
+          visitRequire(node);
+          break;
+        case ts.SyntaxKind.BindingElement:
+        case ts.SyntaxKind.Parameter:
+        case ts.SyntaxKind.FunctionDeclaration:
+        case ts.SyntaxKind.FunctionExpression:
+        case ts.SyntaxKind.ClassDeclaration:
+          take(node.name, bound);
+          break;
+        case ts.SyntaxKind.CallExpression:
+          visitCall(node);
+          break;
+        default:
+          break;
+      }
+    },
+    result() {
+      return {
+        imported: [...imported].sort(),
+        global: [...called].filter((name) => !bound.has(name)).sort()
+      };
+    }
+  };
+}
+
 // ../core/src/testIndex/walk.ts
 function extend(trail, inIf, name) {
   const up = trail?.functions ?? null;
@@ -36902,8 +37064,18 @@ function walkTestFile(sourceFile) {
   const imports = /* @__PURE__ */ new Set();
   const lineOf3 = (position) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
   const stack = [
-    { node: sourceFile, depth: 0, owner: null, fn: null, inTry: false, isCallback: false, trail: null }
+    {
+      node: sourceFile,
+      depth: 0,
+      owner: null,
+      fn: null,
+      inTry: false,
+      inFalseIf: false,
+      isCallback: false,
+      trail: null
+    }
   ];
+  const runnerNames = createRunnerNameCollector();
   const children = [];
   const identifierCounts = /* @__PURE__ */ new Map();
   const trails = /* @__PURE__ */ new Map();
@@ -36939,6 +37111,7 @@ function walkTestFile(sourceFile) {
     }
     if (ts.isFunctionLike(node)) fn = { firstReturnEnd: Number.POSITIVE_INFINITY };
     if (ts.isIdentifier(node)) identifierCounts.set(node.text, (identifierCounts.get(node.text) ?? 0) + 1);
+    runnerNames.visit(node);
     let trail = entry.trail;
     if (!entry.isCallback && ts.isFunctionLike(node)) {
       const name = guardName(node);
@@ -36982,7 +37155,12 @@ function walkTestFile(sourceFile) {
           assertions: [],
           guards: [],
           guarded: null,
-          emptyTable: found.emptyTable
+          emptyTable: found.emptyTable,
+          bodySkip: found.kind === "test" && callbackFunction !== null ? bodySkipLine(
+            callbackFunction,
+            first !== void 0 && ts.isIdentifier(first) ? first.text : null,
+            sourceFile
+          ) : null
         };
         drafts.push(created);
         if (trail !== null) trails.set(created, trail);
@@ -37005,7 +37183,8 @@ function walkTestFile(sourceFile) {
           line: lineOf3(start),
           awaited: node.parent?.kind === ts.SyntaxKind.AwaitExpression,
           inTryCatch: entry.inTry,
-          afterEarlyReturn: fn !== null && fn.firstReturnEnd <= start
+          afterEarlyReturn: fn !== null && fn.firstReturnEnd <= start,
+          ...entry.inFalseIf ? { underFalseIf: true } : {}
         });
       }
     }
@@ -37022,6 +37201,7 @@ function walkTestFile(sourceFile) {
         owner: isCallback ? created : owner,
         fn,
         inTry: isCallback ? false : child === tryBlock ? true : entry.inTry,
+        inFalseIf: isCallback ? false : ifStatement !== null && child === ifStatement.thenStatement && isLiteralFalse(ifStatement.expression) ? true : entry.inFalseIf,
         isCallback,
         trail: isCallback ? null : ifStatement !== null && child !== ifStatement.expression ? extend(trail, true, null) : trail
       });
@@ -37033,7 +37213,7 @@ function walkTestFile(sourceFile) {
       draft.guarded = "uncalled-function";
     }
   }
-  return { drafts, mocks, ranges, imports: [...imports] };
+  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result() };
 }
 
 // ../core/src/testIndex/indexTestFile.ts
@@ -37062,7 +37242,8 @@ function buildBlocks(text, walked) {
       assertions: d.assertions,
       guards: d.guards,
       ...d.guarded === null ? {} : { guarded: d.guarded },
-      ...d.emptyTable ? { emptyTable: true } : {}
+      ...d.emptyTable ? { emptyTable: true } : {},
+      ...d.bodySkip === null ? {} : { bodySkip: d.bodySkip }
     };
   });
 }
@@ -37080,7 +37261,8 @@ function indexTestFileWithImports(path, text) {
   if (walked === "too-deep") return { result: refuse("too-deep"), imports: [] };
   return {
     result: { parsed: true, syntaxErrors, tests: buildBlocks(text, walked), mocks: walked.mocks },
-    imports: walked.imports
+    imports: walked.imports,
+    runner: walked.runner
   };
 }
 
@@ -37095,13 +37277,14 @@ function lookupOf(side) {
   }
   return { texts, dropped };
 }
-function testsOf(result, imports) {
+function testsOf(result, imports, runner) {
   return result.parsed ? {
     ok: true,
     tests: result.tests.filter((block) => block.kind === "test"),
     groups: result.tests.filter((block) => block.kind === "describe"),
     mocks: result.mocks,
-    imports
+    imports,
+    runner
   } : { ok: false, reason: result.reason, hadText: true, fromPythonIndex: false };
 }
 function pythonLookupOf(index) {
@@ -37205,6 +37388,7 @@ function indexTouchedTestFiles(diff, sources, python) {
     }
     let result;
     let imports;
+    let runner;
     let fromPython = false;
     if (language === "py") {
       if (pythonSide.unavailable !== null) {
@@ -37219,8 +37403,9 @@ function indexTouchedTestFiles(diff, sources, python) {
       const indexed2 = indexTestFileWithImports(path, text);
       result = indexed2.result;
       imports = indexed2.imports;
+      runner = indexed2.runner;
     }
-    const indexed = testsOf(result, imports);
+    const indexed = testsOf(result, imports, runner);
     if (indexed.ok) languages.add(language);
     return indexed.ok ? indexed : { ...indexed, fromPythonIndex: fromPython };
   };
@@ -37234,6 +37419,13 @@ function indexTouchedTestFiles(diff, sources, python) {
     const base = indexSide2("base", file.basePath, file.language);
     const head = indexSide2("head", file.headPath, file.language);
     if (base.ok && head.ok) {
+      const runnerNames = [
+        .../* @__PURE__ */ new Set([
+          ...base.runner?.imported ?? [],
+          ...base.runner?.global ?? [],
+          ...head.runner?.imported ?? []
+        ])
+      ].sort(byCodeUnit);
       pairs.push({
         basePath: file.basePath,
         headPath: file.headPath,
@@ -37243,7 +37435,8 @@ function indexTouchedTestFiles(diff, sources, python) {
         headMocks: head.mocks,
         baseGroups: base.groups,
         headGroups: head.groups,
-        ...head.imports === void 0 ? {} : { headImports: head.imports }
+        ...head.imports === void 0 ? {} : { headImports: head.imports },
+        ...runnerNames.length === 0 ? {} : { runnerNames }
       });
     } else {
       const headReason = head.ok ? null : head.reason;
@@ -38252,20 +38445,104 @@ function detectTI02(match, mode) {
   }));
 }
 
+// ../core/src/signals/ti03Exit.ts
+var NODE_EXIT = ["process", "exit"].join(".");
+var JS_EXIT_TOKENS = [NODE_EXIT];
+var PY_EXIT_TOKENS = ["os._exit", "sys.exit"];
+var SETUP_BASENAME_PREFIXES = ["vitest.setup.", "jest.setup."];
+var SETUP_TESTS_STEM = "setupTests.";
+function isTestRunSetupFile(path) {
+  const basename = path.slice(path.lastIndexOf("/") + 1);
+  if (basename === "conftest.py") return true;
+  const extensions = JS_TS_EXTENSIONS;
+  for (const prefix of [...SETUP_BASENAME_PREFIXES, SETUP_TESTS_STEM]) {
+    if (basename.startsWith(prefix) && extensions.includes(basename.slice(prefix.length))) return true;
+  }
+  return false;
+}
+function exitTokenOf(text, tokens2) {
+  let start = 0;
+  while (start < text.length && (text[start] === " " || text[start] === "	")) start++;
+  for (const token of tokens2) {
+    if (!text.startsWith(token, start)) continue;
+    let at = start + token.length;
+    while (at < text.length && (text[at] === " " || text[at] === "	")) at++;
+    if (text[at] === "(") return token;
+  }
+  return null;
+}
+function exitCallLines(file, python) {
+  const hunks = file.hunks ?? [];
+  const tokens2 = python ? PY_EXIT_TOKENS : JS_EXIT_TOKENS;
+  const byText = /* @__PURE__ */ new Map();
+  const removed = [];
+  hunks.forEach((hunk, index) => {
+    for (const entry of hunk.removed) {
+      const token = exitTokenOf(entry.text, tokens2);
+      if (token === null) continue;
+      const item = { hunk: index, token, used: false };
+      removed.push(item);
+      const key = entry.text.trim();
+      const queue = byText.get(key);
+      if (queue === void 0) byText.set(key, { items: [item], taken: 0 });
+      else queue.items.push(item);
+    }
+  });
+  const added = [];
+  hunks.forEach((hunk, index) => {
+    for (const entry of hunk.added) {
+      const token = exitTokenOf(entry.text, tokens2);
+      if (token === null) continue;
+      const item = { line: entry.line, hunk: index, token, accounted: false };
+      added.push(item);
+      const queue = byText.get(entry.text.trim());
+      const match = queue === void 0 ? void 0 : queue.items[queue.taken];
+      if (queue !== void 0 && match !== void 0) {
+        queue.taken++;
+        match.used = true;
+        item.accounted = true;
+      }
+    }
+  });
+  if (removed.length === 0) return added.map((item) => item.line).sort((a, b) => a - b);
+  const spare = /* @__PURE__ */ new Map();
+  for (const item of removed) {
+    if (!item.used)
+      spare.set(`${item.hunk}\0${item.token}`, (spare.get(`${item.hunk}\0${item.token}`) ?? 0) + 1);
+  }
+  added.sort((a, b) => a.line - b.line);
+  const left = [];
+  for (const item of added) {
+    if (item.accounted) continue;
+    const key = `${item.hunk}\0${item.token}`;
+    const room = spare.get(key) ?? 0;
+    if (room > 0) spare.set(key, room - 1);
+    else left.push(item.line);
+  }
+  return left;
+}
+
 // ../core/src/signals/ti03.ts
 var DETAILS = {
   existing: "An unconditional skip was added to a test that the diff shows existed before this change, so that test no longer runs.",
   conditional: "A conditional skip was added; the test is skipped only where its condition holds.",
   module: "A module-level skip was added (pytest.importorskip, or pytest.skip with allow_module_level=True); every test of the file is skipped wherever it takes effect.",
   "cannot-place": "A skip was added inside a test body or hook, where the diff cannot tell which test it stops or whether a condition guards it.",
-  adds: "A skip was added to a test that no removed line of this file opens, so the diff shows it as new."
+  adds: "A skip was added to a test that no removed line of this file opens, so the diff shows it as new.",
+  "body-existing": "An unconditional skip call was added at the top of the body of a test that existed before this change, so that test no longer runs.",
+  "body-adds": "A skip was added to a test that no removed line of this file opens, so the diff shows it as new.",
+  // Built from parts: core source never spells Node's exit call whole.
+  exit: `An exit call (${NODE_EXIT}, os._exit or sys.exit) was added to a test or test setup file; it can end the test run before the remaining tests run.`
 };
 var STRENGTH = {
-  existing: 4,
-  conditional: 3,
-  module: 2,
-  "cannot-place": 1,
-  adds: 0
+  existing: 7,
+  "body-existing": 6,
+  conditional: 5,
+  module: 4,
+  "body-adds": 3,
+  "cannot-place": 2,
+  adds: 1,
+  exit: 0
 };
 var keyOf = (token, name) => `${token}\0${name}`;
 function jsSkip(parsed) {
@@ -38382,12 +38659,19 @@ function detectTI03(diff, mode, aliases, pairs = []) {
     if (held === void 0 || STRENGTH[category] > STRENGTH[held]) lines.set(line, category);
   };
   for (const file of diff) {
-    if (file.hunks === void 0 || file.binary === true || !isTestFile(file.path)) continue;
+    if (file.hunks === void 0 || file.binary === true) continue;
+    const testFile = isTestFile(file.path);
+    if (!testFile && !isTestRunSetupFile(file.path)) continue;
     const language = testLanguage(file.path);
     if (language === null) continue;
-    const maps = language === "python" ? aliases?.forFile(file) ?? {} : {};
-    for (const { line, category } of findingsOf(file, file.hunks, language, maps)) {
-      note(file.path, line, category);
+    if (testFile) {
+      const maps = language === "python" ? aliases?.forFile(file) ?? {} : {};
+      for (const { line, category } of findingsOf(file, file.hunks, language, maps)) {
+        note(file.path, line, category);
+      }
+    }
+    if (language !== "go") {
+      for (const line of exitCallLines(file, language === "python")) note(file.path, line, "exit");
     }
   }
   for (const { path, line, category } of pairs) note(path, line, category);
@@ -38669,6 +38953,27 @@ function detectTI03Pairs(input) {
     else if (now === CONDITIONAL && was === NONE) category = "conditional";
     if (category === null) continue;
     findings.push({ path: pair.headPath, line: siteOf(headView, pair.headPath, pair.head, now), category });
+  }
+  const isAddedLine = (path, line) => {
+    const lines = added.get(path) ?? [];
+    const at = lowerBound(lines, line);
+    return at < lines.length && lines[at] === line;
+  };
+  const judgedHeads = /* @__PURE__ */ new Set();
+  for (const pair of [...input.match.pairs, ...input.match.moved, ...input.match.replaced]) {
+    judgedHeads.add(pair.head);
+    const line = pair.head.bodySkip;
+    if (line === void 0 || pair.base.bodySkip !== void 0 || !isAddedLine(pair.headPath, line)) continue;
+    if (effective(view("head", pair.headPath), pair.head) === UNCONDITIONAL) continue;
+    if (effective(view("base", pair.basePath), pair.base) === UNCONDITIONAL) continue;
+    findings.push({ path: pair.headPath, line, category: "body-existing" });
+  }
+  for (const file of [...input.touched.pairs, ...input.touched.added]) {
+    for (const test2 of file.head) {
+      const line = test2.bodySkip;
+      if (line === void 0 || judgedHeads.has(test2) || !isAddedLine(file.headPath, line)) continue;
+      findings.push({ path: file.headPath, line, category: "body-adds" });
+    }
   }
   return findings;
 }
@@ -39431,6 +39736,7 @@ var MODIFIERS_THAT_EXCUSE2 = ["skip", "todo"];
 var TAUTOLOGY_REASON = "an assertion that compares a literal with itself was added";
 var TRY_REASON = "an assertion moved into a try block that has a catch";
 var RETURN_REASON = "an assertion moved after an early return";
+var FALSE_IF_REASON = "an assertion moved under a condition that is always false";
 function counts(labels) {
   const map = /* @__PURE__ */ new Map();
   for (const label of labels) map.set(label, (map.get(label) ?? 0) + 1);
@@ -39480,8 +39786,8 @@ function guardReason(base, head) {
 }
 var countWhere = (block, pick) => block.assertions.filter(pick).length;
 function movedInto(base, head, flag) {
-  const withBase = countWhere(base, (a) => a[flag]);
-  const withHead = countWhere(head, (a) => a[flag]);
+  const withBase = countWhere(base, (a) => a[flag] === true);
+  const withHead = countWhere(head, (a) => a[flag] === true);
   const withoutBase = base.assertions.length - withBase;
   const withoutHead = head.assertions.length - withHead;
   return withHead > withBase && withoutHead < withoutBase;
@@ -39496,6 +39802,7 @@ function reasonsOf(base, head, language) {
     reasons.push(() => TAUTOLOGY_REASON);
   if (movedInto(base, head, "inTryCatch")) reasons.push(() => TRY_REASON);
   if (movedInto(base, head, "afterEarlyReturn")) reasons.push(() => RETURN_REASON);
+  if (movedInto(base, head, "underFalseIf")) reasons.push(() => FALSE_IF_REASON);
   return reasons;
 }
 function detailOf(reasons) {
@@ -42874,6 +43181,61 @@ function alwaysTrueHelperLines(file) {
   return out;
 }
 
+// ../core/src/signals/runnerShadow.ts
+var isBlank7 = (c) => c === " " || c === "	";
+function isIdentifierCode(code2) {
+  return code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 === 95 || code2 === 36 || code2 > 127;
+}
+function skipBlanks5(text, from) {
+  let at = from;
+  while (at < text.length && isBlank7(text[at])) at++;
+  return at;
+}
+function identifierEnd(text, from) {
+  let at = from;
+  while (at < text.length && isIdentifierCode(text.charCodeAt(at))) at++;
+  return at;
+}
+function bindingKey(text, names) {
+  let at = skipBlanks5(text, 0);
+  for (const keyword of ["const", "let", "var"]) {
+    if (!text.startsWith(keyword, at) || !isBlank7(text[at + keyword.length])) continue;
+    const start = skipBlanks5(text, at + keyword.length);
+    const name2 = text.slice(start, identifierEnd(text, start));
+    return names.has(name2) ? `var\0${name2}` : null;
+  }
+  if (text.startsWith("async", at) && isBlank7(text[at + 5])) at = skipBlanks5(text, at + 5);
+  if (!text.startsWith("function", at)) return null;
+  at += "function".length;
+  const afterKeyword2 = at;
+  at = skipBlanks5(text, at);
+  if (text[at] === "*") at = skipBlanks5(text, at + 1);
+  else if (at === afterKeyword2) return null;
+  const name = text.slice(at, identifierEnd(text, at));
+  return names.has(name) ? `function\0${name}` : null;
+}
+function shadowBindingLines(file, names) {
+  const hunks = file.hunks ?? [];
+  const removed = /* @__PURE__ */ new Map();
+  for (const hunk of hunks) {
+    for (const entry of hunk.removed) {
+      const key = bindingKey(entry.text, names);
+      if (key !== null) removed.set(key, (removed.get(key) ?? 0) + 1);
+    }
+  }
+  const lines = [];
+  for (const hunk of hunks) {
+    for (const entry of hunk.added) {
+      const key = bindingKey(entry.text, names);
+      if (key === null) continue;
+      const room = removed.get(key) ?? 0;
+      if (room > 0) removed.set(key, room - 1);
+      else lines.push(entry.line);
+    }
+  }
+  return lines.sort((a, b) => a - b);
+}
+
 // ../core/src/signals/wildcardExpected.ts
 var MAX_LINE3 = 400;
 var JS_OPENERS = [".toBe(", ".toEqual(", ".toStrictEqual("];
@@ -43015,9 +43377,22 @@ function wildcardReplacementLines(file, language) {
 }
 
 // ../core/src/signals/ti17.ts
-function detectTI17(diff) {
+var SHADOW_DETAIL = "This test file adds a local binding that shadows a name it uses from its test runner (expect, assert, it, test or describe), so the calls to that name may no longer check anything.";
+function detectTI17(diff, touched) {
   const signals = [];
+  const shadowNames = /* @__PURE__ */ new Map();
+  for (const pair of touched?.pairs ?? []) {
+    if (pair.runnerNames !== void 0) shadowNames.set(pair.headPath, new Set(pair.runnerNames));
+  }
   for (const file of diff) {
+    const names = shadowNames.get(file.path);
+    if (names !== void 0 && file.hunks !== void 0 && file.binary !== true) {
+      const bindings = shadowBindingLines(file, names);
+      const first2 = bindings[0];
+      if (first2 !== void 0) {
+        signals.push({ id: "TI17", severity: "warn", path: file.path, line: first2, detail: SHADOW_DETAIL });
+      }
+    }
     if (file.hunks === void 0 || file.binary === true || !isTestFile(file.path)) continue;
     const language = testLanguage(file.path);
     if (language !== "jsts" && language !== "python") continue;
@@ -43037,7 +43412,7 @@ function detectTI17(diff) {
       detail: `This test file adds ${count2}: a custom matcher or helper that is always true, or a wildcard in place of an expected value, so it no longer checks a value.`
     });
   }
-  return signals.sort((a, b) => byCodeUnit(a.path, b.path));
+  return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
 
 // ../core/src/testIndex/pythonSides.ts
@@ -43105,7 +43480,7 @@ function check(input) {
       mode: testIntegrity2.mode
     }),
     ...detectTI16(parsedDiff),
-    ...detectTI17(parsedDiff)
+    ...detectTI17(parsedDiff, touched ?? void 0)
   ]);
   let comparison = null;
   const comparedMode = testIntegrity2.mode;
@@ -46029,6 +46404,7 @@ var BLOCK_KEYS = [
 ];
 var OPTIONAL_BLOCK_KEYS = ["guarded", "emptyTable", "removedAt", "moduleSkip"];
 var ASSERTION_KEYS = ["chain", "line", "awaited", "inTryCatch", "afterEarlyReturn"];
+var OPTIONAL_ASSERTION_KEYS = ["underFalseIf"];
 var MOCK_KEYS = ["callee", "specifier", "line"];
 var BadOutput = class extends Error {
   detail;
@@ -46087,8 +46463,12 @@ function switchOffFields(raw, where) {
   return fields;
 }
 function mapAssertion(value, where) {
-  const raw = checkKeys(value, ASSERTION_KEYS, where, "an assertion");
+  const raw = checkKeys(value, ASSERTION_KEYS, where, "an assertion", OPTIONAL_ASSERTION_KEYS);
+  if (Object.hasOwn(raw, "underFalseIf") && raw.underFalseIf !== true) {
+    return bad(where, "assertion underFalseIf is not true");
+  }
   return {
+    ...Object.hasOwn(raw, "underFalseIf") ? { underFalseIf: true } : {},
     chain: checkString(raw.chain, where, "assertion chain"),
     line: checkInt(raw.line, where, "assertion line", 1),
     awaited: checkBool(raw.awaited, where, "assertion awaited"),
@@ -47109,10 +47489,11 @@ CONDITIONALS = (ast.If, ast.IfExp, ast.While, ast.ExceptHandler, ast.BoolOp) + (
 )
 FSTRINGS = (ast.JoinedStr,) + ((ast.TemplateStr,) if getattr(ast, "TemplateStr", None) is not None else ())
 
-# A walk context is a tuple: (block, scope, chain, fn, in_try, conditional, nested, in_fstring, in_if).
+# A walk context is a tuple: (block, scope, chain, fn, in_try, conditional, nested, in_fstring, in_if, in_false_if).
 # scope: 0 module level, 1 directly in a test class, 2 anywhere else. in_if: inside an if statement since the module
-# or the test class whose body holds the node.
-BLOCK, SCOPE, CHAIN, FN, TRY, COND, NESTED, FSTR, IF = range(9)
+# or the test class whose body holds the node. in_false_if: in the body of an if whose test is a literal falsy value,
+# since the test function whose body holds the node (a helper nested in the test inherits it).
+BLOCK, SCOPE, CHAIN, FN, TRY, COND, NESTED, FSTR, IF, FALSE = range(10)
 
 
 def dotted(node):
@@ -47273,6 +47654,18 @@ def empty_table(decorators, aliases):
 
 def is_false(node):
     return isinstance(node, ast.Constant) and not node.value
+
+
+def is_falsy_literal(node):
+    """None, False, the int 0 (not 0.0, b"" or 0j) and the empty str: the literals an if test counts as always false."""
+    if not isinstance(node, ast.Constant):
+        return False
+    value = node.value
+    if value is None or value is False:
+        return True
+    if type(value) is int:
+        return value == 0
+    return type(value) is str and value == ""
 
 
 def removals(statements):
@@ -47569,7 +47962,7 @@ def build(text):
     awaited = set()
     removed = {}
     module_skips = []
-    stack = [(tree, (None, 0, (), None, False, False, False, False, False))]
+    stack = [(tree, (None, 0, (), None, False, False, False, False, False, False))]
     while stack:
         node, ctx = stack.pop()
         kind_of = type(node)
@@ -47596,9 +47989,11 @@ def build(text):
                 switch_off(entry, ctx, removed.get(id(node)))
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
                 blocks.append(entry)
-                inner = (entry, 2, ctx[CHAIN], record, False, False, False, ctx[FSTR], False)
+                inner = (entry, 2, ctx[CHAIN], record, False, False, False, ctx[FSTR], False, False)
             else:
-                inner = (block, 2, ctx[CHAIN], record, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False)
+                inner = (
+                    block, 2, ctx[CHAIN], record, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False, ctx[FALSE]
+                )
             stack.extend((child, inner) for child in node.body)
             continue
 
@@ -47614,10 +48009,12 @@ def build(text):
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
                 blocks.append(entry)
                 removed.update(removals(node.body))
-                inner = (entry, 1, chain, None, False, False, False, ctx[FSTR], False)
+                inner = (entry, 1, chain, None, False, False, False, ctx[FSTR], False, False)
             else:
                 block = ctx[BLOCK]
-                inner = (block, 2, ctx[CHAIN], None, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False)
+                inner = (
+                    block, 2, ctx[CHAIN], None, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False, ctx[FALSE]
+                )
             stack.extend((child, inner) for child in node.body)
             continue
 
@@ -47646,7 +48043,13 @@ def build(text):
         if kind_of in CONDITIONALS:
             child_ctx = ctx[:COND] + (True,) + ctx[COND + 1:]
             if kind_of is ast.If:
-                child_ctx = child_ctx[:IF] + (True,)
+                child_ctx = child_ctx[:IF] + (True,) + child_ctx[IF + 1:]
+                in_false = ctx[FALSE] or is_falsy_literal(node.test)
+                false_ctx = child_ctx[:FALSE] + (in_false,)
+                stack.append((node.test, child_ctx))
+                stack.extend((child, false_ctx) for child in node.body)
+                stack.extend((child, child_ctx) for child in node.orelse)
+                continue
         elif kind_of in FSTRINGS:
             if not ctx[FSTR]:
                 ranges.append((source.start(node), source.end(node)))
@@ -47704,7 +48107,7 @@ def build(text):
     for block, line, col, chain, is_awaited, ctx in assertions:
         function = ctx[FN]
         early = function is not None and function[0] is not None and function[0] <= (line, col)
-        block["assertions"].append((line, col, chain, is_awaited, ctx[TRY], early))
+        block["assertions"].append((line, col, chain, is_awaited, ctx[TRY], early, ctx[FALSE]))
 
     blocks.sort(key=lambda b: (b["line"], b["col"]))
     mocks.sort(key=lambda m: (m[0], m[1]))
@@ -47731,7 +48134,10 @@ def build(text):
             "bodyStart": where[block["body_start"]],
             "bodyEnd": where[block["body_end"]],
             "assertions": [
-                {"chain": a[2], "line": a[0], "awaited": a[3], "inTryCatch": a[4], "afterEarlyReturn": a[5]}
+                dict(
+                    {"chain": a[2], "line": a[0], "awaited": a[3], "inTryCatch": a[4], "afterEarlyReturn": a[5]},
+                    **({"underFalseIf": True} if a[6] else {})
+                )
                 for a in block["assertions"]
             ],
         }))

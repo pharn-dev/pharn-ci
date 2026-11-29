@@ -1,0 +1,33 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/assertions-switched-off-in-place/PLAN.md:224",
+      "problem": "runnerNames takes the head's imported names, and a runner require binding counts as an import (Approach 3), so the added line itself puts its name in runnerNames: every modified JS test file that newly adds a line like `const assert = require(\"node:assert\")`, `const test = require(\"node:test\")` or `const expect = require(\"chai\").expect` gets a TI17 shadow warning even with no earlier import, which is ordinary test writing and much wider than the 'file switching from an ES import to require' case the docs and the fixture describe (the repo's own fixtures/exercise/pass-require/change.diff:14 adds exactly that line to a test file); the human should choose between documenting the full scope and excepting a binding whose initializer is itself the runner require of the same name, since that line binds the runner rather than shadowing it (a re-raise of G1-3 from the head-import angle).",
+      "evidence": "An added `const assert = require(\"node:assert\");` in a file that imports `assert` from a runner warns as a shadow of the runner it binds. For example, a file switching from an ES import to `require`."
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/assertions-switched-off-in-place/PLAN.md:202",
+      "problem": "The shadow reader and the exit reader are line-start text readers, so they also match a line inside a multi-line template or string literal or a Python docstring, such as test source text embedded in a test (this repo's own AC tests embed `const expect = ...` lines in template literals while importing `expect` from vitest); 'What TI17 misses' and 'What TI03 misses' do not name this false positive, and for the shadow form the head walk already visits every declaration node, so binding lines could come from the parse and avoid it.",
+      "evidence": "with a one-line reader (`runnerShadow.ts`, `shadowBindingLines`). After leading white space, a line is a binding of"
+    },
+    {
+      "id": "G3-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/assertions-switched-off-in-place/PLAN.md:108",
+      "problem": "An unconditional `ctx.skip()` or `this.skip()` at the top of a `beforeEach` or `beforeAll` hook body skips every test in its scope, but bodySkip is read on test blocks only: an added `ctx.skip()` in a hook gives no finding at all, and the docs contract has no phrase in 'What TI03 misses' that names this miss.",
+      "evidence": "The JS/TS index gains `TestBlock.bodySkip?: number` on `kind: \"test\"` blocks only (`bodySkipLine`). It reads the"
+    }
+  ]
+}

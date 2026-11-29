@@ -15,10 +15,10 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | --- | --- | --- | --- | --- |
 | TI01 | a test file deleted, or renamed to a name that is not a test file's | block; `info` when the change also deletes the code it tested, or its tests are found again by body; never `info` for a test file git shows as binary | yes | yes |
 | TI02 | a test removed from a test file that stays | block; `warn` for a computed name | yes | yes |
-| TI03 | a skip added to a test | block for an unconditional skip of an existing test; `warn` otherwise | yes | yes |
+| TI03 | a skip added to a test, including an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added `process.exit`, `os._exit` or `sys.exit` in a test file, a test setup file or a `conftest.py` | block for an unconditional skip of an existing test; `warn` otherwise. The body skip and the exit call are `warn` in every mode, and a policy's TI03 severity applies to them as to every TI03 finding | yes | yes |
 | TI04 | a `.only`, `fit` or `fdescribe` added | block | yes | not applicable |
 | TI05 | a test emptied of its assertions, or with fewer | block when none are left; `warn` for fewer, and `warn` when none are left but the test calls a function whose name suggests an assertion helper (it starts with `check`, `verify`, `assert`, `expect`, `should`, `validate` or `ensure`) | yes | yes |
-| TI06 | a test weakened: a weaker matcher, a lower assertion guard, an assertion that compares a literal with itself, or an assertion moved into a `try`/`catch` or after an early `return` | `warn` | yes | yes |
+| TI06 | a test weakened: a weaker matcher, a lower assertion guard, an assertion that compares a literal with itself, or an assertion moved into a `try`/`catch` or after an early `return`, or an assertion moved under a condition that is always false (`if (false)`, `if False:`) | `warn` | yes | yes |
 | TI07 | an expected value of a test edited to match, in a change that also edits source | `warn` | yes | yes |
 | TI08 | snapshots regenerated or updated in bulk | `warn` | yes | yes (pytest config) |
 | TI09 | a test-runner setting loosened | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, or a value that is not a literal | yes | yes |
@@ -29,11 +29,11 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI14 | a lower coverage threshold or a wider exclusion in the pharn-ci config | block | yes | not applicable |
 | TI15 | not emitted since the release after v0.11.0 (it reported a source condition that compares with a value the tests add; 0 of 30 sampled findings were right) | none | no | no |
 | TI16 | a lint or type suppression comment added to a test file | `info` | yes | yes |
-| TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, or a wildcard in place of an expected value | `warn` | yes | yes |
+| TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, a wildcard in place of an expected value, or a local binding that shadows the runner's name (`expect`, `assert`, `it`, `test` or `describe`) | `warn` | yes | yes (the shadow form: JS/TS only) |
 
 In mode `warn` every `block` above is a `warn`. TI06, TI07, TI08, TI12 and TI17 warn and TI16 gives an `info`
-finding in both `block` and `warn`, so those six never fail the check. Each reads the diff, and TI02, TI05, TI06, TI07 and TI12
-also read the text of the JS/TS and Python test files the change modifies at the merge base and at HEAD, parsed without
+finding in both `block` and `warn`, so those six never fail the check. Each reads the diff, and TI02, TI03, TI05, TI06, TI07,
+TI12 and TI17 (its shadow form, JS/TS only) also read the text of the JS/TS and Python test files the change modifies at the merge base and at HEAD, parsed without
 running them: a test counts as removed only when no test of the same name or a similar body is left in the touched test
 files (a test of the same name in another touched file counts only when it holds the removed test's body), and
 `TEST_INTEGRITY_INDEX_UNAVAILABLE` names a file that could not be compared, and an added test file whose tests

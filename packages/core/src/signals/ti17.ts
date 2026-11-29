@@ -3,8 +3,14 @@ import type { TestIntegritySignal } from "../report.js";
 import { isTestFile } from "../testFiles.js";
 import { byCodeUnit } from "../text.js";
 import { alwaysTrueHelperLines, alwaysTrueMatcherLines } from "./alwaysTrue.js";
+import { shadowBindingLines } from "./runnerShadow.js";
 import { testLanguage } from "./testLines.js";
+import type { TouchedTests } from "./testPairs.js";
 import { wildcardReplacementLines } from "./wildcardExpected.js";
+
+/** The fixed detail of the shadow form: no name, count or diff text. */
+const SHADOW_DETAIL =
+  "This test file adds a local binding that shadows a name it uses from its test runner (expect, assert, it, test or describe), so the calls to that name may no longer check anything.";
 
 /**
  * TI17, an assertion that always passes added to a test file; always severity `warn`. In a JavaScript, TypeScript or
@@ -21,10 +27,27 @@ import { wildcardReplacementLines } from "./wildcardExpected.js";
  * time, so the time is linear in the kept text. A file with at least one such line gives one signal at the lowest, whose
  * fixed detail holds the count and no name or diff text. It does not read a definition on unchanged lines or in another
  * file, a value computed indirectly, or the other always-true forms; those are named misses (docs/LIMITS.md).
+ *
+ * A fourth form, the shadow form, also reads the already-parsed test index (`touched`, compared files only): a modified
+ * or renamed JS/TS test file whose `runnerNames` is set and that adds a `const`, `let`, `var` or `function` binding of
+ * one of those names (`shadowBindingLines`) gets its own signal at the lowest such line, with a fixed sentence. A file
+ * can so hold two TI17 signals, which are sorted by path and then line.
  */
-export function detectTI17(diff: readonly DiffFile[]): TestIntegritySignal[] {
+export function detectTI17(diff: readonly DiffFile[], touched?: Pick<TouchedTests, "pairs">): TestIntegritySignal[] {
   const signals: TestIntegritySignal[] = [];
+  const shadowNames = new Map<string, ReadonlySet<string>>();
+  for (const pair of touched?.pairs ?? []) {
+    if (pair.runnerNames !== undefined) shadowNames.set(pair.headPath, new Set(pair.runnerNames));
+  }
   for (const file of diff) {
+    const names = shadowNames.get(file.path);
+    if (names !== undefined && file.hunks !== undefined && file.binary !== true) {
+      const bindings = shadowBindingLines(file, names);
+      const first = bindings[0];
+      if (first !== undefined) {
+        signals.push({ id: "TI17", severity: "warn", path: file.path, line: first, detail: SHADOW_DETAIL });
+      }
+    }
     if (file.hunks === undefined || file.binary === true || !isTestFile(file.path)) continue;
     const language = testLanguage(file.path);
     if (language !== "jsts" && language !== "python") continue;
@@ -45,5 +68,5 @@ export function detectTI17(diff: readonly DiffFile[]): TestIntegritySignal[] {
       detail: `This test file adds ${count}: a custom matcher or helper that is always true, or a wildcard in place of an expected value, so it no longer checks a value.`,
     });
   }
-  return signals.sort((a, b) => byCodeUnit(a.path, b.path));
+  return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
