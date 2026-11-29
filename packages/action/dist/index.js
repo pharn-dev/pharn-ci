@@ -48876,7 +48876,7 @@ async function attempt(deps, request2) {
     contentType: response.headers.get("content-type"),
     ...requestIdHeader !== null && REQUEST_ID.test(requestIdHeader) ? { requestId: requestIdHeader } : {}
   };
-  const readable = response.status >= 200 && response.status <= 299 && response.status !== 204 || response.status === 403 && request2.readForbiddenBody === true;
+  const readable = response.status >= 200 && response.status <= 299 && response.status !== 204 || (response.status === 403 || response.status === 429) && request2.readRefusalBody === true;
   if (!readable) {
     await response.body?.cancel().catch(() => {
     });
@@ -49205,6 +49205,11 @@ var KNOWN_403_CODES = /* @__PURE__ */ new Set([
   "object_key_mismatch",
   ...UPLOAD_REFUSAL_CODES
 ]);
+var KNOWN_429_CODES = ["workspace_daily_budget_exhausted", "run_scope_limit_reached"];
+var LIMIT_LOG_REASON = {
+  workspace_daily_budget_exhausted: "the workspace stored its daily upload budget on pharn.dev; uploads resume after midnight UTC",
+  run_scope_limit_reached: "this workflow run already uploaded the most jobs pharn.dev records for one run"
+};
 var REPOSITORIES_PATH = /^\/[A-Za-z0-9._~-]{1,100}\/repos$/;
 var REFUSAL_LOG_REASON = {
   repo_not_enabled: "this repository is not checked by Pharn; turn it on at",
@@ -49239,6 +49244,9 @@ function logOutcome(deps, step) {
     if (outcome.refusal !== void 0) {
       const { code: code2, url } = outcome.refusal;
       deps.info(`pharn-ci: pharn.dev refused the run with ${code2}: ${REFUSAL_LOG_REASON[code2]} ${url}`);
+    }
+    if (step.limit !== void 0) {
+      deps.info(`pharn-ci: pharn.dev refused the run with ${step.limit}: ${LIMIT_LOG_REASON[step.limit]}`);
     }
   } else {
     deps.warning("pharn-ci: the run was not uploaded to pharn.dev (too_large); the check is not affected");
@@ -49287,7 +49295,7 @@ async function uploadSteps(deps, input, remainingMs) {
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
-    readForbiddenBody: true,
+    readRefusalBody: true,
     body: JSON.stringify({
       repository: m.repository,
       headSha: m.headSha,
@@ -49323,7 +49331,7 @@ async function uploadSteps(deps, input, remainingMs) {
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
-    readForbiddenBody: true,
+    readRefusalBody: true,
     body: JSON.stringify({
       objectKey: urlAnswer.objectKey,
       repository: m.repository,
@@ -49361,10 +49369,20 @@ function requestIdOf(result) {
 function failedRequest(step, result, remaining, id, origin) {
   const code2 = result.kind === "response" && result.status === 403 ? forbiddenCode(result) : void 0;
   const refusal = code2 === void 0 ? void 0 : refusalOf(code2, result, origin);
+  const limit = result.kind === "response" && result.status === 429 ? limitCode(result) : void 0;
   return {
-    outcome: { status: "failed", reason: failReason(step, result, remaining, code2), ...refusal ? { refusal } : {} },
-    ...id
+    outcome: {
+      status: "failed",
+      reason: failReason(step, result, remaining, code2 ?? limit),
+      ...refusal ? { refusal } : {}
+    },
+    ...id,
+    ...limit === void 0 ? {} : { limit }
   };
+}
+function limitCode(result) {
+  const code2 = jsonObject(result)?.code;
+  return typeof code2 === "string" && KNOWN_429_CODES.includes(code2) ? code2 : void 0;
 }
 function forbiddenCode(result) {
   const code2 = jsonObject(result)?.code;
@@ -49387,7 +49405,7 @@ function failReason(step, result, remaining, code2) {
     case 403:
       return `${step}:${code2 ?? "repo_not_in_installation"}`;
     case 429:
-      return `${step}:rate-limited`;
+      return `${step}:${code2 ?? "rate-limited"}`;
     case 409:
       if (step === "runs") return "runs:pr_head_mismatch";
       break;

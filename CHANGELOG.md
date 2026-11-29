@@ -16,6 +16,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   says what it means, and the comment's footer says it too, with a link to the workspace's repository list on pharn.dev
   (or to pharn.dev when the answer names none); a suspended installation no longer gets the "Install the Pharn GitHub
   App" line. An unknown or missing code keeps the old reason and adds nothing.
+- An upload refused by one of pharn.dev's limits is named (CORE-448). For a `429` the Action reads the answer's `code`
+  and names it in the job log when it is `workspace_daily_budget_exhausted` (the workspace stored its daily upload
+  budget; uploads resume after midnight UTC) or `run_scope_limit_reached` (the workflow run already uploaded the most
+  jobs pharn.dev records for one run) — `failed: runs:workspace_daily_budget_exhausted` — with one more line that says
+  what it means. `rate_limited`, an unknown or a missing code keeps the old reason `rate-limited`. The check, the
+  comment and the report are unchanged.
 
 ### Changed
 
