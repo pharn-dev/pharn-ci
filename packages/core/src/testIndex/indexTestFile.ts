@@ -1,5 +1,6 @@
 import { fnv1a32Hex } from "./hash.js";
 import { parseTestFile } from "./parse.js";
+import type { RunnerNames } from "./runnerNames.js";
 import { scriptKindOf } from "./scriptKind.js";
 import { bodySlice, normalizeFile } from "./text.js";
 import {
@@ -43,6 +44,7 @@ function buildBlocks(text: string, walked: WalkResult): TestBlock[] {
       guards: d.guards,
       ...(d.guarded === null ? {} : { guarded: d.guarded }),
       ...(d.emptyTable ? { emptyTable: true as const } : {}),
+      ...(d.bodySkip === null ? {} : { bodySkip: d.bodySkip }),
     };
   });
 }
@@ -61,9 +63,14 @@ export function indexTestFile(path: string, text: string): TestIndexResult {
 /**
  * `indexTestFile`, plus the distinct module specifiers the file loads at run time when it was indexed (see
  * `importSpecifier`: static and dynamic imports, `export … from` and `require` of a string literal, never a type-only
- * import or a mock path), in source order and at most 1000; empty when it was refused. One parse gives both.
+ * import or a mock path), in source order and at most 1000; empty when it was refused. One parse gives both. `runner`
+ * (the runner names the file imports and calls as globals) is present only on a parsed file: a refusal is exactly
+ * `{ result, imports }`.
  */
-export function indexTestFileWithImports(path: string, text: string): { result: TestIndexResult; imports: string[] } {
+export function indexTestFileWithImports(
+  path: string,
+  text: string,
+): { result: TestIndexResult; imports: string[]; runner?: RunnerNames } {
   if (typeof path !== "string" || typeof text !== "string") return { result: refuse("parser-threw"), imports: [] };
   if (text.length > MAX_TEST_INDEX_CHARS) return { result: refuse("too-large"), imports: [] };
   const parsed = parseTestFile(scriptKindOf(path), text);
@@ -75,5 +82,6 @@ export function indexTestFileWithImports(path: string, text: string): { result: 
   return {
     result: { parsed: true, syntaxErrors, tests: buildBlocks(text, walked), mocks: walked.mocks },
     imports: walked.imports,
+    runner: walked.runner,
   };
 }

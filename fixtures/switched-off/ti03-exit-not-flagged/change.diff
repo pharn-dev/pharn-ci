@@ -1,0 +1,28 @@
+diff --git a/tools/cli.py b/tools/cli.py
+index 1111111..2222222 100644
+--- a/tools/cli.py
++++ b/tools/cli.py
+@@ -3,0 +4 @@ def main():
++    sys.exit(2)
+diff --git a/src/cart.test.ts b/src/cart.test.ts
+index 1111111..2222222 100644
+--- a/src/cart.test.ts
++++ b/src/cart.test.ts
+@@ -3,0 +4,2 @@ it("adds", () => {
++  process.exitCode = 1;
++  // process.exit(0)
+diff --git a/src/order.test.ts b/src/order.test.ts
+index 1111111..2222222 100644
+--- a/src/order.test.ts
++++ b/src/order.test.ts
+@@ -3 +2,0 @@ it("orders", () => {
+-  process.exit(1);
+@@ -8,0 +8 @@ it("ships", () => {
++  process.exit(1);
+diff --git a/src/misc.test.ts b/src/misc.test.ts
+index 1111111..2222222 100644
+--- a/src/misc.test.ts
++++ b/src/misc.test.ts
+@@ -2,0 +3,2 @@ it("misc", () => {
++  if (failed) process.exit(1);
++  return process.exit();

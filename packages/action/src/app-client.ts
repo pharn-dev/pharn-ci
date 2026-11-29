@@ -176,10 +176,10 @@ export interface AppRequest {
    */
   remainingMs?: () => number;
   /**
-   * Also read the body of a 403 (up to the same cap), for its `code` (CORE-443: the upload steps name a refusal). Absent:
-   * a 403's body is not read, as every other non-2xx.
+   * Also read the body of a 403 or a 429 (up to the same cap), for its `code` (CORE-443: the upload steps name a refusal;
+   * CORE-448: and a limit). Absent: neither body is read, as every other non-2xx.
    */
-  readForbiddenBody?: boolean;
+  readRefusalBody?: boolean;
 }
 
 /** The outcome of one request: how it ended, or the status and what could be read of the answer. */
@@ -189,7 +189,7 @@ export type AppResult =
   | {
       kind: "response";
       status: number;
-      /** The decoded body, read only for a 2xx other than 204 (and a 403 with `readForbiddenBody`), up to the cap. */
+      /** The decoded body, read only for a 2xx other than 204 (and a 403 or a 429 with `readRefusalBody`), up to the cap. */
       body?: string;
       /** True when the body was longer than the cap; it was not read further. */
       tooLarge?: true;
@@ -253,7 +253,7 @@ async function attempt(deps: AppClientDeps, request: AppRequest): Promise<AppRes
   };
   const readable =
     (response.status >= 200 && response.status <= 299 && response.status !== 204) ||
-    (response.status === 403 && request.readForbiddenBody === true);
+    ((response.status === 403 || response.status === 429) && request.readRefusalBody === true);
   if (!readable) {
     await response.body?.cancel().catch(() => {});
     return answer;

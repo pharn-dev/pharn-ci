@@ -37,6 +37,12 @@ export interface TestAssertion {
   inTryCatch: boolean;
   /** A `return` statement in the same function ends before the chain starts. */
   afterEarlyReturn: boolean;
+  /**
+   * Present, and `true`, only when the chain sits in the then-branch of an `if` whose condition is a literal falsy value
+   * (JS/TS: `false`, `null`, `undefined`, `0`, an empty string, `!true`, `!1`; Python: `None`, `False`, the int `0`, an
+   * empty string), between that `if` and the owning test's callback. Absent otherwise.
+   */
+  underFalseIf?: true;
 }
 
 /** An `expect.assertions(n)` or `expect.hasAssertions()` call. It is not an assertion. */
@@ -83,6 +89,12 @@ export interface TestBlock {
    * body). The block then carries the `skip` modifier.
    */
   removedAt?: number;
+  /**
+   * JS/TS test blocks only: the line of an unconditional skip call at the top of the callback body (`ctx.skip()` on the
+   * first parameter, or `this.skip()` in a `function` callback). Present only when it holds; the Python index never
+   * sets it.
+   */
+  bodySkip?: number;
   /** Python: the line of the first module-level `pytest.importorskip(…)` or `pytest.skip(…, allow_module_level=True)`. */
   moduleSkip?: number;
 }

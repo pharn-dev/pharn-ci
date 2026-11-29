@@ -1,0 +1,9 @@
+import { expect, it } from "vitest";
+
+it("adds", () => {
+  expect(add(1, 2)).toBe(3);
+});
+
+function assert(condition: boolean): void {
+  if (!condition) throw new Error("failed");
+}

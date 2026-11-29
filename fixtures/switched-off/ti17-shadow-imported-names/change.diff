@@ -1,0 +1,24 @@
+diff --git a/src/a.test.ts b/src/a.test.ts
+index 1111111..2222222 100644
+--- a/src/a.test.ts
++++ b/src/a.test.ts
+@@ -4,0 +5 @@ it("a", () => {
++  let assert = { equal: () => {} };
+diff --git a/src/b.test.ts b/src/b.test.ts
+index 1111111..2222222 100644
+--- a/src/b.test.ts
++++ b/src/b.test.ts
+@@ -3,0 +4 @@ it("b", () => {
++  const it = () => {};
+diff --git a/src/c.test.ts b/src/c.test.ts
+index 1111111..2222222 100644
+--- a/src/c.test.ts
++++ b/src/c.test.ts
+@@ -3,0 +4 @@ test("c", () => {
++  var test = () => {};
+diff --git a/src/d.test.ts b/src/d.test.ts
+index 1111111..2222222 100644
+--- a/src/d.test.ts
++++ b/src/d.test.ts
+@@ -3,0 +4 @@ describe("d", () => {
++  function describe() {}

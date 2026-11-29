@@ -1,0 +1,7 @@
+import { expect, it } from "vitest";
+
+it("adds", () => {
+  if (process.platform === "win32") {
+    expect(add(1, 2)).toBe(3);
+  }
+});

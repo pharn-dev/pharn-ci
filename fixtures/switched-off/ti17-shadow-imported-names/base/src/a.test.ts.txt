@@ -1,0 +1,6 @@
+import assert from "node:assert";
+import { it } from "vitest";
+
+it("a", () => {
+  assert.equal(1, 1);
+});

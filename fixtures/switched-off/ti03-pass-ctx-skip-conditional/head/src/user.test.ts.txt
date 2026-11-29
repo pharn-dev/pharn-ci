@@ -1,0 +1,13 @@
+import { expect, it } from "vitest";
+
+it("a", (ctx) => {
+  if (process.env.CI) ctx.skip();
+  expect(1).toBe(1);
+});
+
+it("b", (ctx) => {
+  if (process.env.CI) {
+    ctx.skip();
+  }
+  expect(2).toBe(2);
+});

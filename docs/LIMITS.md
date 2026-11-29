@@ -433,6 +433,42 @@ Both readings give one finding per line, the stronger one kept.
 - **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8); at most 20 signals are
   given per file, one per line, the unconditional skips of existing tests first, so warn findings never push a block
   finding out. A diff that reaches `check()` already parsed without kept text yields no line reading.
+- **A skip call at the top of a test body.** When the test index compared a JS/TS file, an unconditional `ctx.skip()`
+  (Vitest, node:test's `t.skip()`) or mocha `this.skip()` that is a top-level statement of a test callback's body, with
+  no argument or a string, a template without substitutions or `true` as its first argument, is read, on an added line.
+  On a test that existed at the merge base it is a `warn` with its own sentence (the test "no longer runs"); in a test
+  no removed line opens, it is the `warn` "adds" sentence. It is `warn` in every mode, because the precision of this
+  form could not be measured. It is reached unconditionally only when every statement before it is an expression, a
+  variable statement, an empty statement or a function declaration: behind an `if`, a `return`, a `throw`, a `try`, a
+  `switch`, a loop or a nested block it is not read, and its outcome is what the line reading gave before (a one-line
+  `if (slow) this.skip()` gives nothing, a `this.skip();` alone on a line inside an `if` block is the in-body `warn`). A
+  `.skip` call with another first argument (`ctx.skip(cond)`, `ctx.skip(false)`) is not a skip. Not read, and so
+  missed:
+  - A destructured parameter, `({ skip }) => skip()`, and any receiver that is not the callback's first parameter nor
+    `this` (`this` in an arrow function is not read either): `t` renamed in an inner function, an outer variable, a
+    result stored in a variable.
+  - `self.skipTest()` and the other Python body forms the Python index does not give a body skip line: this form is
+    JS/TS only.
+  - A skip built through a helper (`skipIfCi(ctx)`), and a skip in a `beforeEach` or other hook.
+  - A known false positive: node:test does not stop a test body at `t.skip()`, so for node:test the sentence "so that
+    test no longer runs" overstates it; a node-tap subtest `t.skip("name", fn)` as the first statement is read as a
+    skip of the test too. Both are `warn`.
+- **An exit call added to a test or setup file.** An added line of a JS/TS or Python test file, or of a test setup file
+  (`conftest.py`, `vitest.setup.<ext>`, `jest.setup.<ext>`, `setupTests.<ext>`, in any directory) that starts, after
+  white space, with Node's exit call (`process.exit`), `os._exit` or `sys.exit` and an opening parenthesis is a `warn`
+  finding in every mode, because the call can end the run before the remaining tests run. A removed exit line accounts
+  for added ones one for one: first one of the same trimmed text anywhere in the file (a move), then one of the same
+  hunk and token (an edit such as `sys.exit(1)` to `sys.exit(2)`), so three identical added lines against two removed
+  give one. Missed: a Go exit (`os.Exit`); a file named only in a runner config's `setupFiles` (or `setupFilesAfterEnv`)
+  that is not named like a setup file above; a call that does not start its line (after a condition on
+  the same line, after `return` or an operator), an aliased exit (`from sys import exit`) and `raise SystemExit`. Known
+  false positives, all `warn`: an exit under `pytest.raises(SystemExit)` or after a mocked exit call (a mocked
+  `process.exit`), one under `if __name__ == "__main__":` (including `sys.exit(pytest.main())`), a call in a session or
+  `afterAll` hook, and one in a helper script under a `test`, `tests` or `__tests__` directory.
+- **The new TI03 forms in the report.** `TEST_INTEGRITY_TI03` keeps its message about skipped tests: a report whose
+  only TI03 finding is an exit call carries that message, and the finding's `detail` the accurate sentence. A policy's
+  TI03 severity (`test_integrity.signals.TI03: block`) applies to the body skip and the exit call as to every TI03
+  finding, so an org that sets it makes them block in mode `block`.
 
 ### What TI04 misses
 
@@ -586,6 +622,21 @@ always gives `warn`, never `block`, and it reads the normalized text of the test
   `undefined` (`True`, `False`, `None` in Python) compared with the same text counts; `expect(x).toBe(x)` does not.
 - **Go test files** and every other language are not read.
 - **Caps.** At most 20 findings per file.
+- **An assertion moved under a condition that is always false.** A sixth reason: the head test has more assertions
+  inside the then-branch of an `if` whose condition is a literal falsy value (`false`, `null`, `undefined`, `0`, an
+  empty string, `!true`, `!1` in JS/TS; `False`, `None`, the int `0`, an empty string in Python) and fewer outside one
+  than the base test did. The message `TEST_INTEGRITY_TI06` still lists the five older reasons only; the finding's
+  `detail` carries the accurate sentence. Not read, so not reported:
+  - A parenthesized literal (`if ((false))`), a constant condition that is not one of those literals (`1 === 2`), a
+    short-circuit (`false && x`), a variable or constant holding `false` (`const off = false; if (off)`), a ternary
+    (`false ? expect(...) : 0`), a loop (`while (false)`), a `switch` case that never matches and the `else` branch of
+    `if (true)`.
+  - An assertion wrapped so it is not a statement of the branch: `soft(() => expect(...))` is not followed into the
+    callback, so a soft assertion moved under `if (false)` is read as it was before.
+  - An `if (false)` that wraps a whole `it(...)` call: no assertion of that test is marked, and TI03 owns that case.
+  - A move that is counted, not traced: TI06 compares how many assertions sit under the condition and outside it at the
+    base and at head, so another assertion added outside the condition in the same change hides the move (the head still
+    has as many assertions outside as the base had).
 
 ### What TI12 misses
 
@@ -1010,12 +1061,13 @@ Other ways a change can weaken tests without being seen:
 
 ### What TI17 misses
 
-TI17 reads the added and removed lines of JS/TS and Python test files, from the diff alone (no test source, no Python
-index), and finds three things: an `expect.extend` matcher added in the diff whose every `pass` is the constant true,
+TI17 reads the added and removed lines of JS/TS and Python test files, from the diff alone for its first three forms (no
+test source, no Python index; the fourth, below, also reads the parsed test index), and finds three things: an `expect.extend` matcher added in the diff whose every `pass` is the constant true,
 and an added assertion that calls it; a Python helper added in the diff whose every `return` is `True`, and an added
 `assert` or `self.assertTrue` that is exactly a call to it; and `expect.anything()` (`toBe`, `toEqual`, `toStrictEqual`)
 or `ANY`, `mock.ANY` and `unittest.mock.ANY` (`assert … ==`, `assertEqual`) in place of an expected value the same hunk
-removes. It gives one finding per test file, at the lowest such line, and a count in a fixed detail. It warns and never
+removes. It gives one finding per test file for these three together, at the lowest such line, and a count in a fixed
+detail. A fourth form, a local binding that shadows the runner's name, is a finding of its own. It warns and never
 blocks by default, because each of these can be deliberate: a team that wants it to block sets `TI17` to `block` in an
 org policy, and a pull request cannot loosen that. Its cases: must-trigger: the Skylos vitest `always-true-matcher` and
 pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-integrity/TI17/`; must-not-trigger: the
@@ -1039,6 +1091,35 @@ pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-in
   not add, so an added `def` and `return True` above existing indented lines is read as the whole helper.
 - The text past the kept-text caps: a file's changed lines are read up to 5000 lines of at most 400 characters each,
   and a file cut there is named by `TEST_INTEGRITY_TEXT_TRUNCATED`.
+- **A local binding that shadows the runner's name.** A fourth form, read for a JS/TS test file the change modifies or
+  renames, from the already-parsed test index and the added lines. The index gives the runner names of the file: a
+  local name bound by an import (default, namespace or named, not type-only) from `vitest`, `@jest/globals`,
+  `node:test`, `node:assert`, `assert` or `chai`, or by a `const`, `let` or `var` bound to a `require` of one of them,
+  among `expect`, `assert`, `it`, `test` and `describe`; and a name the file calls as a global (`it.skip(`,
+  `assert.equal(`) with no binding of it anywhere in the file at the merge base. An added line that starts, after white
+  space, with `const`, `let` or `var` (or `function`, `async function`, `function*`) and one of those names, whole
+  (`const expect = …` matches, `const expected = …` and `function testHelper()` do not), is one `warn` finding at the
+  lowest such line. A removed line that binds the same name the same way accounts for one added binding. It is its own
+  finding, so a file can now hold two TI17 findings (an always-true one and a shadow). The message
+  `TEST_INTEGRITY_TI17` still speaks of assertions that always pass; the finding's `detail` carries the accurate
+  sentence. Missed or wrong:
+  - An import rename (`import { expect as check } from "vitest"`) is not followed: the local name `check` is not a
+    runner name. A destructured `const { expect } = …` binding and an `export const expect = …` are not read as added
+    bindings either.
+  - The match ignores scope: a `const test = cases[0]` in a helper of a file that calls the global `test(` warns, and
+    so does a same-file Vitest `test.extend` rebind.
+  - A runner-module `require` added as its own binding (`const assert = require("node:assert")`, for example a file
+    switching from an ES import to `require`) is read as a shadow of the runner it binds: a known false positive,
+    `warn` only.
+  - A binding from a module outside the six (Playwright's `expect` from `@playwright/test`) is not a runner name; the
+    six are exact, so `node:assert/strict` and `assert/strict` are not counted and a file that gets `assert` only from
+    them is not read.
+  - A shadowing binding in a test file the change adds is not reported: the shadow form reads only compared (modified
+    or renamed) files.
+  - Shadowing in Python: the shadow form reads JS/TS test files only; a Python test file that rebinds a runner name or
+    an `assert`-style helper is not read.
+  - A binding added in a file other than the test file: a setup file, a helper module or a shared fixture that binds
+    `expect` and is imported by the test is not read.
 
 ## Python parity
 

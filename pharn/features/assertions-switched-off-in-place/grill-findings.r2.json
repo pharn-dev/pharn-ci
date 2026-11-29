@@ -1,0 +1,42 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "important",
+      "file": "pharn/features/assertions-switched-off-in-place/PLAN.md:545",
+      "problem": "SPEC AC-10's Then requires docs/LIMITS.md to name, under the TI06, TI03 and TI17 sections, every miss the SPEC lists as out of scope, but the docs contract leaves out two TI17 non-goals (shadowing in Python, and a binding added in a file other than the test file) and the TI06 non-goal `false && x` and a variable holding `false` (it names only a constant); AC-TESTS checks only `import rename` and `ignores scope`, so this gap would pass the AC test unnoticed.",
+      "evidence": "- **TI17:** the bullets of Approach 3, \"Bounds the docs name\". One bullet must contain the exact phrase"
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/assertions-switched-off-in-place/PLAN.md:205",
+      "problem": "A same-scope rebind to an extended runner, the Vitest `test.extend` pattern in one file (`import { test as base } from \"vitest\"` with an added `const test = base.extend({ ... })` in a file that imported `test` from `vitest` at the merge base), is reported as a shadow even though the tests still run; it is neither a scope case nor the runner-require case, and it is not named as a known warn-only false positive in What TI17 misses or pinned by a fixture.",
+      "evidence": "- **Scope.** The match is scope-blind: a `const test = cases[0]` in a helper of a file that calls the global `test(`"
+    },
+    {
+      "id": "G2-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/assertions-switched-off-in-place/PLAN.md:741",
+      "problem": "An exit call in a hook that runs after every test, such as `os._exit(exitstatus)` in a conftest.py `pytest_sessionfinish` (a common workaround for hanging threads) or `process.exit()` in a setup file's `afterAll`, ends nothing early but warns with the sentence that it can end the run before the remaining tests; it is not among the known false positives the plan has LIMITS name.",
+      "evidence": "- an exit under `pytest.raises(SystemExit)`, after a mocked `process.exit`, under `if __name__ == \"__main__\":`"
+    },
+    {
+      "id": "G2-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/assertions-switched-off-in-place/PLAN.md:233",
+      "problem": "What TI03 misses names the line-start exit misses and Go os.Exit, but not the other calls that end a run the reader never looks for (`pytest.exit(`, Node's abort and kill-self calls, `os.abort()`), so the bound of the exit form is stated incompletely.",
+      "evidence": "**Line-start only (G1-4).** An exit call that does not start its line is not read, and \"What TI03 misses\" names these"
+    }
+  ]
+}

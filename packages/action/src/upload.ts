@@ -58,6 +58,19 @@ const KNOWN_403_CODES: ReadonlySet<string> = new Set([
   "object_key_mismatch",
   ...UPLOAD_REFUSAL_CODES,
 ]);
+/**
+ * The `code`s a 429 from the app may carry that the reason names (CORE-448; the app's list is in its
+ * ACTION-APP-CONTRACT.md, "Limits: the 429 codes"). `rate_limited`, any other code, or none keeps the old reason
+ * `<step>:rate-limited`.
+ */
+const KNOWN_429_CODES = ["workspace_daily_budget_exhausted", "run_scope_limit_reached"] as const;
+type LimitCode = (typeof KNOWN_429_CODES)[number];
+/** What the log line says each named limit means (CORE-448). Fixed words. */
+const LIMIT_LOG_REASON: Record<LimitCode, string> = {
+  workspace_daily_budget_exhausted:
+    "the workspace stored its daily upload budget on pharn.dev; uploads resume after midnight UTC",
+  run_scope_limit_reached: "this workflow run already uploaded the most jobs pharn.dev records for one run",
+};
 /** A workspace's repository list on the app origin: `/<slug>/repos`, the slug of unreserved characters. */
 const REPOSITORIES_PATH = /^\/[A-Za-z0-9._~-]{1,100}\/repos$/;
 /** What the log line says each refusal means and what to do (CORE-443). Fixed words. */
@@ -107,6 +120,8 @@ interface Step {
   requestId?: string;
   /** For an `internal` failure: the class of what was thrown (never its message), for the log line. */
   errorClass?: string;
+  /** For a 429 whose `code` is one of `KNOWN_429_CODES`: that code, for the log line that explains it (CORE-448). */
+  limit?: LimitCode;
 }
 
 /**
@@ -149,6 +164,9 @@ function logOutcome(deps: UploadDeps, step: Step): void {
     if (outcome.refusal !== undefined) {
       const { code, url } = outcome.refusal;
       deps.info(`pharn-ci: pharn.dev refused the run with ${code}: ${REFUSAL_LOG_REASON[code]} ${url}`);
+    }
+    if (step.limit !== undefined) {
+      deps.info(`pharn-ci: pharn.dev refused the run with ${step.limit}: ${LIMIT_LOG_REASON[step.limit]}`);
     }
   } else {
     deps.warning("pharn-ci: the run was not uploaded to pharn.dev (too_large); the check is not affected");
@@ -211,7 +229,7 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
-    readForbiddenBody: true,
+    readRefusalBody: true,
     body: JSON.stringify({
       repository: m.repository,
       headSha: m.headSha,
@@ -253,7 +271,7 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
-    readForbiddenBody: true,
+    readRefusalBody: true,
     body: JSON.stringify({
       objectKey: urlAnswer.objectKey,
       repository: m.repository,
@@ -293,7 +311,8 @@ function requestIdOf(result: AppResult): { requestId?: string } {
 
 /**
  * A request that did not end in an answer the step accepts, as a failed step: its reason, and for a 403 whose `code` is
- * one of `UPLOAD_REFUSAL_CODES` the refusal the comment explains (CORE-443).
+ * one of `UPLOAD_REFUSAL_CODES` the refusal the comment explains (CORE-443), or for a 429 whose `code` is one of
+ * `KNOWN_429_CODES` the limit the log explains (CORE-448).
  */
 function failedRequest(
   step: "upload-url" | "runs",
@@ -304,10 +323,24 @@ function failedRequest(
 ): Step {
   const code = result.kind === "response" && result.status === 403 ? forbiddenCode(result) : undefined;
   const refusal = code === undefined ? undefined : refusalOf(code, result, origin);
+  const limit = result.kind === "response" && result.status === 429 ? limitCode(result) : undefined;
   return {
-    outcome: { status: "failed", reason: failReason(step, result, remaining, code), ...(refusal ? { refusal } : {}) },
+    outcome: {
+      status: "failed",
+      reason: failReason(step, result, remaining, code ?? limit),
+      ...(refusal ? { refusal } : {}),
+    },
     ...id,
+    ...(limit === undefined ? {} : { limit }),
   };
+}
+
+/** A 429 answer's `code` when it is one the reason may name (`KNOWN_429_CODES`); any other, missing or unreadable: none. */
+function limitCode(result: Extract<AppResult, { kind: "response" }>): LimitCode | undefined {
+  const code = jsonObject(result)?.code;
+  return typeof code === "string" && (KNOWN_429_CODES as readonly string[]).includes(code)
+    ? (code as LimitCode)
+    : undefined;
 }
 
 /** A 403 answer's `code` when it is one the reason may name (`KNOWN_403_CODES`); unknown, missing or unreadable: none. */
@@ -334,7 +367,8 @@ function refusalOf(code: string, result: AppResult, origin: URL): UploadRefusal 
 /**
  * The reason of a request that did not end in an answer the step accepts: the status, or timeout and network. A
  * timeout with none of the upload's deadline left (`remaining`) is `deadline`. A 403 names the answer's known `code`
- * (`forbiddenCode`), else `repo_not_in_installation` as before CORE-443.
+ * (`forbiddenCode`), else `repo_not_in_installation` as before CORE-443. A 429 names the answer's known `code`
+ * (`limitCode`, CORE-448), else `rate-limited` as before.
  */
 function failReason(step: "upload-url" | "runs", result: AppResult, remaining: number, code?: string): string {
   if (result.kind === "timeout") return remaining <= 0 ? `${step}:deadline` : `${step}:timeout`;
@@ -345,7 +379,7 @@ function failReason(step: "upload-url" | "runs", result: AppResult, remaining: n
     case 403:
       return `${step}:${code ?? "repo_not_in_installation"}`;
     case 429:
-      return `${step}:rate-limited`;
+      return `${step}:${code ?? "rate-limited"}`;
     case 409:
       if (step === "runs") return "runs:pr_head_mismatch";
       break;

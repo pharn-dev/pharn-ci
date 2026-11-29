@@ -1,0 +1,9 @@
+import { assert, expect, it, test } from "vitest";
+
+it("adds", () => {
+  const expected = 1;
+  const items = [];
+  let assertion;
+  function testHelper() {}
+  expect(add(1, 2)).toBe(3);
+});

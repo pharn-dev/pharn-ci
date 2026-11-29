@@ -8,9 +8,19 @@ import type { Ti03Aliases } from "./ti03Aliases.js";
 
 /**
  * A TI03 category: `existing` takes the mode as its severity; `conditional`, `module` (a Python module-level skip,
- * CORE-53), `cannot-place` and `adds` are `warn`.
+ * CORE-53), `cannot-place` and `adds` are `warn`. So are the three newer ones, in every mode: `body-existing` (an
+ * unconditional `ctx.skip()` or `this.skip()` at the top of the body of a test that existed), `body-adds` (the same in a
+ * test no removed line opens) and `exit` (an added exit call in a test or test setup file).
  */
-export type Ti03Category = "existing" | "conditional" | "module" | "cannot-place" | "adds";
+export type Ti03Category =
+  | "existing"
+  | "conditional"
+  | "module"
+  | "cannot-place"
+  | "adds"
+  | "body-existing"
+  | "body-adds"
+  | "exit";
 
 /** One TI03 finding before its severity and fixed sentence are given: the head path, a line and a category. */
 export interface Ti03Finding {
@@ -180,6 +190,10 @@ export interface Ti03PairInput {
  * indexed is in `touched.headOnly`; every head test of it is judged as a pair whose base had no skip, so an
  * unconditional skip is `existing`, a conditional one `conditional`, and a module-level skip `module`, each placed as
  * above. Python skip decorators and calls are read through `aliases`, the Python index's import bindings of the head file.
+ *
+ * Last, a JS/TS test whose index carries `bodySkip` (an unconditional skip call as a top-level statement of its body)
+ * on an added line: a judged pair whose base has none and whose two sides are not already unconditionally skipped is a
+ * `body-existing` finding at that line; a head test of a touched file that heads no judged pair is `body-adds`.
  */
 export function detectTI03Pairs(input: Ti03PairInput): Ti03Finding[] {
   const groups = { base: new Map<string, readonly TestBlock[]>(), head: new Map<string, readonly TestBlock[]>() };
@@ -319,6 +333,30 @@ export function detectTI03Pairs(input: Ti03PairInput): Ti03Finding[] {
     else if (now === CONDITIONAL && was === NONE) category = "conditional";
     if (category === null) continue;
     findings.push({ path: pair.headPath, line: siteOf(headView, pair.headPath, pair.head, now), category });
+  }
+
+  // The unconditional skip call at the top of a JS/TS test body (`TestBlock.bodySkip`), on an added line. It leaves
+  // `switchOffState` alone: the index flags a body skip only where nothing but plain statements come before it.
+  const isAddedLine = (path: string, line: number): boolean => {
+    const lines = added.get(path) ?? [];
+    const at = lowerBound(lines, line);
+    return at < lines.length && lines[at] === line;
+  };
+  const judgedHeads = new Set<TestBlock>();
+  for (const pair of [...input.match.pairs, ...input.match.moved, ...input.match.replaced]) {
+    judgedHeads.add(pair.head);
+    const line = pair.head.bodySkip;
+    if (line === undefined || pair.base.bodySkip !== undefined || !isAddedLine(pair.headPath, line)) continue;
+    if (effective(view("head", pair.headPath), pair.head) === UNCONDITIONAL) continue;
+    if (effective(view("base", pair.basePath), pair.base) === UNCONDITIONAL) continue;
+    findings.push({ path: pair.headPath, line, category: "body-existing" });
+  }
+  for (const file of [...input.touched.pairs, ...input.touched.added]) {
+    for (const test of file.head) {
+      const line = test.bodySkip;
+      if (line === undefined || judgedHeads.has(test) || !isAddedLine(file.headPath, line)) continue;
+      findings.push({ path: file.headPath, line, category: "body-adds" });
+    }
   }
   return findings;
 }

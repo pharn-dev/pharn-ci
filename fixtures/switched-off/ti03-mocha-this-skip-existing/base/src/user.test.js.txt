@@ -1,0 +1,5 @@
+const assert = require("node:assert");
+
+it("t", function () {
+  assert.equal(1, 1);
+});

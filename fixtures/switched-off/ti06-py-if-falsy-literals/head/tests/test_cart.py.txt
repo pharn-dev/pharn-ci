@@ -1,0 +1,15 @@
+def test_a():
+    if 0:
+        assert add(1, 2) == 3
+
+def test_b():
+    if None:
+        assert add(1, 2) == 3
+
+def test_c():
+    if "":
+        assert add(1, 2) == 3
+
+def test_d():
+    if '':
+        assert add(1, 2) == 3

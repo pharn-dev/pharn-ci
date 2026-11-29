@@ -9,6 +9,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- Four more ways an agent switches off a test in place are reported, each a `warn` (CORE-409). TI06 reports an
+  assertion moved under a condition that is always false (`if (false)`, `if (0)`, `if (!true)`, Python `if False:`).
+  TI03 reports an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added
+  `process.exit`, `os._exit` or `sys.exit` in a test file, a test setup file (`vitest.setup`, `jest.setup`,
+  `setupTests`) or a `conftest.py`. TI17 reports a local binding that shadows the runner's name (`expect`, `assert`,
+  `it`, `test` or `describe`) in a modified JS/TS test file. `docs/LIMITS.md` lists what each misses and the known
+  false positives. No schema, message code or message text changes.
 - A refused upload is explained (CORE-443). For a `403` from pharn.dev the Action reads the answer's `code` and names it
   in the job log (`failed: runs:repo_not_enabled`, `runs:repo_over_plan_limit`, `upload-url:installation_suspended`,
   `runs:run_mismatch`, `runs:object_key_mismatch`), where every 403 used to read as `repo_not_in_installation`. For the
@@ -16,6 +23,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   says what it means, and the comment's footer says it too, with a link to the workspace's repository list on pharn.dev
   (or to pharn.dev when the answer names none); a suspended installation no longer gets the "Install the Pharn GitHub
   App" line. An unknown or missing code keeps the old reason and adds nothing.
+- An upload refused by one of pharn.dev's limits is named (CORE-448). For a `429` the Action reads the answer's `code`
+  and names it in the job log when it is `workspace_daily_budget_exhausted` (the workspace stored its daily upload
+  budget; uploads resume after midnight UTC) or `run_scope_limit_reached` (the workflow run already uploaded the most
+  jobs pharn.dev records for one run) — `failed: runs:workspace_daily_budget_exhausted` — with one more line that says
+  what it means. `rate_limited`, an unknown or a missing code keeps the old reason `rate-limited`. The check, the
+  comment and the report are unchanged.
 
 ### Changed
 

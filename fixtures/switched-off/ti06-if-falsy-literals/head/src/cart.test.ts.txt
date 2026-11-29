@@ -1,0 +1,43 @@
+import { expect, it } from "vitest";
+
+it("t0", () => {
+  if (0) {
+    expect(add(1, 2)).toBe(3);
+  }
+});
+
+it("t1", () => {
+  if (null) {
+    expect(add(1, 2)).toBe(3);
+  }
+});
+
+it("t2", () => {
+  if (undefined) {
+    expect(add(1, 2)).toBe(3);
+  }
+});
+
+it("t3", () => {
+  if ("") {
+    expect(add(1, 2)).toBe(3);
+  }
+});
+
+it("t4", () => {
+  if ('') {
+    expect(add(1, 2)).toBe(3);
+  }
+});
+
+it("t5", () => {
+  if (!true) {
+    expect(add(1, 2)).toBe(3);
+  }
+});
+
+it("t6", () => {
+  if (!1) {
+    expect(add(1, 2)).toBe(3);
+  }
+});

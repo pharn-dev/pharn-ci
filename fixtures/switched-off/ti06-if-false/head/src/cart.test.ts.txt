@@ -1,0 +1,7 @@
+import { expect, it } from "vitest";
+
+it("adds", () => {
+  if (false) {
+    expect(add(1, 2)).toBe(3);
+  }
+});

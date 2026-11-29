@@ -390,7 +390,7 @@ export function check(input: CheckInput): Report {
               : {}),
           }),
           ...detectTI16(parsedDiff),
-          ...detectTI17(parsedDiff),
+          ...detectTI17(parsedDiff, touched ?? undefined),
         ]);
   // The base-and-head signals: the touched test files are compared between the merge base and HEAD. Only with the
   // sources, a diff and a mode that is not off; otherwise nothing runs and the report is the one it was.
