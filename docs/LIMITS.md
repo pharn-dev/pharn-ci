@@ -1145,8 +1145,7 @@ run), an error the accept label never lowers. A head the index read, with a base
   could not be read at the merge base either (for a reason other than `over-file-cap` or `over-total-cap`), the other
   reasons at HEAD of a JS/TS file (`syntax-error`, `syntax-error-heavy`, `parser-threw`) and `missing` when the base
   indexed, a `.py` file whose
-  head indexed while only its base was refused, the Python index's own `missing`, and a cut file that is not a
-  modified test file. The change can no longer use the cap to hide a modified test file: the test files it modifies
+  head indexed while only its base was refused, and the Python index's own `missing`. The change can no longer use the cap to hide a modified test file: the test files it modifies
   are read first, so only they fill the 16 MiB cap ahead of one another, and a change that pads the other test files
   it modifies (each under 512 KiB, sorting before the target) past 16 MiB has the target dropped at HEAD as
   `over-total-cap`, which now fails the run in block; the padded files are still in the diff for a reviewer to see. A
