@@ -752,9 +752,10 @@ export function buildReport(input: BuildReportInput): Report {
     }
   }
   const cut = input.textTruncatedFiles ?? [];
-  if (cut.length > 0 && testIntegrity?.mode !== "off") {
+  const cutLevel = textTruncatedLevel(testIntegrity?.mode, cut);
+  if (cutLevel !== null) {
     messages.push({
-      level: testIntegrity?.mode === "block" ? "error" : "warn",
+      level: cutLevel,
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
       text: `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`,
     });
@@ -1046,6 +1047,21 @@ function configSourceText(source: ConfigSource | undefined, config: string | nul
 function configName(path: string | null | undefined): string {
   if (path === undefined || path === ".pharn/ci.yml") return ".pharn/ci.yml";
   return path === null ? "The pharn-ci config" : codeSpan(path);
+}
+
+/**
+ * The level of `TEST_INTEGRITY_TEXT_TRUNCATED` for the files whose text a cut left unread, or `null` when the report
+ * carries no such message (no file was cut, or the mode is `off`). In mode `block` it is an error for every file the
+ * message names, because a change can pad any file a signal reads past the bound to hide a finding (CORE-407); in
+ * every other mode it is a warning. The accept label lowers the error afterwards. One rule for every kind of cut, so a
+ * later kind of cut (a long line) reuses it instead of adding a second one.
+ */
+export function textTruncatedLevel(
+  mode: TestIntegrityMode | undefined,
+  cutFiles: readonly string[],
+): "error" | "warn" | null {
+  if (cutFiles.length === 0 || mode === "off") return null;
+  return mode === "block" ? "error" : "warn";
 }
 
 function pathList(paths: readonly string[]): string {

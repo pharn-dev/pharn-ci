@@ -26797,9 +26797,10 @@ function buildReport(input) {
     }
   }
   const cut = input.textTruncatedFiles ?? [];
-  if (cut.length > 0 && testIntegrity2?.mode !== "off") {
+  const cutLevel = textTruncatedLevel(testIntegrity2?.mode, cut);
+  if (cutLevel !== null) {
     messages.push({
-      level: testIntegrity2?.mode === "block" ? "error" : "warn",
+      level: cutLevel,
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
       text: `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`
     });
@@ -26986,6 +26987,10 @@ function configSourceText(source, config, error2) {
 function configName(path) {
   if (path === void 0 || path === ".pharn/ci.yml") return ".pharn/ci.yml";
   return path === null ? "The pharn-ci config" : codeSpan(path);
+}
+function textTruncatedLevel(mode, cutFiles) {
+  if (cutFiles.length === 0 || mode === "off") return null;
+  return mode === "block" ? "error" : "warn";
 }
 function pathList(paths) {
   const named = paths.slice(0, MAX_NAMED_PATHS).map(codeSpan).join(", ");
