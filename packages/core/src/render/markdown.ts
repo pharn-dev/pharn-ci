@@ -15,6 +15,7 @@ import {
 import { summarizeAgentSetup } from "../setup/summary.js";
 import { testIntegritySignal } from "../signals/registry.js";
 import { replaceUnsafeChars } from "../text.js";
+import type { UploadRefusal } from "../upload/outcome.js";
 import { logoMarkup } from "./logo.js";
 
 export interface RenderMarkdownOptions {
@@ -22,6 +23,36 @@ export interface RenderMarkdownOptions {
   maxRows?: number;
   /** When true, a line before the footer says the Pharn GitHub App adds org policy, history and flaky detection. */
   appHint?: boolean;
+  /**
+   * A refused upload (CORE-443): a line before the footer says why pharn.dev refused the run, names the code and links
+   * where to act. Fixed words per code; the link only when it passes `REFUSAL_LINK`.
+   */
+  uploadRefusal?: UploadRefusal;
+}
+
+/** Fixed words per refusal code; a code outside the list renders nothing. */
+const REFUSAL_REASON: Record<UploadRefusal["code"], string> = {
+  repo_not_enabled: "this repository is not checked by Pharn",
+  repo_over_plan_limit: "this repository is over the workspace plan's repository limit",
+  installation_suspended: "the Pharn GitHub App installation is suspended",
+};
+/**
+ * A link the footer may carry: an https origin of plain host characters, then `/` or `/<slug>/repos` with a slug of
+ * unreserved characters — nothing that can end the Markdown link or inject markup.
+ */
+const REFUSAL_LINK = /^https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?\/(?:[A-Za-z0-9._~-]{1,100}\/repos)?$/;
+
+/** The footer line of a refused upload, or null for a code outside the list. */
+function refusalLine(refusal: UploadRefusal): string | null {
+  if (!Object.hasOwn(REFUSAL_REASON, refusal.code)) return null;
+  const sentence = `The run was not uploaded to pharn.dev: ${REFUSAL_REASON[refusal.code]} (\`${refusal.code}\`).`;
+  if (!REFUSAL_LINK.test(refusal.url)) return sentence;
+  const text = refusal.url.endsWith("/repos")
+    ? refusal.code === "repo_not_enabled"
+      ? "Turn it on in the workspace's repository list"
+      : "Open the workspace's repository list"
+    : "Open pharn.dev";
+  return `${sentence} [${text}](${refusal.url}).`;
 }
 
 const VERDICT_ICON = { pass: "✅", warn: "⚠️", fail: "❌" } as const;
@@ -812,6 +843,8 @@ export function renderMarkdown(report: Report, options: RenderMarkdownOptions = 
     format !== undefined && Object.hasOwn(COVERAGE_FORMAT_LABEL, format)
       ? ` · coverage format ${COVERAGE_FORMAT_LABEL[format]}`
       : "";
+  const refusal = options.uploadRefusal === undefined ? null : refusalLine(options.uploadRefusal);
+  if (refusal !== null) out.push(refusal, "");
   if (options.appHint === true) {
     out.push("Install the Pharn GitHub App for org policy, history and flaky detection.", "");
   }

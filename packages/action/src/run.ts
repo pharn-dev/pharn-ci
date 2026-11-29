@@ -20,6 +20,7 @@ import {
   planDependencyLookups,
   type RawInputs,
   REGISTRY_LOOKUP_HOSTS,
+  type RenderMarkdownOptions,
   type Report,
   readDiffChunks,
   renderMarkdown,
@@ -554,9 +555,16 @@ async function runUnsafe(deps: ActionDeps): Promise<Report> {
   report = withUploadOutcome(report, outcome);
   // Only a run that found the org has not installed the app gets the install hint: the policy request or the upload
   // was answered 404. Either way it is one line.
+  // A refused upload (CORE-443) means the App is installed: its explanation replaces the install hint, which a
+  // suspended installation's policy 404 would otherwise add.
+  const refusal = outcome.status === "failed" ? outcome.refusal : undefined;
   const notInstalled =
-    policy?.noInstallation === true || (outcome.status === "skipped" && outcome.reason === "no-installation");
-  const render = notInstalled ? { render: { appHint: true } } : {};
+    refusal === undefined &&
+    (policy?.noInstallation === true || (outcome.status === "skipped" && outcome.reason === "no-installation"));
+  const render =
+    notInstalled || refusal !== undefined
+      ? { render: { ...(notInstalled ? { appHint: true } : {}), ...(refusal ? { uploadRefusal: refusal } : {}) } }
+      : {};
   const summary = fitMarkdown(report, {
     prefix: "",
     note: SUMMARY_TRUNCATED_NOTE,
@@ -872,7 +880,12 @@ const utf8Bytes = (text: string): number => Buffer.byteLength(text, "utf8");
  */
 export function fitMarkdown(
   report: Report,
-  fit: { prefix: string; note: string; fits(text: string): boolean; render?: { appHint?: boolean } },
+  fit: {
+    prefix: string;
+    note: string;
+    fits(text: string): boolean;
+    render?: Pick<RenderMarkdownOptions, "appHint" | "uploadRefusal">;
+  },
 ): string {
   const full = fit.prefix + renderMarkdown(report, { ...fit.render });
   if (fit.fits(full)) return full;

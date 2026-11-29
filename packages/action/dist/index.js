@@ -45274,6 +45274,19 @@ function logoMarkup() {
 }
 
 // ../core/src/render/markdown.ts
+var REFUSAL_REASON = {
+  repo_not_enabled: "this repository is not checked by Pharn",
+  repo_over_plan_limit: "this repository is over the workspace plan's repository limit",
+  installation_suspended: "the Pharn GitHub App installation is suspended"
+};
+var REFUSAL_LINK = /^https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?\/(?:[A-Za-z0-9._~-]{1,100}\/repos)?$/;
+function refusalLine(refusal) {
+  if (!Object.hasOwn(REFUSAL_REASON, refusal.code)) return null;
+  const sentence = `The run was not uploaded to pharn.dev: ${REFUSAL_REASON[refusal.code]} (\`${refusal.code}\`).`;
+  if (!REFUSAL_LINK.test(refusal.url)) return sentence;
+  const text = refusal.url.endsWith("/repos") ? refusal.code === "repo_not_enabled" ? "Turn it on in the workspace's repository list" : "Open the workspace's repository list" : "Open pharn.dev";
+  return `${sentence} [${text}](${refusal.url}).`;
+}
 var VERDICT_ICON = { pass: "\u2705", warn: "\u26A0\uFE0F", fail: "\u274C" };
 var VERDICT_LABEL = { pass: "Pass", warn: "Warn", fail: "Fail" };
 var VERDICT_ALERT = { pass: "> [!TIP]", warn: "> [!WARNING]", fail: "> [!CAUTION]" };
@@ -45810,6 +45823,8 @@ function renderMarkdown(report, options = {}) {
   }
   const format = report.diffCoverage?.format;
   const formatNote = format !== void 0 && Object.hasOwn(COVERAGE_FORMAT_LABEL, format) ? ` \xB7 coverage format ${COVERAGE_FORMAT_LABEL[format]}` : "";
+  const refusal = options.uploadRefusal === void 0 ? null : refusalLine(options.uploadRefusal);
+  if (refusal !== null) out.push(refusal, "");
   if (options.appHint === true) {
     out.push("Install the Pharn GitHub App for org policy, history and flaky detection.", "");
   }
@@ -46550,6 +46565,7 @@ function buildUploadMeta(report, extra) {
 
 // ../core/src/upload/outcome.ts
 var UPLOAD_REPORT_MAX_BYTES = 5242880;
+var UPLOAD_REFUSAL_CODES = ["repo_not_enabled", "repo_over_plan_limit", "installation_suspended"];
 var TOO_LARGE_TAIL = "The check ran in full; only the history on pharn.dev misses this run.";
 function tooLargeText(maxBytes) {
   const size = typeof maxBytes === "number" ? ` (${maxBytes} bytes)` : "";
@@ -48866,7 +48882,8 @@ async function attempt(deps, request2) {
     contentType: response.headers.get("content-type"),
     ...requestIdHeader !== null && REQUEST_ID.test(requestIdHeader) ? { requestId: requestIdHeader } : {}
   };
-  if (response.status < 200 || response.status > 299 || response.status === 204) {
+  const readable = response.status >= 200 && response.status <= 299 && response.status !== 204 || response.status === 403 && request2.readForbiddenBody === true;
+  if (!readable) {
     await response.body?.cancel().catch(() => {
     });
     return answer;
@@ -49188,6 +49205,18 @@ var UPLOAD_DEADLINE_MS = 9e4;
 var JSON_CONTENT_TYPE2 = /^application\/json\s*(?:;|$)/i;
 var OBJECT_KEY = /^[A-Za-z0-9/_.=-]{1,512}$/;
 var PUT_OK = [200, 201, 204];
+var KNOWN_403_CODES = /* @__PURE__ */ new Set([
+  "repo_not_in_installation",
+  "run_mismatch",
+  "object_key_mismatch",
+  ...UPLOAD_REFUSAL_CODES
+]);
+var REPOSITORIES_PATH = /^\/[A-Za-z0-9._~-]{1,100}\/repos$/;
+var REFUSAL_LOG_REASON = {
+  repo_not_enabled: "this repository is not checked by Pharn; turn it on at",
+  repo_over_plan_limit: "this repository is over the workspace plan's repository limit; see",
+  installation_suspended: "the Pharn GitHub App installation is suspended; see"
+};
 async function runUpload(deps, input) {
   let step;
   try {
@@ -49213,6 +49242,10 @@ function logOutcome(deps, step) {
     deps.warning(
       `pharn-ci: the run was not uploaded to pharn.dev (failed: ${outcome.reason}${detail}); the check is not affected`
     );
+    if (outcome.refusal !== void 0) {
+      const { code: code2, url } = outcome.refusal;
+      deps.info(`pharn-ci: pharn.dev refused the run with ${code2}: ${REFUSAL_LOG_REASON[code2]} ${url}`);
+    }
   } else {
     deps.warning("pharn-ci: the run was not uploaded to pharn.dev (too_large); the check is not affected");
   }
@@ -49260,6 +49293,7 @@ async function uploadSteps(deps, input, remainingMs) {
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
+    readForbiddenBody: true,
     body: JSON.stringify({
       repository: m.repository,
       headSha: m.headSha,
@@ -49277,7 +49311,7 @@ async function uploadSteps(deps, input, remainingMs) {
     return { outcome: { status: "too_large", maxBytes: null }, ...urlId };
   }
   if (urlResult.kind !== "response" || urlResult.status !== 200) {
-    return failed(failReason("upload-url", urlResult, remainingMs()), urlId);
+    return failedRequest("upload-url", urlResult, remainingMs(), urlId, input.appOrigin);
   }
   const urlAnswer = readUploadUrlAnswer(urlResult);
   if (urlAnswer === null) return failed("upload-url:malformed", urlId);
@@ -49295,6 +49329,7 @@ async function uploadSteps(deps, input, remainingMs) {
     method: "POST",
     timeoutMs: REQUEST_TIMEOUT_MS,
     remainingMs,
+    readForbiddenBody: true,
     body: JSON.stringify({
       objectKey: urlAnswer.objectKey,
       repository: m.repository,
@@ -49311,7 +49346,7 @@ async function uploadSteps(deps, input, remainingMs) {
   });
   const runsId = requestIdOf(runsResult);
   if (runsResult.kind !== "response" || ![200, 201, 202].includes(runsResult.status)) {
-    return failed(failReason("runs", runsResult, remainingMs()), runsId);
+    return failedRequest("runs", runsResult, remainingMs(), runsId, input.appOrigin);
   }
   const runs = readRunsAnswer(runsResult, input.appOrigin);
   if (runs === null) return failed("runs:malformed", runsId);
@@ -49329,14 +49364,34 @@ var failed = (reason, id) => ({ outcome: { status: "failed", reason }, ...id });
 function requestIdOf(result) {
   return result.kind === "response" && result.requestId !== void 0 ? { requestId: result.requestId } : {};
 }
-function failReason(step, result, remaining) {
+function failedRequest(step, result, remaining, id, origin) {
+  const code2 = result.kind === "response" && result.status === 403 ? forbiddenCode(result) : void 0;
+  const refusal = code2 === void 0 ? void 0 : refusalOf(code2, result, origin);
+  return {
+    outcome: { status: "failed", reason: failReason(step, result, remaining, code2), ...refusal ? { refusal } : {} },
+    ...id
+  };
+}
+function forbiddenCode(result) {
+  const code2 = jsonObject(result)?.code;
+  return typeof code2 === "string" && KNOWN_403_CODES.has(code2) ? code2 : void 0;
+}
+function refusalOf(code2, result, origin) {
+  if (!UPLOAD_REFUSAL_CODES.includes(code2)) return void 0;
+  const fallback = `${origin.origin}/`;
+  const raw = result.kind === "response" ? jsonObject(result)?.url : void 0;
+  const url = typeof raw === "string" ? httpsUrl(raw, 2048) : null;
+  const usable = url !== null && url.origin === origin.origin && url.search === "" && REPOSITORIES_PATH.test(url.pathname);
+  return { code: code2, url: usable ? url.href : fallback };
+}
+function failReason(step, result, remaining, code2) {
   if (result.kind === "timeout") return remaining <= 0 ? `${step}:deadline` : `${step}:timeout`;
   if (result.kind === "network") return `${step}:network`;
   switch (result.status) {
     case 401:
       return `${step}:token_invalid`;
     case 403:
-      return `${step}:repo_not_in_installation`;
+      return `${step}:${code2 ?? "repo_not_in_installation"}`;
     case 429:
       return `${step}:rate-limited`;
     case 409:
@@ -49676,8 +49731,9 @@ async function runUnsafe(deps) {
     ...junit === void 0 || junit.parsed === 0 || uploadJunit === false ? {} : { junit }
   });
   report = withUploadOutcome(report, outcome);
-  const notInstalled = policy?.noInstallation === true || outcome.status === "skipped" && outcome.reason === "no-installation";
-  const render = notInstalled ? { render: { appHint: true } } : {};
+  const refusal = outcome.status === "failed" ? outcome.refusal : void 0;
+  const notInstalled = refusal === void 0 && (policy?.noInstallation === true || outcome.status === "skipped" && outcome.reason === "no-installation");
+  const render = notInstalled || refusal !== void 0 ? { render: { ...notInstalled ? { appHint: true } : {}, ...refusal ? { uploadRefusal: refusal } : {} } } : {};
   const summary2 = fitMarkdown(report, {
     prefix: "",
     note: SUMMARY_TRUNCATED_NOTE,

@@ -9,6 +9,14 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- A refused upload is explained (CORE-443). For a `403` from pharn.dev the Action reads the answer's `code` and names it
+  in the job log (`failed: runs:repo_not_enabled`, `runs:repo_over_plan_limit`, `upload-url:installation_suspended`,
+  `runs:run_mismatch`, `runs:object_key_mismatch`), where every 403 used to read as `repo_not_in_installation`. For the
+  three refusals the app stores (`repo_not_enabled`, `repo_over_plan_limit`, `installation_suspended`) one more log line
+  says what it means, and the comment's footer says it too, with a link to the workspace's repository list on pharn.dev
+  (or to pharn.dev when the answer names none); a suspended installation no longer gets the "Install the Pharn GitHub
+  App" line. An unknown or missing code keeps the old reason and adds nothing.
+
 ### Changed
 
 ### Security
