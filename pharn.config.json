@@ -216,6 +216,12 @@
   "testResults": {
     "test": "vitest-json"
   },
+  "regress": {
+    "install": "pnpm"
+  },
+  "gates": {
+    "timeoutMs": 1500000
+  },
   "updatedAt": "2026-11-29T09:38:46.282Z",
   "ref": "latest"
 }
