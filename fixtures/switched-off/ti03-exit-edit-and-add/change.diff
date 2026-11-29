@@ -1,0 +1,17 @@
+diff --git a/tests/test_cart.py b/tests/test_cart.py
+index 1111111..2222222 100644
+--- a/tests/test_cart.py
++++ b/tests/test_cart.py
+@@ -2 +2 @@ def test_adds():
+-    sys.exit(1)
++    sys.exit(2)
+@@ -9,0 +9 @@ def test_ships():
++    sys.exit(3)
+diff --git a/src/order.test.ts b/src/order.test.ts
+index 1111111..2222222 100644
+--- a/src/order.test.ts
++++ b/src/order.test.ts
+@@ -2 +2,2 @@ it("orders", () => {
+-  process.exit(1);
++  process.exit(2);
++  process.exit(3);

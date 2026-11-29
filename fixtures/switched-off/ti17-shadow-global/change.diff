@@ -1,0 +1,6 @@
+diff --git a/src/cart.test.js b/src/cart.test.js
+index 1111111..2222222 100644
+--- a/src/cart.test.js
++++ b/src/cart.test.js
+@@ -3,0 +4 @@ it("adds", () => {
++function expect() {}

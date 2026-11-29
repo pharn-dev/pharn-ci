@@ -5,6 +5,7 @@ import { isTestFile } from "../testFiles.js";
 import { indexTestFileWithImports } from "../testIndex/indexTestFile.js";
 import type { PythonTestIndex } from "../testIndex/pythonSides.js";
 import type { PythonIndexFile } from "../testIndex/pythonTypes.js";
+import type { RunnerNames } from "../testIndex/runnerNames.js";
 import type { TestBlock, TestIndexResult, TestModuleMock } from "../testIndex/types.js";
 import {
   BINARY_DIFF_REASON,
@@ -42,6 +43,12 @@ export interface ComparedTestFile {
    * when it has none).
    */
   headImports?: string[];
+  /**
+   * JavaScript and TypeScript pairs only, absent when empty: the sorted union of the runner names (a subset of `expect`,
+   * `assert`, `it`, `test` and `describe`) the base imports from a test runner or calls as globals and the head imports
+   * from a test runner. TI17's shadow form reads it.
+   */
+  runnerNames?: string[];
 }
 
 /** A test file the change adds: the tests and the module mocks it holds at head. */
@@ -105,7 +112,15 @@ export interface TouchedTests {
 }
 
 type SideIndex =
-  | { ok: true; tests: TestBlock[]; groups: TestBlock[]; mocks: TestModuleMock[]; imports: string[] | undefined }
+  | {
+      ok: true;
+      tests: TestBlock[];
+      groups: TestBlock[];
+      mocks: TestModuleMock[];
+      imports: string[] | undefined;
+      /** The runner names of a parsed JS/TS file; undefined for Python and for a refused side. */
+      runner: RunnerNames | undefined;
+    }
   | { ok: false; reason: string; hadText: boolean; fromPythonIndex: boolean };
 
 interface SideLookup {
@@ -123,7 +138,7 @@ function lookupOf(side: TestSourceSide): SideLookup {
   return { texts, dropped };
 }
 
-function testsOf(result: TestIndexResult, imports: string[] | undefined): SideIndex {
+function testsOf(result: TestIndexResult, imports: string[] | undefined, runner: RunnerNames | undefined): SideIndex {
   return result.parsed
     ? {
         ok: true,
@@ -131,6 +146,7 @@ function testsOf(result: TestIndexResult, imports: string[] | undefined): SideIn
         groups: result.tests.filter((block) => block.kind === "describe"),
         mocks: result.mocks,
         imports,
+        runner,
       }
     : { ok: false, reason: result.reason, hadText: true, fromPythonIndex: false };
 }
@@ -334,6 +350,7 @@ export function indexTouchedTestFiles(
     }
     let result: TestIndexResult;
     let imports: string[] | undefined;
+    let runner: RunnerNames | undefined;
     let fromPython = false;
     if (language === "py") {
       if (pythonSide.unavailable !== null) {
@@ -348,8 +365,9 @@ export function indexTouchedTestFiles(
       const indexed = indexTestFileWithImports(path, text);
       result = indexed.result;
       imports = indexed.imports;
+      runner = indexed.runner;
     }
-    const indexed = testsOf(result, imports);
+    const indexed = testsOf(result, imports, runner);
     if (indexed.ok) languages.add(language);
     return indexed.ok ? indexed : { ...indexed, fromPythonIndex: fromPython };
   };
@@ -364,6 +382,13 @@ export function indexTouchedTestFiles(
     const base = indexSide("base", file.basePath, file.language);
     const head = indexSide("head", file.headPath, file.language);
     if (base.ok && head.ok) {
+      const runnerNames = [
+        ...new Set([
+          ...(base.runner?.imported ?? []),
+          ...(base.runner?.global ?? []),
+          ...(head.runner?.imported ?? []),
+        ]),
+      ].sort(byCodeUnit);
       pairs.push({
         basePath: file.basePath,
         headPath: file.headPath,
@@ -374,6 +399,7 @@ export function indexTouchedTestFiles(
         baseGroups: base.groups,
         headGroups: head.groups,
         ...(head.imports === undefined ? {} : { headImports: head.imports }),
+        ...(runnerNames.length === 0 ? {} : { runnerNames }),
       });
     } else {
       const headReason = head.ok ? null : head.reason;

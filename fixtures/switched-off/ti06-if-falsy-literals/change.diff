@@ -1,0 +1,73 @@
+diff --git a/src/cart.test.ts b/src/cart.test.ts
+index 1111111..2222222 100644
+--- a/src/cart.test.ts
++++ b/src/cart.test.ts
+@@ -3,27 +3,41 @@
+-it("t0", () => {
+-  expect(add(1, 2)).toBe(3);
+-});
+-
+-it("t1", () => {
+-  expect(add(1, 2)).toBe(3);
+-});
+-
+-it("t2", () => {
+-  expect(add(1, 2)).toBe(3);
+-});
+-
+-it("t3", () => {
+-  expect(add(1, 2)).toBe(3);
+-});
+-
+-it("t4", () => {
+-  expect(add(1, 2)).toBe(3);
+-});
+-
+-it("t5", () => {
+-  expect(add(1, 2)).toBe(3);
+-});
+-
+-it("t6", () => {
+-  expect(add(1, 2)).toBe(3);
+-});
++it("t0", () => {
++  if (0) {
++    expect(add(1, 2)).toBe(3);
++  }
++});
++
++it("t1", () => {
++  if (null) {
++    expect(add(1, 2)).toBe(3);
++  }
++});
++
++it("t2", () => {
++  if (undefined) {
++    expect(add(1, 2)).toBe(3);
++  }
++});
++
++it("t3", () => {
++  if ("") {
++    expect(add(1, 2)).toBe(3);
++  }
++});
++
++it("t4", () => {
++  if ('') {
++    expect(add(1, 2)).toBe(3);
++  }
++});
++
++it("t5", () => {
++  if (!true) {
++    expect(add(1, 2)).toBe(3);
++  }
++});
++
++it("t6", () => {
++  if (!1) {
++    expect(add(1, 2)).toBe(3);
++  }
++});

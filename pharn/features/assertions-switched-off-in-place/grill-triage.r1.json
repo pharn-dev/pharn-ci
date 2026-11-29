@@ -1,0 +1,52 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "ca494334e32802d8bfc5d1e23de1d626c6dc4529bd864eb5f1b4bdc1f9489555",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Verified in packages/core/test/exercise-imports.test.ts: the refusal case asserts toEqual on exactly { result, imports: [] }. Step 6 must not add runnerImports and runnerGlobals on a refusal; make them optional fields present only on a parsed file (toEqual ignores an undefined key) or return them another way, and update the Approach and Step 6 text."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "proceed",
+      "reason": "The plan states the policy raise in Severity and policy and in Risks, overrides.ts applies a policy's severity to every finding of an id by design, and the SPEC non-goal is about the mode; the new forms are warn in every mode, which the SPEC asks for."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "A runner-module require added to a modified file that switched from an ES import is reported as shadowing the runner it imports. Either exclude a declaration whose initializer is a require of a runner module from the shadow reader, or name this known warn-only false positive in the What TI17 misses bullets of Step 19 and in the fixtures; the plan must pick one and say so."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "The exit reader only matches a line that starts with the call, so a call after if (cond), return, or &&, an aliased from sys import exit, and raise SystemExit are missed. Step 19's What TI03 misses bullet must name these misses, since the docs are where the bound is stated."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "replan",
+      "reason": "The unchanged TI06 message lists only the five older reasons and the TI17 message speaks of assertions that always pass, so a report with only a false-condition TI06 or only a TI17 shadow shows a message that does not describe it. Step 19 and the docs contract must name both mismatches next to the TI03 one."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "The shadow reader reads only compared (modified or renamed) files, so a shadow in a test file the change adds is never reported. Add that miss to the What TI17 misses bullets in Step 19."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "replan",
+      "reason": "node:assert/strict and assert/strict are not among the SPEC's six runner modules, so a shadow of an assert imported from them is missed. Name this miss in What TI17 misses (or add the two modules to RUNNER_MODULES if the plan judges that within the SPEC) and say which in the plan."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "replan",
+      "reason": "Verified in AC-TESTS.md line 30: the AC-10 test looks for the literal strings import rename and ignores scope in the What TI17 misses section. Step 19 and the docs contract must require those exact phrases in the bullets."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "proceed",
+      "reason": "The SPEC constraint already states the exact rule (no if ( followed by python in any case in a new test file) and the full pnpm test runs before the lock; the plan's wording is a looser hint to the test stage and the guard itself is the check, so the build does not need to change."
+    }
+  ]
+}

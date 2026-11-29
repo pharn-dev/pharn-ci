@@ -1,0 +1,22 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "e73502315326d443c54cb54a5780f4102e16f7caeeaaa908250f1cffe1230116",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "replan",
+      "reason": "Because the head's imported names include a runner require binding, an added line like const assert = require of node:assert puts its own name in runnerNames, so any modified CommonJS test file adding such a line warns, not only a file switching from an ES import. The plan's docs bullet and the fixture ti17-require-runner-known-fp describe only the narrow case. The plan must either state the real scope in the What TI17 misses bullet and add a fixture where no earlier import exists, or take the head's own runner-require binding out of the shadow match, and say which it picks; a SPEC change is only needed if it picks the exception and judges the SPEC's no-carve-out binding definition too strict."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "proceed",
+      "reason": "Minor: both readers are declared line-start, scope-blind text readers, an accepted warn-only bound the plan and SPEC already state; matching a line inside a template literal or docstring is the same family. If the re-plan for G3-1 touches the docs bullets it may name this case in one phrase, but the build does not need it."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "proceed",
+      "reason": "Minor and outside the SPEC's scope: TI03's skip form is defined as a call at the top level of the body of a test the change adds or edits, and a beforeEach or beforeAll hook is not a test. The SPEC already lists skips reached other ways as misses; a hook skip can be named in the docs as an improvement but the build does not need it."
+    }
+  ]
+}

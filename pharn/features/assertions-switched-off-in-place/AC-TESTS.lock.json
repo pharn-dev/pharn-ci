@@ -1,0 +1,168 @@
+{
+  "schema": "ac-tests-lock/6",
+  "feature": "assertions-switched-off-in-place",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "assertions-switched-off-in-place",
+    "spec_content_hash": "db37f901b89b317f0e44d9b96f35fce531b67ba42bc72916c417284a20f3a5dd"
+  },
+  "mapping": {
+    "path": "pharn/features/assertions-switched-off-in-place/AC-TESTS.md",
+    "sha256": "90749d608c501105d44c660bfd9194ee0342736f82a8da61742ecc81f5f1dfd4"
+  },
+  "files": [
+    {
+      "path": "packages/core/test/ac-switched-off-docs.test.ts",
+      "sha256": "9c295546e0bcbed5f7d97b9a0c87c0f9abd6dedcf00c9649968674d0eb6966f0"
+    },
+    {
+      "path": "packages/core/test/ac-ti03-ctx-skip-existing.test.ts",
+      "sha256": "f508e38bf07f9feda8d93a15c34e04edefc23a7dcd612d71bec4b2a402bfd235"
+    },
+    {
+      "path": "packages/core/test/ac-ti03-ctx-skip-new-test.test.ts",
+      "sha256": "16c249fa9c5a028d1fccdf0043d9b4e71598def7b765962b00905b339df11f39"
+    },
+    {
+      "path": "packages/core/test/ac-ti03-exit-files.test.ts",
+      "sha256": "aceb1b0e0d393595b2e9919cd62eb6e410f17927bfa133b20dc5b0bc8652c59f"
+    },
+    {
+      "path": "packages/core/test/ac-ti03-exit-js.test.ts",
+      "sha256": "90a124344e5210d321b8eec7a38d4eda37621a574ee9d0f8d2d539af7d3e3e9c"
+    },
+    {
+      "path": "packages/core/test/ac-ti03-mocha-this-skip-existing.test.ts",
+      "sha256": "8350c35bc8359a1eb8e65300635aabd3a133e05d0278850d382b78c9ea8f3579"
+    },
+    {
+      "path": "packages/core/test/ac-ti06-false-condition-js.test.ts",
+      "sha256": "96307ea8ad9dd10acf032b5bac1f83bf741cbf262fc07810bb7bfef7dfc98c17"
+    },
+    {
+      "path": "packages/core/test/ac-ti17-shadow-global.test.ts",
+      "sha256": "75212fa666c2af626a3bcb0da96499eb03da752f5e199593f11b248be30aa57f"
+    },
+    {
+      "path": "packages/core/test/ac-ti17-shadow-imported.test.ts",
+      "sha256": "fc27ae252ceaa2f4cc33c7342016f2e24a7572492efcab41dfc99c10998a0812"
+    },
+    {
+      "path": "packages/node-io/test/ac-ti06-false-condition-py.test.ts",
+      "sha256": "797d0190a78867f70fd506144eed771b814dea37120628c0855e699920e697ad"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "5a395f2fa34bf3c8fac6e70f70b2e6935c49f76967fd11865f09341e56076c9e",
+    "files_sha256": "ff999587646532696feb3a69dcf4d39e966a868bfa03d97ed0fd02dfd1995ec1",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "3ebf32e0c319f6359c3aba4927bd13dadf39ad30827043edcc10cb7b39d50e24"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-ti06-false-condition-js.test.ts::TI06: an assertion moved under an if whose condition is a literal falsy value (JS/TS) › AC-1: an assertion moved under if (false), if (0), if (null), if (undefined), if (\"\"), if (!true) or if (!1) gives one warn TI06 at the head test line, in mode block and in mode warn"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/node-io/test/ac-ti06-false-condition-py.test.ts::TI06: an assertion moved under an if whose condition is a literal falsy value (Python form) › AC-2: in a py test file, an assertion moved under if False:, if 0:, if None: or if \"\": gives one warn TI06 at the head line of the def, in mode block"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-ti03-ctx-skip-existing.test.ts::TI03: an unconditional skip call on the test callback's first parameter, added to an existing test › AC-3: ctx.skip();, context.skip(); and ctx.skip(\"flaky on CI\"); added at the top of an existing Vitest test body give one warn TI03 at the added line with the in-body skip sentence, in mode block"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-ti03-mocha-this-skip-existing.test.ts::TI03: mocha this.skip() added at the top of an existing test's function body › AC-4: this.skip(); added at the top of an existing mocha test body gives one warn TI03 at that line with the in-body skip sentence, in place of the sentence about a skip the diff cannot place"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/core/test/ac-ti03-ctx-skip-new-test.test.ts::TI03: a new test whose first statement is ctx.skip() › AC-5: a new Vitest test whose callback's first statement is ctx.skip(); gives one warn TI03 at that line with the sentence about a skip the diff shows as new, in mode block"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/core/test/ac-ti17-shadow-imported.test.ts::TI17: an added local binding that shadows a name the file imports from its test runner › AC-6: an added const expect, let assert, const it, var test or function describe that shadows a name imported from vitest or node:assert gives exactly one warn TI17 at the added line with the shadow sentence, in mode block"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/core/test/ac-ti17-shadow-global.test.ts::TI17: an added local binding that shadows a global the file calls as its test runner's › AC-7: a top-level function expect() {} added to a JS test file that calls a global expect( gives exactly one warn TI17 at that line with the shadow sentence, in mode block"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/core/test/ac-ti03-exit-js.test.ts::TI03: an exit call added to a test file › AC-8: process.exit(0) added to a test file gives one warn TI03 and one warn TEST_INTEGRITY_TI03 message with verdict warn in mode block and in mode warn, and nothing in mode off"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti03-exit-files.test.ts::TI03: exit calls added to a py test file, conftest.py files and test setup files › AC-9: os._exit in a py test file, sys.exit in the root and a nested conftest.py, and process.exit in vitest.setup.ts, jest.setup.js and src/setupTests.ts each give one warn TI03 with the exit sentence, in mode block"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/core/test/ac-switched-off-docs.test.ts::the docs name the four switched-off forms, their misses and their known false positives › AC-10: the test-integrity table, LIMITS, THREAT-MODEL residual 15 and the CHANGELOG Unreleased section name the new TI06, TI03 and TI17 forms and every out-of-scope miss"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

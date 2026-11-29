@@ -88,10 +88,11 @@ CONDITIONALS = (ast.If, ast.IfExp, ast.While, ast.ExceptHandler, ast.BoolOp) + (
 )
 FSTRINGS = (ast.JoinedStr,) + ((ast.TemplateStr,) if getattr(ast, "TemplateStr", None) is not None else ())
 
-# A walk context is a tuple: (block, scope, chain, fn, in_try, conditional, nested, in_fstring, in_if).
+# A walk context is a tuple: (block, scope, chain, fn, in_try, conditional, nested, in_fstring, in_if, in_false_if).
 # scope: 0 module level, 1 directly in a test class, 2 anywhere else. in_if: inside an if statement since the module
-# or the test class whose body holds the node.
-BLOCK, SCOPE, CHAIN, FN, TRY, COND, NESTED, FSTR, IF = range(9)
+# or the test class whose body holds the node. in_false_if: in the body of an if whose test is a literal falsy value,
+# since the test function whose body holds the node (a helper nested in the test inherits it).
+BLOCK, SCOPE, CHAIN, FN, TRY, COND, NESTED, FSTR, IF, FALSE = range(10)
 
 
 def dotted(node):
@@ -252,6 +253,18 @@ def empty_table(decorators, aliases):
 
 def is_false(node):
     return isinstance(node, ast.Constant) and not node.value
+
+
+def is_falsy_literal(node):
+    """None, False, the int 0 (not 0.0, b"" or 0j) and the empty str: the literals an if test counts as always false."""
+    if not isinstance(node, ast.Constant):
+        return False
+    value = node.value
+    if value is None or value is False:
+        return True
+    if type(value) is int:
+        return value == 0
+    return type(value) is str and value == ""
 
 
 def removals(statements):
@@ -548,7 +561,7 @@ def build(text):
     awaited = set()
     removed = {}
     module_skips = []
-    stack = [(tree, (None, 0, (), None, False, False, False, False, False))]
+    stack = [(tree, (None, 0, (), None, False, False, False, False, False, False))]
     while stack:
         node, ctx = stack.pop()
         kind_of = type(node)
@@ -575,9 +588,11 @@ def build(text):
                 switch_off(entry, ctx, removed.get(id(node)))
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
                 blocks.append(entry)
-                inner = (entry, 2, ctx[CHAIN], record, False, False, False, ctx[FSTR], False)
+                inner = (entry, 2, ctx[CHAIN], record, False, False, False, ctx[FSTR], False, False)
             else:
-                inner = (block, 2, ctx[CHAIN], record, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False)
+                inner = (
+                    block, 2, ctx[CHAIN], record, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False, ctx[FALSE]
+                )
             stack.extend((child, inner) for child in node.body)
             continue
 
@@ -593,10 +608,12 @@ def build(text):
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
                 blocks.append(entry)
                 removed.update(removals(node.body))
-                inner = (entry, 1, chain, None, False, False, False, ctx[FSTR], False)
+                inner = (entry, 1, chain, None, False, False, False, ctx[FSTR], False, False)
             else:
                 block = ctx[BLOCK]
-                inner = (block, 2, ctx[CHAIN], None, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False)
+                inner = (
+                    block, 2, ctx[CHAIN], None, ctx[TRY], ctx[COND], block is not None, ctx[FSTR], False, ctx[FALSE]
+                )
             stack.extend((child, inner) for child in node.body)
             continue
 
@@ -625,7 +642,13 @@ def build(text):
         if kind_of in CONDITIONALS:
             child_ctx = ctx[:COND] + (True,) + ctx[COND + 1:]
             if kind_of is ast.If:
-                child_ctx = child_ctx[:IF] + (True,)
+                child_ctx = child_ctx[:IF] + (True,) + child_ctx[IF + 1:]
+                in_false = ctx[FALSE] or is_falsy_literal(node.test)
+                false_ctx = child_ctx[:FALSE] + (in_false,)
+                stack.append((node.test, child_ctx))
+                stack.extend((child, false_ctx) for child in node.body)
+                stack.extend((child, child_ctx) for child in node.orelse)
+                continue
         elif kind_of in FSTRINGS:
             if not ctx[FSTR]:
                 ranges.append((source.start(node), source.end(node)))
@@ -683,7 +706,7 @@ def build(text):
     for block, line, col, chain, is_awaited, ctx in assertions:
         function = ctx[FN]
         early = function is not None and function[0] is not None and function[0] <= (line, col)
-        block["assertions"].append((line, col, chain, is_awaited, ctx[TRY], early))
+        block["assertions"].append((line, col, chain, is_awaited, ctx[TRY], early, ctx[FALSE]))
 
     blocks.sort(key=lambda b: (b["line"], b["col"]))
     mocks.sort(key=lambda m: (m[0], m[1]))
@@ -710,7 +733,10 @@ def build(text):
             "bodyStart": where[block["body_start"]],
             "bodyEnd": where[block["body_end"]],
             "assertions": [
-                {"chain": a[2], "line": a[0], "awaited": a[3], "inTryCatch": a[4], "afterEarlyReturn": a[5]}
+                dict(
+                    {"chain": a[2], "line": a[0], "awaited": a[3], "inTryCatch": a[4], "afterEarlyReturn": a[5]},
+                    **({"underFalseIf": True} if a[6] else {})
+                )
                 for a in block["assertions"]
             ],
         }))

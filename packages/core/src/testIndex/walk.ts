@@ -1,8 +1,11 @@
 import ts from "typescript5";
 import { assertionChain, guardCall } from "./assertions.js";
 import { blockCall } from "./blocks.js";
+import { bodySkipLine } from "./bodySkip.js";
+import { isLiteralFalse } from "./falseCondition.js";
 import { importSpecifier, MAX_TEST_IMPORTS } from "./imports.js";
 import { mockCall } from "./mocks.js";
+import { createRunnerNameCollector, type RunnerNames } from "./runnerNames.js";
 import { guardName } from "./switchOff.js";
 import type { LiteralRange } from "./text.js";
 import {
@@ -34,6 +37,8 @@ export interface BlockDraft {
   /** What sits between the block and its owner, worked out once the whole file is walked; `null` for nothing. */
   guarded: TestGuard | null;
   emptyTable: boolean;
+  /** The line of an unconditional skip call at the top of a test callback's body, else `null`. */
+  bodySkip: number | null;
 }
 
 /** A named function passed between a node and its owner, innermost first; the tail is shared with the outer nodes. */
@@ -56,6 +61,8 @@ export interface WalkResult {
   ranges: LiteralRange[];
   /** The distinct module specifiers the file loads at run time (see `importSpecifier`), in source order, at most 1000. */
   imports: string[];
+  /** The runner names the file imports and calls as globals (see `createRunnerNameCollector`). */
+  runner: RunnerNames;
 }
 
 /** The `return` statements seen so far in one function: the smallest end offset. */
@@ -70,6 +77,8 @@ interface Entry {
   owner: BlockDraft | null;
   fn: FunctionFrame | null;
   inTry: boolean;
+  /** The node sits in the then-branch of an `if` with a literal falsy condition, inside the owner's callback. */
+  inFalseIf: boolean;
   /** The node is the callback of the block its parent call opens. */
   isCallback: boolean;
   trail: GuardTrail | null;
@@ -120,8 +129,18 @@ export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep"
   const lineOf = (position: number): number => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
 
   const stack: Entry[] = [
-    { node: sourceFile, depth: 0, owner: null, fn: null, inTry: false, isCallback: false, trail: null },
+    {
+      node: sourceFile,
+      depth: 0,
+      owner: null,
+      fn: null,
+      inTry: false,
+      inFalseIf: false,
+      isCallback: false,
+      trail: null,
+    },
   ];
+  const runnerNames = createRunnerNameCollector();
   const children: ts.Node[] = [];
   /** How often each identifier appears in the file: a function named only once (its own name) is called by no one. */
   const identifierCounts = new Map<string, number>();
@@ -160,6 +179,7 @@ export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep"
     }
     if (ts.isFunctionLike(node)) fn = { firstReturnEnd: Number.POSITIVE_INFINITY };
     if (ts.isIdentifier(node)) identifierCounts.set(node.text, (identifierCounts.get(node.text) ?? 0) + 1);
+    runnerNames.visit(node);
     let trail = entry.trail;
     if (!entry.isCallback && ts.isFunctionLike(node)) {
       const name = guardName(node);
@@ -205,6 +225,14 @@ export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep"
           guards: [],
           guarded: null,
           emptyTable: found.emptyTable,
+          bodySkip:
+            found.kind === "test" && callbackFunction !== null
+              ? bodySkipLine(
+                  callbackFunction,
+                  first !== undefined && ts.isIdentifier(first) ? first.text : null,
+                  sourceFile,
+                )
+              : null,
         };
         drafts.push(created);
         if (trail !== null) trails.set(created, trail);
@@ -233,6 +261,7 @@ export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep"
           awaited: node.parent?.kind === ts.SyntaxKind.AwaitExpression,
           inTryCatch: entry.inTry,
           afterEarlyReturn: fn !== null && fn.firstReturnEnd <= start,
+          ...(entry.inFalseIf ? { underFalseIf: true as const } : {}),
         });
       }
     }
@@ -250,6 +279,11 @@ export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep"
         owner: isCallback ? created : owner,
         fn,
         inTry: isCallback ? false : child === tryBlock ? true : entry.inTry,
+        inFalseIf: isCallback
+          ? false
+          : ifStatement !== null && child === ifStatement.thenStatement && isLiteralFalse(ifStatement.expression)
+            ? true
+            : entry.inFalseIf,
         isCallback,
         trail: isCallback
           ? null
@@ -265,5 +299,5 @@ export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep"
       draft.guarded = "uncalled-function";
     }
   }
-  return { drafts, mocks, ranges, imports: [...imports] };
+  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result() };
 }
