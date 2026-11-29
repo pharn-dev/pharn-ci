@@ -1,8 +1,8 @@
 {
   "pharnVersion": "0.22.0",
-  "skillsVersion": "7.26.2",
+  "skillsVersion": "7.27.1",
   "repo": "pharn-dev/pharn-oss",
-  "commit": "97c967d702c403e7120092375bf272bf70a64d90",
+  "commit": "455f9d9b480bdbfdafc347bf7c19aaed7c65f372",
   "installedAt": "2026-11-04T12:22:02.538Z",
   "models": {
     "stages": {
@@ -222,6 +222,6 @@
   "gates": {
     "timeoutMs": 1500000
   },
-  "updatedAt": "2026-11-29T09:38:46.282Z",
+  "updatedAt": "2026-11-29T13:54:13.430Z",
   "ref": "latest"
 }
