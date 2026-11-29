@@ -33891,7 +33891,7 @@ function cutFilesRead(diff, configPath, repoRoot, isCut) {
     if (!isCut(file) || file.status === "deleted" || file.binary === true) continue;
     const { path } = file;
     const test2 = isTestFile(path);
-    const read = test2 && testLanguage(path) !== null || isWorkflowFile(path) || isPackageJsonFile(path) && file.status !== "added" || isPytestConfigFile(path) || !test2 && coverageSourceLanguage(path) !== null || config !== null && path === config;
+    const read = test2 && testLanguage(path) !== null || isWorkflowFile(path) || isPackageJsonFile(path) && file.status !== "added" || isPytestConfigFile(path) || !test2 && coverageSourceLanguage(path) !== null || config !== null && (path === config || file.oldPath === config);
     if (read) cut.add(path);
   }
   return [...cut].sort(byCodeUnit);
@@ -42405,7 +42405,7 @@ function detectTI14(diff, options) {
     const fresh = addedExclusions(file.hunks, known2).find(
       (candidate) => !removed.has(normalizedPattern(candidate.value))
     );
-    const line = fresh !== void 0 ? fresh.line : options.copies !== void 0 && widened(options.copies) ? firstExcludeLine(file.hunks) : void 0;
+    const line = fresh !== void 0 ? fresh.line : file.path === config && options.copies !== void 0 && widened(options.copies) ? firstExcludeLine(file.hunks) : void 0;
     if (line !== void 0) {
       signals.push({ id: "TI14", severity: options.mode, path, line, detail: EXCLUSION_ADDED_DETAIL });
     }

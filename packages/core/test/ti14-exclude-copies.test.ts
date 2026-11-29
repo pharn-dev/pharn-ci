@@ -81,6 +81,33 @@ describe("detectTI14: the two copies of the config", () => {
     expect(ti14(diff, { copies: { base: ["dist/**", "gen/**"], head: ["dist/**"] } })).toEqual([]);
   });
 
+  it("a config renamed away beside a new config at the path: the comparison gives one finding, on the new copy", () => {
+    const pad = " ".repeat(420);
+    const renamedAway = [
+      `diff --git a/${CONFIG} b/config/old.yml`,
+      "similarity index 90%",
+      `rename from ${CONFIG}`,
+      "rename to config/old.yml",
+      `--- a/${CONFIG}`,
+      "+++ b/config/old.yml",
+      "@@ -5,0 +5,1 @@",
+      `+  exclude: ["dist/**",${pad}"gen/**"]`,
+    ];
+    const added = [
+      `diff --git a/${CONFIG} b/${CONFIG}`,
+      "new file mode 100644",
+      "index 0000000..2222222",
+      "--- /dev/null",
+      `+++ b/${CONFIG}`,
+      "@@ -0,0 +1,2 @@",
+      "+coverage:",
+      `+  exclude: ["dist/**",${pad}"**"]`,
+    ];
+    const signals = ti14(`${[...renamedAway, ...added].join("\n")}\n`, { copies: COPIES });
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({ path: CONFIG, line: 2, detail: DETAIL });
+  });
+
   it("with no text kept for the config it gives nothing, copies or not", () => {
     const diff = parseUnifiedDiff(PADDED, { keepText: () => false });
     expect(detectTI14(diff, { ...OPTIONS, copies: COPIES })).toEqual([]);

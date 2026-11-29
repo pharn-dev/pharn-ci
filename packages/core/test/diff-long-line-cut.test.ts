@@ -112,6 +112,23 @@ describe("the files a cut names", () => {
       expect(names).not.toContain("src/spaces.test.ts");
     }
   });
+
+  it("a config renamed away from .pharn/ci.yml with a long line is named, as TI14 reads it through its old path", () => {
+    const renamed = [
+      "diff --git a/.pharn/ci.yml b/config/ci.yml",
+      "similarity index 90%",
+      "rename from .pharn/ci.yml",
+      "rename to config/ci.yml",
+      "--- a/.pharn/ci.yml",
+      "+++ b/config/ci.yml",
+      "@@ -2,0 +3,1 @@",
+      `+  exclude: ["dist/**",${PAD}"gen/**"]`,
+    ].join("\n");
+    const parsed = parseUnifiedDiff(`${renamed}\n`, { keepText });
+    expect(parsed[0]?.textLineCut).toBe(true);
+    expect(textCutSignalFiles(parsed)).toEqual(["config/ci.yml"]);
+    expect(lineCutSignalFiles(parsed)).toEqual(["config/ci.yml"]);
+  });
 });
 
 describe("the report text", () => {

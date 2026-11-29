@@ -213,10 +213,11 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
       (candidate) => !removed.has(normalizedPattern(candidate.value)),
     );
     // At most one exclusion finding per config: the diff-line one, else the one the comparison of the two copies gives.
+    // Only the entry at the config path is the head copy the comparison reads; a config renamed away is not.
     const line =
       fresh !== undefined
         ? fresh.line
-        : options.copies !== undefined && widened(options.copies)
+        : file.path === config && options.copies !== undefined && widened(options.copies)
           ? firstExcludeLine(file.hunks)
           : undefined;
     if (line !== undefined) {

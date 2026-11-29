@@ -114,7 +114,7 @@ function cutFilesRead(
       (isPackageJsonFile(path) && file.status !== "added") ||
       isPytestConfigFile(path) ||
       (!test && coverageSourceLanguage(path) !== null) ||
-      (config !== null && path === config);
+      (config !== null && (path === config || file.oldPath === config));
     if (read) cut.add(path);
   }
   return [...cut].sort(byCodeUnit);
