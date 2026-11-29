@@ -1,0 +1,32 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "3e4b6729d65caf5b602d13da8207ace1f85c2bd01f952177bf3e8623604c58d5",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Verified: the plan's message text, docs/config.md bullet, docs/output.md row and CHANGELOG line name only the shallow-checkout cause and fetch-depth: 0, yet the trigger also fires for a link or non-regular file, a blob over 1 MiB, non-UTF-8 text and no common history, which fetch-depth: 0 cannot clear. The re-plan must word the message and those docs so they also name that cause (as the CONFIG_CHANGED_IN_DIFF sentence does) while still containing the config path and fetch-depth: 0 for AC-1/AC-8, and say only what is true about getting out of the non-shallow causes (for example the base copy must be a readable regular file, or an owner merges the config change); it must not promise a remedy the code does not offer."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "Verified: docs/quick-start.md lines 13-18 say a checkout without fetch-depth: 0 is only a warning in test-integrity: warn, which is no longer true for a pull request that edits the config. Add docs/quick-start.md to the plan's Files and Steps with a sentence that such a change now fails with CONFIG_BASE_UNREADABLE in every mode."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "Verified: SECURITY.md line 107, the Data handling row for paths quoted in messages, lists CONFIG_CHANGED_IN_DIFF among the codes that quote a path. The new code also quotes the config path, so add SECURITY.md to Files and Steps and add CONFIG_BASE_UNREADABLE to that row."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "Verified: .agents/skills/pharn-ci-explain/references/codes.md has a section for CONFIG_CHANGED_IN_DIFF and .agents/skills/pharn-ci-fix/references/kinds.md lists it among its operational codes, with no test tying them to the code table. Add both files to the plan's Files and Steps (a CONFIG_BASE_UNREADABLE section and kind entry), or name the follow-up explicitly if the skills are re-pinned only at release."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "replan",
+      "reason": "The residual 37 rewrite in the plan's THREAT-MODEL step must state in What remains that a pull request editing the workflow's config input to a path it adds gets configSource absent, so it runs on the inputs and defaults with only a CONFIG_CHANGED_IN_DIFF warning, so the residual does not read as closed for that route."
+    }
+  ]
+}

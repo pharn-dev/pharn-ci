@@ -270,6 +270,7 @@ export type MessageCode =
   | "COVERAGE_PATHS_PARTIALLY_UNMATCHED"
   | "COVERAGE_LINES_SKIPPED"
   | "CONFIG_CHANGED_IN_DIFF"
+  | "CONFIG_BASE_UNREADABLE"
   | "COVERAGE_FILE_TRACKED"
   | "DIFF_BINARY_COVERED_FILE"
   | "TEST_FILES_DELETED"
@@ -401,7 +402,7 @@ export interface BuildReportInput {
   changedConfigPaths?: readonly string[] | undefined;
   /**
    * Where the config in use was read from when the change touches it (`CheckInput.configSource`). Only read
-   * when `changedConfigPaths` names the config in use.
+   * when `changedConfigPaths` names the config in use. `unreadable` also adds a `CONFIG_BASE_UNREADABLE` error.
    */
   configSource?: ConfigSource | undefined;
   /** Repo-relative path of the coverage file when it is a tracked file; absent adds no message. */
@@ -679,7 +680,8 @@ export function buildReport(input: BuildReportInput): Report {
 
   if (input.changedConfigPaths !== undefined && input.changedConfigPaths.length > 0) {
     // Which copy of the config in use the check ran with, when the change touches it. Unreadable under a
-    // threshold or in mode block is an error: the check could not run with the config the repository has.
+    // threshold or in mode block is an error: the check could not run with the config the repository has. An
+    // unreadable copy is also always a CONFIG_BASE_UNREADABLE error, whatever the threshold, the mode or the policy.
     const config = input.configRepoPath === undefined ? ".pharn/ci.yml" : input.configRepoPath;
     const source = config !== null && input.changedConfigPaths.includes(config) ? input.configSource : undefined;
     const gated = input.threshold !== null || input.testIntegrity?.mode === "block";
@@ -689,6 +691,13 @@ export function buildReport(input: BuildReportInput): Report {
       code: "CONFIG_CHANGED_IN_DIFF",
       text: `This change edits files that configure this check: ${pathList(input.changedConfigPaths)}.${configSourceText(source, config, error)} Review them before trusting the verdict.`,
     });
+    if (source === "unreadable" && config !== null) {
+      messages.push({
+        level: "error",
+        code: "CONFIG_BASE_UNREADABLE",
+        text: `The pharn-ci config ${codeSpan(config)} could not be read at the merge base (for example a shallow checkout without the base commit, or no regular file of at most 1 MiB of UTF-8 text there), and this change edits, deletes or renames it away, so this check fails: it cannot run with the config the repository has. On a shallow checkout, check out the full history (${codeSpan("fetch-depth: 0")} on actions/checkout) so it can be read. A copy at the merge base that is not such a file fails every change to it, the change that replaces it included, until such a change is merged.`,
+      });
+    }
   }
   if (input.trackedCoverageFile !== undefined) {
     // A gate (a threshold, 0 included) graded by a coverage report the change itself adds or edits is no gate: that is

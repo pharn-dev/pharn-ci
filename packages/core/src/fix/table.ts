@@ -215,6 +215,10 @@ export const MESSAGE_FIXES: Readonly<Record<MessageCode, FixEntry>> = {
     kind: "request-review",
     hint: "Ask a reviewer to confirm that the change to the files that configure this check is meant, and protect `.pharn/ci.yml` and `.github/workflows/` with CODEOWNERS.",
   },
+  CONFIG_BASE_UNREADABLE: {
+    kind: "none",
+    hint: "Check that the workflow checks out the full history (`fetch-depth: 0` on `actions/checkout`) and that the config at the merge base is a regular file of UTF-8 text, so it can be read.",
+  },
   COVERAGE_FILE_TRACKED: {
     kind: "request-review",
     hint: "Ask a maintainer to stop tracking the coverage file (`git rm --cached` it, add it to `.gitignore`) and generate it in CI, so a change cannot supply its own numbers.",
