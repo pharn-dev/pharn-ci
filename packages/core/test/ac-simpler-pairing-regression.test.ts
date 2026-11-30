@@ -381,8 +381,8 @@ function cases(): Array<[string, CaseInput]> {
   return out;
 }
 
-describe("the simpler pairing leaves every pinned TI01, TI02, TI05 and TI06 fixture's answer alone", () => {
-  it("AC-1: every TI01, TI02, TI05 and TI06 fixture pinned at cd16f787 gives its base-commit signals and TEST_INTEGRITY_* messages in modes block and warn, every report validates, and the ti01Moved module is gone", async () => {
+describe("the simpler pairing leaves every TI01, TI02, TI05 and TI06 fixture's answer alone", () => {
+  it("AC-1: every TI01, TI02, TI05 and TI06 fixture gives its base-commit signals and TEST_INTEGRITY_* messages in modes block and warn, every report validates, and the ti01Moved module is gone", async () => {
     const { check } = await import("./text-coverage.js");
     const records: Array<{ fixture: string; mode: string; signals: unknown; messages: unknown }> = [];
     const summary: string[] = [];
