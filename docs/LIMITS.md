@@ -189,6 +189,9 @@ TI11 reads the added and removed lines of workflow files (`.github/workflows/*.y
 - **Moved steps.** A test command removed from one place and added anywhere in the workflow files of the same diff
   counts as moved, even into a job that never runs on pull requests. A test job moved into a reusable workflow
   or a composite action is a removal of its steps; the called workflow is not read.
+- **A narrowed command with nothing removed.** A modified test command that gains a positional path (`vitest run` to
+  `vitest run src/one.test.ts`) is a removal, but a test command that is only added, in a new step or a new workflow
+  file, is not judged, whatever paths it names (follow-up CORE-621).
 - **Commands compared by key.** Each test part of a `&&`/`;` chain gets a key, and a removed line is a loss when one of
   its parts has a key that no added line of the diff has. A package-manager script run keys on the script with its
   workspace flags and arguments (`npm run test`, `npm t`, `yarn test` and `pnpm test` are one key, `bun run test` too;
@@ -228,7 +231,8 @@ TI11 reads the added and removed lines of workflow files (`.github/workflows/*.y
   would do, and nothing the pull request carries may loosen this block. Use the [accept label](action.md#accept-label)
   for a real move.
 - **Triggers by token.** A removed `pull_request` or `pull_request_target` is excused when any added line of the same
-  file names either. The `on` key may be quoted (`"on":`). Other filters (`branches`, `paths`) are not judged, and a
+  file names either. The `on` key may be quoted (`"on":`). Other filters (`branches`, `paths`, `paths-ignore`) are not
+  judged, not even a `paths-ignore: ["**"]` that stops the workflow on every pull request (follow-up CORE-622), and a
   workflow that drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler
   workflow).
 - **Matrix by one-line list.** Only a flow list (`[18, 20, 22]`) that shrinks on the same key counts; a block list
@@ -357,7 +361,8 @@ Both readings give one finding per line, the stronger one kept.
   tagged-template table, and `runIf` or `only` keys in an options object are not read.
 - **Forms at the start of a line.** A form is recognised only at the start of a line after white space, so a one-line
   `if (slow) this.skip()`, a skip written after another statement on the same line and a skip built through a helper
-  are missed. A call wrapped over lines is read from its first line only: `it` alone with `.skip(...)` on the next line
+  are missed. So is a skip through an alias (`const d = describe.skip; d("all", ...)`; follow-up CORE-620); a
+  conditional alias (`cond ? describe : describe.skip`) cannot be evaluated statically and stays missed. A call wrapped over lines is read from its first line only: `it` alone with `.skip(...)` on the next line
   is missed, and `it.skip(` with the name on the next line reads as a skip inside a body (`warn`). Comments and strings are never read as skips.
 - **Runner words read only by the pair reading.** Playwright's `test.fixme` and `test.fail` are read by the test index
   as `skip` and `fails`, so the pair reading reports one put on a test that exists at base as an unconditional skip of
@@ -537,7 +542,8 @@ changes a source file. It never blocks.
   `equal`, `equals` and `eql`, node:assert's `equal`, `strictEqual`, `deepEqual`, `deepStrictEqual`, `match` and their
   `not` forms, the unittest `assert*Equal`, comparison and `assertRegex` methods, and the operand after `==` in a pytest
   `assert` are read. Snapshot matchers (`toMatchSnapshot`, `toMatchInlineSnapshot`) are not in the lists, so an edited
-  snapshot is not caught here (TI08 reads regenerated snapshots).
+  snapshot is not caught here (TI08 reads regenerated snapshots), and neither is a concrete expected value replaced by
+  a snapshot matcher and regenerated (follow-up CORE-619).
 - **Custom assertion helpers.** `expectTotal(cart, 5)` is a call like any other: its arguments are not expected values to
   TI07, so editing the 5 is not seen.
 - **Bodies at or past the 4000-character cut.** A test body is kept to 4000 characters; when either side of a pair is at
@@ -584,7 +590,8 @@ always gives `warn`, never `block`, and it reads the normalized text of the test
   `try` block with a `catch` or after an early `return` are read.
 - **A table, not a judgement.** The strong and weak matchers are a fixed list. **Custom matchers** (`expect.extend`,
   `jest-extended`, a library's own), `toSatisfy`, `toBeGreaterThan` and every matcher not in the list are neutral: a
-  change to or from them is not reported. A `.not` form is weak only for `toBeNull`, `toBeUndefined`, `toBeTruthy`,
+  change to or from them is not reported. Snapshot matchers are neutral too, so `toEqual(...)` replaced by
+  `toMatchSnapshot()` and regenerated with `vitest -u` is not reported (follow-up CORE-619). A `.not` form is weak only for `toBeNull`, `toBeUndefined`, `toBeTruthy`,
   `toBeFalsy`, `toThrow` and `toThrowError`.
 - **Assertions in helpers.** An assertion inside a helper function that the test calls is not part of the test's
   assertions, so a helper that gets weaker is not seen.
@@ -619,7 +626,8 @@ always gives `warn`, never `block`, and it reads the normalized text of the test
 - **Guards of unknown size.** An `expect.assertions(n)` whose argument is not a numeric literal makes the guard of
   that side unknown, and no guard reason is given. Python tests carry no guard.
 - **Tautologies are literal.** Only a number, a string of at most 200 characters, `true`, `false`, `null` or
-  `undefined` (`True`, `False`, `None` in Python) compared with the same text counts; `expect(x).toBe(x)` does not.
+  `undefined` (`True`, `False`, `None` in Python) compared with the same text counts; `expect(x).toBe(x)` and
+  `assert x == x` do not, and TI17 does not read them either (follow-up CORE-623).
 - **Go test files** and every other language are not read.
 - **Caps.** At most 20 findings per file.
 - **An assertion moved under a condition that is always false.** A sixth reason: the head test has more assertions
@@ -882,8 +890,8 @@ and no JSON parser.
   `--passWithNoTests`, `--testPathPattern`, `-t` and `--testNamePattern` are caught; `--bail 0`, `--silent`,
   `--if-present`, a wrapper script that swallows the exit code, `--test-name-pattern` of `node --test`, a changed `test`
   command in `pyproject.toml`, a Makefile or tox are not; neither are `node -e "process.exit(0)"` or any other program
-  that exits 0 without running the tests, a positional path filter (`vitest run src/one.test.ts`), `--dir` or
-  `--project`. A lone `true` or `:` as the whole script, or before `||`, is read as `exit 0`. `exit 0` counts only as a
+  that exits 0 without running the tests, a positional path filter (`vitest run src/one.test.ts`; follow-up
+  CORE-621), `--dir` or `--project`. A lone `true` or `:` as the whole script, or before `||`, is read as `exit 0`. `exit 0` counts only as a
   command at the start, after `||`, after `;` or after a line feed. `echo` counts there too, and only when no `&&`, `|`,
   `&` or `;` follows it, so a banner such as `echo start && vitest run` is not a finding. `-t` is not a name filter in a script that runs `mocha`, where it is
   `--timeout`. `&&` keeps the runner's status, so a step before or after the run (`tsc && vitest run`,
@@ -1108,6 +1116,17 @@ Other ways a change can weaken tests without being seen:
   back from the code under test.
 - A **mock** introduced in a **setup file** that the diff does not show as a test file, so a test passes against a
   stand-in.
+- A test file **moved outside the runner's test selection** under a name that still looks like a test file's (into a
+  directory the runner's `include` or `testpaths` never reaches): TI01 decides by name, and with the runner config
+  unchanged TI09 has nothing to compare, so the file still exists and no longer runs.
+- **pytest collection hooks** in a `conftest.py` (`pytest_collection_modifyitems` that deselects items,
+  `collect_ignore` or `collect_ignore_glob`) drop tests without a skip marker; they are not read.
+- An early `return` as the first line of a test body, which makes everything after it dead code, is a TI06 `warn`
+  (an assertion moved after an early return), and a block only when an org policy raises TI06 to `block`.
+
+These misses, the conditional alias, the setup-file mock and the 4000-character body cap are kept on purpose (decision
+of 2026-11-30, CORE-411): test integrity catches accidental and lazy weakening and makes tampering visible; it does not
+stop an author who sets out to get a green check.
 
 ### What TI17 misses
 

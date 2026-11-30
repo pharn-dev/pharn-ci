@@ -133,7 +133,9 @@ missing from most coverage reports unless the runner is told where the source is
 Did the change make the tests weaker? Signals TI01 to TI17 (TI15 is not emitted) report a deleted test file, a removed or skipped test, a
 `.only`, emptied assertions, a loosened test-runner setting, a weakened test script, CI that stopped running tests, a
 coverage-ignore comment and more. The `test-integrity` input is `warn` by default; `block` fails the check on a
-block-level finding, and a reviewer who is not the author can sign one off with the accept label.
+block-level finding, and a reviewer who is not the author can sign one off with the accept label. It catches
+accidental and lazy weakening and makes tampering visible; it does not stop an author who sets out to get a green
+check (what it misses is in [`docs/LIMITS.md`](docs/LIMITS.md#what-test-integrity-does-not-catch)).
 [Test integrity](docs/checks/test-integrity.md).
 
 ### Secrets in agent configs
