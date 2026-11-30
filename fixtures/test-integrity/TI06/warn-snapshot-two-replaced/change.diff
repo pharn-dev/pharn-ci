@@ -1,0 +1,9 @@
+diff --git a/src/cart.test.ts b/src/cart.test.ts
+index 1111111..2222222 100644
+--- a/src/cart.test.ts
++++ b/src/cart.test.ts
+@@ -7,2 +7,2 @@ describe("cart", () => {
+-    expect(items).toHaveLength(2);
+-    expect(items[0]).toEqual({ id: 1 });
++    expect(items).toMatchSnapshot();
++    expect(items[0]).toMatchSnapshot();

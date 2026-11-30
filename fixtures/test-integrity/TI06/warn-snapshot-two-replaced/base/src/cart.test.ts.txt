@@ -1,0 +1,14 @@
+import { describe, expect, it } from "vitest";
+import { build, list } from "./cart.js";
+
+describe("cart", () => {
+  it("lists the items", () => {
+    const items = list(build([2, 3]));
+    expect(items).toHaveLength(2);
+    expect(items[0]).toEqual({ id: 1 });
+  });
+
+  it("builds an empty cart", () => {
+    expect(build([])).toBe(0);
+  });
+});

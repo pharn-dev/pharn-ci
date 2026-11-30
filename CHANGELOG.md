@@ -9,6 +9,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- TI06 reports a strong matcher replaced by `toMatchSnapshot()`, an empty `toMatchInlineSnapshot()` or
+  `toThrowErrorMatchingSnapshot()` (CORE-619), at TI06's level (`warn` by default) and with no new message code. It
+  still misses an inline snapshot that holds a value (what `vitest -u` writes back) and the pytest syrupy form
+  `assert x == snapshot`; `docs/LIMITS.md` names the rest.
 - README and `docs/what-it-proves.md` say what test integrity is for (CORE-411): it catches accidental and lazy
   weakening and makes tampering visible, and does not stop an author who sets out to get a green check.
   `docs/LIMITS.md` names the misses kept on purpose (a test moved outside the runner's selection, pytest collection

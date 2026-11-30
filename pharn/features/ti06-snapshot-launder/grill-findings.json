@@ -1,0 +1,33 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti06-snapshot-launder/PLAN.md:205",
+      "problem": "Step 7 edits 'What TI06 misses' but leaves its first bullet (docs/LIMITS.md line 588, 'Semantic weakening that keeps the matcher'), which says 'Only a change of the matcher class (strong to weak), a lowered guard, a literal tautology and a move ... are read'. After this change a strong matcher replaced by a snapshot matcher is read too, so the bullet the build leaves in place understates what TI06 reads.",
+      "evidence": "- In \"What TI06 misses\" (line 593-594), replace \"Snapshot matchers are neutral too, … (follow-up CORE-619)\" with"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti06-snapshot-launder/PLAN.md:29",
+      "problem": "An argument-less toMatchInlineSnapshot() past the 4000-character body cut stays neutral, so a strong matcher replaced by it there is not reported. Step 7 does not add toMatchInlineSnapshot to the LIMITS bullet 'Arguments past the 4000-character body cut' (docs/LIMITS.md line 601), which names only toThrow, toThrowError, toHaveProperty and toBeInstanceOf, so this miss goes unnamed.",
+      "evidence": "- When no call is found (for example, the call lies past the 4000-character body cut), it stays neutral. This is the"
+    },
+    {
+      "id": "G3-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti06-snapshot-launder/PLAN.md:220",
+      "problem": "The LIMITS miss 'a snapshot that was already in the test' does not say what goes unreported. The case is pass-snapshot-strong-dropped: a strong matcher dropped from a test that already had a snapshot matcher at the merge base gives no TI06, because the snapshot count does not rise (TI05 may still report the lost assertion). A reader cannot get that from the bullet as worded.",
+      "evidence": "- a snapshot that was already in the test;"
+    }
+  ]
+}

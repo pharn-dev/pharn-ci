@@ -412,6 +412,13 @@ ways TI03 reads a test switched off. 600 PRs ran, with 0 errors and 735 CSV rows
 | TI02 | 8 | 3 | 2 | 6 | 0 | 0.2 % | ships as block |
 | TI11 | 1 | 1 | 0 | 1 | 0 | 0.2 % | ships as block |
 
+### TI06 and snapshot matchers (2026-11-30)
+
+TI06 now reports a strong matcher replaced by `toMatchSnapshot()`, an empty `toMatchInlineSnapshot()` or
+`toThrowErrorMatchingSnapshot()` (CORE-619). TI06 was not re-measured on the frozen corpus for this change:
+`scripts/corpus-run.mjs` fetches each PR's base and head commits from GitHub, so it cannot run offline in the checkout
+the change was built in. TI06 stays `warn` by default, and no rate is claimed for the new case.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

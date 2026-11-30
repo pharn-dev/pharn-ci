@@ -1,5 +1,11 @@
 /** The matchers whose strength depends on their arguments. */
-export const ARGUMENT_MATCHERS = ["toThrow", "toThrowError", "toHaveProperty", "toBeInstanceOf"] as const;
+export const ARGUMENT_MATCHERS = [
+  "toThrow",
+  "toThrowError",
+  "toHaveProperty",
+  "toBeInstanceOf",
+  "toMatchInlineSnapshot",
+] as const;
 export type ArgumentMatcher = (typeof ARGUMENT_MATCHERS)[number];
 
 /** One `.<matcher>(…)` call read from a test body. */
@@ -67,8 +73,8 @@ function finish(frame: Frame, end: number, body: string): void {
 }
 
 /**
- * The `.toThrow(…)`, `.toThrowError(…)`, `.toHaveProperty(…)` and `.toBeInstanceOf(…)` calls of a test body, in body
- * order, with their top-level argument count and first argument. Calls under `.not` are left out. One left-to-right pass
+ * The `.toThrow(…)`, `.toThrowError(…)`, `.toHaveProperty(…)`, `.toBeInstanceOf(…)` and `.toMatchInlineSnapshot(…)`
+ * calls of a test body, in body order, with their top-level argument count and first argument. Calls under `.not` are left out. One left-to-right pass
  * with a bracket stack over `()[]{}` that skips `'…'`, `"…"` and `` `…` `` literals (a backslash skips one character; a
  * literal that never closes runs to the end of the body). A `(` with no matching `)` before the end of the body keeps
  * what the scan saw. Linear in the body.

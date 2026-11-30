@@ -12,7 +12,8 @@ import type { TextCheckInput } from "./text-coverage.js";
 // CORE-145 part A, AC-1. check() is loaded inside the test body: the AC test is written before the pairing is rebuilt
 // as one bounded loop, so nothing the build changes may run while this file loads.
 //
-// What must stay: every fixture under fixtures/test-integrity/TI01, TI02, TI05 and TI06, run in modes block and warn,
+// What must stay: every fixture under fixtures/test-integrity/TI01, TI02, TI05 and TI06 pinned at cd16f787 (all but
+// ADDED_AFTER_PIN), run in modes block and warn,
 // gives the TI01, TI02, TI05 and TI06 signals and the TEST_INTEGRITY_* messages the code at base commit cd16f787 gave.
 // EXPECTED is a readable summary of them (id, severity, path:line; message code and level); DIGEST pins every byte of
 // those signals and messages (details and fix objects included), both taken at cd16f787. What must change: the moved
@@ -317,6 +318,25 @@ function sideFiles(dir: string): SourceFile[] {
     .sort((a, b) => byCodeUnit(a.path, b.path));
 }
 
+/**
+ * The cases added after the pin was taken (CORE-619: a strong matcher replaced by a snapshot matcher). They are not part
+ * of what cd16f787 gave, so EXPECTED and DIGEST do not cover them; their own tests do (ac-ti06snap-*, ti06-snapshot-fixtures).
+ */
+const ADDED_AFTER_PIN: ReadonlySet<string> = new Set([
+  "TI06/warn-snapshot-to-equal",
+  "TI06/warn-snapshot-inline-empty",
+  "TI06/warn-snapshot-throw-class",
+  "TI06/warn-snapshot-throw-message",
+  "TI06/warn-snapshot-two-replaced",
+  "TI06/warn-snapshot-with-weak",
+  "TI06/pass-snapshot-throw-bare",
+  "TI06/pass-snapshot-inline-valued",
+  "TI06/pass-snapshot-beside",
+  "TI06/pass-snapshot-from-truthy",
+  "TI06/pass-snapshot-kept",
+  "TI06/pass-snapshot-strong-dropped",
+]);
+
 type CaseInput = Pick<TextCheckInput, "diff" | "repoFiles"> & Partial<TextCheckInput>;
 
 /** Every case of the four directories, in directory then name order, with the inputs described above. */
@@ -336,6 +356,7 @@ function cases(): Array<[string, CaseInput]> {
         continue;
       }
       if (!statSync(path).isDirectory()) continue;
+      if (ADDED_AFTER_PIN.has(`${dir}/${name}`)) continue;
       const base = sideFiles(`${path}/base`);
       const head = sideFiles(`${path}/head`);
       let repoFiles: string[];
@@ -360,8 +381,8 @@ function cases(): Array<[string, CaseInput]> {
   return out;
 }
 
-describe("the simpler pairing leaves every TI01, TI02, TI05 and TI06 fixture's answer alone", () => {
-  it("AC-1: every TI01, TI02, TI05 and TI06 fixture gives its base-commit signals and TEST_INTEGRITY_* messages in modes block and warn, every report validates, and the ti01Moved module is gone", async () => {
+describe("the simpler pairing leaves every pinned TI01, TI02, TI05 and TI06 fixture's answer alone", () => {
+  it("AC-1: every TI01, TI02, TI05 and TI06 fixture pinned at cd16f787 gives its base-commit signals and TEST_INTEGRITY_* messages in modes block and warn, every report validates, and the ti01Moved module is gone", async () => {
     const { check } = await import("./text-coverage.js");
     const records: Array<{ fixture: string; mode: string; signals: unknown; messages: unknown }> = [];
     const summary: string[] = [];

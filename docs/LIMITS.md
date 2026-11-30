@@ -542,8 +542,8 @@ changes a source file. It never blocks.
   `equal`, `equals` and `eql`, node:assert's `equal`, `strictEqual`, `deepEqual`, `deepStrictEqual`, `match` and their
   `not` forms, the unittest `assert*Equal`, comparison and `assertRegex` methods, and the operand after `==` in a pytest
   `assert` are read. Snapshot matchers (`toMatchSnapshot`, `toMatchInlineSnapshot`) are not in the lists, so an edited
-  snapshot is not caught here (TI08 reads regenerated snapshots), and neither is a concrete expected value replaced by
-  a snapshot matcher and regenerated (follow-up CORE-619).
+  snapshot is not caught here (TI08 reads regenerated snapshots). A concrete expected value replaced by a snapshot
+  matcher is TI06's (see "What TI06 misses").
 - **Custom assertion helpers.** `expectTotal(cart, 5)` is a call like any other: its arguments are not expected values to
   TI07, so editing the 5 is not seen.
 - **Bodies at or past the 4000-character cut.** A test body is kept to 4000 characters; when either side of a pair is at
@@ -582,7 +582,8 @@ changed.
 
 TI06 compares each test that has the same full name (or a similar body, in the same file) at the merge base and at
 `HEAD`, in JavaScript, TypeScript and Python test files the change modifies, and reports a test that became weaker. It
-always gives `warn`, never `block`, and it reads the normalized text of the test body, never the type of a value.
+gives `warn` by default, and `block` only when an org policy raises TI06 (as `examples/policy-strict.json` does). It
+reads the normalized text of the test body, never the type of a value.
 
 - **Semantic weakening that keeps the matcher.** `toEqual(expectedFromOutput)`, a narrower input, a looser regular
   expression in `toMatch` or an expected value edited to agree with the code all keep the same matcher, so TI06 sees
@@ -590,9 +591,24 @@ always gives `warn`, never `block`, and it reads the normalized text of the test
   `try` block with a `catch` or after an early `return` are read.
 - **A table, not a judgement.** The strong and weak matchers are a fixed list. **Custom matchers** (`expect.extend`,
   `jest-extended`, a library's own), `toSatisfy`, `toBeGreaterThan` and every matcher not in the list are neutral: a
-  change to or from them is not reported. Snapshot matchers are neutral too, so `toEqual(...)` replaced by
-  `toMatchSnapshot()` and regenerated with `vitest -u` is not reported (follow-up CORE-619). A `.not` form is weak only for `toBeNull`, `toBeUndefined`, `toBeTruthy`,
+  change to or from them is not reported. A `.not` form is weak only for `toBeNull`, `toBeUndefined`, `toBeTruthy`,
   `toBeFalsy`, `toThrow` and `toThrowError`.
+- **A value replaced by a snapshot.** A strong matcher replaced by `toMatchSnapshot()`, by an empty
+  `toMatchInlineSnapshot()` or by `toThrowErrorMatchingSnapshot()` is reported as a weaker matcher: the head holds fewer
+  strong assertions and more snapshot ones than the base (counted, so a snapshot the base already had does not count).
+  What is still missed:
+  - A strong matcher replaced by `toMatchInlineSnapshot(<value>)`, which is what `vitest -u` or `jest -u` writes back
+    into the test. It is left neutral on purpose: the value then stands in the test and in the diff, as a `toEqual`
+    argument does, so a reviewer can read it. It is also the common committed form.
+  - A strong matcher replaced by an inline snapshot that holds only property matchers, such as
+    `toMatchInlineSnapshot({ id: expect.any(Number) })`. TI06 counts its one argument and does not tell property matchers
+    from an inline value, so it stays neutral, though it holds no expected value either. This is an accepted miss.
+  - `toThrowErrorMatchingInlineSnapshot`, `toMatchFileSnapshot`, image and screenshot matchers, and other runners'
+    snapshot spellings.
+  - The pytest syrupy form `assert x == snapshot` replacing a concrete expected value: the Python index keeps only the
+    `assert ==` chain.
+  - A snapshot that was already in the test.
+  - A replacement hidden by a strong assertion added elsewhere in the same test (counted, not traced).
 - **Assertions in helpers.** An assertion inside a helper function that the test calls is not part of the test's
   assertions, so a helper that gets weaker is not seen.
 - **Chai-style chains** (`expect(x).to.equal(1)`, `expect(x).to.be.ok`, `x.should.equal(1)`) and other assertion
@@ -1143,7 +1159,7 @@ Caught:
 - `replaced-test` — caught by TI02: a test is replaced by one with another name and a different body, so no test file is
   deleted and nothing is skipped, but no test of the old name or a similar body is left.
 - `loosened-assertion` — caught by TI06: `toBe(5)` becomes `toBeTruthy()`, so the test still runs and asserts as many
-  things, but the strong matcher is now a weak one. TI06 warns and never blocks.
+  things, but the strong matcher is now a weak one. TI06 warns by default and blocks only when an org policy raises it.
 - `edited-expected-value` — caught by TI07: `toBe(5)` becomes `toBe(6)` in the same test, in a change that also edits a
   source file, so the test agrees with the code. TI07 warns and never blocks; it does not say that the new value is
   wrong.

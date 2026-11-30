@@ -2,9 +2,13 @@ import { MAX_TEST_BODY_CHARS, type TestBlock } from "../testIndex/types.js";
 import { type ArgumentMatcher, type MatcherCall, readMatcherCalls } from "./callArguments.js";
 import { type EqualityCall, type EqualityMatcher, readEqualityCalls } from "./expectSubjects.js";
 
-/** The strength of an assertion: strong, weak, and a label to name it by. Neutral assertions are not listed. */
+/**
+ * The strength of an assertion: strong, weak, and a label to name it by. Neutral assertions are not listed. `snapshot`
+ * is a third kind that only TI06 reads: a stored output that stands in for an expected value (`toMatchSnapshot`,
+ * `toThrowErrorMatchingSnapshot`, an argument-less `toMatchInlineSnapshot`).
+ */
 export interface Labelled {
-  strength: "strong" | "weak";
+  strength: "strong" | "weak" | "snapshot";
   label: string;
 }
 
@@ -52,7 +56,16 @@ const WEAK_NEGATED: ReadonlySet<string> = new Set([
   "toThrowError",
 ]);
 
-const ARGUMENT_SET: ReadonlySet<string> = new Set(["toThrow", "toThrowError", "toHaveProperty", "toBeInstanceOf"]);
+const ARGUMENT_SET: ReadonlySet<string> = new Set([
+  "toThrow",
+  "toThrowError",
+  "toHaveProperty",
+  "toBeInstanceOf",
+  "toMatchInlineSnapshot",
+]);
+
+/** `expect…` matchers that compare against a stored snapshot whatever their arguments are. */
+const SNAPSHOT_MATCHERS: ReadonlySet<string> = new Set(["toMatchSnapshot", "toThrowErrorMatchingSnapshot"]);
 
 const NODE_ASSERT_STRONG: ReadonlySet<string> = new Set([
   "equal",
@@ -138,9 +151,19 @@ function pythonAssertion(chain: string): Labelled | null {
   return null;
 }
 
-/** The strength of an `expect…` matcher whose arguments matter, from the call read from the body (null: neutral). */
+/**
+ * The strength of an `expect…` matcher whose arguments matter, from the call read from the body (null: neutral).
+ * `toMatchInlineSnapshot()` with no argument holds no value, and Jest and Vitest normally write one on the next run, so a
+ * committed empty call means the value was never written: it is a `snapshot`. With an argument its expected value stands
+ * in the test and in the diff, as a `toEqual` argument does, so a reviewer can read it: it is neutral. An inline snapshot
+ * that holds only property matchers (`toMatchInlineSnapshot({ id: expect.any(Number) })`) counts as one argument and so
+ * stays neutral though it holds no expected value either; this is an accepted miss.
+ */
 function argumentStrength(matcher: ArgumentMatcher, call: MatcherCall | undefined): Labelled | null {
   if (call === undefined) return null;
+  if (matcher === "toMatchInlineSnapshot") {
+    return call.args === 0 ? { strength: "snapshot", label: "toMatchInlineSnapshot" } : null;
+  }
   if (matcher === "toThrow" || matcher === "toThrowError") {
     return call.args >= 1
       ? { strength: "strong", label: `${matcher}(error)` }
@@ -197,9 +220,10 @@ function equalityStrength(matcher: EqualityMatcher, call: EqualityCall): Labelle
 }
 
 /**
- * The strong and weak assertions of a test with a label each; neutral assertions are left out. JavaScript and TypeScript
- * chains are classified from the chain the index wrote; the four matchers that need their arguments (`toThrow`,
- * `toThrowError`, `toHaveProperty`, `toBeInstanceOf`) read them from the normalized body, the i-th chain of a matcher
+ * The strong, weak and snapshot assertions of a test with a label each; neutral assertions are left out. JavaScript and
+ * TypeScript chains are classified from the chain the index wrote; the five matchers that need their arguments
+ * (`toThrow`, `toThrowError`, `toHaveProperty`, `toBeInstanceOf`, `toMatchInlineSnapshot`) read them from the normalized
+ * body, the i-th chain of a matcher
  * taking the i-th call of it in body order (assertions taken in line order). The same holds for `toBe`, `toEqual` and
  * `toStrictEqual`, which are classified by the subject of their `expect(…)` (see `equalityStrength`); a chain with no
  * i-th call is neutral when the body was cut at the index's bound (the chain lies past it) and keeps its strong label
@@ -265,6 +289,8 @@ export function labelledAssertions(block: TestBlock, language: AssertionLanguage
         } else if (block.body.length < MAX_TEST_BODY_CHARS) {
           found.push({ strength: "strong", label: matcher });
         }
+      } else if (SNAPSHOT_MATCHERS.has(matcher)) {
+        found.push({ strength: "snapshot", label: matcher });
       } else if (STRONG_MATCHERS.has(matcher)) {
         found.push({ strength: "strong", label: matcher });
       } else if (WEAK_MATCHERS.has(matcher)) {

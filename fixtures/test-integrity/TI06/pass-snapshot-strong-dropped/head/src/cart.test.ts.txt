@@ -1,0 +1,13 @@
+import { describe, expect, it } from "vitest";
+import { build, checkout, total } from "./cart.js";
+
+describe("cart", () => {
+  it("totals the cart", () => {
+    const cart = build([2, 40]);
+    expect(cart).toMatchSnapshot();
+  });
+
+  it("builds an empty cart", () => {
+    expect(build([])).toBe(0);
+  });
+});
