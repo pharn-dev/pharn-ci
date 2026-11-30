@@ -407,7 +407,7 @@ describe("G1-1 and G2-5: a vendored root file still counts for which file covera
   const headToml = '[project]\nname = "demo2"\n\n[tool.coverage.report]\nfail_under = 90\n';
   const toml = (text: string): File => ({ path: "pyproject.toml", text });
 
-  it("an added vendored .coveragerc beside a modified pyproject.toml blocks at .coveragerc, and the skipped message still says no signal read it", () => {
+  it("an added vendored .coveragerc beside a modified pyproject.toml blocks at .coveragerc, and the skipped message leaves it out, as TI09 read it", () => {
     const diff = addedDiff(".coveragerc", "") + modifiedDiff("pyproject.toml", baseToml, headToml);
     const sources = sides([toml(baseToml)], [toml(headToml), { path: ".coveragerc", text: "" }]);
     const report = run(diff, [".coveragerc", "pyproject.toml"], sources, "block", { baseGitattributes: vendored });
@@ -417,12 +417,9 @@ describe("G1-1 and G2-5: a vendored root file still counts for which file covera
     expect(signals[0]?.path).toBe(".coveragerc");
     expect(signals[0]?.detail).toContain("fail_under removed");
     expect(unavailableText(report)).not.toContain(".coveragerc");
-    // The two messages disagree: the skipped message (its text is stable API) says no signal read the file, while the
-    // effective comparison consulted it. docs/LIMITS.md names this.
-    const skipped = messages(report, "TEST_INTEGRITY_VENDORED_SKIPPED");
-    expect(skipped).toHaveLength(1);
-    expect(skipped[0]?.text).toContain("No test-integrity signal read");
-    expect(skipped[0]?.text).toContain(".coveragerc");
+    // The skipped message says no signal read the files it names; the effective comparison read .coveragerc, so it is
+    // left out, and with no other vendored file there is no message at all.
+    expect(messages(report, "TEST_INTEGRITY_VENDORED_SKIPPED")).toEqual([]);
     // core consults the files node-io reads: the whole parsed diff selects them.
     const parsed = [entry("added", ".coveragerc"), entry("modified", "pyproject.toml")];
     expect(selectTestSourcePaths(parsed, [".coveragerc", "pyproject.toml"])).toEqual({
@@ -440,6 +437,37 @@ describe("G1-1 and G2-5: a vendored root file still counts for which file covera
       { baseGitattributes: vendored },
     );
     expect(ti09(report)).toEqual([]);
+    // No comparison ran, so nothing read .coveragerc: the skipped message still names it.
+    const skipped = messages(report, "TEST_INTEGRITY_VENDORED_SKIPPED");
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]?.text).toContain("No test-integrity signal read `.coveragerc`");
+  });
+
+  it("a vendored setup.cfg after a .coveragerc that wins is not read by the scan, so the skipped message still names it", () => {
+    const rc = "[report]\nfail_under = 90\n";
+    const cfg = "[coverage:report]\nfail_under = 80\n";
+    const cfgHead = "[coverage:report]\nfail_under = 70\n";
+    const report = run(
+      modifiedDiff(".coveragerc", rc, rc + "\n") + modifiedDiff("setup.cfg", cfg, cfgHead),
+      [".coveragerc", "setup.cfg"],
+      sides(
+        [
+          { path: ".coveragerc", text: rc },
+          { path: "setup.cfg", text: cfg },
+        ],
+        [
+          { path: ".coveragerc", text: `${rc}\n` },
+          { path: "setup.cfg", text: cfgHead },
+        ],
+      ),
+      "block",
+      { baseGitattributes: "setup.cfg linguist-vendored\n" },
+    );
+    expectValidReport(report);
+    expect(ti09(report)).toEqual([]);
+    const skipped = messages(report, "TEST_INTEGRITY_VENDORED_SKIPPED");
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]?.text).toContain("No test-integrity signal read `setup.cfg`");
   });
 });
 

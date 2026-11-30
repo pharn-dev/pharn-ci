@@ -42761,7 +42761,7 @@ var KIND_OF = {
 };
 var isOwnFile = (file) => file === ".coveragerc" || file === ".coveragerc.toml";
 var DEFAULTS2 = { run: null, report: null };
-function scanSide(files, side, refused) {
+function scanSide(files, side, refused, readFiles) {
   for (const file of files) {
     const text = sideText(side, file);
     if ("reason" in text) return { unbuilt: { file, reason: text.reason, noText: true } };
@@ -42770,6 +42770,7 @@ function scanSide(files, side, refused) {
       if (!refused.has(file)) refused.set(file, read.refused);
       return { unbuilt: { file, reason: read.refused, noText: false } };
     }
+    readFiles.add(file);
     if (isOwnFile(file) || read.setsAny) return { built: { file, settings: read.settings } };
   }
   return { built: { file: null, settings: DEFAULTS2 } };
@@ -42777,8 +42778,9 @@ function scanSide(files, side, refused) {
 var winnerName = (winner) => winner.file === null ? "no config file (its defaults)" : winner.file;
 function compareRootCoverage(sides, base, head, mode, rootShadow) {
   const refused = /* @__PURE__ */ new Map();
-  const baseScan = scanSide(sides.base, base, refused);
-  const headScan = scanSide(sides.head, head, refused);
+  const readFiles = /* @__PURE__ */ new Set();
+  const baseScan = scanSide(sides.base, base, refused, readFiles);
+  const headScan = scanSide(sides.head, head, refused, readFiles);
   const unavailable2 = /* @__PURE__ */ new Map();
   for (const [lookup2, files] of [
     [base, sides.base],
@@ -42827,7 +42829,7 @@ function compareRootCoverage(sides, base, head, mode, rootShadow) {
       path
     }));
   })();
-  return { findings, unavailable: unreadable };
+  return { findings, unavailable: unreadable, read: [...readFiles].sort() };
 }
 
 // ../core/src/signals/ti09.ts
@@ -42854,12 +42856,13 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
   const allShadow = shadow.map(({ signal: signal2 }) => signal2);
   const candidates = candidatesOf2(diff);
   const sides = touchesRootCoverage(diff) ? rootCoverageFilesBySide(existenceDiff, repoFiles) : null;
-  if (candidates.length === 0 && sides === null) return { signals: allShadow, unavailable: [], notRun: null };
+  if (candidates.length === 0 && sides === null)
+    return { signals: allShadow, unavailable: [], notRun: null, rootRead: [] };
   const why = [
     ...new Set([sources.base, sources.head].flatMap((side) => "unavailable" in side ? [side.unavailable] : []))
   ];
   if (why.length > 0) {
-    return candidates.some((candidate) => isDedicatedTestConfig(candidate.kind)) || rootCoverageNotRunTrigger(diff) ? { signals: allShadow, unavailable: [], notRun: why.join("; ") } : { signals: allShadow, unavailable: [], notRun: null };
+    return candidates.some((candidate) => isDedicatedTestConfig(candidate.kind)) || rootCoverageNotRunTrigger(diff) ? { signals: allShadow, unavailable: [], notRun: why.join("; "), rootRead: [] } : { signals: allShadow, unavailable: [], notRun: null, rootRead: [] };
   }
   const baseSide = lookupOf2(sources.base);
   const headSide = lookupOf2(sources.head);
@@ -42904,8 +42907,10 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
     }
     for (const found2 of findings) signals.push(signalOf(candidate.path, found2));
   }
+  let rootRead = [];
   if (sides !== null) {
     const effective2 = compareRootCoverage(sides, baseSide, headSide, mode, rootShadow);
+    rootRead = effective2.read;
     for (const file of effective2.unavailable) if (!unavailable2.has(file.path)) unavailable2.set(file.path, file.reason);
     const kept = effective2.findings.filter(
       (found2) => found2.kind === "rule" || !signals.some((signal2) => signal2.path === found2.path && signal2.detail.startsWith("(config)"))
@@ -42915,7 +42920,8 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
   return {
     signals: [...signals, ...nestedShadow],
     unavailable: [...unavailable2].map(([path, reason]) => ({ path, reason })).sort((a, b) => byCodeUnit(a.path, b.path)),
-    notRun: null
+    notRun: null,
+    rootRead
   };
 }
 
@@ -44420,8 +44426,10 @@ function check(input) {
   let testChanges;
   let ti03Pairs = [];
   const ti03AliasMaps = comparedMode === "off" ? void 0 : ti03Aliases(input.testSources, input.pythonTestIndex);
+  let rootReadByTI09 = [];
   if (signalDiff !== null && comparedMode !== "off" && input.testSources !== void 0 && touched !== null) {
     const configs = detectTI09(signalDiff, input.testSources, comparedMode, input.repoFiles, parsedDiff ?? signalDiff);
+    rootReadByTI09 = configs.rootRead;
     const configUnavailable = configs.notRun !== null ? { notRun: configs.notRun } : configs.unavailable.length > 0 ? { files: configs.unavailable } : void 0;
     if (touched.notRun !== null) {
       const capped = capFindings(configs.signals);
@@ -44607,7 +44615,9 @@ function check(input) {
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
     textLineCutFiles,
-    vendoredSkippedFiles: vendored2?.skipped,
+    // `TEST_INTEGRITY_VENDORED_SKIPPED` says no signal read the files it names, so a vendored root coverage.py file the
+    // effective comparison read is left out of it (CORE-614).
+    vendoredSkippedFiles: vendored2?.skipped.filter((path) => !rootReadByTI09.includes(path)),
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,

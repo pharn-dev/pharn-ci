@@ -46,8 +46,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   base), a deleted root coverage.py file, one renamed away from the root, or an added `.coveragerc.toml` now makes TI09
   report that it did not run, an error in mode `block`; a modified or added root `setup.cfg`, `tox.ini` or
   `pyproject.toml` stays silent there as before. Limits: `COVERAGE_RCFILE` and `--cov-config` are not read; nested
-  coverage.py files are compared file by file; a root file the tracked-file list does not show is not consulted.
-  Details in `docs/LIMITS.md`. No schema, message code or message text changes.
+  coverage.py files are compared file by file; an untouched root file the tracked-file list does not show is not
+  consulted. The CLI takes the five root names from `git ls-tree HEAD` rather than the index when the change touches one,
+  and exits 2 when it cannot list `HEAD`. Details in `docs/LIMITS.md`. No schema or message code changes.
+- `TEST_INTEGRITY_VENDORED_SKIPPED` no longer names a vendored root coverage.py file whose text TI09's effective
+  comparison read (CORE-614), so its "No test-integrity signal read" stays true; when that was the only vendored file,
+  the message is gone. A vendored root file the comparison did not reach is still named. The text is unchanged.
 - Four more ways an agent switches off a test in place are reported, each a `warn` (CORE-409). TI06 reports an
   assertion moved under a condition that is always false (`if (false)`, `if (0)`, `if (!true)`, Python `if False:`).
   TI03 reports an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added

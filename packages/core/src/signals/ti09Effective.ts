@@ -11,10 +11,12 @@ export type EffectiveKind = "rule" | "head-lost" | "base-warn";
 /** A finding of the effective comparison, at the path that carries it. */
 export type EffectiveFinding = RuleFinding & { path: string; kind: EffectiveKind };
 
-/** What `compareRootCoverage` gives: its findings and the root files it could not read. */
+/** What `compareRootCoverage` gives: its findings, the root files it could not read, and the ones whose text it read. */
 export interface EffectiveResult {
   findings: EffectiveFinding[];
   unavailable: UnreadConfigFile[];
+  /** The root files a side's scan read with a reader that did not refuse them, on either side, sorted and unique. */
+  read: string[];
 }
 
 const KIND_OF: Readonly<Record<RootCoverageFile, CoverageFileKind>> = {
@@ -45,7 +47,12 @@ const DEFAULTS: CoverageSettings = { run: null, report: null };
  * `.coveragerc.toml`), or a shared file that sets something coverage.py reads, is the winner. With no file left, the
  * winner is the defaults. At most five reads, each linear under the existing caps.
  */
-function scanSide(files: readonly RootCoverageFile[], side: SideLookup, refused: Map<string, string>): Scan {
+function scanSide(
+  files: readonly RootCoverageFile[],
+  side: SideLookup,
+  refused: Map<string, string>,
+  readFiles: Set<string>,
+): Scan {
   for (const file of files) {
     const text = sideText(side, file);
     if ("reason" in text) return { unbuilt: { file, reason: text.reason, noText: true } };
@@ -54,6 +61,7 @@ function scanSide(files: readonly RootCoverageFile[], side: SideLookup, refused:
       if (!refused.has(file)) refused.set(file, read.refused);
       return { unbuilt: { file, reason: read.refused, noText: false } };
     }
+    readFiles.add(file);
     if (isOwnFile(file) || read.setsAny) return { built: { file, settings: read.settings } };
   }
   return { built: { file: null, settings: DEFAULTS } };
@@ -88,8 +96,9 @@ export function compareRootCoverage(
   rootShadow: ReadonlyArray<RuleFinding & { path: string }>,
 ): EffectiveResult {
   const refused = new Map<string, string>();
-  const baseScan = scanSide(sides.base, base, refused);
-  const headScan = scanSide(sides.head, head, refused);
+  const readFiles = new Set<string>();
+  const baseScan = scanSide(sides.base, base, refused, readFiles);
+  const headScan = scanSide(sides.head, head, refused, readFiles);
 
   const unavailable = new Map<string, string>();
   for (const [lookup, files] of [
@@ -144,5 +153,5 @@ export function compareRootCoverage(
     }));
   })();
 
-  return { findings, unavailable: unreadable };
+  return { findings, unavailable: unreadable, read: [...readFiles].sort() };
 }

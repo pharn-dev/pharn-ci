@@ -442,10 +442,13 @@ export function check(input: CheckInput): Report {
   let ti03Pairs: Ti03Finding[] = [];
   // TI03's alias maps, built once: the Python index's import bindings per side, never read from the test text here.
   const ti03AliasMaps = comparedMode === "off" ? undefined : ti03Aliases(input.testSources, input.pythonTestIndex);
+  // The root coverage.py files TI09's effective comparison read; a vendored one among them is not named as skipped.
+  let rootReadByTI09: readonly string[] = [];
   if (signalDiff !== null && comparedMode !== "off" && input.testSources !== undefined && touched !== null) {
     // The root coverage.py files' existence per side is read from the whole diff, as node-io selects them, so a vendored
     // root file still counts for which file coverage.py reads. `parsedDiff` is non-null here: `signalDiff` is.
     const configs = detectTI09(signalDiff, input.testSources, comparedMode, input.repoFiles, parsedDiff ?? signalDiff);
+    rootReadByTI09 = configs.rootRead;
     const configUnavailable: TestConfigUnavailable | undefined =
       configs.notRun !== null
         ? { notRun: configs.notRun }
@@ -748,7 +751,9 @@ export function check(input: CheckInput): Report {
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
     textLineCutFiles,
-    vendoredSkippedFiles: vendored?.skipped,
+    // `TEST_INTEGRITY_VENDORED_SKIPPED` says no signal read the files it names, so a vendored root coverage.py file the
+    // effective comparison read is left out of it (CORE-614).
+    vendoredSkippedFiles: vendored?.skipped.filter((path) => !rootReadByTI09.includes(path)),
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,

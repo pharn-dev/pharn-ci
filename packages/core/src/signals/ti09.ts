@@ -29,6 +29,12 @@ export interface TI09Result {
   signals: TestIntegritySignal[];
   unavailable: UnreadConfigFile[];
   notRun: string | null;
+  /**
+   * The root coverage.py files whose text the effective comparison read (`compareRootCoverage`), sorted; empty when it
+   * did not run. A vendored one is read here although its change is exempt, so `TEST_INTEGRITY_VENDORED_SKIPPED`
+   * leaves it out (its text says no signal read the files it names).
+   */
+  rootRead: string[];
 }
 
 /** A diff entry whose config TI09 compares. */
@@ -122,15 +128,16 @@ export function detectTI09(
 
   const candidates = candidatesOf(diff);
   const sides = touchesRootCoverage(diff) ? rootCoverageFilesBySide(existenceDiff, repoFiles) : null;
-  if (candidates.length === 0 && sides === null) return { signals: allShadow, unavailable: [], notRun: null };
+  if (candidates.length === 0 && sides === null)
+    return { signals: allShadow, unavailable: [], notRun: null, rootRead: [] };
 
   const why = [
     ...new Set([sources.base, sources.head].flatMap((side) => ("unavailable" in side ? [side.unavailable] : []))),
   ];
   if (why.length > 0) {
     return candidates.some((candidate) => isDedicatedTestConfig(candidate.kind)) || rootCoverageNotRunTrigger(diff)
-      ? { signals: allShadow, unavailable: [], notRun: why.join("; ") }
-      : { signals: allShadow, unavailable: [], notRun: null };
+      ? { signals: allShadow, unavailable: [], notRun: why.join("; "), rootRead: [] }
+      : { signals: allShadow, unavailable: [], notRun: null, rootRead: [] };
   }
 
   const baseSide = lookupOf(sources.base);
@@ -201,8 +208,10 @@ export function detectTI09(
     for (const found of findings) signals.push(signalOf(candidate.path, found));
   }
 
+  let rootRead: string[] = [];
   if (sides !== null) {
     const effective = compareRootCoverage(sides, baseSide, headSide, mode, rootShadow);
+    rootRead = effective.read;
     for (const file of effective.unavailable) if (!unavailable.has(file.path)) unavailable.set(file.path, file.reason);
     // One `(config)` per path from either pass: a head-lost or base-warn finding yields to the one the loop gave.
     const kept = effective.findings.filter(
@@ -219,5 +228,6 @@ export function detectTI09(
       .map(([path, reason]) => ({ path, reason }))
       .sort((a, b) => byCodeUnit(a.path, b.path)),
     notRun: null,
+    rootRead,
   };
 }

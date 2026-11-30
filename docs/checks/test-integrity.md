@@ -114,7 +114,8 @@ exempt no path at all. As in git, a space, a tab or a carriage return separates 
 invalid attribute name (such as a trailing `# comment`) is dropped: it grants nothing. A renamed file is exempt only
 when both its paths are vendored. `linguist-generated` grants
 nothing. A changed vendored file that a signal would otherwise have read is named, every one with no cap, in one
-`info` message, `TEST_INTEGRITY_VENDORED_SKIPPED`, so a skipped file is never silent. Diff coverage, the other checks
+`info` message, `TEST_INTEGRITY_VENDORED_SKIPPED`, so a skipped file is never silent. A vendored root coverage.py file
+whose text TI09's effective comparison read is not skipped, and is left out of it. Diff coverage, the other checks
 and the tests-exercise check still read these files, and a changed vendored test file still counts there as evidence
 for the sources it imports. A compare-API diff and the CLI without a local base have no merge-base copy, so nothing is
 exempt there.

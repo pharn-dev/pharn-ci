@@ -837,9 +837,10 @@ the text and never runs or imports it.
   `fail_under` in a root `pyproject.toml` is not seen there.
 - **A vendored root coverage.py file is exempt, but still counts.** Like every vendored file, a vendored root file is
   exempt when it is the only root file the change touches. When the change touches another root file, the vendored one
-  still counts for which file coverage.py reads. In that case the `TEST_INTEGRITY_VENDORED_SKIPPED` message, whose text
-  says no signal read the file, does not hold for it: the effective comparison consulted it. A vendored root
-  `.coveragerc.toml` that is the only root file touched is not named there either, as it is no test-config name.
+  still counts for which file coverage.py reads. One whose text the effective comparison read is left out of the
+  `TEST_INTEGRITY_VENDORED_SKIPPED` message, which names only files no signal read; one the comparison did not reach
+  (an earlier file was the one coverage.py uses) is still named there. A vendored root `.coveragerc.toml` that is the
+  only root file touched is not named there either, as it is no test-config name.
 - **The unreadable list can name an untouched root file.** `TEST_INTEGRITY_INDEX_UNAVAILABLE` can name a root coverage.py
   file the change did not touch, because TI09 reads every root file on each side once the change touches one of them.
 - **The `[run] source` compare is by path.** A directory covers what is under it, so a dotted package such as
@@ -2310,7 +2311,8 @@ limited by git, Node or GitHub alone.
   mode have no merge-base copy, so nothing is exempt there. A repository can mark any path it controls on its base
   branch vendored, a workflow or the pharn-ci config included, so review of `.gitattributes` changes is the backstop
   (THREAT-MODEL residual 46). Vendored test files still count against the read caps of the test sources, which can
-  only fail closed. `TEST_INTEGRITY_VENDORED_SKIPPED` names every changed vendored file a signal would have read.
+  only fail closed. `TEST_INTEGRITY_VENDORED_SKIPPED` names every changed vendored file a signal would have read,
+  except a vendored root coverage.py file whose text TI09's effective comparison read.
 - **lcov coverage.** Read line by line from the file, with no fixed limit. Memory holds the coverage
   map (a hit count per covered line), not the text. One single line longer than the longest string
   the JavaScript engine can build still fails with `Invalid string length`: the CLI exits 2 after
