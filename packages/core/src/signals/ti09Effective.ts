@@ -15,7 +15,7 @@ export type EffectiveFinding = RuleFinding & { path: string; kind: EffectiveKind
 export interface EffectiveResult {
   findings: EffectiveFinding[];
   unavailable: UnreadConfigFile[];
-  /** The root files a side's scan read with a reader that did not refuse them, on either side, sorted and unique. */
+  /** The root files whose text a side's scan passed to a reader, refused or not, on either side, sorted and unique. */
   read: string[];
 }
 
@@ -56,12 +56,13 @@ function scanSide(
   for (const file of files) {
     const text = sideText(side, file);
     if ("reason" in text) return { unbuilt: { file, reason: text.reason, noText: true } };
+    // Its text reaches a reader here, so it counts as read, refused or not.
+    readFiles.add(file);
     const read = readCoverageFile(KIND_OF[file], text.text);
     if ("refused" in read) {
       if (!refused.has(file)) refused.set(file, read.refused);
       return { unbuilt: { file, reason: read.refused, noText: false } };
     }
-    readFiles.add(file);
     if (isOwnFile(file) || read.setsAny) return { built: { file, settings: read.settings } };
   }
   return { built: { file: null, settings: DEFAULTS } };

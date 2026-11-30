@@ -42765,12 +42765,12 @@ function scanSide(files, side, refused, readFiles) {
   for (const file of files) {
     const text = sideText(side, file);
     if ("reason" in text) return { unbuilt: { file, reason: text.reason, noText: true } };
+    readFiles.add(file);
     const read = readCoverageFile(KIND_OF[file], text.text);
     if ("refused" in read) {
       if (!refused.has(file)) refused.set(file, read.refused);
       return { unbuilt: { file, reason: read.refused, noText: false } };
     }
-    readFiles.add(file);
     if (isOwnFile(file) || read.setsAny) return { built: { file, settings: read.settings } };
   }
   return { built: { file: null, settings: DEFAULTS2 } };

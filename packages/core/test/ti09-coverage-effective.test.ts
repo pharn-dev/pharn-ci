@@ -443,6 +443,24 @@ describe("G1-1 and G2-5: a vendored root file still counts for which file covera
     expect(skipped[0]?.text).toContain("No test-integrity signal read `.coveragerc`");
   });
 
+  it("an added vendored .coveragerc the reader refuses (a duplicated [run]) is still read, so the skipped message leaves it out", () => {
+    const refusedRc = "[run]\nomit = a\n[run]\nomit = b\n";
+    const report = run(
+      addedDiff(".coveragerc", refusedRc) + modifiedDiff("pyproject.toml", baseToml, headToml),
+      [".coveragerc", "pyproject.toml"],
+      sides([toml(baseToml)], [toml(headToml), { path: ".coveragerc", text: refusedRc }]),
+      "block",
+      { baseGitattributes: vendored },
+    );
+    expectValidReport(report);
+    const signals = ti09(report);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.path).toBe(".coveragerc");
+    expect(signals[0]?.detail).toContain("(config)");
+    expect(unavailableText(report)).toContain(".coveragerc");
+    expect(messages(report, "TEST_INTEGRITY_VENDORED_SKIPPED")).toEqual([]);
+  });
+
   it("a vendored setup.cfg after a .coveragerc that wins is not read by the scan, so the skipped message still names it", () => {
     const rc = "[report]\nfail_under = 90\n";
     const cfg = "[coverage:report]\nfail_under = 80\n";

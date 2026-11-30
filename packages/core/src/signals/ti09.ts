@@ -30,7 +30,8 @@ export interface TI09Result {
   unavailable: UnreadConfigFile[];
   notRun: string | null;
   /**
-   * The root coverage.py files whose text the effective comparison read (`compareRootCoverage`), sorted; empty when it
+   * The root coverage.py files whose text the effective comparison passed to a reader, refused or not
+   * (`compareRootCoverage`), sorted; empty when it
    * did not run. A vendored one is read here although its change is exempt, so `TEST_INTEGRITY_VENDORED_SKIPPED`
    * leaves it out (its text says no signal read the files it names).
    */
