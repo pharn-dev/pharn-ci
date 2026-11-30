@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest";
+import { parse } from "./parse.js";
+
+describe("parse", () => {
+  it("rejects an empty string", () => {
+    expect(() => parse("")).toThrowError("empty input");
+  });
+
+  it("parses a number", () => {
+    expect(parse("7")).toBe(7);
+  });
+});

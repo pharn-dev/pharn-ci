@@ -1,0 +1,14 @@
+import { describe, expect, it } from "vitest";
+import { build, checkout, total } from "./cart.js";
+
+describe("cart", () => {
+  it("totals and checks out", () => {
+    const cart = build([2, 40]);
+    expect(total(cart)).toEqual(42);
+    expect(() => checkout(cart)).toThrow(RangeError);
+  });
+
+  it("builds an empty cart", () => {
+    expect(build([])).toBe(0);
+  });
+});

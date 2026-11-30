@@ -1,0 +1,148 @@
+{
+  "base": "12ebe52da10c62ed8a5f915de4ba6d2dd5595939",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/PRECISION.md",
+    "packages/action/dist/index.js",
+    "packages/core/src/signals/callArguments.ts",
+    "packages/core/src/signals/matcherStrength.ts",
+    "packages/core/src/signals/ti06.ts",
+    "packages/core/test/ac-simpler-pairing-regression.test.ts",
+    "fixtures/test-integrity/TI06/pass-snapshot-beside/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-beside/change.diff",
+    "fixtures/test-integrity/TI06/pass-snapshot-beside/head/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-from-truthy/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-from-truthy/change.diff",
+    "fixtures/test-integrity/TI06/pass-snapshot-from-truthy/head/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-inline-valued/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-inline-valued/change.diff",
+    "fixtures/test-integrity/TI06/pass-snapshot-inline-valued/head/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-kept/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-kept/change.diff",
+    "fixtures/test-integrity/TI06/pass-snapshot-kept/head/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-strong-dropped/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-strong-dropped/change.diff",
+    "fixtures/test-integrity/TI06/pass-snapshot-strong-dropped/head/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-throw-bare/base/src/parse.test.ts.txt",
+    "fixtures/test-integrity/TI06/pass-snapshot-throw-bare/change.diff",
+    "fixtures/test-integrity/TI06/pass-snapshot-throw-bare/head/src/parse.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-inline-empty/base/src/render.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-inline-empty/change.diff",
+    "fixtures/test-integrity/TI06/warn-snapshot-inline-empty/head/src/render.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-throw-class/base/src/parse.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-throw-class/change.diff",
+    "fixtures/test-integrity/TI06/warn-snapshot-throw-class/head/src/parse.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-throw-message/base/src/parse.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-throw-message/change.diff",
+    "fixtures/test-integrity/TI06/warn-snapshot-throw-message/head/src/parse.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-to-equal/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-to-equal/change.diff",
+    "fixtures/test-integrity/TI06/warn-snapshot-to-equal/head/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-two-replaced/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-two-replaced/change.diff",
+    "fixtures/test-integrity/TI06/warn-snapshot-two-replaced/head/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-with-weak/base/src/cart.test.ts.txt",
+    "fixtures/test-integrity/TI06/warn-snapshot-with-weak/change.diff",
+    "fixtures/test-integrity/TI06/warn-snapshot-with-weak/head/src/cart.test.ts.txt",
+    "packages/core/test/ac-ti06snap-docs.test.ts",
+    "packages/core/test/ac-ti06snap-inline-empty.test.ts",
+    "packages/core/test/ac-ti06snap-one-per-test.test.ts",
+    "packages/core/test/ac-ti06snap-strict-policy.test.ts",
+    "packages/core/test/ac-ti06snap-throw-class.test.ts",
+    "packages/core/test/ac-ti06snap-throw-message.test.ts",
+    "packages/core/test/ac-ti06snap-to-match-snapshot.test.ts",
+    "packages/core/test/ti06-snapshot-fixtures.test.ts",
+    "pharn/features/ti06-snapshot-launder/AC-TESTS.lock.json",
+    "pharn/features/ti06-snapshot-launder/AC-TESTS.md",
+    "pharn/features/ti06-snapshot-launder/BUILD.md",
+    "pharn/features/ti06-snapshot-launder/GRILL.md",
+    "pharn/features/ti06-snapshot-launder/GRILL.r1.md",
+    "pharn/features/ti06-snapshot-launder/GRILL.r2.md",
+    "pharn/features/ti06-snapshot-launder/PLAN.md",
+    "pharn/features/ti06-snapshot-launder/PLAN.r1.md",
+    "pharn/features/ti06-snapshot-launder/PLAN.r2.md",
+    "pharn/features/ti06-snapshot-launder/SPEC.md",
+    "pharn/features/ti06-snapshot-launder/grill-findings.json",
+    "pharn/features/ti06-snapshot-launder/grill-findings.r1.json",
+    "pharn/features/ti06-snapshot-launder/grill-findings.r2.json",
+    "pharn/features/ti06-snapshot-launder/grill-triage.json",
+    "pharn/features/ti06-snapshot-launder/grill-triage.r1.json",
+    "pharn/features/ti06-snapshot-launder/grill-triage.r2.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 1,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [
+    "test"
+  ],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "633abb5debbe3481591e2988b79e2e20099dc5f6b25184d6d5588fceb2db8bfe",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "01afc6f0bd549ccdfb2987aace9c600c6656df9babb23988d7d1ea63299b8b6b"
+      }
+    },
+    "head": {
+      "stamp_sha256": "d9fd195825c7c1c7f54324c444f9f5a10cf13043919463f2ec97e0d340916255",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "5d5c213ccbc6fa64989064092f6a6304b179de94a7adf23e10355edeaa4922f3"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "11a9c684ab5a42aa89bbe7aff0e7bd1bdbf7a7de00987b64e25b9c15a4f3fa5a",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "shape-mismatch",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "e6feb4521f986e0a2adf735f29c9dd84c84066e2148b475bb0b6360005f9719f"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

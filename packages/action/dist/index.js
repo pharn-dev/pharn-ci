@@ -39192,7 +39192,13 @@ function detectTI05(match, mode) {
 }
 
 // ../core/src/signals/callArguments.ts
-var ARGUMENT_MATCHERS = ["toThrow", "toThrowError", "toHaveProperty", "toBeInstanceOf"];
+var ARGUMENT_MATCHERS = [
+  "toThrow",
+  "toThrowError",
+  "toHaveProperty",
+  "toBeInstanceOf",
+  "toMatchInlineSnapshot"
+];
 var CLOSERS = { ")": "(", "]": "[", "}": "{" };
 function matcherBefore(body, at) {
   let end = at;
@@ -39449,7 +39455,14 @@ var WEAK_NEGATED = /* @__PURE__ */ new Set([
   "toThrow",
   "toThrowError"
 ]);
-var ARGUMENT_SET = /* @__PURE__ */ new Set(["toThrow", "toThrowError", "toHaveProperty", "toBeInstanceOf"]);
+var ARGUMENT_SET = /* @__PURE__ */ new Set([
+  "toThrow",
+  "toThrowError",
+  "toHaveProperty",
+  "toBeInstanceOf",
+  "toMatchInlineSnapshot"
+]);
+var SNAPSHOT_MATCHERS = /* @__PURE__ */ new Set(["toMatchSnapshot", "toThrowErrorMatchingSnapshot"]);
 var NODE_ASSERT_STRONG = /* @__PURE__ */ new Set([
   "equal",
   "strictEqual",
@@ -39529,6 +39542,9 @@ function pythonAssertion(chain) {
 }
 function argumentStrength(matcher, call) {
   if (call === void 0) return null;
+  if (matcher === "toMatchInlineSnapshot") {
+    return call.args === 0 ? { strength: "snapshot", label: "toMatchInlineSnapshot" } : null;
+  }
   if (matcher === "toThrow" || matcher === "toThrowError") {
     return call.args >= 1 ? { strength: "strong", label: `${matcher}(error)` } : { strength: "weak", label: `${matcher}()` };
   }
@@ -39625,6 +39641,8 @@ function labelledAssertions(block, language) {
         } else if (block.body.length < MAX_TEST_BODY_CHARS) {
           found2.push({ strength: "strong", label: matcher });
         }
+      } else if (SNAPSHOT_MATCHERS.has(matcher)) {
+        found2.push({ strength: "snapshot", label: matcher });
       } else if (STRONG_MATCHERS.has(matcher)) {
         found2.push({ strength: "strong", label: matcher });
       } else if (WEAK_MATCHERS.has(matcher)) {
@@ -39866,15 +39884,17 @@ function listed(labels, cut) {
   return `${labels.slice(0, cut).join(", ")} and ${labels.length - cut} more`;
 }
 function matcherReason(base, head) {
-  const strong = (list) => list.filter((l) => l.strength === "strong").map((l) => l.label);
-  const weak = (list) => list.filter((l) => l.strength === "weak").map((l) => l.label);
-  const baseStrong = strong(base);
-  const headStrong = strong(head);
-  const baseWeak = weak(base);
-  const headWeak = weak(head);
-  if (!(headStrong.length < baseStrong.length && headWeak.length > baseWeak.length)) return null;
+  const of = (list, strength) => list.filter((l) => l.strength === strength).map((l) => l.label);
+  const baseStrong = of(base, "strong");
+  const headStrong = of(head, "strong");
+  const baseWeak = of(base, "weak");
+  const headWeak = of(head, "weak");
+  const baseSnapshot = of(base, "snapshot");
+  const headSnapshot = of(head, "snapshot");
+  if (headStrong.length >= baseStrong.length) return null;
+  if (!(headWeak.length > baseWeak.length || headSnapshot.length > baseSnapshot.length)) return null;
   const lost = surplus(baseStrong, headStrong);
-  const gained = surplus(headWeak, baseWeak);
+  const gained = [...surplus(headWeak, baseWeak), ...surplus(headSnapshot, baseSnapshot)].sort(byCodeUnit);
   return (cut) => `${listed(lost, cut)} \u2192 ${listed(gained, cut)}`;
 }
 function guardStrength(block) {

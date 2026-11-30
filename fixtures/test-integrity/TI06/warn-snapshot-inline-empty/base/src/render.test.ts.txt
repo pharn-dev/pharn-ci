@@ -1,0 +1,13 @@
+import { describe, expect, it } from "vitest";
+import { render } from "./render.js";
+
+describe("render", () => {
+  it("renders bold text", () => {
+    const node = { tag: "b", text: "hi" };
+    expect(render(node)).toBe("<b>hi</b>");
+  });
+
+  it("renders an empty node", () => {
+    expect(render({ tag: "i", text: "" })).toBe("<i></i>");
+  });
+});

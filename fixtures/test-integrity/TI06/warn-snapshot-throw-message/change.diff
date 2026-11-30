@@ -1,0 +1,7 @@
+diff --git a/src/parse.test.ts b/src/parse.test.ts
+index 1111111..2222222 100644
+--- a/src/parse.test.ts
++++ b/src/parse.test.ts
+@@ -6 +6 @@ describe("parse", () => {
+-    expect(() => parse("")).toThrowError("empty input");
++    expect(() => parse("")).toThrowErrorMatchingSnapshot();

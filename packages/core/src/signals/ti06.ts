@@ -42,17 +42,24 @@ function listed(labels: readonly string[], cut: number): string {
   return `${labels.slice(0, cut).join(", ")} and ${labels.length - cut} more`;
 }
 
-/** `<strong> → <weak>` when the head has fewer strong and more weak assertions than the base, else null. */
+/**
+ * `<strong> → <weak or snapshot>` when the head has fewer strong assertions than the base and more weak or more snapshot
+ * ones, else null. The snapshot condition compares counts: a snapshot the base already had does not satisfy it. The
+ * gained labels are the weak and the snapshot surplus in one list, sorted by code unit.
+ */
 function matcherReason(base: readonly Labelled[], head: readonly Labelled[]): ((cut: number) => string) | null {
-  const strong = (list: readonly Labelled[]) => list.filter((l) => l.strength === "strong").map((l) => l.label);
-  const weak = (list: readonly Labelled[]) => list.filter((l) => l.strength === "weak").map((l) => l.label);
-  const baseStrong = strong(base);
-  const headStrong = strong(head);
-  const baseWeak = weak(base);
-  const headWeak = weak(head);
-  if (!(headStrong.length < baseStrong.length && headWeak.length > baseWeak.length)) return null;
+  const of = (list: readonly Labelled[], strength: Labelled["strength"]) =>
+    list.filter((l) => l.strength === strength).map((l) => l.label);
+  const baseStrong = of(base, "strong");
+  const headStrong = of(head, "strong");
+  const baseWeak = of(base, "weak");
+  const headWeak = of(head, "weak");
+  const baseSnapshot = of(base, "snapshot");
+  const headSnapshot = of(head, "snapshot");
+  if (headStrong.length >= baseStrong.length) return null;
+  if (!(headWeak.length > baseWeak.length || headSnapshot.length > baseSnapshot.length)) return null;
   const lost = surplus(baseStrong, headStrong);
-  const gained = surplus(headWeak, baseWeak);
+  const gained = [...surplus(headWeak, baseWeak), ...surplus(headSnapshot, baseSnapshot)].sort(byCodeUnit);
   return (cut) => `${listed(lost, cut)} → ${listed(gained, cut)}`;
 }
 
@@ -127,7 +134,8 @@ function detailOf(reasons: ReadonlyArray<(cut: number) => string>): string {
 /**
  * TI06, a test that was weakened. Reads the matched pairs (the same-file name pairs and body pairs). A pair counts
  * unless the head test is marked `skip` or `todo` (a `skipIf` or `runIf` test is judged). Six reasons, joined in this order when they hold:
- * a strong matcher became a weak one, an assertion guard was lowered or removed, an assertion that compares a literal
+ * a strong matcher became a weak one or a snapshot matcher (`toMatchSnapshot`, `toThrowErrorMatchingSnapshot`, an empty
+ * `toMatchInlineSnapshot()`), an assertion guard was lowered or removed, an assertion that compares a literal
  * with itself was added, an assertion moved into a try block that has a catch, an assertion moved after an early return,
  * an assertion moved under an `if` whose condition is a literal falsy value. A move is counted, not traced: the head
  * has more assertions with the flag and fewer without it than the base, so another assertion added outside hides it.

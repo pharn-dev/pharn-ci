@@ -1,0 +1,33 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti06-snapshot-launder/PLAN.md:190",
+      "problem": "Step 7 rewrites the 'What TI06 misses' section but keeps its opening claim that TI06 'always gives `warn`, never `block`' (docs/LIMITS.md line 585). AC-6 contradicts that claim (examples/policy-strict.json raises TI06 to block), so the edited section would still misstate the limit it sits under.",
+      "evidence": "In \"What TI06 misses\" (line 593), replace \"Snapshot matchers are neutral too, … (follow-up CORE-619)\" with what is"
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti06-snapshot-launder/PLAN.md:26",
+      "problem": "`toMatchInlineSnapshot({ id: expect.any(Number) })`, with property matchers and no inline value, counts as one argument and stays neutral, yet like the argument-less form it puts no expected value in the test. The plan does not label it and does not add it to the misses Step 7 writes into LIMITS.",
+      "evidence": "arguments it is `{ strength: \"snapshot\", label: \"toMatchInlineSnapshot\" }`. With 1 or more it stays neutral."
+    },
+    {
+      "id": "G2-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti06-snapshot-launder/PLAN.md:210",
+      "problem": "The CHANGELOG line says only 'at TI06's level', so a team using examples/policy-strict.json is not told that a PR moving exact values to toMatchSnapshot() now fails its check, and fails without a re-measured precision. One clause naming the block under a policy that raises TI06 would tell them.",
+      "evidence": "9. `CHANGELOG.md`: one line under `## [Unreleased]` → `### Added`. It says that TI06 now reports a strong matcher"
+    }
+  ]
+}

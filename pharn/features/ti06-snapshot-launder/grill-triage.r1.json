@@ -1,0 +1,52 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "61eabe6b09402323cd0d613b05e20ee2fd7bc1592757fa43eb7d3d8592eaa014",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "proceed",
+      "reason": "False positive of the UI-string scanner: line 84 of the plan is a fixture description in backticks (a TypeScript test line), not user-facing text, and pharn-ci is a CLI/Action with no UI to localize."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "proceed",
+      "reason": "Same scanner false positive: line 150 is a Files-list entry naming a fixture diff and a matcher in backticks, not a user-facing string."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "Add a must-not-trigger case where the base holds toEqual(42) plus toMatchSnapshot() and the head drops toEqual(42) but keeps the snapshot (assert only no TI06; TI05 may fire), so an implementation that fires on any head snapshot instead of a snapshot surplus fails a fixture; list it in Files, Steps and the fixture test."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "State in the plan that the AC-3 and AC-4 tests compare the whole detail string (for example 'The test was weakened: toThrow(error) → toThrowErrorMatchingSnapshot.'), not a contains-check, so a missing or wrong lost label fails."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "The SPEC's first Scope clause is uniform (a strong matcher gone at head while a snapshot matcher appears) and the plan's Risks section states the toThrowErrorMatchingSnapshot-replaces-toEqual case as an accepted bound that follows from counting, not tracing; no plan or SPEC change is needed."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "proceed",
+      "reason": "Outside the SPEC's declared scope: Scope names only LIMITS, PRECISION and CHANGELOG, and the TEST_INTEGRITY_TI06 message text is deliberately unchanged; a wording touch-up of docs/checks/test-integrity.md can be a follow-up and the build does not need it."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "replan",
+      "reason": "Write the reason for keeping toMatchInlineSnapshot(<value>) neutral into the plan: the value stands in the test and the diff as a toEqual argument does, and the argument-less form is what a run normally fills in; require it in the matcherStrength.ts doc comment and the LIMITS entry so it does not read as an oversight."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "replan",
+      "reason": "Say in Step 5 what happens to the pinned test's describe and it titles once the 10 case directories are skipped: either reword them to say they cover the pinned fixtures, or state that the comment beside the set is the only change and the titles stay."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "replan",
+      "reason": "Add a label or detectTI06 check in ti06-snapshot-fixtures.test.ts with both a weak label and a snapshot label gained in one pair (strong lost, weak and snapshot gained), asserting the whole detail so the merged, code-unit-sorted gained list is tested."
+    }
+  ]
+}

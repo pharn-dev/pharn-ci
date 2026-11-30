@@ -1,0 +1,22 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "a9dac1b75c25758813bf452e6a7e9f0bcca891d54a0895798900f26b64914718",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "A minor wording gap in a LIMITS bullet the build already edits around: the plan stands, and the build should add a clause to that bullet saying a strong matcher replaced by a snapshot matcher is read too. I confirmed the bullet's current text in docs/LIMITS.md."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "proceed",
+      "reason": "A minor docs omission, not a defect in the plan: the 4000-character-cut bullet in LIMITS lists the argument matchers, and the build, which already edits LIMITS, should add toMatchInlineSnapshot to that list. The behaviour (neutral past the cut) is the fail-safe the plan already states."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "proceed",
+      "reason": "A minor clarity point on one LIMITS bullet: the build should word it as a strong matcher dropped from a test that already had a snapshot matcher at the merge base, which gives no TI06 because the snapshot count does not rise. The plan's pass-snapshot-strong-dropped fixture and test already pin the behaviour."
+    }
+  ]
+}
