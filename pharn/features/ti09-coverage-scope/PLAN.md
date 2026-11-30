@@ -108,8 +108,8 @@ stands as in `PLAN.r2.md`, carried here in full.
   U+001C to U+001F, U+0020, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000. Node's
   `String.prototype.trim()` and `/\s/u` cover the same set minus U+001C to U+001F and U+0085, plus U+FEFF. Probes:
   `[run]\nomit\x1f = src/billing/*` reads `{'omit': 'src/billing/*'}`; `[report]\nfail_under = 90\n[x]\n
-  \x1f[coverage:report]\nprecision = 2` opens `coverage:report`; `﻿[run]` first is a `MissingSectionHeaderError`;
-  `[run]\n﻿omit = a` reads the name `﻿omit`. A text file's lines split only on `\n`, `\r` and `\r\n`, not on
+  \x1f[coverage:report]\nprecision = 2` opens `coverage:report`; `U+FEFF[run]` first is a `MissingSectionHeaderError`;
+  `[run]\nU+FEFFomit = a` reads the name `U+FEFFomit`. A text file's lines split only on `\n`, `\r` and `\r\n`, not on
   U+001C, U+0085 or U+2028 (`io.StringIO(..., newline=None)`).
 
 ### Design
@@ -139,8 +139,8 @@ the index of the first code unit outside the set, or `0` for an all-space line, 
 Every code point in the set is in the BMP, so code-unit indexes equal Python's code-point indexes. Each helper is a
 linear scan. Every whitespace decision of the coverage INI reader, the list split and `readFailUnder` goes through
 these helpers. None uses `trim()`, `trimStart()`, `trimEnd()` or `\s`. U+FEFF is not whitespace here, so a
-BOM-led first line `﻿[run]` is not a header. It is a line before any header and refuses the side, as
-configparser refuses it. A line `﻿omit = x` names the option `﻿omit`, which is not `omit`, as coverage.py
+BOM-led first line `U+FEFF[run]` is not a header. It is a line before any header and refuses the side, as
+configparser refuses it. A line `U+FEFFomit = x` names the option `U+FEFFomit`, which is not `omit`, as coverage.py
 reads it.
 
 **The coverage INI reader** (`readCoverageIni.ts`, `readCoverageIni(text, flavor: "coveragerc" | "shared")`, a
@@ -388,8 +388,8 @@ O(N) instead of O(N²).
     - a full-line comment `\u0085# x` inside a value keeps the value open;
     - a continuation indented by `\u001c` joins the open value;
     - the list entry `\u0085src/billing/*\u001f` reads as `src/billing/*`;
-    - `﻿omit = x` names `﻿omit`, not `omit`;
-    - a text whose first line is `﻿[run]` refuses as `invalid-ini`.
+    - `U+FEFFomit = x` names `U+FEFFomit`, not `omit`;
+    - a text whose first line is `U+FEFF[run]` refuses as `invalid-ini`.
 - `packages/core/test/ti09-coverage-pass.test.ts` (new, build-owned), through `check()` with `expectValidReport`:
   - a modified `.coveragerc` whose head the sources dropped after a read base gives one `(config)` signal at the
     mode's level and the unavailable listing: `too-large`, `over-total-cap`, and `binary` (G2-2), where the TI09

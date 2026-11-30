@@ -195,7 +195,7 @@ describe("Python's whitespace (G2-1)", () => {
       expect(pyIndent(`${ch}${ch}`)).toBe(0);
     }
     expect(isPySpace(0xfeff)).toBe(false);
-    expect(pyStrip("﻿x")).toBe("﻿x");
+    expect(pyStrip("\uFEFFx")).toBe("\uFEFFx");
     expect(pyStrip("   ")).toBe("");
   });
 
@@ -220,10 +220,10 @@ describe("Python's whitespace (G2-1)", () => {
   });
 
   it("a byte order mark is not whitespace: it names the option, and led the first header it refuses the text", () => {
-    const out = settings("coveragerc", "[run]\n﻿omit = x\n");
+    const out = settings("coveragerc", "[run]\n\uFEFFomit = x\n");
     expect(out.run?.has("omit")).toBe(false);
-    expect(out.run?.has("﻿omit")).toBe(true);
-    expect(refusal("coveragerc", "﻿[run]\nomit = x\n")).toBe("invalid-ini");
+    expect(out.run?.has("\uFEFFomit")).toBe(true);
+    expect(refusal("coveragerc", "\uFEFF[run]\nomit = x\n")).toBe("invalid-ini");
   });
 });
 
