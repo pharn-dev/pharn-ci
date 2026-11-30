@@ -72,7 +72,7 @@ export { scanAgentSetup } from "./setup/scan.js";
 export { parseLsTreeSizes, parseLsTreeSymlinks } from "./setup/sizes.js";
 export { type StaleInstructionSources, staleInstructionPaths } from "./setup/stale.js";
 export { modifiedTestSourcePaths, pythonNotFoundStopsComparison } from "./signals/testPairs.js";
-export { rootCoverageFilesBySide } from "./testConfig/rootCoverage.js";
+export { isRootCoverageFile, rootCoverageFilesBySide, touchesRootCoverage } from "./testConfig/rootCoverage.js";
 export { oneLineDetail, pythonRunOutcome } from "./testIndex/pythonOutcome.js";
 export { planPythonIndex, pythonIndexStdin } from "./testIndex/pythonPlan.js";
 export { type PythonTestIndex, pythonTestIndexFromRun, pythonTestSourceFiles } from "./testIndex/pythonSides.js";

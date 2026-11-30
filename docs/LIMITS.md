@@ -825,11 +825,11 @@ the text and never runs or imports it.
   built fails closed. A loosened setting is not seen while the base cannot be built.
 - **An untouched root file the tracked-file list does not show is not consulted.** The list, plus every root file the
   change touches and does not delete, decides which root files exist at head, so a touched root file is read even when
-  the list leaves it out. The CLI lists the index (`git ls-files`), so an untouched root file removed with a staged
-  `git rm` but still committed is not consulted, while coverage.py reads it at `HEAD`; a root file that is staged
-  but not committed is read as `missing` on both sides. It gives one `warn` that the settings cannot be compared only
-  when it comes at or before the base side's used file in coverage.py's order; after that file it is only named
-  `missing`. In a fresh checkout the index is `HEAD`.
+  the list leaves it out. The CLI lists the index (`git ls-files`) but takes the five root coverage.py names from `HEAD`
+  when the change touches one, so a staged `git rm` or a staged new root file does not change what TI09 reads; if git
+  cannot list `HEAD`, the index stands. A list that names a root file a side's sources lack reads it as `missing`. It
+  gives one `warn` that the settings cannot be compared only when it comes at or before the base side's used file in
+  coverage.py's order; after that file it is only named `missing`.
 - **No text is compared where the sources are unavailable.** In the Action's PR-number mode and with a compare-API diff no
   test or config text is read, so TI09 compares no coverage.py setting there. It says it did not run when the change
   touches a dedicated config, deletes a root coverage.py file (or renames it away from the root) or adds a

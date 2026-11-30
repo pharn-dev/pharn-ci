@@ -461,8 +461,8 @@ describe("G1-2: a touched root file the list does not show", () => {
   });
 });
 
-describe("G2-4: a staged but uncommitted root file", () => {
-  it("pins the CLI's staged-file case docs/LIMITS.md names: read as missing on both sides, one warn that the settings cannot be compared, never a block", () => {
+describe("G2-4: a listed root file the sources lack on both sides", () => {
+  it("is read as missing on both sides, one warn that the settings cannot be compared, never a block (the CLI now takes root names from HEAD)", () => {
     const base = '[project]\nname = "a"\n\n[tool.coverage.report]\nfail_under = 90\n';
     const head = '[project]\nname = "b"\n\n[tool.coverage.report]\nfail_under = 90\n';
     const sources: TestSources = {
