@@ -800,6 +800,10 @@ the text and never runs or imports it.
   section choice coverage.py makes (`[tool.coverage.report]` over `[report]`). It is read only when the change touches
   one of the five root coverage.py files, and a nested one is not read. `COVERAGE_RCFILE` and `--cov-config` name another
   file and are not read: a project that points coverage.py at a file by either keeps its real settings out of sight.
+  TI09 always counts a root `.coveragerc.toml` as the file coverage.py uses before `setup.cfg`, `tox.ini` and
+  `pyproject.toml`, as 7.18.1a0 does. A project on a coverage.py that does not read `.coveragerc.toml` is a miss: a change
+  can add one that copies today's settings and, in the same change, loosen `omit`, `source` or `fail_under` in the file
+  that coverage.py still uses. TI09 compares the copy and reports nothing.
 - **Nested coverage.py files are compared file by file.** A `.coveragerc`, `setup.cfg`, `tox.ini` or `pyproject.toml` in a
   subdirectory is compared with itself at the other revision, as before; the effective comparison is of the root files
   only. A nested file is not matched with the root file it may shadow or be shadowed by.
@@ -822,8 +826,9 @@ the text and never runs or imports it.
 - **A root file the tracked-file list does not show is not consulted.** The list decides which root files exist at
   head, even when the change touches the file. The CLI lists the index (`git ls-files`), so a root file removed with a
   staged `git rm` but still committed is not consulted, while coverage.py reads it at `HEAD`; a root file that is staged
-  but not committed is read as `missing` on both sides and gives one `warn` that the settings cannot be compared. In a
-  fresh checkout the index is `HEAD`.
+  but not committed is read as `missing` on both sides. It gives one `warn` that the settings cannot be compared only
+  when it comes at or before the base side's used file in coverage.py's order; after that file it is only named
+  `missing`. In a fresh checkout the index is `HEAD`.
 - **No text is compared where the sources are unavailable.** In the Action's PR-number mode and with a compare-API diff no
   test or config text is read, so TI09 compares no coverage.py setting there. It says it did not run when the change
   touches a dedicated config, deletes a root coverage.py file (or renames it away from the root) or adds a
