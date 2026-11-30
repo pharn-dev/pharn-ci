@@ -823,9 +823,10 @@ the text and never runs or imports it.
   did not touch it, and the side is not built. A side that cannot be built at base gives one `warn` that the settings
   cannot be compared (at the file coverage.py reads at head, or at the file that could not be read); a head that cannot be
   built fails closed. A loosened setting is not seen while the base cannot be built.
-- **A root file the tracked-file list does not show is not consulted.** The list decides which root files exist at
-  head, even when the change touches the file. The CLI lists the index (`git ls-files`), so a root file removed with a
-  staged `git rm` but still committed is not consulted, while coverage.py reads it at `HEAD`; a root file that is staged
+- **An untouched root file the tracked-file list does not show is not consulted.** The list, plus every root file the
+  change touches and does not delete, decides which root files exist at head, so a touched root file is read even when
+  the list leaves it out. The CLI lists the index (`git ls-files`), so an untouched root file removed with a staged
+  `git rm` but still committed is not consulted, while coverage.py reads it at `HEAD`; a root file that is staged
   but not committed is read as `missing` on both sides. It gives one `warn` that the settings cannot be compared only
   when it comes at or before the base side's used file in coverage.py's order; after that file it is only named
   `missing`. In a fresh checkout the index is `HEAD`.

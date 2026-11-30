@@ -219,8 +219,13 @@ describe("rootCoverageFilesBySide", () => {
     });
   });
 
-  it("a root file the diff touches but the list does not show is not at head", () => {
-    expect(list([entry("modified", "pyproject.toml")], ["src/cart.ts"])).toEqual({ base: [], head: [] });
+  it("a root file the diff touches but the list does not show is at head (and at base when modified)", () => {
+    expect(list([entry("modified", "pyproject.toml")], ["src/cart.ts"])).toEqual({
+      base: ["pyproject.toml"],
+      head: ["pyproject.toml"],
+    });
+    expect(list([entry("added", "setup.cfg")], [])).toEqual({ base: [], head: ["setup.cfg"] });
+    expect(list([entry("deleted", "tox.ini")], [])).toEqual({ base: ["tox.ini"], head: [] });
   });
 });
 
@@ -438,8 +443,8 @@ describe("G1-1 and G2-5: a vendored root file still counts for which file covera
   });
 });
 
-describe("G1-2: a touched root file the list does not show (the named limit)", () => {
-  it("pins the limit docs/LIMITS.md names: a lowered fail_under in a root pyproject.toml missing from the file list gives no TI09 signal", () => {
+describe("G1-2: a touched root file the list does not show", () => {
+  it("a lowered fail_under in a root pyproject.toml missing from the file list still blocks: the diff puts it at both sides", () => {
     const base = "[tool.coverage.report]\nfail_under = 90\n";
     const head = "[tool.coverage.report]\nfail_under = 60\n";
     const report = run(
@@ -447,7 +452,12 @@ describe("G1-2: a touched root file the list does not show (the named limit)", (
       [],
       sides([{ path: "pyproject.toml", text: base }], [{ path: "pyproject.toml", text: head }]),
     );
-    expect(ti09(report)).toEqual([]);
+    expectValidReport(report);
+    const signals = ti09(report);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.severity).toBe("block");
+    expect(signals[0]?.path).toBe("pyproject.toml");
+    expect(signals[0]?.detail).toContain("fail_under lowered");
   });
 });
 

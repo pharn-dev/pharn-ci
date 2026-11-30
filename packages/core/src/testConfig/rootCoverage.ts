@@ -49,12 +49,14 @@ export interface RootCoverageSides {
 
 /**
  * Which root coverage.py files exist on each side, from the whole parsed diff and the tracked-file list, or null when
- * the diff touches no root coverage.py file. Head is the root coverage files in `repoFiles`. Base is the head list,
+ * the diff touches no root coverage.py file. Head is the root coverage files in `repoFiles`, plus the `path` of each
+ * entry that is not `deleted` and names a root coverage file, so a root file the change touches is consulted even when
+ * the list leaves it out (a partial list, or a CLI index with the file removed by a staged `git rm`). Base is the head list,
  * minus the `path` of each `added` or `renamed` entry, plus the `oldPath` of each `deleted` or `renamed` entry that is a
  * root coverage file. Pure and linear, with no pattern.
  *
  * `repoFiles` is the caller's tracked-file list: the CLI lists the index, so a staged change enters it. A root file the
- * diff touches but the list does not show is not consulted. The core and node-io must call this with the same whole
+ * list does not show and the diff does not touch is not consulted. The core and node-io must call this with the same whole
  * parsed diff and the same `repoFiles` to agree on what is read; that agreement is advisory, and a test checks it.
  */
 export function rootCoverageFilesBySide(
@@ -63,6 +65,9 @@ export function rootCoverageFilesBySide(
 ): RootCoverageSides | null {
   if (!touchesRootCoverage(diff)) return null;
   const head = new Set<string>(repoFiles.filter(isRootCoverageFile));
+  for (const file of diff) {
+    if (file.status !== "deleted" && isRootCoverageFile(file.path)) head.add(file.path);
+  }
   const base = new Set<string>(head);
   for (const file of diff) {
     if (file.status === "added" || file.status === "renamed") base.delete(file.path);

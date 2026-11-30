@@ -28344,6 +28344,9 @@ function rootCoverageNotRunTrigger(diff) {
 function rootCoverageFilesBySide(diff, repoFiles) {
   if (!touchesRootCoverage(diff)) return null;
   const head = new Set(repoFiles.filter(isRootCoverageFile));
+  for (const file of diff) {
+    if (file.status !== "deleted" && isRootCoverageFile(file.path)) head.add(file.path);
+  }
   const base = new Set(head);
   for (const file of diff) {
     if (file.status === "added" || file.status === "renamed") base.delete(file.path);

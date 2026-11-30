@@ -81,8 +81,8 @@ type CoverageSide = { settings: CoverageSettings } | { refused: string };
  * reads at head, in coverage.py's order, a shared file being used only when it sets something coverage.py reads, and a
  * side with no used file being coverage.py's defaults. A root file that cannot be read fails closed at head and gives
  * one `warn` at base. Which root files exist on each side comes from the whole parsed diff and `repoFiles`
- * (`rootCoverageFilesBySide`), so a vendored root file still counts for which file coverage.py reads; a root file the
- * list does not show is not consulted. A nested `setup.cfg`, `tox.ini`, `pyproject.toml` or `.coveragerc` is compared
+ * (`rootCoverageFilesBySide`), so a vendored root file still counts for which file coverage.py reads, and a touched root
+ * file counts even when the list leaves it out; an untouched root file the list does not show is not consulted. A nested `setup.cfg`, `tox.ini`, `pyproject.toml` or `.coveragerc` is compared
  * file by file, as before, and a file new at head is not judged.
  *
  * A config that cannot be read is listed in `unavailable` (the first reason per path); it gives no signal, except that
