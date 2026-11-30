@@ -97,6 +97,21 @@ function collect(
 }
 
 /**
+ * The entries of any one table, read the way `collect` reads the pytest tables (the coverage reader uses it for
+ * `[tool.coverage.run]` and `[tool.coverage.report]`): each key written after a `=` with its own line, dotted keys
+ * folded back, a table a header defined left out. `src` is the text the origins index, a byte order mark dropped.
+ */
+export function collectTomlEntries(
+  table: Extract<TomlValue, { type: "table" }>,
+  origins: ReadonlyMap<TomlValue, TomlOrigin>,
+  src: string,
+): Map<string, ConfigEntry> {
+  const entries = new Map<string, ConfigEntry>();
+  collect(table, "", origins, src, entries, null);
+  return entries;
+}
+
+/**
  * Reads the pytest tables of `pyproject.toml`: pytest 9's native `[tool.pytest]` and `[tool.pytest.ini_options]`, from
  * the nested TOML document (`parseTomlDocument`), so a table reads the same whether it is written as a header (quoted
  * or spaced parts included), dotted keys or an inline table. A value that is a string, an integer, a float or a boolean

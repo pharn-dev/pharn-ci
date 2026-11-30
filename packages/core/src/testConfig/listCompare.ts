@@ -137,8 +137,19 @@ function covers(wide: ListEntry, narrow: ListEntry, mode: ListMode): boolean {
 const opaqueTexts = (entries: readonly ListEntry[]) =>
   new Set(entries.filter((entry) => entry.opaque).map((entry) => entry.text));
 
+/**
+ * The identity of a static entry: two entries with the same key are equal, and an equal entry always covers itself under
+ * every mode (`covers` is reflexive for a string, glob or not, and for any other literal by its text). So a list
+ * compare may skip the `covers` scan for an entry whose key the other side holds, and its result is unchanged; a list
+ * that drops one entry of N costs O(N) instead of O(N^2).
+ */
+const entryKey = (entry: { isString: boolean; text: string }): string => `${entry.isString ? "s" : "l"}${entry.text}`;
+
+const staticKeys = (entries: readonly ListEntry[]): Set<string> =>
+  new Set(entries.flatMap((entry) => (entry.opaque ? [] : [entryKey(entry)])));
+
 /** Whether `head` has an opaque entry that `base` does not have. */
-function gainsOpaque(base: readonly ListEntry[], head: readonly ListEntry[]): boolean {
+export function gainsOpaque(base: readonly ListEntry[], head: readonly ListEntry[]): boolean {
   const known = opaqueTexts(base);
   return head.some((entry) => entry.opaque && !known.has(entry.text));
 }
@@ -155,7 +166,10 @@ export function narrowedList(
 ): "narrowed" | "cannot" | null {
   const headOpaque = opaqueTexts(head);
   if (base.some((entry) => entry.opaque && !headOpaque.has(entry.text))) return "cannot";
-  const uncovered = base.some((entry) => !entry.opaque && !head.some((other) => covers(other, entry, mode)));
+  const headKeys = staticKeys(head);
+  const uncovered = base.some(
+    (entry) => !entry.opaque && !headKeys.has(entryKey(entry)) && !head.some((other) => covers(other, entry, mode)),
+  );
   if (!uncovered) return null;
   return gainsOpaque(base, head) ? "cannot" : "narrowed";
 }
@@ -169,9 +183,11 @@ export function widenedList(
   head: readonly ListEntry[],
   mode: ListMode,
 ): "widened" | "cannot" | null {
+  const baseKeys = staticKeys(base);
   const gained = head.some(
     (entry) =>
       !entry.opaque &&
+      !baseKeys.has(entryKey(entry)) &&
       !base.some((other) => covers(other, entry, mode)) &&
       !(entry.isString && isBuildOrDependencyEntry(entry.text)),
   );

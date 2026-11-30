@@ -1,0 +1,7 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 1111111..2222222 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -2 +2 @@
+-fail_under = nan
++fail_under = 10

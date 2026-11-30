@@ -1,0 +1,7 @@
+diff --git a/.coveragerc b/.coveragerc
+index 1111111..2222222 100644
+--- a/.coveragerc
++++ b/.coveragerc
+@@ -5 +5 @@
+-fail_under = 90
++fail_under = 10

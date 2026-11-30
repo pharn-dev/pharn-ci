@@ -1,0 +1,15 @@
+diff --git a/setup.cfg b/setup.cfg
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/setup.cfg
+@@ -0,0 +1,9 @@
++[metadata]
++name = demo
++
++[coverage:run]
++omit = tests/*
++source = src
++
++[coverage:report]
++fail_under = 85

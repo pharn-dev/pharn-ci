@@ -42,6 +42,8 @@ function readSyntax(kind: TestConfigKind, path: string, text: string): ReadResul
 
 /** Reads the text of a config file of this kind and locates the container its settings rules read. */
 export function readTestConfig(kind: TestConfigKind, path: string, text: string): ReadOutcome {
+  // A .coveragerc holds coverage.py settings only (read by the coverage pass), never test-runner settings.
+  if (kind === "coveragerc") return { absent: true };
   const result = readSyntax(kind, path, text);
   if (!result.ok) return { refused: result.reason };
   const root = result.root;

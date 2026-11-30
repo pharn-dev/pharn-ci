@@ -1,0 +1,87 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:93",
+      "problem": "The coverage INI reading ignores the configparser [DEFAULT] section, whose options Python's configparser shows in every existing section, so a PR that adds omit = src/billing/* under [DEFAULT] next to an existing [run] or [coverage:run] widens coverage.py's omit with no TI09 finding (probed this run: Python 3.13.2 configparser has_option('run','omit') is True and get returns the DEFAULT value); the SPEC does not name [DEFAULT] either, so the human decides: merge [DEFAULT] into each chosen section as configparser does, treat a [DEFAULT] omit/source/fail_under as a cannot-compare warn, or name it in docs/LIMITS.md.",
+      "evidence": "Section choice (G4-1): for `.coveragerc`, `run` is `[coverage:run]` when that section exists, else `[run]`; `report` likewise, and the section not chosen is ignored entirely. For `setup.cfg` and `tox.ini` only `[coverage:run]` and `[coverage:report]` are read."
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:69",
+      "problem": "The plan does not say that the coverage pass treats a head the test sources dropped (sideText reasons too-large, over-file-cap, over-total-cap, unsafe-path, or missing for the dedicated .coveragerc) as refused; in today's loop that refusal yields lostAtHead only when the test-runner baseContainer is non-null, which it never is for .coveragerc or for a setup.cfg/tox.ini/pyproject.toml with no pytest section, so a head padded past node-io's caps (or pushed past the total cap by other test files) would give no (config) finding in production while the text-based AC-9 tests still pass; name the dropped-head path and add a test with a dropped head entry.",
+      "evidence": "given at most once per path: the coverage pass adds `lostAtHead` only when the base coverage settings were read (a `run` or `report` section present) and the head is refused, and only if the test-runner pass did not already add one."
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:89",
+      "problem": "The plan, following the SPEC's G1-7, refuses an indented first option line \"as configparser does\", but a probe this run shows Python 3.13.2 configparser accepts '[run]\\n  omit = x\\n' as {'run': {'omit': 'x'}}, so AC-9's fifth case would make TI09 block on a config coverage.py reads normally; this is a document-versus-live-behaviour mismatch for the human to settle (keep G1-7 as a deliberate fail-closed choice and reword its rationale, or drop the refusal and that AC-9 case).",
+      "evidence": "before any header, or an indented first option line of a section refuses the text as `invalid-ini`."
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:291",
+      "problem": "AC-14 asks the CHANGELOG Unreleased section to name the new TI09 coverage-scope rules, .coveragerc as newly read, and the limits listed above it, but the planned bullet names only the fail-closed limit and points to docs/LIMITS.md for the others, so an AC-14 test that looks for the named limits in the CHANGELOG can fail, or the test has to be loosened to a pointer.",
+      "evidence": "coverage config; `.coveragerc` fails closed when its head cannot be read; the limits are in `docs/LIMITS.md`; no schema, message code or message text changes (CORE-405)."
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:123",
+      "problem": "omit is compared with compileGlob, where * never crosses /, but coverage.py's file patterns (as documented, not verified against the source in this run) treat a leading */ as **/ and a trailing /* as /**, so a base */migrations/* or src/* already covers a head src/app/migrations/* or src/billing/* in coverage.py while compileGlob reports widened, a false block; the plan should either normalize these two forms before the glob compare or name the false block in docs/LIMITS.md.",
+      "evidence": "Then `widenedList(baseStatic, headStatic, \"glob\")`; `widened` → finding. Else a gained opaque entry"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:167",
+      "problem": "The shadow-warning detail is written with the fixed text \"the added .coveragerc\" although AC-11's second case adds .coveragerc.toml and requires the detail to say coverage.py now reads only the added file; also \"Each hit gives one warn finding\" conflicts with naming every sibling in one detail joined with \"and\", so the number of findings per added file is ambiguous next to AC-11's \"exactly one\".",
+      "evidence": "line null, detail `(config) cannot be compared: coverage.py now reads only the added .coveragerc, so the coverage settings of pyproject.toml beside it no longer apply.` (the siblings named in code-unit order, joined with `and`; only fixed basenames, no PR text)."
+    },
+    {
+      "id": "G1-7",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:84",
+      "problem": "Two configparser refusals are not mirrored by the INI reader: an option line with an empty name (\"= x\", a ParsingError in Python 3.13.2, probed this run) and a header line \"[]\" (SECTCRE needs at least one character, so configparser parses it as an option line and refuses it), while the plan's header rule (starts with [ and holds a ]) would take \"[]\" as a section with an empty name.",
+      "evidence": "An option line is split at its first `=` or `:`; the name is stripped and folded to lower case, the value stripped."
+    },
+    {
+      "id": "G1-8",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:344",
+      "problem": "The SPEC's must-not-trigger constraint covers an omit entry naming only a build or dependency directory as written and also after a leading */ is stripped, but the fixture list has only the */.venv/* form, so the as-written form (for example .venv/* or build/*) has no must-not fixture.",
+      "evidence": "`fixtures/test-integrity/TI09-coverage/pass-omit-venv/change.diff` — `tox.ini` `omit` gains `*/.venv/*`"
+    },
+    {
+      "id": "G1-9",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:97",
+      "problem": "The INI reader returns options as { text, line } and the TOML reader as a ConfigValue with a line, but the shared CoverageSection type in readCoverage.ts is not specified, and the list rules differ by syntax (an INI string is split on commas and newlines, a TOML string is one opaque entry), so the type must carry the syntax or the INI text risks being read as a TOML string.",
+      "evidence": "Each chosen section is a map from the folded option name to `{ text, line }` (the joined raw value and the 1-based line of the option)."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "514f733b0c1c641ddd32dd80ab50c79d2866842380581c4fa22e577e85416af0",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "replan",
+      "reason": "The plan compares `[run] source` with narrowedList in the glob-matching `testpaths` mode, so a head entry like `l*` or `li?` hides a dropped `lib` and the new rule fails open. Change the plan so `source` entries are compared literally (equal, or a parent directory), or an entry holding `*` or `?` is opaque so the dropped static entry decides. Add a test for each form, and say in the plan which choice it takes."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "replan",
+      "reason": "The plan's `docs/LIMITS.md` rename item names only a renamed `.coveragerc`, but a rename between coverage config kinds (`setup.cfg` or `tox.ini` to `.coveragerc`) is also skipped by `candidatesOf` and can drop `fail_under` with no finding. Name the cross-kind rename in the LIMITS step and in the CHANGELOG limits list, or decide on a cannot-compare warn for it."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "replan",
+      "reason": "The LIMITS wording 'beyond the added-file warning' hides that an added `setup.cfg` or `tox.ini` (or one that newly gains a coverage section) can shadow another config's coverage settings with no finding, since only an added `.coveragerc` gets the warning. Change the LIMITS step to name this shadowing case concretely instead of the vague phrase."
+    },
+    {
+      "id": "G3-4",
+      "disposition": "replan",
+      "reason": "The plan puts the INI list split in `coverageRules.ts` but has the readers apply the 1024-character entry bound, so a reader would copy the split or import the rules module. Name one home for the split (for example `readCoverage.ts`) that both the readers' bound and `coverageRules.ts` import, and update the Files and Steps lists to match."
+    }
+  ]
+}

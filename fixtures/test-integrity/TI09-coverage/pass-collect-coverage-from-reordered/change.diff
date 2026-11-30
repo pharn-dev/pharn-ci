@@ -1,0 +1,7 @@
+diff --git a/jest.config.js b/jest.config.js
+index 1111111..2222222 100644
+--- a/jest.config.js
++++ b/jest.config.js
+@@ -2 +2 @@
+-  collectCoverageFrom: ["src/**/*.js", "lib/**/*.js"],
++  collectCoverageFrom: ["lib/**/*.js", "src/**/*.js"],

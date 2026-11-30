@@ -9,6 +9,20 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- TI09 judges the coverage scope (CORE-405), at the level of its other coverage rules: a narrowed vitest
+  `test.coverage.include` or jest `collectCoverageFrom` (a gained negated entry included), a widened coverage.py
+  `[run] omit`, a narrowed `[run] source`, and a lowered or removed `[report] fail_under`. TI09 now reads
+  `.coveragerc` and the coverage sections of `setup.cfg`, `tox.ini` and `pyproject.toml` as coverage.py 7.18.1a0
+  chooses its sections, and warns when an added `.coveragerc` or `.coveragerc.toml` hides another coverage config.
+  The limits: coverage settings set by CLI flags in scripts or workflows remain the gap; `.coveragerc.toml` is not
+  read; a dotted `source` package reads as narrowed; `.coveragerc` fails closed when its head cannot be read; a
+  deleted `.coveragerc` is not read; a renamed `.coveragerc` is compared in place; settings moved between files or
+  between `[run]` and `[report]` `omit` read as false blocks; the pytest-cov `addopts` flags `--cov-fail-under`,
+  `--no-cov` and `--cov-config` are not judged; a removed `test.coverage.include`, `collectCoverageFrom`, `source` or
+  `omit` key is not judged; only ASCII decimal `fail_under` values are read (an unreadable head counts as lowered,
+  an unreadable base is not compared); `[report] omit`, `[run] include`, `[report] include` and `source_pkgs` are
+  not judged; the effective coverage.py config is not compared across files. Details in `docs/LIMITS.md`. No
+  schema, message code or message text changes.
 - Four more ways an agent switches off a test in place are reported, each a `warn` (CORE-409). TI06 reports an
   assertion moved under a condition that is always false (`if (false)`, `if (0)`, `if (!true)`, Python `if False:`).
   TI03 reports an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added

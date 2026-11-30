@@ -1,5 +1,9 @@
-/** The test-runner config kinds TI09 reads. */
+/**
+ * The config kinds TI09 reads. `coveragerc` holds coverage.py settings only: it has no test-runner settings, so the
+ * test-runner pass reads it as absent, and the coverage pass is the only one that reads its text.
+ */
 export type TestConfigKind =
+  | "coveragerc"
   | "vitest"
   | "vite"
   | "vitest-workspace"
@@ -11,6 +15,9 @@ export type TestConfigKind =
   | "tox-ini"
   | "setup-cfg"
   | "pyproject";
+
+/** The file kinds that hold coverage.py settings (`hasCoverageSettings`). */
+export type CoverageKind = "coveragerc" | "setup-cfg" | "tox-ini" | "pyproject";
 
 /** The syntax a config text is read as. */
 export type ConfigSyntax = "js" | "json" | "yaml" | "ini" | "toml";
@@ -50,9 +57,16 @@ export function testConfigKind(path: string): TestConfigKind | null {
       return "setup-cfg";
     case "pyproject.toml":
       return "pyproject";
+    case ".coveragerc":
+      return "coveragerc";
     default:
       return null;
   }
+}
+
+/** Whether coverage.py reads settings from files of this kind (`pytest.ini` is not one of them). */
+export function hasCoverageSettings(kind: TestConfigKind): kind is CoverageKind {
+  return kind === "coveragerc" || kind === "setup-cfg" || kind === "tox-ini" || kind === "pyproject";
 }
 
 /** Whether a kind is a file made for the test runner. A kind that shares its file with other tools is not. */
@@ -65,6 +79,7 @@ export function syntaxOf(kind: TestConfigKind, path: string): ConfigSyntax {
   switch (kind) {
     case "package-json":
       return "json";
+    case "coveragerc":
     case "pytest-ini":
     case "tox-ini":
     case "setup-cfg":

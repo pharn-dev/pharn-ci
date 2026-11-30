@@ -16,6 +16,11 @@ the runner which files are your source, and an untested file is listed at 0%:
 | jest       | `collectCoverageFrom: ["src/**/*.{js,ts}"]`                     | `jest.config.js`, or `"jest"` in `package.json` | jest 30.5.2                 |
 | pytest-cov | `source = ["mypackage"]` under `[tool.coverage.run]`            | `pyproject.toml`, or `.coveragerc`      | pytest-cov 7.1.0, coverage.py 7.17.3 |
 
+TI09 reports a change that narrows these settings (vitest `coverage.include`, jest `collectCoverageFrom`, coverage.py
+`source`), widens coverage.py's `omit` or lowers `fail_under`, because a change can keep its own diff coverage up by
+shrinking what the report counts. See [Test integrity](checks/test-integrity.md) and
+[LIMITS.md](./LIMITS.md) "What TI09 misses".
+
 Use the glob or package that holds your source. vitest 3 did this by default (`coverage.all: true`); vitest 4 removed
 `coverage.all`, and only `coverage.include` brings unloaded files into the report. coverage.py finds unimported files
 only in the source directory itself and in directories with an `__init__.py`. cargo-llvm-cov and coverlet need no

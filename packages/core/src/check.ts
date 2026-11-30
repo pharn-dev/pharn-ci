@@ -178,7 +178,10 @@ export interface CheckInput {
    * CLI and the Action for the base-and-head test-integrity signals (TI02, TI05, TI06, TI07, TI09 and TI12) and for
    * TI01's moved-test check. TI02, TI05, TI06, TI07 and TI12 compare the JS/TS (and, with `pythonTestIndex`, Python)
    * test files the diff modifies, and the report's `testChanges` summarizes that comparison; TI09 compares the touched
-   * test-runner config files. TI01 indexes the base text of a deleted test file to find its tests again in a new test
+   * test-runner config files and the coverage-scope settings in them (vitest `coverage.include`, jest
+   * `collectCoverageFrom`, coverage.py `omit`, `source` and `fail_under` in `.coveragerc`, `setup.cfg`, `tox.ini` and
+   * `pyproject.toml`), and warns when an added `.coveragerc` hides another coverage config (it reads `repoFiles`).
+   * TI01 indexes the base text of a deleted test file to find its tests again in a new test
    * of this change (`indexDeletedTestFiles` and `matchTests`), which makes the deletion `info`. TI03 judges the compared test pairs and resolves
    * `import pytest as pt` style aliases of the Python test files in it from the Python index's report of their
    * top-level imports (`pythonTestIndex`); a side the index did not read resolves no aliased spelling, only the
@@ -437,7 +440,7 @@ export function check(input: CheckInput): Report {
   // TI03's alias maps, built once: the Python index's import bindings per side, never read from the test text here.
   const ti03AliasMaps = comparedMode === "off" ? undefined : ti03Aliases(input.testSources, input.pythonTestIndex);
   if (signalDiff !== null && comparedMode !== "off" && input.testSources !== undefined && touched !== null) {
-    const configs = detectTI09(signalDiff, input.testSources, comparedMode);
+    const configs = detectTI09(signalDiff, input.testSources, comparedMode, input.repoFiles);
     const configUnavailable: TestConfigUnavailable | undefined =
       configs.notRun !== null
         ? { notRun: configs.notRun }
