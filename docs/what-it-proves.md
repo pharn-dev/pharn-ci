@@ -28,6 +28,14 @@ inclusive threshold (79.995% fails at 80); which known agent setup files are tra
   itself; the edit applies after merge, so protect the file with CODEOWNERS. The `require-agent-setup: true` and
   `expect-agent-setup` inputs in the workflow are the stronger settings: the config cannot turn the one off or drop
   tools from the other.
+- **Test integrity catches accidental and lazy weakening and makes tampering visible.** It reads the diff and the
+  test and config files the change touches, never runs a test, and judges assertions from fixed tables. It does not
+  stop an author who sets out to get a green check: a conditional skip alias, a test moved where the runner no longer
+  collects it, a mock in a setup file, a pytest collection hook and a weakening past the 4000-character body cap pass
+  it, and an early `return` at the top of a test only warns. Several of the cheats an agent makes most often (a weaker
+  matcher, an edited expected value, a mocked module under test, an always-true matcher) warn by default and fail the
+  check only when a policy raises them ([Test integrity](checks/test-integrity.md),
+  [`docs/LIMITS.md`](LIMITS.md#what-test-integrity-does-not-catch)).
 - **pharn-ci trusts the coverage file.** The PR's own tests write it in the same job; a PR that
   alters its test setup can produce a favorable one.
 - **Exclusions come from the workflow and the merge base's config.** A PR's edit to `coverage.exclude` applies after

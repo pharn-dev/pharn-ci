@@ -9,6 +9,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- README and `docs/what-it-proves.md` say what test integrity is for (CORE-411): it catches accidental and lazy
+  weakening and makes tampering visible, and does not stop an author who sets out to get a green check.
+  `docs/LIMITS.md` names the misses kept on purpose (a test moved outside the runner's selection, pytest collection
+  hooks, an early `return` that only warns) and marks the five it will close with their follow-up tickets (snapshot
+  laundering CORE-619, aliased skip CORE-620, positional filter CORE-621, `paths-ignore: ["**"]` CORE-622,
+  self-comparison CORE-623). No behaviour changes.
 - TI09 judges the coverage scope (CORE-405), at the level of its other coverage rules: a narrowed vitest
   `test.coverage.include` or jest `collectCoverageFrom` (a gained negated entry included), a widened coverage.py
   `[run] omit`, a narrowed `[run] source`, and a lowered or removed `[report] fail_under`. TI09 now reads
