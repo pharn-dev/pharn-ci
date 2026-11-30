@@ -397,8 +397,9 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
   // paths are compared with the same names from a subdirectory.
   const lsFiles = await git(deps, ["ls-files", "-z", "--full-name", "--", ":/"], "git ls-files failed");
   // The index can differ from HEAD; TI09's five root coverage.py names follow HEAD, which coverage.py reads (CORE-614).
+  // A failed listing of HEAD stops the run (exit 2) rather than trust an index that may hide the file coverage.py reads.
   const repoFiles = await alignRootCoverageFiles(
-    deps,
+    { git: (args) => git(deps, args, "git ls-tree HEAD failed, so the root coverage.py files at HEAD are not known") },
     lsFiles.split("\0").filter((p) => p !== ""),
     diffFiles,
   );

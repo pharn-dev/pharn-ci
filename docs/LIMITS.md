@@ -827,7 +827,7 @@ the text and never runs or imports it.
   change touches and does not delete, decides which root files exist at head, so a touched root file is read even when
   the list leaves it out. The CLI lists the index (`git ls-files`) but takes the five root coverage.py names from `HEAD`
   when the change touches one, so a staged `git rm` or a staged new root file does not change what TI09 reads; if git
-  cannot list `HEAD`, the index stands. A list that names a root file a side's sources lack reads it as `missing`. It
+  cannot list `HEAD`, the run stops with exit 2 rather than trust the index. A list that names a root file a side's sources lack reads it as `missing`. It
   gives one `warn` that the settings cannot be compared only when it comes at or before the base side's used file in
   coverage.py's order; after that file it is only named `missing`.
 - **No text is compared where the sources are unavailable.** In the Action's PR-number mode and with a compare-API diff no

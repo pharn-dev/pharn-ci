@@ -67,13 +67,14 @@ describe("alignRootCoverageFiles", () => {
     }
   });
 
-  it("returns the list unchanged when the diff touches no root coverage.py file, when the names agree, or when git fails", async () => {
+  it("returns the list unchanged when the diff touches no root coverage.py file or the names agree, and throws when git cannot list HEAD", async () => {
     git("rm", "-q", "--cached", "pyproject.toml");
     try {
       const listed = lsFiles();
       expect(await alignRootCoverageFiles(deps, listed, [])).toBe(listed);
       const failing = { git: async () => Promise.reject(new Error("no HEAD")) };
-      expect(await alignRootCoverageFiles(failing, listed, touchSetupCfg)).toBe(listed);
+      await expect(alignRootCoverageFiles(failing, listed, touchSetupCfg)).rejects.toThrow("no HEAD");
+      expect(await alignRootCoverageFiles(failing, listed, [])).toBe(listed);
     } finally {
       git("reset", "-q");
     }

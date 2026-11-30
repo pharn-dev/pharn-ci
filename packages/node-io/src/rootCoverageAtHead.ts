@@ -8,8 +8,10 @@ import { type DiffFile, isRootCoverageFile, touchesRootCoverage } from "@pharn-c
  * root file left out of it would read as absent at both sides and could hide a lowered setting (CORE-614).
  *
  * Only when the diff touches a root coverage.py file (otherwise TI09 reads none) is HEAD listed, with the same
- * `ls-tree` form `gatherSources` uses. When git fails, or the root names already agree, the list is returned unchanged.
- * Every other path is kept as the index lists it; a changed list is re-sorted bytewise, as git sorts.
+ * `ls-tree` form `gatherSources` uses. A failed listing is thrown, never swallowed: the index list could hide the file
+ * coverage.py reads, so the caller fails closed (the CLI exits 2, as for a failed `git ls-files`). When the root names
+ * already agree the list is returned unchanged. Every other path is kept as the index lists it; a changed list is
+ * re-sorted bytewise, as git sorts.
  */
 export async function alignRootCoverageFiles(
   deps: { git(args: string[]): Promise<string> },
@@ -17,12 +19,7 @@ export async function alignRootCoverageFiles(
   diff: readonly DiffFile[],
 ): Promise<readonly string[]> {
   if (!touchesRootCoverage(diff)) return repoFiles;
-  let tree: string;
-  try {
-    tree = await deps.git(["ls-tree", "-r", "-l", "-z", "--full-tree", "HEAD"]);
-  } catch {
-    return repoFiles;
-  }
+  const tree = await deps.git(["ls-tree", "-r", "-l", "-z", "--full-tree", "HEAD"]);
   const atHead = new Set<string>();
   for (const entry of tree.split("\0")) {
     const tab = entry.indexOf("\t");
