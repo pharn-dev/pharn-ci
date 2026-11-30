@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "test_integrity": {
+    "mode": "block",
+    "signals": {
+      "TI06": "block",
+      "TI07": "block",
+      "TI12": "block",
+      "TI17": "block"
+    }
+  },
+  "injection": {
+    "signals": {
+      "PI02": "block",
+      "PI03": "block"
+    }
+  }
+}

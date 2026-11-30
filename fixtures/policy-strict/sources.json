@@ -1,0 +1,20 @@
+{
+  "base": {
+    "files": [
+      {
+        "path": "src/cart.test.ts",
+        "text": "import { describe, expect, it } from \"vitest\";\nimport { total } from \"./cart.js\";\n\ndescribe(\"cart\", () => {\n  it(\"adds the prices\", () => {\n    expect(total([2, 3])).toBe(5);\n  });\n});\n"
+      }
+    ],
+    "dropped": []
+  },
+  "head": {
+    "files": [
+      {
+        "path": "src/cart.test.ts",
+        "text": "import { describe, expect, it } from \"vitest\";\nimport { total } from \"./cart.js\";\n\ndescribe(\"cart\", () => {\n  it(\"adds the prices\", () => {\n    expect(total([2, 3])).toBeTruthy();\n  });\n});\n"
+      }
+    ],
+    "dropped": []
+  }
+}

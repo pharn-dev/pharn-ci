@@ -75,10 +75,17 @@ jobs:
         with:
           coverage-file: coverage/lcov.info
           threshold: 80
+          test-integrity: block
 ```
 
 - `fetch-depth: 0` lets pharn-ci diff against the PR base locally; the test-integrity signals that read the text of
   the change need it.
+- `test-integrity: block` fails the check when a change deletes, skips or empties a test, loosens the runner or stops
+  CI from running tests. Leave it out and the default `warn` shows those findings but never fails the check on them.
+  A weakened matcher (TI06), an edited expected value (TI07), a mocked module under test (TI12), an always-true
+  matcher (TI17) and injection phrases in agent files (PI02, PI03) only warn even in `block`; the policy in
+  [`examples/policy-strict.json`](examples/policy-strict.json) raises them to block. Which cheat fails and which warns:
+  [Test integrity](docs/checks/test-integrity.md#what-fails-in-the-quick-start).
 - `timeout-minutes: 5` bounds a slow GitHub or pharn.dev without cutting a normal run short.
 - Release tags are exact versions, never moved or deleted, but unsigned: pin the tag's full commit SHA for integrity.
 - Leave out `coverage-file` and pharn-ci looks for the report at the usual paths (`coverage/lcov.info`, `lcov.info`,
