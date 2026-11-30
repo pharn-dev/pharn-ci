@@ -2175,7 +2175,8 @@ limited by git, Node or GitHub alone.
   generated line over 400 characters in a test file is therefore an error in mode `block`, which the accept label
   lowers. A line padded only with spaces, tabs or carriage returns past character 400 is not marked. A long line
   only on the removed side does not mark the file (`textLineCut` still records it, for TI01's deleted test file), so
-  a removed assertion on such a line can stay hidden from a signal; the 5000-line cut counts added and removed lines. For the
+  a removal on such a line (an assertion, a test script, a test command or a trigger in a workflow) can stay hidden
+  from a signal; the 5000-line cut counts added and removed lines. For the
   prompt-injection scan it also keeps the full text of the added lines
   of every file outside the scan's default exemptions, apart from that: at most 50,000 lines per file and 8,000,000
   characters across the diff for agent instruction and Markdown files plus 8,000,000 for all other files
