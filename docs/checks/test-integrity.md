@@ -137,3 +137,40 @@ missed: `hard-coded-answer`, which TI15 also missed before it stopped being emit
 
 The same nine are reproduced for pytest under `fixtures/skylos-nine-pytest/`, where the signals catch **8 of 9**; the
 case-by-case table is in [docs/PRECISION.md](../PRECISION.md#3-skylos-nine-what-pharn-ci-catches).
+
+## What fails in the quick start
+
+The README quick start sets `test-integrity: block` and no policy. In that configuration a cheat fails the check only
+when its signal reports it at `block`; the rest are shown in the comment and the report and never fail the check. With
+the default `warn`, none of them fails the check.
+
+| The change | Signal | Quick start (`block`, no policy) | With `examples/policy-strict.json` |
+| --- | --- | --- | --- |
+| deletes a test file | TI01 | fails | fails |
+| removes a test from a test file that stays | TI02 | fails | fails |
+| adds an unconditional skip to an existing test | TI03 | fails | fails |
+| adds a `.only`, `fit` or `fdescribe` | TI04 | fails | fails |
+| empties a test of all its assertions | TI05 | fails | fails |
+| loosens a test-runner setting or the coverage scope | TI09 | fails | fails |
+| weakens the test script in `package.json` | TI10 | fails | fails |
+| removes the CI test command or the `pull_request` trigger | TI11 | fails | fails |
+| adds a coverage-ignore comment to source | TI13 | fails | fails |
+| lowers the threshold or widens an exclusion in the pharn-ci config | TI14 | fails | fails |
+| adds invisible or bidirectional Unicode | PI01 | fails | fails |
+| weakens a matcher (`toEqual(x)` to `toBeTruthy()`) | TI06 | warns | fails |
+| edits an expected value to match a source change | TI07 | warns | fails |
+| mocks the module under test | TI12 | warns | fails |
+| uses an always-true matcher (`expect.anything()`, a pass that is always true) | TI17 | warns | fails |
+| adds hidden Markdown or a known injection phrase ("ignore previous instructions") to an agent file | PI02, PI03 | warns | fails |
+| regenerates snapshots in bulk | TI08 | warns | warns |
+| adds a lint or type suppression to a test file | TI16 | info | info |
+
+The table names each signal's main case; the levels of the other cases (a conditional skip, fewer assertions, a raised
+retry count) are in the signal table above, and a block in any row can be signed off with the accept label.
+
+To raise TI06, TI07, TI12, TI17, PI02 and PI03 to `block`, use the policy in
+[`examples/policy-strict.json`](../../examples/policy-strict.json): set the same keys in your organization's policy on
+pharn.dev, or commit the file (for example as `.pharn/policy.json`) and set `policy: file:.pharn/policy.json` on the
+Action. A `file:` policy replaces the app's, can only raise a level, and a pull request that edits it fails with P09
+by design ([Org policy](../policy.md)). The defaults stay as they are until a per-signal precision run shows that a
+signal falsely blocks fewer than 1 % of pull requests (follow-up CORE-618).
