@@ -587,8 +587,8 @@ reads the normalized text of the test body, never the type of a value.
 
 - **Semantic weakening that keeps the matcher.** `toEqual(expectedFromOutput)`, a narrower input, a looser regular
   expression in `toMatch` or an expected value edited to agree with the code all keep the same matcher, so TI06 sees
-  nothing. Only a change of the matcher class (strong to weak), a lowered guard, a literal tautology and a move into a
-  `try` block with a `catch` or after an early `return` are read.
+  nothing. Only a change of the matcher class (strong to weak, or strong to a snapshot matcher), a lowered guard, a
+  literal tautology and a move into a `try` block with a `catch` or after an early `return` are read.
 - **A table, not a judgement.** The strong and weak matchers are a fixed list. **Custom matchers** (`expect.extend`,
   `jest-extended`, a library's own), `toSatisfy`, `toBeGreaterThan` and every matcher not in the list are neutral: a
   change to or from them is not reported. A `.not` form is weak only for `toBeNull`, `toBeUndefined`, `toBeTruthy`,
@@ -607,17 +607,18 @@ reads the normalized text of the test body, never the type of a value.
     snapshot spellings.
   - The pytest syrupy form `assert x == snapshot` replacing a concrete expected value: the Python index keeps only the
     `assert ==` chain.
-  - A snapshot that was already in the test.
+  - A strong matcher dropped from a test that already had a snapshot matcher at the base: the snapshot count does not
+    rise, so TI06 says nothing (TI05 may still report the lost assertion).
   - A replacement hidden by a strong assertion added elsewhere in the same test (counted, not traced).
 - **Assertions in helpers.** An assertion inside a helper function that the test calls is not part of the test's
   assertions, so a helper that gets weaker is not seen.
 - **Chai-style chains** (`expect(x).to.equal(1)`, `expect(x).to.be.ok`, `x.should.equal(1)`) and other assertion
   libraries' spellings are neutral; only the Jest and Vitest `expect` matchers, the `node:assert` functions and the
   Python forms are classified.
-- **Arguments past the 4000-character body cut.** `toThrow`, `toThrowError`, `toHaveProperty` and `toBeInstanceOf` need
-  their arguments, which TI06 reads from the normalized body, cut to 4000 characters by the test index. An argument
-  past the cut is not read, and the assertion counts as neutral. The argument reader skips string literals but does
-  not parse regular expression literals or template substitutions.
+- **Arguments past the 4000-character body cut.** `toThrow`, `toThrowError`, `toHaveProperty`, `toBeInstanceOf` and
+  `toMatchInlineSnapshot` need their arguments, which TI06 reads from the normalized body, cut to 4000 characters by
+  the test index. An argument past the cut is not read, and the assertion counts as neutral. The argument reader skips
+  string literals but does not parse regular expression literals or template substitutions.
 - **Equivalent forms of one matcher.** A `toBe`, `toEqual` or `toStrictEqual` that stands for another matcher is
   labelled as that matcher, so a rewrite between the two forms is not a weakening: `expect(typeof x).toBe('string')`
   and `toBeTypeOf('string')` (weak); `expect(x instanceof Y).toBe(true)` and `toBeInstanceOf(Y)` (neutral, weak for
