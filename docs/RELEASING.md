@@ -90,6 +90,14 @@ that worked on the previous release. Before 1.0 the rules are:
      `packages/core/test/report-v2-compat.test.ts` fails when a listed code is no longer a `MessageCode`, no longer
      valid in a message `schema/report.v2.json` checks, or no longer has a row in the code table of `docs/output.md`.
    - Run `pnpm build` (the version is compiled into `packages/action/dist`) and commit the result.
+   - **The app accepts the report (the app first).** pharn.dev's intake validates the fields it reads (pharn-app
+     `docs/product/ACTION-APP-CONTRACT.md`, "What the intake validates"); a release whose report the deployed app
+     refuses gets every upload answered `422 report_invalid` until the app catches up. Before merging, copy the
+     `report.json` the release PR's **Dogfood pharn-ci** step wrote (the **Show report** step prints it) into a file,
+     and in a pharn-app checkout at the deployed commit run `npm run report:check -- <report.json>`. `accepted` means
+     go. A refusal means: change and deploy pharn-app first (re-vendor the schemas, widen the intake), check again,
+     then release. A release that only adds a field, a section, a message code, a signal id or a fix kind is accepted
+     as it is; a new verdict or level, or a renamed or retyped run-identity field, is not.
    - Merge with all required checks green, then dispatch `release.yml` (steps 2 and 3). The release PR is the
      last change merged before the dispatch: a PR merged in between lands in the tag but not in its dated
      CHANGELOG section (v0.2.0 was tagged four PRs after its release PR, and its dated section was amended
