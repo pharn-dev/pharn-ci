@@ -1,0 +1,14 @@
+diff --git a/tox.ini b/tox.ini
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/tox.ini
+@@ -0,0 +1,8 @@
++[tox]
++envlist = py312
++
++[coverage:run]
++omit = tests/*
++
++[coverage:report]
++fail_under = 85

@@ -91,14 +91,15 @@ const TEST_CONFIG_NAMES: ReadonlySet<string> = new Set([
   "tox.ini",
   "conftest.py",
   "package.json",
+  ".coveragerc",
 ]);
 
 /**
  * Whether a path is a test-config file, by basename at any depth, case-sensitive: a basename that starts with
  * `vitest.config.`, `vite.config.`, `vitest.workspace.`, `jest.config.` or `playwright.config.` and has at least one
  * more character,
- * or starts with `.mocharc`, or is exactly `pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `conftest.py` or
- * `package.json`. By name only: it reads no file.
+ * or starts with `.mocharc`, or is exactly `pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `conftest.py`,
+ * `package.json` or `.coveragerc`. By name only: it reads no file.
  */
 export function isTestConfigFile(path: string): boolean {
   const basename = path.slice(path.lastIndexOf("/") + 1);

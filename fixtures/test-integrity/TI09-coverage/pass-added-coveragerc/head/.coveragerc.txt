@@ -1,0 +1,6 @@
+[run]
+omit = tests/*
+source = src
+
+[report]
+fail_under = 85

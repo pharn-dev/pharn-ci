@@ -1,0 +1,15 @@
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,9 @@
++[project]
++name = "demo"
++
++[tool.coverage.run]
++omit = ["tests/*"]
++source = ["src"]
++
++[tool.coverage.report]
++fail_under = 85

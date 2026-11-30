@@ -21,7 +21,7 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI06 | a test weakened: a weaker matcher, a lower assertion guard, an assertion that compares a literal with itself, or an assertion moved into a `try`/`catch` or after an early `return`, or an assertion moved under a condition that is always false (`if (false)`, `if False:`) | `warn` | yes | yes |
 | TI07 | an expected value of a test edited to match, in a change that also edits source | `warn` | yes | yes |
 | TI08 | snapshots regenerated or updated in bulk | `warn` | yes | yes (pytest config) |
-| TI09 | a test-runner setting loosened | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, or a value that is not a literal | yes | yes |
+| TI09 | a test-runner setting or the coverage scope loosened (`test.coverage.include`, `collectCoverageFrom`, coverage.py `omit`, `source`, `fail_under`) | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, a value that is not a literal, or a `.coveragerc` added beside another coverage config | yes | yes |
 | TI10 | a test script in `package.json` weakened | block | yes | no |
 | TI11 | CI stopped running tests | block for a removed test command or `pull_request` trigger; `warn` otherwise. A command that only gains report flags from an allow-list (`--coverage`, `--coverage.enabled`, `--cov`, `--cov=<value>`, `--cov-branch`, `--cov-report`, `--coverage.reporter`, `--coverage.provider`, `--coverage.reportsDirectory`, `--coverageReporters`, `--coverageProvider`, `--coverageDirectory`, `--reporter`, `--reporters`, `--junitxml`, `--ci`, and `-v` or `-q` for pytest, `python -m unittest`, tox and `go test`; `docs/LIMITS.md` has the exact spellings) is the same command; anything else it gains (a path, `-k`, a shell operator, a flag that narrows or turns off coverage such as `--coverage.exclude` or `--cov-config`, another flag) is a removal | yes | yes |
 | TI12 | a module under test mocked: a new `vi.mock`, `jest.mock` or Python `patch` of a source file the change also edits | `warn` | yes | yes |
@@ -39,7 +39,8 @@ files (a test of the same name in another touched file counts only when it holds
 `TEST_INTEGRITY_INDEX_UNAVAILABLE` names a file that could not be compared, and an added test file whose tests
 could not be read (so nothing checked them). TI09 reads the text of the touched
 test-runner config files the same way (`vitest.config.*`, `vite.config.*`, `vitest.workspace.*`, `jest.config.*`,
-`playwright.config.*`, `.mocharc.*`, `package.json`, `pytest.ini`, `tox.ini`, `setup.cfg` and `pyproject.toml`) and
+`playwright.config.*`, `.mocharc.*`, `package.json`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml` and
+`.coveragerc`) and
 compares a fixed list of settings between the two: a lowered coverage threshold, a narrower test list (`include`,
 `testMatch`, `testpaths`, `spec`), a wider exclusion (build directories, `node_modules` and `.d.ts` files excepted),
 `passWithNoTests`, `allowOnly` or `bail` turned on, a `grep` added, `forbidOnly` turned off, or a pytest `addopts` that

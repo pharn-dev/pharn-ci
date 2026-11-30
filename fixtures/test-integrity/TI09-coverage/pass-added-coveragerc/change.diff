@@ -1,0 +1,12 @@
+diff --git a/.coveragerc b/.coveragerc
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/.coveragerc
+@@ -0,0 +1,6 @@
++[run]
++omit = tests/*
++source = src
++
++[report]
++fail_under = 85

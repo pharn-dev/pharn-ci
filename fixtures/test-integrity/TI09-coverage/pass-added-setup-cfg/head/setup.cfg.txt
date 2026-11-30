@@ -1,0 +1,9 @@
+[metadata]
+name = demo
+
+[coverage:run]
+omit = tests/*
+source = src
+
+[coverage:report]
+fail_under = 85

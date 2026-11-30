@@ -1,0 +1,42 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:233",
+      "problem": "`[run] source` is compared with narrowedList in the `testpaths` mode, where `*` and `?` are glob characters, but coverage.py reads each `source` entry literally as a directory or a package name (its documented behaviour, not verified from coverage.py source in this run), so a head that replaces `lib` with `l*` or `li?` keeps every base entry covered while coverage.py stops measuring `lib`; probed this run, the live narrowedList([src, lib], [src, l*], \"testpaths\") and narrowedList([src, lib], [src, li?], \"testpaths\") both return null, so the change gets no TI09 finding and untested code under lib leaves the report; the plan should compare `source` entries without glob matching (equal, or a parent directory) or treat a `source` entry holding `*` or `?` as opaque so the dropped static entry decides (a human call if that is read as widening the SPEC's G1-8 list), with a test for each form.",
+      "evidence": "`narrowedList(baseStatic, headStatic, \"testpaths\")` (a directory covers what is under it; `mypkg.sub` to `mypkg`"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:283",
+      "problem": "A rename between two coverage config kinds, such as `setup.cfg` or `tox.ini` renamed to `.coveragerc` (where coverage.py still reads the moved `[coverage:run]` and `[coverage:report]` sections), is skipped entirely: candidatesOf keeps a rename only when the old and new basenames are the same kind, and the shadow warning ignores renamed entries, so such a rename can drop `fail_under` or narrow `source` with no finding; the planned docs/LIMITS.md rename item names only a renamed `.coveragerc`, so the cross-kind rename should be named there too (or given the cannot-compare warn, a human call).",
+      "evidence": "**A renamed `.coveragerc` (G2-3)** gives no shadow warning, even when the rename changes its directory. It is"
+    },
+    {
+      "id": "G3-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:430",
+      "problem": "coverage.py reads the first of `.coveragerc`, `setup.cfg`, `tox.ini` and `pyproject.toml` that holds its settings (its documented order, not verified from source in this run), so a `setup.cfg` or `tox.ini` that the PR adds with coverage sections, or that gains a coverage section setting no judged key, beside a `tox.ini` or `pyproject.toml` holding coverage settings hides those settings, `fail_under` included, with no finding, since only an added `.coveragerc` gets the shadow warning; the planned LIMITS wording 'beyond the added-file warning' lets a reader assume the warning covers shadowing in general, so this case should be named concretely in docs/LIMITS.md.",
+      "evidence": "`[report] include`, `source_pkgs` not judged; the full effective-config comparison across files not done, beyond"
+    },
+    {
+      "id": "G3-4",
+      "type": "FINDING",
+      "rule_id": "P3",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-scope/PLAN.md:213",
+      "problem": "The 1024-character entry bound needs the INI list split (commas and newlines, each part stripped), which the plan places in coverageRules.ts, yet the readers apply the bound, so either the readers re-implement the split or a reader imports the rules module; the plan should name one home for the split (for example readCoverage.ts) that both the readers' bound and the rules use, so the entries that are bounded and the entries that are compared cannot drift apart.",
+      "evidence": "An entry longer than 1024 characters refuses that side as `too-large` (G3-1). The readers apply this to the `omit`"
+    }
+  ]
+}

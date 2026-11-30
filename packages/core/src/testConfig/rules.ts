@@ -36,7 +36,8 @@ type RuleKind =
   | "narrowed"
   | "widened"
   | "projects"
-  | "addopts";
+  | "addopts"
+  | "coverageFrom";
 
 /** One settings key and how a change to it is judged. A rule is `mode` severity unless `warn` is set. */
 interface KeyRule {
@@ -73,6 +74,7 @@ const VITEST_RULES: readonly KeyRule[] = [
   rule("coverage.branches", "lowered"),
   rule("coverage.statements", "lowered"),
   rule("coverage.exclude", "widened", { list: "glob" }),
+  rule("coverage.include", "narrowed", { list: "glob" }),
   rule("include", "narrowed", { list: "glob", narrowing: true }),
   rule("exclude", "widened", { list: "glob", narrowing: true }),
   rule("dir", "addedOrChanged", { narrowing: true }),
@@ -92,6 +94,7 @@ const WORKSPACE_RULES: readonly KeyRule[] = [rule("projects", "projects", { proj
 const JEST_RULES: readonly KeyRule[] = [
   rule("coverageThreshold", "jestThresholds"),
   rule("coveragePathIgnorePatterns", "widened", { list: "regex" }),
+  rule("collectCoverageFrom", "coverageFrom", { list: "glob" }),
   rule("testPathIgnorePatterns", "widened", { list: "regex", narrowing: true }),
   rule("testMatch", "narrowed", { list: "glob", narrowing: true }),
   rule("testRegex", "narrowed", { list: "regex" }),
@@ -142,6 +145,9 @@ interface Family {
 
 function familyOf(kind: TestConfigKind): Family {
   switch (kind) {
+    case "coveragerc":
+      // coverage.py settings only: the coverage pass (`coverageRules.ts`) judges them, never the test-runner rules.
+      return { rules: [], prefix: [], mocha: false };
     case "vitest":
     case "vite":
       return { rules: VITEST_RULES, prefix: ["test"], mocha: false };
@@ -374,6 +380,48 @@ function newConfigFindings(key: KeyRule, keyName: string, headValue: ConfigValue
   return [finding("warn", line, `${keyName} set in a new config: ${UNSET} → ${shown(headValue)}.`, null, headValue)];
 }
 
+/**
+ * The jest `collectCoverageFrom` rule. A list of globs where an entry starting with `!` excludes. Nothing when the head
+ * key is unset, the base key was not set (a newly set key is not judged) or the printed value is unchanged; a head that
+ * is not a literal, or an entry that is not, gives the usual cannot-compare `warn`. Otherwise `narrowed` when a positive
+ * base entry is covered by no positive head entry, or a negated head entry is gained that is not a build or dependency
+ * entry (a removed negated entry gives nothing). An opaque entry goes to both lists.
+ */
+function coverageFromFindings(ctx: Context, key: KeyRule, b: Lookup, h: Lookup, keyName: string): RuleFinding[] {
+  if (h === "unset") return [];
+  const baseValue = foundValue(b);
+  if (baseValue === null) return [];
+  if (h === "unknown") return [finding("warn", null, cannotUnknown(keyName), baseValue, null)];
+  const headValue = h.found.value;
+  if (printValue(baseValue) === printValue(headValue)) return [];
+  const cannot = () => [finding("warn", lineOf(h), cannotOpaque(keyName, headValue), baseValue, headValue)];
+  if (headValue.type === "opaque") return cannot();
+  const split = (value: ConfigValue) => {
+    const positive: ListEntry[] = [];
+    const negated: ListEntry[] = [];
+    for (const entry of entriesOf(value, false)) {
+      if (entry.opaque) {
+        positive.push(entry);
+        negated.push(entry);
+      } else if (entry.isString && entry.text.startsWith("!")) {
+        negated.push({ ...entry, text: entry.text.slice(1) });
+      } else {
+        positive.push(entry);
+      }
+    }
+    return { positive, negated };
+  };
+  const before = split(baseValue);
+  const after = split(headValue);
+  const mode = key.list ?? "glob";
+  const narrowed = narrowedList(before.positive, after.positive, mode);
+  const widened = widenedList(before.negated, after.negated, mode);
+  if (narrowed === "narrowed" || widened === "widened") {
+    return [compared(ctx, key, `${keyName} narrowed: ${shown(baseValue)} → ${shown(headValue)}.`, b, h)];
+  }
+  return narrowed === "cannot" || widened === "cannot" ? cannot() : [];
+}
+
 /** The judgement of one settings key; see the rule kinds. */
 function keyFindings(ctx: Context, key: KeyRule): RuleFinding[] {
   const full = key.path;
@@ -384,6 +432,7 @@ function keyFindings(ctx: Context, key: KeyRule): RuleFinding[] {
   const b: Lookup = ctx.base === null ? "unset" : lookup(ctx.base, full);
   const h = lookup(ctx.head, full);
   if (key.rule === "addopts") return addoptsFindings(ctx, key, b, h, keyName);
+  if (key.rule === "coverageFrom") return coverageFromFindings(ctx, key, b, h, keyName);
   if (h === "unset") return [];
   const baseValue = foundValue(b);
   if (h === "unknown") {
@@ -484,7 +533,9 @@ function keyFindings(ctx: Context, key: KeyRule): RuleFinding[] {
  * a new config is judged on are read: `passWithNoTests` and `allowOnly` turned on, a nonzero retry count, the pytest
  * `addopts` options and paths, and every narrowing key (`include`, `exclude`, `dir`, `testNamePattern`, `root`,
  * `testMatch`, `testPathIgnorePatterns`, `roots`, `modulePathIgnorePatterns`, `testpaths`), which is judged by being
- * set, always at `warn`. `mode` is the severity of the keys that take the mode; the others are warnings.
+ * set, always at `warn`. `mode` is the severity of the keys that take the mode; the others are warnings. The coverage
+ * scope keys (vitest `coverage.include`, jest `collectCoverageFrom`) are not narrowing keys, so a config new at head
+ * is not judged on them. A `.coveragerc` has no rules here (its coverage.py settings are `coverageRules.ts`).
  */
 export function evaluateRules(
   kind: TestConfigKind,

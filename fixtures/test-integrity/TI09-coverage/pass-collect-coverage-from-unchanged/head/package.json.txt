@@ -1,0 +1,7 @@
+{
+  "name": "demo",
+  "jest": {
+    "collectCoverageFrom": ["src/**/*.js"],
+    "verbose": true
+  }
+}

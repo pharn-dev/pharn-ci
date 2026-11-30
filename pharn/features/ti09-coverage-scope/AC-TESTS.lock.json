@@ -1,0 +1,208 @@
+{
+  "schema": "ac-tests-lock/6",
+  "feature": "ti09-coverage-scope",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "ti09-coverage-scope",
+    "spec_content_hash": "db5430de3a1403497b567dae4112a26084cc329a68be9663ec4283e930ae9853"
+  },
+  "mapping": {
+    "path": "pharn/features/ti09-coverage-scope/AC-TESTS.md",
+    "sha256": "0822b8caa46a78ee822eb99025aa281c61e34208c4f8d51fd47d6bb130e258f5"
+  },
+  "files": [
+    {
+      "path": "packages/core/test/ac-ti09cov-docs.test.ts",
+      "sha256": "375db6c30473ae1e3ecf8a04c1946f2fced5e6943238c0c7a72f05e5da58cb2b"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-fail-under-ini.test.ts",
+      "sha256": "6ee88c39bdf13b72f3b391be7a28351dbde325c92657de443f27d9c8dd57cae1"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-fail-under-toml.test.ts",
+      "sha256": "be4444766f797e35c99d26a2dc862f35966878a8997ae9143cb5fa5bb3082d76"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-growth.test.ts",
+      "sha256": "29a1ecd6be78b4863d2fedc4102ff6c068a524304ee64329c4d12a8f311888b8"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-jest-collect.test.ts",
+      "sha256": "6f37f6aa01fa089f349e72238f7eff3cbd8c1cb2c4a40c057154635d3bed539d"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-new-section.test.ts",
+      "sha256": "56428ba835b719ed7a5d4c188df0df4fb1105d4f7324c514cff51152123a1f02"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-omit-widened.test.ts",
+      "sha256": "0d98cb3045b6716613632605357d86545f077aaa82ffc48ac1fb6a8d2f727b3b"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-opaque-entries.test.ts",
+      "sha256": "ea4da7340909d80e0266f336b9f14ed40556c798b1c81482a5a3164ad50b2ff9"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-section-choice.test.ts",
+      "sha256": "5fba753c7e664d79f7955b42a7dfe22cb523576561774e4819013024bf1b2452"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-shadowing-file.test.ts",
+      "sha256": "a12c7911dc54eabb11b640da2e44538527006c42c7dd599fc42133880c35fbb0"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-source-narrowed.test.ts",
+      "sha256": "223fc3accb1db71c5e5909b603c0956d8ef079b8d107b14e62aae9679c019f2f"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-unreadable-head.test.ts",
+      "sha256": "85f4bf8e8cb5dd3e7856a3459aadf01be969f60674d6484a3ec4d49b0062cc44"
+    },
+    {
+      "path": "packages/core/test/ac-ti09cov-vitest-include.test.ts",
+      "sha256": "0ff1c63d342b14f97b87abc36b167f514830a71ee9f62e680e253facd6723bf5"
+    },
+    {
+      "path": "packages/node-io/test/ac-ti09cov-gather.test.ts",
+      "sha256": "daf127f983dac8c795cd29b092aef6442564964917ecd8ee1d18979e6ed07e5b"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "6133ee64d10e87e8af66c27445207d34b42fdb9cacea2d1eb6eb9dbc710c8a2a",
+    "files_sha256": "e9949188a93e713e6a34613e418c5bed8ab34670be3e41815421a86542055022",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "088464cbb1f217478b7d1d704916acfa014981593d425ad04c8947ad3f393ce8"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-ti09cov-vitest-include.test.ts::TI09: a narrowed vitest test.coverage.include › AC-1: narrowing test.coverage.include while adding an unlisted file gives one TI09 at the include line, block in mode block with a TEST_INTEGRITY_TI09 error and verdict fail, warn in mode warn, and NO_COVERABLE_CHANGES stays"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-ti09cov-jest-collect.test.ts::TI09: a narrowed jest collectCoverageFrom › AC-2: collectCoverageFrom narrowed in jest.config.js, a negated entry gained there, and the same narrowing in the jest key of package.json each give exactly one block TI09 saying collectCoverageFrom narrowed"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-ti09cov-omit-widened.test.ts::TI09: a widened coverage.py [run] omit › AC-3: adding src/billing/* to omit in .coveragerc (comma and newline lists), setup.cfg, tox.ini and pyproject.toml each gives exactly one block TI09 at that file saying omit widened"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-ti09cov-new-section.test.ts::TI09: a [coverage:run] section new at head in an existing setup.cfg › AC-4: a new [coverage:run] with omit = src/billing/* gives exactly one block TI09 saying omit widened, while one with source = src and one with omit = tests/* give no TI09"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/core/test/ac-ti09cov-source-narrowed.test.ts::TI09: a narrowed coverage.py [run] source › AC-5: dropping lib from source in pyproject.toml, in .coveragerc, and in .coveragerc while a $ entry changes each gives exactly one block TI09 saying source narrowed"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/core/test/ac-ti09cov-fail-under-toml.test.ts::TI09: a lowered or removed [tool.coverage.report] fail_under › AC-6: fail_under = 90 set at head to 60, the string 60, 6e1, 5_9, 0x5A, true or the Arabic-Indic string 90 each gives exactly one block TI09 at pyproject.toml saying fail_under lowered, and the key removed gives one saying fail_under removed"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/core/test/ac-ti09cov-section-choice.test.ts::TI09: coverage.py's section choice in .coveragerc › AC-7: a new [coverage:report] without fail_under gives fail_under removed, a new [coverage:run] with a narrower source gives source narrowed, and a deleted [coverage:report] above a lower [report] gives fail_under lowered, each exactly one block TI09"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/core/test/ac-ti09cov-fail-under-ini.test.ts::TI09: fail_under in coverage.py's INI files › AC-8: .coveragerc fail_under .9e2 to 89., and setup.cfg under the header [coverage:report]  # gate with Fail_Under = 80 to FAIL_UNDER = 70, each give exactly one block TI09 saying fail_under lowered"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti09cov-unreadable-head.test.ts::TI09: a .coveragerc whose head cannot be read › AC-9: an over-long omit entry, an over-long head, a duplicate [run], a duplicate omit and an indented first option line each give exactly one block (config) TI09 for .coveragerc and name it in TEST_INTEGRITY_INDEX_UNAVAILABLE"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/core/test/ac-ti09cov-opaque-entries.test.ts::TI09: opaque coverage.py list entries › AC-10: omit gaining src/[ab]/*, and source dropping the {lib,pkg} entries, each give exactly one warn TI09 saying cannot be compared and naming omit, then source"
+        ]
+      },
+      {
+        "id": "AC-11",
+        "tests": [
+          "packages/core/test/ac-ti09cov-shadowing-file.test.ts::TI09: a coverage.py config added beside an existing one › AC-11: adding .coveragerc, or .coveragerc.toml, at the root beside a tracked pyproject.toml gives exactly one warn TI09 at the added file saying it cannot be compared because coverage.py now reads only the added file"
+        ]
+      },
+      {
+        "id": "AC-12",
+        "tests": [
+          "packages/node-io/test/ac-ti09cov-gather.test.ts::CORE-405: .coveragerc is gathered at the merge base and at HEAD › AC-12: selectTestSourcePaths lists .coveragerc and pkg/.coveragerc on both sides, and gatherSources() on a real repository whose head drops lib from pkg/.coveragerc source gives check() the sources for one TI09 at pkg/.coveragerc saying source narrowed"
+        ]
+      },
+      {
+        "id": "AC-13",
+        "tests": [
+          "packages/core/test/ac-ti09cov-growth.test.ts::TI09: a narrowed coverage.py source list stays linear › AC-13: dropping the last of N and of 4N source entries in .coveragerc each gives one TI09 saying source narrowed, and the 4N run takes less than 8 times the N run"
+        ]
+      },
+      {
+        "id": "AC-14",
+        "tests": [
+          "packages/core/test/ac-ti09cov-docs.test.ts::CORE-405: the coverage-scope rules are documented › AC-14: LIMITS names each coverage-scope limit under What TI09 misses and .coveragerc in its section 8 list; coverage.md, the TI09 rows of test-integrity.md and output.md name the settings; THREAT-MODEL names the coverage INI and TOML reading as untrusted input; the CHANGELOG Unreleased section names the rules, .coveragerc and the limits"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}
