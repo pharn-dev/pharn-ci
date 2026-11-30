@@ -1122,7 +1122,7 @@ Other ways a change can weaken tests without being seen:
 - **pytest collection hooks** in a `conftest.py` (`pytest_collection_modifyitems` that deselects items,
   `collect_ignore` or `collect_ignore_glob`) drop tests without a skip marker; they are not read.
 - An early `return` as the first line of a test body, which makes everything after it dead code, is a TI06 `warn`
-  (an assertion moved after an early return), never a block.
+  (an assertion moved after an early return), and a block only when an org policy raises TI06 to `block`.
 
 These misses, the conditional alias, the setup-file mock and the 4000-character body cap are kept on purpose (decision
 of 2026-11-30, CORE-411): test integrity catches accidental and lazy weakening and makes tampering visible; it does not
