@@ -32,6 +32,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- A changed file that the root `.gitattributes` at the merge base marks `linguist-vendored` (for example the committed
+  Action bundle) is read by no test-integrity signal and is no longer named in `TEST_INTEGRITY_TEXT_TRUNCATED`; the new
+  `info` message `TEST_INTEGRITY_VENDORED_SKIPPED` names it. A long line only on the removed side no longer counts for
+  the 400-character cut (CORE-603).
 - A pull request that edits, deletes or renames away the pharn-ci config while its copy at the merge base cannot be
   read now fails with the new error `CONFIG_BASE_UNREADABLE`, whatever the threshold, the `test-integrity` mode or the
   org policy. Before, in mode `warn` with no threshold input, it ran on no config with only a warning. The usual cause

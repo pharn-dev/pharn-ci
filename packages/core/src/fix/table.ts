@@ -260,6 +260,10 @@ export const MESSAGE_FIXES: Readonly<Record<MessageCode, FixEntry>> = {
     kind: "none",
     hint: "Check the changed test lines past the cut by hand, or split the change into smaller pull requests.",
   },
+  TEST_INTEGRITY_VENDORED_SKIPPED: {
+    kind: "none",
+    hint: "Check the named files by hand if they are not generated or third-party code; the base branch's `.gitattributes` marks them vendored, so a pull request cannot mark its own files.",
+  },
   TEST_INTEGRITY_ACCEPTED: {
     kind: "none",
     hint: "Check that the sign-off covers the findings listed in the report, and remove the label if a later push should be judged again.",

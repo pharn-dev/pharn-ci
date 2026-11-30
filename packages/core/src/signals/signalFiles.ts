@@ -76,7 +76,8 @@ export function keepSignalFileText(
 
 /**
  * The files whose kept text was cut, past 5000 lines (`textTruncated`) or at a long line whose cut part is not only
- * whitespace (`textLineCut`), where a signal reads the added lines, so a finding past the cut is not seen: a test file in a language TI03 reads (TI03, TI04; this covers the JavaScript and
+ * whitespace on an ADDED line (`textAddedLineCut`; a long line only on the removed side does not count here), where a
+ * signal reads the added lines, so a finding past the cut is not seen: a test file in a language TI03 reads (TI03, TI04; this covers the JavaScript and
  * TypeScript test files TI08, TI16 and TI17 read), a workflow file (TI11), a modified or renamed `package.json` (TI10),
  * a pytest config file (TI08), a JavaScript, TypeScript or Python file that is not a test file (TI13) and the pharn-ci
  * config in use (TI14). A deleted file has no added lines and TI01 already counts a cut test
@@ -84,15 +85,20 @@ export function keepSignalFileText(
  * test directory). Sorted by path.
  */
 export function textCutSignalFiles(diff: readonly DiffFile[], configPath?: string, repoRoot?: string): string[] {
-  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textTruncated === true || file.textLineCut === true);
+  return cutFilesRead(
+    diff,
+    configPath,
+    repoRoot,
+    (file) => file.textTruncated === true || file.textAddedLineCut === true,
+  );
 }
 
 /**
- * The subset of `textCutSignalFiles` whose text was cut at a long line (`textLineCut`), which is what changes the text
- * of the message that names them. Sorted by path.
+ * The subset of `textCutSignalFiles` whose text was cut at a long ADDED line (`textAddedLineCut`; a long removed line
+ * does not count), which is what changes the text of the message that names them. Sorted by path.
  */
 export function lineCutSignalFiles(diff: readonly DiffFile[], configPath?: string, repoRoot?: string): string[] {
-  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textLineCut === true);
+  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textAddedLineCut === true);
 }
 
 /** The paths of the files `isCut` accepts that a signal reads past the cut (the rule is written once, here). */

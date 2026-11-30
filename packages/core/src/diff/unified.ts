@@ -39,6 +39,14 @@ export interface DiffFile {
    */
   textLineCut?: true;
   /**
+   * Set (to `true`) only on a file whose text was kept and one of whose kept ADDED lines was cut at
+   * `MAX_KEPT_LINE_CHARS` with a character other than a space, a tab or a carriage return past that length. It is
+   * `textLineCut` for the added side alone: a long line only on the removed side does not set it. Decided apart from
+   * `textLineCut`, so a long removed line earlier in the file does not hide a long added line later in it. Absent
+   * otherwise.
+   */
+  textAddedLineCut?: true;
+  /**
    * The full text of every added line, in order, for the content scan (the prompt-injection signals PI01 to PI04).
    * Present only when the caller selected this file with the `keepAddedText` option; then it is always an array. It is
    * kept apart from `hunks`, which only the test-integrity signals read, and is bounded per file
@@ -120,6 +128,8 @@ interface Entry {
   truncated: boolean;
   /** A kept line lost a character other than a space, a tab or a carriage return to `MAX_KEPT_LINE_CHARS`. */
   lineCut: boolean;
+  /** An ADDED kept line lost a character other than a space, a tab or a carriage return to `MAX_KEPT_LINE_CHARS`. */
+  addedLineCut: boolean;
   /** Decided with `keep`, by `keepAddedText`; undefined until then. */
   keepAdded: boolean | undefined;
   /** Decided with `keepAdded`, by `priorityAddedText`: whether the file counts against the priority budget. */
@@ -183,6 +193,7 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       keptLines: 0,
       truncated: false,
       lineCut: false,
+      addedLineCut: false,
       keepAdded: undefined,
       priority: false,
       addedText: [],
@@ -242,6 +253,10 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
     }
     e.keptLines++;
     if (text.length > MAX_KEPT_LINE_CHARS && !e.lineCut) e.lineCut = hasInkFrom(text, MAX_KEPT_LINE_CHARS);
+    // Apart from the `lineCut` test above: a long removed line earlier in the file must not stop this one.
+    if (kind === "added" && text.length > MAX_KEPT_LINE_CHARS && !e.addedLineCut) {
+      e.addedLineCut = hasInkFrom(text, MAX_KEPT_LINE_CHARS);
+    }
     hunk[kind].push({ line, text: text.length > MAX_KEPT_LINE_CHARS ? text.slice(0, MAX_KEPT_LINE_CHARS) : text });
   };
 
@@ -347,6 +362,7 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
         ...(decideKeep(e) ? { hunks: e.hunks } : {}),
         ...(e.truncated ? { textTruncated: true as const } : {}),
         ...(e.lineCut ? { textLineCut: true as const } : {}),
+        ...(e.addedLineCut ? { textAddedLineCut: true as const } : {}),
         ...(e.status !== "deleted" && decideKeepAdded(e) ? { addedText: e.addedText } : {}),
         ...(e.addedCut ? { addedTextCut: true as const } : {}),
       });

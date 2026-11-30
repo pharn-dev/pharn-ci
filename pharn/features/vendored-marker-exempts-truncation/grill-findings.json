@@ -1,0 +1,42 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:398",
+      "problem": "The planned LIMITS sentence says a long removed-only line can still hide a removed assertion, but signals that treat a removal as the weakening also read removed text cut at 400 characters: TI11 looks for a lost test command or a lost pull_request trigger in removed workflow lines (ti11.ts lostCommand/lostTrigger), and TI10 collects removed test-script kinds (ti10.ts line 331), so a pull request that deletes a long workflow run line whose test command sits past character 400 got a TEST_INTEGRITY_TEXT_TRUNCATED error in mode block before and now passes with no message at all; the limit should name these signals, not only assertions.",
+      "evidence": "Rewrap lines 2167 to 2169 so that the long-line cut is an added line. Add that a long line only on the"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:63",
+      "problem": "The build's sorting rule covers only direct parsedDiff uses in check.ts, but values derived from touched and match also change once touched is indexed from signalDiff: the report's testChanges summary (summarizeTestChanges(touched, match)), testIntegrity languages and the per-file unavailable list drop vendored test files, and the plan neither names these report-field effects nor tests or documents them.",
+      "evidence": "the tests-exercise check. The SPEC scopes the exemption to the cut and the signals. The build lists each"
+    },
+    {
+      "id": "G3-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:212",
+      "problem": "The cost note bounds matching for one path only; the total is diff entries (uncapped in the diff reader) times up to two paths times the marker rules of a text of up to 1 MiB, so the planned THREAT-MODEL A10 wording 'linear' holds for parsing but not for matching, and the plan should state the product bound or index the exact, basename and extension rules.",
+      "evidence": "**Cost.** Matching one path costs one pass over the rules. The text is at most 1 MiB (`readConfigFileAt`)."
+    },
+    {
+      "id": "G3-4",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:411",
+      "problem": "Residual 46 names review of .gitattributes changes on main as the backstop but not that pharn-ci itself reports nothing on the pull request that adds a linguist-vendored line over test files, workflows, a package.json or the pharn-ci config, so the arming change is silent and takes effect on the next pull request; the human should decide whether the residual says so explicitly or whether a report hint is wanted (a SPEC change).",
+      "evidence": "Add residual 46 as wrapped prose (45 is the last today). A pull request cannot exempt its own file, but a"
+    }
+  ]
+}

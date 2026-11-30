@@ -45,7 +45,9 @@ const OPERATIONAL = ids(
     // CORE-118 (R5.1): the org policy held keys this version does not know; the fix is a newer pin, not a code change.
     "POLICY_KEYS_UNKNOWN " +
     // CORE-408: the fix is to the checkout or the base copy of the config, like DIFF_UNAVAILABLE.
-    "CONFIG_BASE_UNREADABLE",
+    "CONFIG_BASE_UNREADABLE " +
+    // CORE-603: an info message naming the vendored files no test-integrity signal read; there is nothing to fix.
+    "TEST_INTEGRITY_VENDORED_SKIPPED",
 );
 
 /** The kind of every message code, from the SPEC's Data section. */
