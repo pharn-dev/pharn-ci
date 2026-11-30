@@ -21792,12 +21792,12 @@ function endpointWithDefaults(defaults2, route, options) {
   return parse(merge(defaults2, route, options));
 }
 function withDefaults(oldDefaults, newDefaults) {
-  const DEFAULTS2 = merge(oldDefaults, newDefaults);
-  const endpoint2 = endpointWithDefaults.bind(null, DEFAULTS2);
+  const DEFAULTS22 = merge(oldDefaults, newDefaults);
+  const endpoint2 = endpointWithDefaults.bind(null, DEFAULTS22);
   return Object.assign(endpoint2, {
-    DEFAULTS: DEFAULTS2,
-    defaults: withDefaults.bind(null, DEFAULTS2),
-    merge: merge.bind(null, DEFAULTS2),
+    DEFAULTS: DEFAULTS22,
+    defaults: withDefaults.bind(null, DEFAULTS22),
+    merge: merge.bind(null, DEFAULTS22),
     parse
   });
 }
@@ -28319,6 +28319,44 @@ function planLookups(added, offRegistry, registries) {
   return { planned: all.slice(0, MAX_LOOKUPS), overCap: Math.max(0, all.length - MAX_LOOKUPS) };
 }
 
+// ../core/src/testConfig/rootCoverage.ts
+var ROOT_COVERAGE_FILES = [
+  ".coveragerc",
+  ".coveragerc.toml",
+  "setup.cfg",
+  "tox.ini",
+  "pyproject.toml"
+];
+var ROOT_SET = new Set(ROOT_COVERAGE_FILES);
+function isRootCoverageFile(path) {
+  return ROOT_SET.has(path);
+}
+function touchesRootCoverage(diff) {
+  return diff.some((file) => isRootCoverageFile(file.path) || isRootCoverageFile(file.oldPath));
+}
+function rootCoverageNotRunTrigger(diff) {
+  return diff.some((file) => {
+    if (file.status === "deleted") return isRootCoverageFile(file.oldPath);
+    if (file.status === "renamed" && isRootCoverageFile(file.oldPath) && file.oldPath !== file.path) return true;
+    return (file.status === "added" || file.status === "renamed") && file.path === ".coveragerc.toml";
+  });
+}
+function rootCoverageFilesBySide(diff, repoFiles) {
+  if (!touchesRootCoverage(diff)) return null;
+  const head = new Set(repoFiles.filter(isRootCoverageFile));
+  const base = new Set(head);
+  for (const file of diff) {
+    if (file.status === "added" || file.status === "renamed") base.delete(file.path);
+  }
+  for (const file of diff) {
+    if ((file.status === "deleted" || file.status === "renamed") && isRootCoverageFile(file.oldPath)) {
+      base.add(file.oldPath);
+    }
+  }
+  const ordered = (set) => ROOT_COVERAGE_FILES.filter((name) => set.has(name));
+  return { base: ordered(base), head: ordered(head) };
+}
+
 // ../core/src/jsTsExtensions.ts
 var JS_TS_EXTENSIONS = Object.freeze(["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"]);
 function isJsTsExtension(ext) {
@@ -28438,9 +28476,12 @@ function isTestConfigFile(path) {
   return TEST_CONFIG_PREFIXES.some((prefix) => basename.length > prefix.length && basename.startsWith(prefix));
 }
 var isTestSource = (path) => !isSnapFile(path) && (isTestFile(path) || isTestConfigFile(path));
-function selectTestSourcePaths(diff) {
+function selectTestSourcePaths(diff, repoFiles) {
   const base = /* @__PURE__ */ new Set();
   const head = /* @__PURE__ */ new Set();
+  const root = repoFiles === void 0 ? null : rootCoverageFilesBySide(diff, repoFiles);
+  for (const path of root?.base ?? []) base.add(path);
+  for (const path of root?.head ?? []) head.add(path);
   for (const file of diff) {
     if ((file.status === "modified" || file.status === "deleted" || file.status === "renamed") && isTestSource(file.oldPath)) {
       base.add(file.oldPath);
@@ -28459,13 +28500,20 @@ function isUnsafeTestSourcePath(path) {
   }
   return path.split("/").some((segment) => segment === "" || segment === "." || segment === "..");
 }
+var isSetList = (value) => Array.isArray(value);
 function planTestSourceReads(paths, objects, limits = TEST_SOURCE_LIMITS, first) {
   const read = [];
   const dropped = [];
   let total = 0;
   let tripped = false;
   const unique = [...new Set(paths)].sort(byCodeUnit);
-  const ordered = first === void 0 || first.size === 0 ? unique : [...unique.filter((path) => first.has(path)), ...unique.filter((path) => !first.has(path))];
+  const tiers = first === void 0 ? [] : isSetList(first) ? first : [first];
+  const ordered = tiers.every((tier) => tier.size === 0) ? unique : [
+    ...tiers.flatMap(
+      (tier, i) => unique.filter((path) => tier.has(path) && !tiers.slice(0, i).some((t) => t.has(path)))
+    ),
+    ...unique.filter((path) => !tiers.some((tier) => tier.has(path)))
+  ];
   for (const path of ordered) {
     if (isUnsafeTestSourcePath(path)) {
       dropped.push({ path, reason: "unsafe-path" });
@@ -41029,6 +41077,65 @@ function widenedList(base, head, mode) {
   return gainsOpaque(base, head) ? "cannot" : null;
 }
 
+// ../core/src/testConfig/coverageOptions.ts
+var COVERAGE_OPTIONS = /* @__PURE__ */ new Map([
+  [
+    "run",
+    /* @__PURE__ */ new Set([
+      "branch",
+      "command_line",
+      "concurrency",
+      "context",
+      "core",
+      "cover_pylib",
+      "data_file",
+      "debug",
+      "debug_file",
+      "disable_warnings",
+      "dynamic_context",
+      "parallel",
+      "patch",
+      "plugins",
+      "relative_files",
+      "include",
+      "omit",
+      "sigterm",
+      "source",
+      "source_pkgs",
+      "source_dirs",
+      "timid",
+      "_crash"
+    ])
+  ],
+  [
+    "report",
+    /* @__PURE__ */ new Set([
+      "exclude_lines",
+      "exclude_also",
+      "fail_under",
+      "format",
+      "ignore_errors",
+      "include_namespace_packages",
+      "partial_branches_always",
+      "partial_branches",
+      "partial_also",
+      "precision",
+      "contexts",
+      "include",
+      "omit",
+      "show_missing",
+      "skip_covered",
+      "skip_empty",
+      "sort"
+    ])
+  ],
+  ["html", /* @__PURE__ */ new Set(["extra_css", "directory", "skip_covered", "skip_empty", "title", "show_contexts"])],
+  ["xml", /* @__PURE__ */ new Set(["output", "package_depth"])],
+  ["json", /* @__PURE__ */ new Set(["output", "pretty_print", "show_contexts"])],
+  ["lcov", /* @__PURE__ */ new Set(["output", "line_checksums"])]
+]);
+var COVERAGE_PATHS_SECTION = "paths";
+
 // ../core/src/testConfig/readCoverageIni.ts
 var MAX_COVERAGE_ENTRY_CHARS = 1024;
 var LISTS = ["omit", "source"];
@@ -41138,7 +41245,16 @@ function readCoverageIni(text, flavor) {
       }
     }
   }
-  return { settings: { run: run2, report } };
+  return { settings: { run: run2, report }, setsAny: setsAnyOption(sections, defaults2, flavor) };
+}
+function setsAnyOption(sections, defaults2, flavor) {
+  for (const [section, options] of COVERAGE_OPTIONS) {
+    const own = chosen(sections, section, flavor);
+    if (own === null) continue;
+    for (const option of options) if (own.has(option) || defaults2.has(option)) return true;
+  }
+  const paths = chosen(sections, COVERAGE_PATHS_SECTION, flavor);
+  return paths !== null && (paths.size > 0 || defaults2.size > 0);
 }
 
 // ../core/src/testConfig/coverageRules.ts
@@ -41813,15 +41929,21 @@ function overBound(value) {
   if (value.type === "string") return value.value.length > MAX_COVERAGE_ENTRY_CHARS;
   return value.type === "array" && value.items.some((item) => item.type === "string" && overBound(item));
 }
-function readCoverageToml(text) {
+function readCoverageToml(text, flavor = "pyproject") {
   if (text.length > MAX_CONFIG_CHARS) return { refused: "too-large" };
   const origins = /* @__PURE__ */ new Map();
   const document2 = parseTomlDocument(text, origins);
   if (document2 === null) return { refused: "invalid-toml" };
   const src = text.charCodeAt(0) === 65279 ? text.slice(1) : text;
+  const chosen2 = (name) => {
+    let value = valueAt(document2.root, ["tool", "coverage", name]);
+    if (value === void 0 && flavor === "coveragerc-toml") value = valueAt(document2.root, [name]);
+    if (value?.type !== "table" || origins.get(value)?.kind === "implicit") return null;
+    return value;
+  };
   const section = (name) => {
-    const table = valueAt(document2.root, ["tool", "coverage", name]);
-    if (table?.type !== "table" || origins.get(table)?.kind === "implicit") return null;
+    const table = chosen2(name);
+    if (table === null) return null;
     const out = /* @__PURE__ */ new Map();
     for (const [option, entry] of collectTomlEntries(table, origins, src)) {
       out.set(option, { value: { syntax: "toml", value: entry.value }, line: entry.line });
@@ -41837,11 +41959,18 @@ function readCoverageToml(text) {
       if (value?.syntax === "toml" && overBound(value.value)) return { refused: "too-large" };
     }
   }
-  return { settings: { run: run2, report } };
+  let setsAny = false;
+  for (const [name, options] of COVERAGE_OPTIONS) {
+    const table = chosen2(name);
+    if (table !== null && [...options].some((option) => table.entries.has(option))) setsAny = true;
+  }
+  const paths = chosen2(COVERAGE_PATHS_SECTION);
+  if (paths !== null && paths.entries.size > 0) setsAny = true;
+  return { settings: { run: run2, report }, setsAny };
 }
 
 // ../core/src/testConfig/readCoverage.ts
-function readCoverageConfig(kind, text) {
+function readCoverageFile(kind, text) {
   switch (kind) {
     case "coveragerc":
       return readCoverageIni(text, "coveragerc");
@@ -41849,10 +41978,16 @@ function readCoverageConfig(kind, text) {
     case "tox-ini":
       return readCoverageIni(text, "shared");
     case "pyproject":
-      return readCoverageToml(text);
+      return readCoverageToml(text, "pyproject");
+    case "coveragerc-toml":
+      return readCoverageToml(text, "coveragerc-toml");
     default:
       throw new Error(`unknown coverage config kind: ${kind}`);
   }
+}
+function readCoverageConfig(kind, text) {
+  const outcome = readCoverageFile(kind, text);
+  return "refused" in outcome ? outcome : { settings: outcome.settings };
 }
 
 // ../core/src/testConfig/addopts.ts
@@ -42584,7 +42719,7 @@ function evaluateRules(kind, base, head, mode) {
   return rules.flatMap((key) => keyFindings(ctx, key));
 }
 
-// ../core/src/signals/ti09.ts
+// ../core/src/signals/ti09Shared.ts
 function lookupOf2(side) {
   const texts = /* @__PURE__ */ new Map();
   const dropped = /* @__PURE__ */ new Map();
@@ -42593,19 +42728,6 @@ function lookupOf2(side) {
     for (const drop of side.dropped) dropped.set(drop.path, drop.reason);
   }
   return { texts, dropped };
-}
-function candidatesOf2(diff) {
-  const found2 = [];
-  for (const file of diff) {
-    const kind = testConfigKind(file.path);
-    if (kind === null) continue;
-    if (file.status === "modified" || file.status === "added") {
-      found2.push({ kind, path: file.path, oldPath: file.oldPath, added: file.status === "added" });
-    } else if (file.status === "renamed" && testConfigKind(file.oldPath) === kind) {
-      found2.push({ kind, path: file.path, oldPath: file.oldPath, added: false });
-    }
-  }
-  return found2;
 }
 var sideText = (side, path) => {
   const text = side.texts.get(path);
@@ -42625,15 +42747,116 @@ var signalOf = (path, found2) => ({
   ...found2.base === void 0 ? {} : { base: found2.base },
   ...found2.head === void 0 ? {} : { head: found2.head }
 });
-function detectTI09(diff, sources, mode, repoFiles) {
-  const shadow = coverageConfigShadowed(diff, repoFiles).map((found2) => signalOf(found2.path, found2));
+
+// ../core/src/signals/ti09Effective.ts
+var KIND_OF = {
+  ".coveragerc": "coveragerc",
+  ".coveragerc.toml": "coveragerc-toml",
+  "setup.cfg": "setup-cfg",
+  "tox.ini": "tox-ini",
+  "pyproject.toml": "pyproject"
+};
+var isOwnFile = (file) => file === ".coveragerc" || file === ".coveragerc.toml";
+var DEFAULTS2 = { run: null, report: null };
+function scanSide(files, side, refused) {
+  for (const file of files) {
+    const text = sideText(side, file);
+    if ("reason" in text) return { unbuilt: { file, reason: text.reason, noText: true } };
+    const read = readCoverageFile(KIND_OF[file], text.text);
+    if ("refused" in read) {
+      if (!refused.has(file)) refused.set(file, read.refused);
+      return { unbuilt: { file, reason: read.refused, noText: false } };
+    }
+    if (isOwnFile(file) || read.setsAny) return { built: { file, settings: read.settings } };
+  }
+  return { built: { file: null, settings: DEFAULTS2 } };
+}
+var winnerName = (winner) => winner.file === null ? "no config file (its defaults)" : winner.file;
+function compareRootCoverage(sides, base, head, mode, rootShadow) {
+  const refused = /* @__PURE__ */ new Map();
+  const baseScan = scanSide(sides.base, base, refused);
+  const headScan = scanSide(sides.head, head, refused);
+  const unavailable2 = /* @__PURE__ */ new Map();
+  for (const [lookup2, files] of [
+    [base, sides.base],
+    [head, sides.head]
+  ]) {
+    for (const file of files) {
+      const text = sideText(lookup2, file);
+      if ("reason" in text && !unavailable2.has(file)) unavailable2.set(file, text.reason);
+    }
+  }
+  for (const [file, reason] of refused) if (!unavailable2.has(file)) unavailable2.set(file, reason);
+  const unreadable = [...unavailable2].map(([path, reason]) => ({ path, reason }));
+  const findings = (() => {
+    if ("unbuilt" in baseScan) {
+      const stop = baseScan.unbuilt;
+      const headWinner2 = "built" in headScan && headScan.built.file !== null ? headScan.built.file : null;
+      if (stop.noText && headWinner2 !== null && isOwnFile(headWinner2)) {
+        const shadow = rootShadow.find((found2) => found2.path === headWinner2);
+        if (shadow !== void 0) return [{ ...shadow, kind: "base-warn" }];
+      }
+      return [
+        {
+          kind: "base-warn",
+          path: headWinner2 ?? stop.file,
+          severity: "warn",
+          line: null,
+          detail: cutDetail(
+            `(config) cannot be compared: coverage.py's settings at base are not known, because ${stop.file} could not be read at base (${stop.reason}).`
+          )
+        }
+      ];
+    }
+    if ("unbuilt" in headScan) {
+      return [{ ...lostAtHead(mode, "could not be read"), kind: "head-lost", path: headScan.unbuilt.file }];
+    }
+    const baseWinner = baseScan.built;
+    const headWinner = headScan.built;
+    const path = headWinner.file ?? baseWinner.file;
+    if (path === null) return [];
+    const rules = evaluateCoverageRules(baseWinner.settings, headWinner.settings, mode);
+    const named = baseWinner.file === headWinner.file ? "" : ` coverage.py reads ${winnerName(headWinner)} at head and read ${winnerName(baseWinner)} at base.`;
+    return rules.map((found2) => ({
+      ...found2,
+      detail: named === "" ? found2.detail : cutDetail(found2.detail + named),
+      kind: "rule",
+      path
+    }));
+  })();
+  return { findings, unavailable: unreadable };
+}
+
+// ../core/src/signals/ti09.ts
+function candidatesOf2(diff) {
+  const found2 = [];
+  for (const file of diff) {
+    const kind = testConfigKind(file.path);
+    if (kind === null) continue;
+    if (file.status === "modified" || file.status === "added") {
+      found2.push({ kind, path: file.path, oldPath: file.oldPath, added: file.status === "added" });
+    } else if (file.status === "renamed" && testConfigKind(file.oldPath) === kind) {
+      found2.push({ kind, path: file.path, oldPath: file.oldPath, added: false });
+    }
+  }
+  return found2;
+}
+function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
+  const shadow = coverageConfigShadowed(diff, repoFiles).map((found2) => ({
+    found: found2,
+    signal: signalOf(found2.path, found2)
+  }));
+  const rootShadow = shadow.filter(({ found: found2 }) => isRootCoverageFile(found2.path)).map(({ found: found2 }) => found2);
+  const nestedShadow = shadow.filter(({ found: found2 }) => !isRootCoverageFile(found2.path)).map(({ signal: signal2 }) => signal2);
+  const allShadow = shadow.map(({ signal: signal2 }) => signal2);
   const candidates = candidatesOf2(diff);
-  if (candidates.length === 0) return { signals: shadow, unavailable: [], notRun: null };
+  const sides = touchesRootCoverage(diff) ? rootCoverageFilesBySide(existenceDiff, repoFiles) : null;
+  if (candidates.length === 0 && sides === null) return { signals: allShadow, unavailable: [], notRun: null };
   const why = [
     ...new Set([sources.base, sources.head].flatMap((side) => "unavailable" in side ? [side.unavailable] : []))
   ];
   if (why.length > 0) {
-    return candidates.some((candidate) => isDedicatedTestConfig(candidate.kind)) ? { signals: shadow, unavailable: [], notRun: why.join("; ") } : { signals: shadow, unavailable: [], notRun: null };
+    return candidates.some((candidate) => isDedicatedTestConfig(candidate.kind)) || rootCoverageNotRunTrigger(diff) ? { signals: allShadow, unavailable: [], notRun: why.join("; ") } : { signals: allShadow, unavailable: [], notRun: null };
   }
   const baseSide = lookupOf2(sources.base);
   const headSide = lookupOf2(sources.head);
@@ -42660,7 +42883,8 @@ function detectTI09(diff, sources, mode, repoFiles) {
       findings = [lostAtHead(mode, "not found")];
     }
     const kind = candidate.kind;
-    if (hasCoverageSettings(kind)) {
+    const root = isRootCoverageFile(candidate.path) || isRootCoverageFile(candidate.oldPath);
+    if (hasCoverageSettings(kind) && !root) {
       const readCoverage = (text) => "reason" in text ? { refused: text.reason } : readCoverageConfig(kind, text.text);
       const baseCoverage = baseText === null ? null : readCoverage(baseText);
       const headCoverage = readCoverage(headText);
@@ -42677,8 +42901,16 @@ function detectTI09(diff, sources, mode, repoFiles) {
     }
     for (const found2 of findings) signals.push(signalOf(candidate.path, found2));
   }
+  if (sides !== null) {
+    const effective2 = compareRootCoverage(sides, baseSide, headSide, mode, rootShadow);
+    for (const file of effective2.unavailable) if (!unavailable2.has(file.path)) unavailable2.set(file.path, file.reason);
+    const kept = effective2.findings.filter(
+      (found2) => found2.kind === "rule" || !signals.some((signal2) => signal2.path === found2.path && signal2.detail.startsWith("(config)"))
+    );
+    for (const found2 of kept) signals.push(signalOf(found2.path, found2));
+  }
   return {
-    signals: [...signals, ...shadow],
+    signals: [...signals, ...nestedShadow],
     unavailable: [...unavailable2].map(([path, reason]) => ({ path, reason })).sort((a, b) => byCodeUnit(a.path, b.path)),
     notRun: null
   };
@@ -44186,7 +44418,7 @@ function check(input) {
   let ti03Pairs = [];
   const ti03AliasMaps = comparedMode === "off" ? void 0 : ti03Aliases(input.testSources, input.pythonTestIndex);
   if (signalDiff !== null && comparedMode !== "off" && input.testSources !== void 0 && touched !== null) {
-    const configs = detectTI09(signalDiff, input.testSources, comparedMode, input.repoFiles);
+    const configs = detectTI09(signalDiff, input.testSources, comparedMode, input.repoFiles, parsedDiff ?? signalDiff);
     const configUnavailable = configs.notRun !== null ? { notRun: configs.notRun } : configs.unavailable.length > 0 ? { files: configs.unavailable } : void 0;
     if (touched.notRun !== null) {
       const capped = capFindings(configs.signals);
@@ -49195,7 +49427,7 @@ async function readTestSources(deps, options) {
     const revisions = await options.revisions.resolve();
     if ("unresolved" in revisions) return unavailableTestSources(revisions.unresolved);
     const { head: headOid, mergeBase } = revisions;
-    const selected = (options.select ?? selectTestSourcePaths)(options.diff);
+    const selected = options.select === void 0 ? selectTestSourcePaths(options.diff, options.repoFiles) : options.select(options.diff);
     const requests = [
       ...selected.base.filter((path) => !isUnsafeTestSourcePath(path)).map((path) => ({ oid: mergeBase, path })),
       ...selected.head.filter((path) => !isUnsafeTestSourcePath(path)).map((path) => ({ oid: headOid, path }))
@@ -49213,7 +49445,11 @@ async function readTestSources(deps, options) {
       if (result !== null) side?.blobs.set(request2.path, result.oid);
     });
     const modified = options.select === void 0 ? modifiedTestSourcePaths(options.diff) : void 0;
-    const firsts = modified === void 0 ? [void 0, void 0] : [new Set(modified.base), new Set(modified.head)];
+    const root = modified === void 0 || options.repoFiles === void 0 ? null : rootCoverageFilesBySide(options.diff, options.repoFiles);
+    const firsts = modified === void 0 ? [void 0, void 0] : [
+      [new Set(root?.base ?? []), new Set(modified.base)],
+      [new Set(root?.head ?? []), new Set(modified.head)]
+    ];
     const plans = sides.map((side, i) => planTestSourceReads(side.paths, side.objects, options.limits, firsts[i]));
     const wanted = /* @__PURE__ */ new Set();
     plans.forEach((plan, i) => {
@@ -49328,7 +49564,7 @@ async function gatherTestSources(deps, options) {
   if (unread !== null || revisions === void 0 || !("parsed" in diff)) {
     return unavailableTestSources(unread ?? "reading git objects is not available");
   }
-  const sources = await readTestSources(deps, { revisions, diff: diff.parsed });
+  const sources = await readTestSources(deps, { revisions, diff: diff.parsed, repoFiles: options.repoFiles });
   if ("unavailable" in sources.base) {
     options.log(
       `pharn-ci: could not read the test and test-config files from git, so they are not compared: ${sources.base.unavailable}`

@@ -18,7 +18,9 @@ the runner which files are your source, and an untested file is listed at 0%:
 
 TI09 reports a change that narrows these settings (vitest `coverage.include`, jest `collectCoverageFrom`, coverage.py
 `source`), widens coverage.py's `omit` or lowers `fail_under`, because a change can keep its own diff coverage up by
-shrinking what the report counts. See [Test integrity](checks/test-integrity.md) and
+shrinking what the report counts. For coverage.py it compares the effective config of the root files (`.coveragerc`,
+`.coveragerc.toml`, `setup.cfg`, `tox.ini`, `pyproject.toml`: the first one coverage.py uses wins), so settings moved
+from one root file to another give no finding. See [Test integrity](checks/test-integrity.md) and
 [LIMITS.md](./LIMITS.md) "What TI09 misses".
 
 Use the glob or package that holds your source. vitest 3 did this by default (`coverage.all: true`); vitest 4 removed

@@ -39,8 +39,10 @@ files (a test of the same name in another touched file counts only when it holds
 `TEST_INTEGRITY_INDEX_UNAVAILABLE` names a file that could not be compared, and an added test file whose tests
 could not be read (so nothing checked them). TI09 reads the text of the touched
 test-runner config files the same way (`vitest.config.*`, `vite.config.*`, `vitest.workspace.*`, `jest.config.*`,
-`playwright.config.*`, `.mocharc.*`, `package.json`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml` and
-`.coveragerc`) and
+`playwright.config.*`, `.mocharc.*`, `package.json`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`,
+`.coveragerc` and, at the root, `.coveragerc.toml`; when one of the five root coverage.py files is touched it reads all
+five on both sides and compares coverage.py's effective settings, and it says it did not run, when a side of the text is
+unavailable, if a root coverage.py file is deleted or moved away from the root or a `.coveragerc.toml` is added) and
 compares a fixed list of settings between the two: a lowered coverage threshold, a narrower test list (`include`,
 `testMatch`, `testpaths`, `spec`), a wider exclusion (build directories, `node_modules` and `.d.ts` files excepted),
 `passWithNoTests`, `allowOnly` or `bail` turned on, a `grep` added, `forbidOnly` turned off, or a pytest `addopts` that

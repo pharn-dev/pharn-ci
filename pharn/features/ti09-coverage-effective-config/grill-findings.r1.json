@@ -1,0 +1,60 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P0",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-effective-config/PLAN.md:66",
+      "problem": "The plan says TI09 and the source selection can never disagree about the root files, but core TI09 runs on signalDiff (check.ts:371 and 443 drop vendored entries) while node-io selects from the full parsed diff (gatherSources.ts:244); with a vendored root coverage file that the diff adds, deletes or renames, the base lists differ, so core expects a file node-io never read, the base turns unbuilt (missing) and a block-worthy change comes out as one warn. Pass both callers the same diff, or call the claim advisory, name the vendored case in docs/LIMITS.md and add a test.",
+      "evidence": "This one function is used by TI09 (which files to consult) and by the source selection (which files to read), so the two can never disagree."
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P5",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-effective-config/PLAN.md:358",
+      "problem": "Question for the human: head existence comes from repoFiles only, so a root coverage file that the diff modifies, adds or renames in but that repoFiles does not list (a test input, or the action's PR-number mode, whose GitHub tree listing can be truncated per run.ts trackedFiles) has its coverage comparison skipped entirely, where CORE-405 compared it file by file; the root per-file pass is also skipped. That fails open. Should the head list also take the diff's head-present root paths (a departure from the SPEC's word-for-word file-existence constraint), or should the gap be kept and named in docs/LIMITS.md? The plan leaves this to the grill instead of resolving it.",
+      "evidence": "Empty `repoFiles`. Existence comes from the file list only (the SPEC's rule). With an empty list (a test input, or a run where `git ls-files` gave nothing) a modified root file is not seen and its coverage settings are not compared, where CORE-405 compared them per file. Not changed here; for the grill to weigh against the SPEC's word."
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "important",
+      "file": "pharn/features/ti09-coverage-effective-config/PLAN.md:155",
+      "problem": "SPEC Scope says a deleted root setup.cfg, tox.ini or pyproject.toml reaches the effective comparison and the did-not-run branch. The plan reads 'reaches the branch' as reaching the code but staying silent, so with no merge base a PR that deletes a root setup.cfg holding fail_under gives no TI09 did-not-run error. Either reading fits the SPEC text, so ask the human whether a touched root shared file should set notRun.",
+      "evidence": "a touched root `setup.cfg`, `tox.ini` or `pyproject.toml` alone keeps today's silent rule for shared files."
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-effective-config/PLAN.md:123",
+      "problem": "The unavailable list now names root files the diff never touched (the untouched pyproject.toml of AC-13 and AC-15), but the frozen TEST_INTEGRITY_INDEX_UNAVAILABLE sentence (report.ts:1024) still says 'TI09 could not read these touched test-config files', and the UnreadConfigFile doc comment ('A touched test-config file that was not read') moves to ti09Shared.ts unchanged. The plan does not mention the wording mismatch and does not name it in docs/output.md or docs/LIMITS.md.",
+      "evidence": "unavailable: every root file the side's list shows and whose text the side's sources lack, with its drop reason or `missing` (the SPEC's \"named `missing`\" rule, applied to all five on that side)"
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P5",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-effective-config/PLAN.md:162",
+      "problem": "The de-duplication matches only the 'could no longer be compared at head' prefix. Take a root pyproject.toml whose base the coverage reader refuses (an omit entry over 1024 characters) but the pytest reader reads, and whose head both readers refuse: the runner pass gives a block (config) and the effective comparison gives a base-side warn '(config) cannot be compared', both at pyproject.toml. That breaks the doc comment's 'at most one per path, from either pass', and no planned test covers it.",
+      "evidence": "A finding of it that starts with `(config) could no longer be compared at head` is dropped when the loop already gave a `(config)` finding at that path"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti09-coverage-effective-config/PLAN.md:126",
+      "problem": "The planned build-owned tests do not cover two branches that the SPEC's 'at most one (config), at most one base-side warn' constraint depends on: a base and a head that are both unbuilt (expected: the one warn, no (config)), and the base warn placed at the base stop file when the head has no winner.",
+      "evidence": "Base unbuilt → exactly one `warn` and nothing else from this comparison."
+    }
+  ]
+}

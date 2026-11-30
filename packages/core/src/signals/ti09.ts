@@ -10,36 +10,25 @@ import {
 } from "../testConfig/kinds.js";
 import { type ReadOutcome, readTestConfig } from "../testConfig/read.js";
 import { type CoverageSettings, readCoverageConfig } from "../testConfig/readCoverage.js";
+import {
+  isRootCoverageFile,
+  rootCoverageFilesBySide,
+  rootCoverageNotRunTrigger,
+  touchesRootCoverage,
+} from "../testConfig/rootCoverage.js";
 import { evaluateRules, type RuleFinding } from "../testConfig/rules.js";
-import type { TestSourceSide, TestSources } from "../testSources.js";
+import type { TestSources } from "../testSources.js";
 import { byCodeUnit } from "../text.js";
+import { compareRootCoverage } from "./ti09Effective.js";
+import { lookupOf, lostAtHead, sideText, signalOf, type UnreadConfigFile } from "./ti09Shared.js";
 
-/** A touched test-config file that was not read, and why: a drop reason, `missing`, or a reader refusal code. */
-export interface UnreadConfigFile {
-  path: string;
-  reason: string;
-}
+export type { UnreadConfigFile } from "./ti09Shared.js";
 
-/** What TI09 found: the signals, the touched config files it could not read, and why it did not run at all. */
+/** What TI09 found: the signals, the config files it could not read, and why it did not run at all. */
 export interface TI09Result {
   signals: TestIntegritySignal[];
   unavailable: UnreadConfigFile[];
   notRun: string | null;
-}
-
-interface SideLookup {
-  texts: Map<string, string>;
-  dropped: Map<string, string>;
-}
-
-function lookupOf(side: TestSourceSide): SideLookup {
-  const texts = new Map<string, string>();
-  const dropped = new Map<string, string>();
-  if (!("unavailable" in side)) {
-    for (const file of side.files) texts.set(file.path, file.text);
-    for (const drop of side.dropped) dropped.set(drop.path, drop.reason);
-  }
-  return { texts, dropped };
 }
 
 /** A diff entry whose config TI09 compares. */
@@ -70,34 +59,12 @@ function candidatesOf(diff: readonly DiffFile[]): Candidate[] {
   return found;
 }
 
-const sideText = (side: SideLookup, path: string): { text: string } | { reason: string } => {
-  const text = side.texts.get(path);
-  return text === undefined ? { reason: side.dropped.get(path) ?? "missing" } : { text };
-};
-
-/** The finding for a config whose settings were read at base and that is not found or not read at head. */
-const lostAtHead = (mode: "block" | "warn", what: "not found" | "could not be read"): RuleFinding => ({
-  severity: mode,
-  line: null,
-  detail: `(config) could no longer be compared at head: the config was read at base but ${what} at head.`,
-});
-
-/** One side of the coverage pass: its coverage.py settings, or the reason the text could not be read. */
+/** One side of the per-file coverage pass: its coverage.py settings, or the reason the text could not be read. */
 type CoverageSide = { settings: CoverageSettings } | { refused: string };
 
-const signalOf = (path: string, found: RuleFinding): TestIntegritySignal => ({
-  id: "TI09",
-  severity: found.severity,
-  path,
-  line: found.line,
-  detail: found.detail,
-  ...(found.base === undefined ? {} : { base: found.base }),
-  ...(found.head === undefined ? {} : { head: found.head }),
-});
-
 /**
- * TI09, a test-runner config or the coverage scope loosened. Two passes per touched config file, over the same base and
- * head text.
+ * TI09, a test-runner config or the coverage scope loosened. Per touched config file, a test-runner pass over the
+ * base and head text, and a coverage pass that is per file for nested files and effective for the five root files.
  *
  * The test-runner pass reads the config files (vitest, vite, jest, playwright, mocha, `package.json`, pytest settings)
  * and compares the keys of a fixed table; see `evaluateRules`. That table includes the coverage scope of the JS runners
@@ -107,40 +74,63 @@ const signalOf = (path: string, found: RuleFinding): TestIntegritySignal => ({
  * a config not found at base) is judged on a few keys only: a narrowing key (`include`, `exclude`, `testMatch`,
  * `roots`, `testpaths` and the like) that it sets is a `warn`.
  *
- * The coverage pass reads the coverage.py settings of `.coveragerc`, `setup.cfg`, `tox.ini` and `pyproject.toml` (see
- * `readCoverageConfig`) and judges a widened `[run] omit`, a narrowed `[run] source` and a lowered or removed `[report]
- * fail_under` (see `evaluateCoverageRules`). A file new at head is not judged.
+ * The coverage pass judges a widened `[run] omit`, a narrowed `[run] source` and a lowered or removed `[report]
+ * fail_under` (see `evaluateCoverageRules`). For the five root coverage.py files (`.coveragerc`, `.coveragerc.toml`,
+ * `setup.cfg`, `tox.ini`, `pyproject.toml`) it is the effective comparison (`compareRootCoverage`): whenever the
+ * change touches one of them, the settings of the file coverage.py reads at base are compared with those of the file it
+ * reads at head, in coverage.py's order, a shared file being used only when it sets something coverage.py reads, and a
+ * side with no used file being coverage.py's defaults. A root file that cannot be read fails closed at head and gives
+ * one `warn` at base. Which root files exist on each side comes from the whole parsed diff and `repoFiles`
+ * (`rootCoverageFilesBySide`), so a vendored root file still counts for which file coverage.py reads; a root file the
+ * list does not show is not consulted. A nested `setup.cfg`, `tox.ini`, `pyproject.toml` or `.coveragerc` is compared
+ * file by file, as before, and a file new at head is not judged.
  *
  * A config that cannot be read is listed in `unavailable` (the first reason per path); it gives no signal, except that
  * a modified or renamed config whose settings were read at base and that is not found or not read at head gives one
  * `(config)` signal at the mode's severity (at most one per path, from either pass), so that an opaque wrapper or a
  * padded head cannot turn a block into a warn. A head the test sources dropped (any drop reason, `binary` included) is
- * a head that could not be read. When a side of the sources is unavailable and a dedicated config (`.coveragerc`
- * included) is touched, nothing is read and `notRun` says why. A `package.json`, `pyproject.toml`, `setup.cfg` or
- * `tox.ini` in neither list of a side is skipped without a word.
+ * a head that could not be read. When a side of the sources is unavailable, nothing is read and `notRun` says why if a
+ * dedicated config (`.coveragerc` included) is touched, if a root coverage.py file leaves the root (deleted, or renamed
+ * away), or if a `.coveragerc.toml` arrives (`rootCoverageNotRunTrigger`). A modified or added root `setup.cfg`,
+ * `tox.ini` or `pyproject.toml`, and a nested shared file, give nothing then. A `package.json`, `pyproject.toml`,
+ * `setup.cfg` or `tox.ini` in neither list of a side is skipped without a word by the test-runner pass, while a root
+ * coverage.py file the tracked files list on a side but the side's sources lack is unread and named `missing`.
  *
  * Beside both passes, an added `.coveragerc` or `.coveragerc.toml` that sits next to a tracked `setup.cfg`, `tox.ini`
  * or `pyproject.toml` gives one `warn` (see `coverageConfigShadowed`); it reads the diff and `repoFiles` only, so it is
- * returned on every path, the `notRun` one too. There it stands beside the did-not-run sentence of the report, which is
- * about the settings read from text, not about this file list.
+ * returned on every path, the `notRun` one too. A shadow at the root is consumed by the effective comparison (it is
+ * either its base-side `warn` or dropped, since the comparison itself reads which file wins); a nested one is returned
+ * unchanged. `existenceDiff` is the whole parsed diff, read only for which root files exist on each side; it defaults
+ * to `diff`.
  */
 export function detectTI09(
   diff: readonly DiffFile[],
   sources: TestSources,
   mode: "block" | "warn",
   repoFiles: readonly string[],
+  existenceDiff: readonly DiffFile[] = diff,
 ): TI09Result {
-  const shadow = coverageConfigShadowed(diff, repoFiles).map((found) => signalOf(found.path, found));
+  const shadow = coverageConfigShadowed(diff, repoFiles).map((found) => ({
+    found,
+    signal: signalOf(found.path, found),
+  }));
+  // The root shadows go to the effective comparison, which returns one as its base-side warn or drops it; the nested
+  // ones are returned unchanged.
+  const rootShadow = shadow.filter(({ found }) => isRootCoverageFile(found.path)).map(({ found }) => found);
+  const nestedShadow = shadow.filter(({ found }) => !isRootCoverageFile(found.path)).map(({ signal }) => signal);
+  const allShadow = shadow.map(({ signal }) => signal);
+
   const candidates = candidatesOf(diff);
-  if (candidates.length === 0) return { signals: shadow, unavailable: [], notRun: null };
+  const sides = touchesRootCoverage(diff) ? rootCoverageFilesBySide(existenceDiff, repoFiles) : null;
+  if (candidates.length === 0 && sides === null) return { signals: allShadow, unavailable: [], notRun: null };
 
   const why = [
     ...new Set([sources.base, sources.head].flatMap((side) => ("unavailable" in side ? [side.unavailable] : []))),
   ];
   if (why.length > 0) {
-    return candidates.some((candidate) => isDedicatedTestConfig(candidate.kind))
-      ? { signals: shadow, unavailable: [], notRun: why.join("; ") }
-      : { signals: shadow, unavailable: [], notRun: null };
+    return candidates.some((candidate) => isDedicatedTestConfig(candidate.kind)) || rootCoverageNotRunTrigger(diff)
+      ? { signals: allShadow, unavailable: [], notRun: why.join("; ") }
+      : { signals: allShadow, unavailable: [], notRun: null };
   }
 
   const baseSide = lookupOf(sources.base);
@@ -178,7 +168,9 @@ export function detectTI09(
     }
 
     const kind = candidate.kind;
-    if (hasCoverageSettings(kind)) {
+    // A root coverage.py file, in or out of the root, is compared by the effective comparison below, never per file.
+    const root = isRootCoverageFile(candidate.path) || isRootCoverageFile(candidate.oldPath);
+    if (hasCoverageSettings(kind) && !root) {
       const readCoverage = (text: { text: string } | { reason: string }): CoverageSide =>
         "reason" in text ? { refused: text.reason } : readCoverageConfig(kind, text.text);
       const baseCoverage = baseText === null ? null : readCoverage(baseText);
@@ -209,8 +201,20 @@ export function detectTI09(
     for (const found of findings) signals.push(signalOf(candidate.path, found));
   }
 
+  if (sides !== null) {
+    const effective = compareRootCoverage(sides, baseSide, headSide, mode, rootShadow);
+    for (const file of effective.unavailable) if (!unavailable.has(file.path)) unavailable.set(file.path, file.reason);
+    // One `(config)` per path from either pass: a head-lost or base-warn finding yields to the one the loop gave.
+    const kept = effective.findings.filter(
+      (found) =>
+        found.kind === "rule" ||
+        !signals.some((signal) => signal.path === found.path && signal.detail.startsWith("(config)")),
+    );
+    for (const found of kept) signals.push(signalOf(found.path, found));
+  }
+
   return {
-    signals: [...signals, ...shadow],
+    signals: [...signals, ...nestedShadow],
     unavailable: [...unavailable]
       .map(([path, reason]) => ({ path, reason }))
       .sort((a, b) => byCodeUnit(a.path, b.path)),

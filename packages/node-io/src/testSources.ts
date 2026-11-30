@@ -5,6 +5,7 @@ import {
   isUnsafeTestSourcePath,
   modifiedTestSourcePaths,
   planTestSourceReads,
+  rootCoverageFilesBySide,
   selectTestSourcePaths,
   type TestSourceDrop,
   type TestSourceFile,
@@ -31,6 +32,13 @@ export interface ReadTestSourcesOptions {
   select?: (diff: readonly DiffFile[]) => { base: string[]; head: string[] };
   /** The read plan's caps. Default the test sources' (`TEST_SOURCE_LIMITS`); dependency safety passes `DEPENDENCY_SOURCE_LIMITS`. */
   limits?: TestSourceReadLimits | undefined;
+  /**
+   * The tracked files of the run. With the default selection, and a diff that touches a root coverage.py file
+   * (`rootCoverageFilesBySide`), all of the root coverage.py files that exist on a side are read on that side, touched
+   * or not, and planned before the test files the change modifies, so the file caps reach them last. Without it, or with
+   * a given `select`, nothing is added.
+   */
+  repoFiles?: readonly string[] | undefined;
 }
 
 /**
@@ -45,7 +53,10 @@ export async function readTestSources(deps: GitBatchDeps, options: ReadTestSourc
     if ("unresolved" in revisions) return unavailableTestSources(revisions.unresolved);
     const { head: headOid, mergeBase } = revisions;
 
-    const selected = (options.select ?? selectTestSourcePaths)(options.diff);
+    const selected =
+      options.select === undefined
+        ? selectTestSourcePaths(options.diff, options.repoFiles)
+        : options.select(options.diff);
     // A path with a control character or a path-resolution segment never reaches git's stdin.
     const requests = [
       ...selected.base.filter((path) => !isUnsafeTestSourcePath(path)).map((path) => ({ oid: mergeBase, path })),
@@ -68,7 +79,18 @@ export async function readTestSources(deps: GitBatchDeps, options: ReadTestSourc
     // The default selection plans the test files the change modifies first on both sides, so added or deleted files
     // cannot use up the file cap ahead of them; a caller's own selection keeps its order.
     const modified = options.select === undefined ? modifiedTestSourcePaths(options.diff) : undefined;
-    const firsts = modified === undefined ? [undefined, undefined] : [new Set(modified.base), new Set(modified.head)];
+    // The root coverage.py files come before them (a tier of their own), so the caps reach a root file last.
+    const root =
+      modified === undefined || options.repoFiles === undefined
+        ? null
+        : rootCoverageFilesBySide(options.diff, options.repoFiles);
+    const firsts =
+      modified === undefined
+        ? [undefined, undefined]
+        : [
+            [new Set<string>(root?.base ?? []), new Set(modified.base)],
+            [new Set<string>(root?.head ?? []), new Set(modified.head)],
+          ];
     const plans = sides.map((side, i) => planTestSourceReads(side.paths, side.objects, options.limits, firsts[i]));
     const wanted = new Set<string>();
     plans.forEach((plan, i) => {

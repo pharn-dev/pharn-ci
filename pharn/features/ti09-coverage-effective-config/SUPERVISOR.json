@@ -1,0 +1,21 @@
+{
+  "schema": "pharn-supervisor/1",
+  "round": 3,
+  "triage_sha256": "2898f4bc21c8103185e4ab6dda9eb1c9b82cf4d1bec0870ba3565e5160a51df8",
+  "decision": "proceed-at-risk",
+  "reason": "All three escalated findings are about how one trigger predicate and two docs lines are worded; none shows a missed acceptance criterion or an unsafe build, and AC-12, AC-19 and the planned tests catch each one if the build gets it wrong.",
+  "risks": [
+    {
+      "id": "G3-1",
+      "reason": "The SPEC already settles that a .coveragerc.toml is read and keeps other coverage.py versions out of scope, so the fix is only a docs sentence for AC-19 that names this miss, and the reviewer can check that sentence at merge."
+    },
+    {
+      "id": "G3-2",
+      "reason": "The finding is right that a deleted entry has path equal to oldPath, but the intent is plain from the SPEC and AC-12, which fail if a deleted root file does not trigger, so the build states the predicate per status."
+    },
+    {
+      "id": "G3-3",
+      "reason": "This is a docs and Risks wording slip about when a staged root file gives a warn; the code design is unaffected, and the build words the LIMITS line to depend on the file's place in coverage.py's order."
+    }
+  ]
+}

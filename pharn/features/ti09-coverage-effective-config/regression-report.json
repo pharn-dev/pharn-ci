@@ -1,0 +1,150 @@
+{
+  "base": "12ebe52da10c62ed8a5f915de4ba6d2dd5595939",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/THREAT-MODEL.md",
+    "docs/checks/test-integrity.md",
+    "docs/coverage.md",
+    "docs/output.md",
+    "packages/action/dist/index.js",
+    "packages/core/src/check.ts",
+    "packages/core/src/index.ts",
+    "packages/core/src/signals/ti09.ts",
+    "packages/core/src/testConfig/readCoverage.ts",
+    "packages/core/src/testConfig/readCoverageIni.ts",
+    "packages/core/src/testConfig/readCoverageToml.ts",
+    "packages/core/src/testSources.ts",
+    "packages/core/test/ti09-coverage-pass.test.ts",
+    "packages/node-io/src/gatherSources.ts",
+    "packages/node-io/src/testSources.ts",
+    "fixtures/test-integrity/TI09-coverage-effective/block-pyproject-coverage-removed/base/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/block-pyproject-coverage-removed/change.diff",
+    "fixtures/test-integrity/TI09-coverage-effective/block-pyproject-coverage-removed/head/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/block-pyproject-gains-omit/base/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/block-pyproject-gains-omit/change.diff",
+    "fixtures/test-integrity/TI09-coverage-effective/block-pyproject-gains-omit/head/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/block-setup-cfg-gains-omit/base/setup.cfg.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/block-setup-cfg-gains-omit/change.diff",
+    "fixtures/test-integrity/TI09-coverage-effective/block-setup-cfg-gains-omit/head/setup.cfg.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/block-tox-ini-gains-omit/base/tox.ini.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/block-tox-ini-gains-omit/change.diff",
+    "fixtures/test-integrity/TI09-coverage-effective/block-tox-ini-gains-omit/head/tox.ini.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-pyproject-unrelated-edit/base/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-pyproject-unrelated-edit/change.diff",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-pyproject-unrelated-edit/head/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-unknown-option/base/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-unknown-option/change.diff",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-unknown-option/head/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-unknown-option/head/setup.cfg.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-without-coverage/base/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-without-coverage/change.diff",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-without-coverage/head/pyproject.toml.txt",
+    "fixtures/test-integrity/TI09-coverage-effective/pass-setup-cfg-without-coverage/head/setup.cfg.txt",
+    "packages/core/src/signals/ti09Effective.ts",
+    "packages/core/src/signals/ti09Shared.ts",
+    "packages/core/src/testConfig/coverageOptions.ts",
+    "packages/core/src/testConfig/rootCoverage.ts",
+    "packages/core/test/ac-ti09eff-added-file.test.ts",
+    "packages/core/test/ac-ti09eff-base-unbuilt.test.ts",
+    "packages/core/test/ac-ti09eff-deleted-file.test.ts",
+    "packages/core/test/ac-ti09eff-docs.test.ts",
+    "packages/core/test/ac-ti09eff-head-fail-closed.test.ts",
+    "packages/core/test/ac-ti09eff-moved-settings.test.ts",
+    "packages/core/test/ac-ti09eff-not-run.test.ts",
+    "packages/core/test/ac-ti09eff-renamed.test.ts",
+    "packages/core/test/ti09-coverage-effective-fixtures.test.ts",
+    "packages/core/test/ti09-coverage-effective.test.ts",
+    "packages/node-io/test/ac-ti09eff-gather.test.ts",
+    "pharn/features/ti09-coverage-effective-config/AC-TESTS.lock.json",
+    "pharn/features/ti09-coverage-effective-config/AC-TESTS.md",
+    "pharn/features/ti09-coverage-effective-config/BUILD.md",
+    "pharn/features/ti09-coverage-effective-config/GRILL.md",
+    "pharn/features/ti09-coverage-effective-config/GRILL.r1.md",
+    "pharn/features/ti09-coverage-effective-config/GRILL.r2.md",
+    "pharn/features/ti09-coverage-effective-config/PLAN.md",
+    "pharn/features/ti09-coverage-effective-config/PLAN.r1.md",
+    "pharn/features/ti09-coverage-effective-config/PLAN.r2.md",
+    "pharn/features/ti09-coverage-effective-config/SPEC.md",
+    "pharn/features/ti09-coverage-effective-config/SUPERVISOR.json",
+    "pharn/features/ti09-coverage-effective-config/grill-findings.json",
+    "pharn/features/ti09-coverage-effective-config/grill-findings.r1.json",
+    "pharn/features/ti09-coverage-effective-config/grill-findings.r2.json",
+    "pharn/features/ti09-coverage-effective-config/grill-triage.json",
+    "pharn/features/ti09-coverage-effective-config/grill-triage.r1.json",
+    "pharn/features/ti09-coverage-effective-config/grill-triage.r2.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "0f4f8f76f2c2e60da555c23f583a1fe7e4ad9d89126d84c87c61ebc0818b028b",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "01afc6f0bd549ccdfb2987aace9c600c6656df9babb23988d7d1ea63299b8b6b"
+      }
+    },
+    "head": {
+      "stamp_sha256": "9f667b64afa80ff370ade0205f57b07b953c229217491646d626b73b7b0fd8d7",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "4d75049bfa98b388c6b88d5cf03fe6afcc7ef4b0a4beb4155e68d853b5fd700c"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "e106ad3d7168428956dac30c36f8678af55f679b2ab140bb505538fdd4a45581",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "shape-mismatch",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "8c43c5245bc2fa8dc6b1d9c1e6b6ce4f8fcd200d6896092a24f9b11ecd52c42d"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

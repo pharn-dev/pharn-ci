@@ -29,11 +29,20 @@ export type CoverageOutcome = { settings: CoverageSettings } | { refused: string
 
 export type { CoverageKind };
 
+/** The kinds of file coverage.py reads settings from: the four per-file kinds and the root `.coveragerc.toml`. */
+export type CoverageFileKind = CoverageKind | "coveragerc-toml";
+
 /**
- * Reads the coverage.py settings of a file of one of the four kinds: the INI reader for `.coveragerc`, `setup.cfg` and
- * `tox.ini`, the TOML reader for `pyproject.toml`.
+ * What reading one root coverage.py file gives: the settings and whether the file sets anything coverage.py reads
+ * (`setsAny`, which makes a shared file `used`), or the reason the text was refused.
  */
-export function readCoverageConfig(kind: CoverageKind, text: string): CoverageOutcome {
+export type CoverageFileOutcome = { settings: CoverageSettings; setsAny: boolean } | { refused: string };
+
+/**
+ * Reads one coverage.py config file of any of the five kinds: the INI reader for `.coveragerc`, `setup.cfg` and
+ * `tox.ini`, the TOML reader for `pyproject.toml` and `.coveragerc.toml`.
+ */
+export function readCoverageFile(kind: CoverageFileKind, text: string): CoverageFileOutcome {
   switch (kind) {
     case "coveragerc":
       return readCoverageIni(text, "coveragerc");
@@ -41,8 +50,16 @@ export function readCoverageConfig(kind: CoverageKind, text: string): CoverageOu
     case "tox-ini":
       return readCoverageIni(text, "shared");
     case "pyproject":
-      return readCoverageToml(text);
+      return readCoverageToml(text, "pyproject");
+    case "coveragerc-toml":
+      return readCoverageToml(text, "coveragerc-toml");
     default:
       throw new Error(`unknown coverage config kind: ${kind satisfies never}`);
   }
+}
+
+/** Reads the coverage.py settings of a file of one of the four kinds, as `readCoverageFile` without `setsAny`. */
+export function readCoverageConfig(kind: CoverageKind, text: string): CoverageOutcome {
+  const outcome = readCoverageFile(kind, text);
+  return "refused" in outcome ? outcome : { settings: outcome.settings };
 }

@@ -1,0 +1,9 @@
+[project]
+name = "demo"
+version = "1.0.1"
+
+[tool.coverage.run]
+source = ["src"]
+
+[tool.coverage.report]
+fail_under = 90

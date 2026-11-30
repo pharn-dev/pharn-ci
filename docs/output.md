@@ -116,9 +116,11 @@ A raised retry count or timeout, a narrowing key set in a config that is new at 
 literal, are `warn`; a modified config read at the merge base that cannot be read or found at HEAD is one `(config)`
 finding at the mode's level. Two more cases are `warn` and say "cannot be compared": a coverage.py `omit` or `source`
 entry that holds `$`, `[`, `]`, `{` or `}` was gained or dropped with no other entry deciding, and a `.coveragerc` or
-`.coveragerc.toml` was added beside a `setup.cfg`, `tox.ini` or `pyproject.toml` already in the repository (coverage.py
-then reads only the added file). That warning can appear beside the TI09 did-not-run sentence of
-`TEST_INTEGRITY_INDEX_UNAVAILABLE`. The finding sits at the head path and the head line of the key (no line for JSON).
+`.coveragerc.toml` was added beside a `setup.cfg`, `tox.ini` or `pyproject.toml` already in the repository while the
+settings at the merge base cannot be compared (coverage.py then reads only the added file). The same `warn` says "cannot
+be compared" when a root coverage.py file could not be read at the merge base. That warning can appear beside the TI09
+did-not-run sentence of `TEST_INTEGRITY_INDEX_UNAVAILABLE`, whose list of unreadable files can name a root coverage.py
+file the change did not touch. The finding sits at the head path and the head line of the key (no line for JSON).
 The text names every file and says how many findings the cap of 20 per file left out; the listed findings are in
 `testIntegrity.signals`.
 

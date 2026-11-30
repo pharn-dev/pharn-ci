@@ -1,0 +1,224 @@
+{
+  "schema": "ac-tests-lock/6",
+  "feature": "ti09-coverage-effective-config",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "ti09-coverage-effective-config",
+    "spec_content_hash": "bd9d825bc563e93a063b1ebf74315d674c4571c28ecc399a329873067bbe1cda"
+  },
+  "mapping": {
+    "path": "pharn/features/ti09-coverage-effective-config/AC-TESTS.md",
+    "sha256": "a40902e5e6741dd56db8f551d339a74006392f406cc684cdfe61120c478a231f"
+  },
+  "files": [
+    {
+      "path": "packages/core/test/ac-ti09eff-added-file.test.ts",
+      "sha256": "05d59c3ce7daf09376002b4ab5e3bd307f66245ceeb1a91e5eef1a5ef0cbbcd9"
+    },
+    {
+      "path": "packages/core/test/ac-ti09eff-base-unbuilt.test.ts",
+      "sha256": "f984a9fe703b9af2e7197115f6ae7f39d9f80ee7685f0678a64e8370d636cac5"
+    },
+    {
+      "path": "packages/core/test/ac-ti09eff-deleted-file.test.ts",
+      "sha256": "e2e6ea2c12450317ea5b897668a67458c2bf9a9e6fce4ed164f1c0d96998bc1d"
+    },
+    {
+      "path": "packages/core/test/ac-ti09eff-docs.test.ts",
+      "sha256": "824dff6f88175c9bebec2c41a29575ed00c91a131bf7358dd530f818e39c916d"
+    },
+    {
+      "path": "packages/core/test/ac-ti09eff-head-fail-closed.test.ts",
+      "sha256": "3a47b506e9bb4f9d340a7482805e76e122aea8442482db7eb81f6bcb5eb23283"
+    },
+    {
+      "path": "packages/core/test/ac-ti09eff-moved-settings.test.ts",
+      "sha256": "f79eb0414fae666e84871369132570c2a3ea3981720177788f1d168d36d2ca98"
+    },
+    {
+      "path": "packages/core/test/ac-ti09eff-not-run.test.ts",
+      "sha256": "3c324fea95aa45c5ce98f82fc3ed377aeb99b52b70e3cc2d1c5c416db43204de"
+    },
+    {
+      "path": "packages/core/test/ac-ti09eff-renamed.test.ts",
+      "sha256": "2aa5da1f039ebf9d947f4ecb01927973d3776c3f6a2815b2c9152de7bbd415c3"
+    },
+    {
+      "path": "packages/node-io/test/ac-ti09eff-gather.test.ts",
+      "sha256": "e24ff4b4eb2fea21c7bb3c167a6a4ceada8f4fc61211891fef7932285532509b"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "01b2bf01114b8db2604001d2c6bbf81e07e21fc29dc0a356fcba3e46981ad7cc",
+    "files_sha256": "0bd36856f7a1be89b4f4c58291fd9aa1eec0fcd8612e9cb4ed78ebb45e8a53da",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "f2064021bc119d2a02597e2bdcefcba44561928167a906940d426ce213663c9b"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-ti09eff-added-file.test.ts::CORE-614: an added root coverage.py file is judged on coverage.py's effective settings › AC-1: an empty root .coveragerc added beside a pyproject.toml with fail_under = 90 gives one TI09 at .coveragerc saying fail_under removed and naming both files, block in mode block and warn in mode warn, with no shadow sentence"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-ti09eff-added-file.test.ts::CORE-614: an added root coverage.py file is judged on coverage.py's effective settings › AC-2: a root setup.cfg added with a [coverage:run] omit that widens the pyproject.toml omit gives one block TI09 at setup.cfg saying omit widened"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-ti09eff-deleted-file.test.ts::CORE-614: a deleted root coverage.py file, and coverage.py's used rule › AC-3: deleting a root .coveragerc with fail_under = 90 beside a pyproject.toml with fail_under = 60 gives one block TI09 at pyproject.toml saying fail_under lowered and naming both files; with no other root file, one block TI09 at .coveragerc saying fail_under removed"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-ti09eff-deleted-file.test.ts::CORE-614: a deleted root coverage.py file, and coverage.py's used rule › AC-4: deleting a root setup.cfg with [coverage:report] fail_under = 90 beside a pyproject.toml with fail_under = 60 gives one block TI09 at pyproject.toml saying fail_under lowered and naming both files; deleting the only root pyproject.toml with fail_under = 90 gives one block TI09 at pyproject.toml saying fail_under removed"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/core/test/ac-ti09eff-added-file.test.ts::CORE-614: an added root coverage.py file is judged on coverage.py's effective settings › AC-5: a root .coveragerc, or a root tox.ini, added with omit = src/billing/* where no root coverage.py file was used at base gives one block TI09 at the added file saying omit widened"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/core/test/ac-ti09eff-deleted-file.test.ts::CORE-614: a deleted root coverage.py file, and coverage.py's used rule › AC-6: a root setup.cfg added with only a [coverage:paths] entry is used and gives one block TI09 at setup.cfg saying fail_under removed; a setup.cfg whose only coverage option is omitt is skipped, so a deleted .coveragerc gives one block TI09 at pyproject.toml saying fail_under lowered and none at setup.cfg"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/core/test/ac-ti09eff-moved-settings.test.ts::CORE-614: coverage settings moved unchanged between root files › AC-7: the [coverage:*] settings of setup.cfg moved unchanged to an added .coveragerc, or to the [tool.coverage.*] tables of a modified pyproject.toml, give no TI09 signal in mode block and in mode warn"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/core/test/ac-ti09eff-head-fail-closed.test.ts::CORE-614: a head side that cannot be built fails closed › AC-8: an added root .coveragerc holding [run] twice, or a modified root setup.cfg whose head holds [coverage:run] twice, beside a pyproject.toml with fail_under = 90 gives one TI09 (config) at that file, block in mode block and warn in mode warn, and names it in TEST_INTEGRITY_INDEX_UNAVAILABLE"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti09eff-head-fail-closed.test.ts::CORE-614: a head side that cannot be built fails closed › AC-9: a root pyproject.toml with no coverage settings at base whose head opens with the unclosed header [project gives one block TI09 (config) at pyproject.toml"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/core/test/ac-ti09eff-base-unbuilt.test.ts::CORE-614: a base side that cannot be built gives one warn › AC-10: a root .coveragerc whose base holds [run] twice, modified to [run] omit = src/billing/*, gives one warn TI09 at .coveragerc saying the settings cannot be compared"
+        ]
+      },
+      {
+        "id": "AC-11",
+        "tests": [
+          "packages/core/test/ac-ti09eff-added-file.test.ts::CORE-614: an added root coverage.py file is judged on coverage.py's effective settings › AC-11: a root .coveragerc.toml added beside a pyproject.toml with fail_under = 90 is read: one comment line gives fail_under removed, [report] fail_under = 60 gives fail_under lowered, each one block TI09 at .coveragerc.toml with no shadow sentence"
+        ]
+      },
+      {
+        "id": "AC-12",
+        "tests": [
+          "packages/core/test/ac-ti09eff-not-run.test.ts::CORE-614: a root coverage.py file that leaves, or a .coveragerc.toml that arrives, with no merge base › AC-12: with the base side unavailable (no merge base), a diff that only deletes the root .coveragerc, and one that only adds a root .coveragerc.toml, each give a TEST_INTEGRITY_INDEX_UNAVAILABLE error saying TI09 did not run"
+        ]
+      },
+      {
+        "id": "AC-13",
+        "tests": [
+          "packages/core/test/ac-ti09eff-head-fail-closed.test.ts::CORE-614: a head side that cannot be built fails closed › AC-13: a deleted root .coveragerc with fail_under = 90, beside a tracked pyproject.toml whose head copy the sources drop with over-file-cap, gives one block TI09 (config) and names pyproject.toml in TEST_INTEGRITY_INDEX_UNAVAILABLE"
+        ]
+      },
+      {
+        "id": "AC-14",
+        "tests": [
+          "packages/core/test/ac-ti09eff-base-unbuilt.test.ts::CORE-614: a base side that cannot be built gives one warn › AC-14: the only root pyproject.toml, whose base copy the sources drop with over-total-cap, modified to fail_under = 60 gives one warn TI09 saying the settings cannot be compared and naming pyproject.toml"
+        ]
+      },
+      {
+        "id": "AC-15",
+        "tests": [
+          "packages/core/test/ac-ti09eff-base-unbuilt.test.ts::CORE-614: a base side that cannot be built gives one warn › AC-15: a tracked root pyproject.toml in neither list of the sources, beside an added root .coveragerc with omit = src/billing/*, is named missing in TEST_INTEGRITY_INDEX_UNAVAILABLE and gives one warn TI09 at .coveragerc"
+        ]
+      },
+      {
+        "id": "AC-16",
+        "tests": [
+          "packages/node-io/test/ac-ti09eff-gather.test.ts::CORE-614: gatherSources() reads every root coverage.py file first › AC-16: a head commit that modifies 199 test files and the root pyproject.toml, beside a committed setup.cfg and tox.ini, gives both sides the text of pyproject.toml, setup.cfg and tox.ini, and drops at least one modified test file at head with over-file-cap"
+        ]
+      },
+      {
+        "id": "AC-17",
+        "tests": [
+          "packages/node-io/test/ac-ti09eff-gather.test.ts::CORE-614: gatherSources() reads every root coverage.py file first › AC-17: a head commit that adds only an empty root .coveragerc beside a pyproject.toml with fail_under = 90 gives the base side the text of pyproject.toml, and check() on the gathered sources gives one block TI09 at .coveragerc saying fail_under removed"
+        ]
+      },
+      {
+        "id": "AC-18",
+        "tests": [
+          "packages/core/test/ac-ti09eff-renamed.test.ts::CORE-614: a .coveragerc renamed into or out of the root › AC-18: the root .coveragerc with fail_under = 90 renamed unchanged to pkg/.coveragerc, and pkg/.coveragerc with omit renamed to the root beside a pyproject.toml with fail_under = 90, each give one block TI09 at .coveragerc saying fail_under removed"
+        ]
+      },
+      {
+        "id": "AC-19",
+        "tests": [
+          "packages/core/test/ac-ti09eff-docs.test.ts::CORE-614: coverage.py's effective config is documented › AC-19: LIMITS What TI09 misses names COVERAGE_RCFILE, --cov-config, nested files compared file by file, the defaults, CONFIG_FILE_OPTIONS, the refused head after a defaults base as a false block, a root file named missing and the coverage.py version read; its Deleted config files bullet and section 8 name the root files"
+        ]
+      },
+      {
+        "id": "AC-20",
+        "tests": [
+          "packages/core/test/ac-ti09eff-docs.test.ts::CORE-614: coverage.py's effective config is documented › AC-20: THREAT-MODEL has a line naming the five root coverage.py files as read at the merge base whenever the change touches one, and the CHANGELOG Unreleased section has a line naming TI09, the effective config, CONFIG_FILE_OPTIONS and COVERAGE_RCFILE"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

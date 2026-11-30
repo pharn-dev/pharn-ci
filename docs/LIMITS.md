@@ -682,9 +682,11 @@ TI09 compares a fixed list of settings of the test-runner config files the chang
 `vite.config.*`, `vitest.workspace.*`, `jest.config.*`, the `jest` key of `package.json`, `playwright.config.*`,
 `.mocharc.js`, `.mocharc.cjs`, `.mocharc.json`, `.mocharc.yml`, `.mocharc.yaml`, `pytest.ini`, `tox.ini`, `setup.cfg` and
 `pyproject.toml`) at the merge base and at `HEAD`. It also compares the coverage scope: vitest `test.coverage.include`,
-jest `collectCoverageFrom`, and the coverage.py settings `[run] omit`, `[run] source` and `[report] fail_under` in
-`.coveragerc` and in the coverage sections of `setup.cfg`, `tox.ini` and `pyproject.toml` (`[tool.coverage.*]`). It
-parses the text and never runs or imports it.
+jest `collectCoverageFrom`, and the coverage.py settings `[run] omit`, `[run] source` and `[report] fail_under`. For
+coverage.py it builds the effective settings of the five root files (`.coveragerc`, `.coveragerc.toml`, `setup.cfg`,
+`tox.ini` and `pyproject.toml`, in coverage.py's order, the first one it uses winning) at the merge base and at `HEAD`
+and compares those, whenever the change touches one of them; a nested coverage.py file is compared on its own. It parses
+the text and never runs or imports it.
 
 - **Computed configs.** A value that is a call, an environment read, a template with substitutions or a binding that
   is not a top-level `const` is opaque: the setting is compared by its normalized text, and a changed opaque value
@@ -736,7 +738,10 @@ parses the text and never runs or imports it.
   was set at base and is absent at head.
 - **CLI flags in CI workflows.** `vitest run --exclude …`, `pytest -k …` and the like in a workflow or a script are not
   read here; TI10 (the scripts in `package.json`) and TI11 (workflows) cover what they cover.
-- **Deleted config files and removed sections.** A deleted file is never read. A removed `jest` key, a removed
+- **Deleted config files and removed sections.** A deleted test-runner config is never read. The five root coverage.py
+  files are the exception: a deleted `.coveragerc` and the other root files (`.coveragerc.toml`, `setup.cfg`,
+  `tox.ini` and `pyproject.toml`) are read at the merge base, so the settings coverage.py used before the deletion are
+  compared with the ones it uses after it. A removed `jest` key, a removed
   `[pytest]` section or `[tool.pytest.ini_options]` table, and a removed `test` key of a vite config give nothing: the
   runner's defaults apply, and TI09 does not model them. For `pyproject.toml` both the `[tool.pytest]` and the
   `[tool.pytest.ini_options]` table count: a change from a file that has either one to a file that has neither gives
@@ -791,30 +796,66 @@ parses the text and never runs or imports it.
   that is narrowed by CLI flags in a script or a workflow (`--source`, `--include`, `--omit`, `--cov=<path>`,
   `--cov-config`) or by an environment variable, and any other way a file leaves the coverage report, stays the
   remaining gap: nothing in the diff shows it.
-- **`.coveragerc.toml` is not read.** TI09 reads `.coveragerc`, not `.coveragerc.toml` (it is not a test-config name for
-  the sources). An added `.coveragerc.toml` beside a tracked `setup.cfg`, `tox.ini` or `pyproject.toml` still gets the
-  `warn` that coverage.py now reads only it; its own settings are not compared.
+- **`.coveragerc.toml` is read at the root only.** A root `.coveragerc.toml` is coverage.py's own file, read with the
+  section choice coverage.py makes (`[tool.coverage.report]` over `[report]`). It is read only when the change touches
+  one of the five root coverage.py files, and a nested one is not read. `COVERAGE_RCFILE` and `--cov-config` name another
+  file and are not read: a project that points coverage.py at a file by either keeps its real settings out of sight.
+- **Nested coverage.py files are compared file by file.** A `.coveragerc`, `setup.cfg`, `tox.ini` or `pyproject.toml` in a
+  subdirectory is compared with itself at the other revision, as before; the effective comparison is of the root files
+  only. A nested file is not matched with the root file it may shadow or be shadowed by.
+- **A side with no used root file is coverage.py's defaults.** When none of the root files exists, or the shared ones set
+  nothing coverage.py reads, the side stands for coverage.py's defaults, which hold no `omit`, no `source` and no
+  `fail_under`. A root file new at head is judged against those defaults, so a `fail_under` it removes needs a base that
+  set one. A head the readers refuse after a base built from the defaults gives the `(config)` finding at the mode's
+  level, a false block when the file is merely unreadable to TI09 (a duplicated section, a text over the cap).
+- **"Used" is coverage.py's option list.** A `setup.cfg`, `tox.ini` or `pyproject.toml` is used when it sets an option
+  coverage.py reads (its `CONFIG_FILE_OPTIONS`, plus any entry of `[paths]`), not when it holds a coverage section with a
+  misspelt option. The list was read as coverage.py `7.18.1a0.dev1` from coveragepy `main`, and no commit was pinned, so a
+  different coverage.py may use a file TI09 skips, or the other way round. `.coveragerc` and `.coveragerc.toml` are used
+  whatever they hold.
+- **A root file absent from a side's sources is named `missing`.** TI09 reads the root coverage.py files the tracked-file
+  list shows on a side. One that the side's sources lack (git has no such object at that revision, or a cap dropped it)
+  is unread: it is named in `TEST_INTEGRITY_INDEX_UNAVAILABLE` with its reason, `missing` included, even when the change
+  did not touch it, and the side is not built. A side that cannot be built at base gives one `warn` that the settings
+  cannot be compared (at the file coverage.py reads at head, or at the file that could not be read); a head that cannot be
+  built fails closed. A loosened setting is not seen while the base cannot be built.
+- **A root file the tracked-file list does not show is not consulted.** The list decides which root files exist at
+  head, even when the change touches the file. The CLI lists the index (`git ls-files`), so a root file removed with a
+  staged `git rm` but still committed is not consulted, while coverage.py reads it at `HEAD`; a root file that is staged
+  but not committed is read as `missing` on both sides and gives one `warn` that the settings cannot be compared. In a
+  fresh checkout the index is `HEAD`.
+- **No text is compared where the sources are unavailable.** In the Action's PR-number mode and with a compare-API diff no
+  test or config text is read, so TI09 compares no coverage.py setting there. It says it did not run when the change
+  touches a dedicated config, deletes a root coverage.py file (or renames it away from the root) or adds a
+  `.coveragerc.toml`. It is silent for a modified or added root `setup.cfg`, `tox.ini` or `pyproject.toml`, so a loosened
+  `fail_under` in a root `pyproject.toml` is not seen there.
+- **A vendored root coverage.py file is exempt, but still counts.** Like every vendored file, a vendored root file is
+  exempt when it is the only root file the change touches. When the change touches another root file, the vendored one
+  still counts for which file coverage.py reads. In that case the `TEST_INTEGRITY_VENDORED_SKIPPED` message, whose text
+  says no signal read the file, does not hold for it: the effective comparison consulted it. A vendored root
+  `.coveragerc.toml` that is the only root file touched is not named there either, as it is no test-config name.
+- **The unreadable list can name an untouched root file.** `TEST_INTEGRITY_INDEX_UNAVAILABLE` can name a root coverage.py
+  file the change did not touch, because TI09 reads every root file on each side once the change touches one of them.
 - **The `[run] source` compare is by path.** A directory covers what is under it, so a dotted package such as
   `mypkg.sub` changed to `mypkg` reads as narrowed (a `source` package is a dotted name, not a path), and `source_pkgs`
   is not judged. `[report] omit`, `[run] include` and `[report] include` are not judged either. An entry holding `*` or
   `?` is read as coverage.py reads it, literally: it covers no other entry, so replacing `lib` with `l*` is narrowed.
-- **`.coveragerc` fails closed.** A `.coveragerc` that cannot be read at head (a text over the cap, a list entry over
-  1024 characters, a duplicate section or option, a line before any section header, an empty option name, a head the
-  sources dropped) after a base that was read gives the one `(config)` finding at the mode's level, in `warn` mode too.
-  An indented first option line under a section header is refused on purpose, although Python's configparser reads it:
-  such a head is a false block. A deleted `.coveragerc` is not read at all: removing the file removes its settings with
-  no finding.
-- **A renamed `.coveragerc` is compared as if it stayed in place.** A rename that moves the root `.coveragerc` into a
-  subdirectory drops the root config (a `fail_under` included) with no finding, and one that moves a nested
-  `.coveragerc` to the root shadows a root `setup.cfg`, `tox.ini` or `pyproject.toml` with no warning. Only an added
-  `.coveragerc` gets the shadow warning.
-- **Settings moved between files, or between `[run]` and `[report]`, are false blocks.** A `fail_under` or an `omit`
-  that moves from `setup.cfg` to `.coveragerc`, or an `omit` moved between `[run]` and `[report]`, reads as removed or
-  widened in the file it left or reached, a false block. The effective coverage.py config across files (the first file
-  coverage.py finds wins) is not compared, beyond the warning for an added `.coveragerc` beside another coverage config.
-  So a `setup.cfg` or `tox.ini` renamed to `.coveragerc`, and a `setup.cfg` or `tox.ini` that the PR adds, or gives a
-  coverage section, beside a later file that holds coverage settings, hide that later file's settings (`fail_under`
-  included) with no finding. CORE-614 tracks the effective-config comparison.
+- **`.coveragerc`, and every root file, fails closed at head.** A root coverage.py file that cannot be read at head (a text
+  over the cap, a list entry over 1024 characters, a duplicate section or option, a line before any section header, an
+  empty option name, a head the sources dropped) after a base that was built gives the one `(config)` finding at the
+  mode's level, in `warn` mode too. An indented first option line under a section header is refused on purpose,
+  although Python's configparser reads it: such a head is a false block. A deleted `.coveragerc` is read at the merge
+  base, not skipped: removing the file removes its settings, and the effective comparison finds a lowered or removed
+  `fail_under` or a widened `omit` at the file coverage.py reads next.
+- **A renamed `.coveragerc` is a deletion and an addition.** A rename that moves the root `.coveragerc` into a
+  subdirectory is read as the root file leaving, and one that moves a nested `.coveragerc` to the root as a root file
+  arriving, both judged by the effective comparison. A rename to a root `.coveragerc` does not give the shadow warning,
+  which an added file gets when the comparison cannot build the base; the comparison itself says which file wins.
+- **Settings moved between files compare equal; an `omit` moved between `[run]` and `[report]` is still a false block.** A
+  `fail_under` or an `omit` that moves from `setup.cfg` to `.coveragerc`, or into the `[tool.coverage.*]` tables of
+  `pyproject.toml`, gives no finding, as the effective settings are the same. An `omit` moved between `[run]` and
+  `[report]` reads as widened in the section it reached, a false block. The effective comparison is of the root files;
+  it covers the first file coverage.py uses, and a setting that lives in a file coverage.py does not use is not read.
 - **`omit` patterns are compared with `*` stopping at `/`.** coverage.py also matches a leading `*/` and a trailing `/*`
   more widely, so a head entry that it already covers (base `src/*`, head gains `src/billing/*`) is a false block. A
   closed list of test patterns (`tests/*`, `*/tests/*`, `conftest.py` and the like, byte for byte) and the build and
@@ -2287,7 +2328,12 @@ limited by git, Node or GitHub alone.
   (16 MiB) in all. The test files the change modifies (a modified entry, or a rename with a
   test-file path on both sides) are read first on both sides, then the added and deleted test files and the test-config
   files, each group in code-unit order, so other files cannot use up the 200-file cap ahead of a modified test file and
-  which files are read does not depend on the order of the diff. A selected file that is not kept is dropped with one reason, tried in this order: `unsafe-path` (a control
+  which files are read does not depend on the order of the diff. When the change touches one of the five root
+  coverage.py files (`.coveragerc`, `.coveragerc.toml`, `setup.cfg`, `tox.ini` and `pyproject.toml`, at the root only),
+  every root coverage.py file that exists on a side is read on that side, touched or not, and all of them are read
+  before the modified test files, so `over-file-cap` reaches them last. `.coveragerc.toml` is read only through this
+  rule: it is no test-config name, so a nested one is never read, and a root one is read only when the change touches a
+  root coverage.py file. A selected file that is not kept is dropped with one reason, tried in this order: `unsafe-path` (a control
   character, a leading `/`, or an empty, `.` or `..` segment in the name), `missing` (absent at that revision, or not
   a blob, such as a submodule), `too-large` (more than 524288 bytes), `over-file-cap` (the 201st file and later),
   `over-total-cap` (the file that would take the side past 16777216 bytes, and every later path of that side that has

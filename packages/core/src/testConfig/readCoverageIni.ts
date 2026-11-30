@@ -1,5 +1,6 @@
+import { COVERAGE_OPTIONS, COVERAGE_PATHS_SECTION } from "./coverageOptions.js";
 import { pyIndent, pyRstrip, pyStrip } from "./pyWhitespace.js";
-import type { CoverageOption, CoverageOutcome, CoverageSection } from "./readCoverage.js";
+import type { CoverageFileOutcome, CoverageOption, CoverageSection } from "./readCoverage.js";
 import { MAX_CONFIG_CHARS } from "./value.js";
 
 /** The longest list entry (a `omit` or `source` pattern) TI09 reads; a longer one refuses its side as `too-large`. */
@@ -40,7 +41,7 @@ function delimiterAt(clean: string): number {
 /** The section choice: coverage.py's `[coverage:<name>]` when it exists, else (`.coveragerc` only) `[<name>]`. */
 function chosen(
   sections: ReadonlyMap<string, ReadonlyMap<string, Pending>>,
-  name: "run" | "report",
+  name: string,
   flavor: "coveragerc" | "shared",
 ): ReadonlyMap<string, Pending> | null {
   const prefixed = sections.get(`coverage:${name}`);
@@ -67,9 +68,9 @@ function chosen(
  * copies is refused. The `[DEFAULT]` options are merged under each chosen section that exists, the section's own option
  * winning. Text over `MAX_CONFIG_CHARS` or a list entry over `MAX_COVERAGE_ENTRY_CHARS` is refused as `too-large`.
  */
-export function readCoverageIni(text: string, flavor: "coveragerc" | "shared"): CoverageOutcome {
+export function readCoverageIni(text: string, flavor: "coveragerc" | "shared"): CoverageFileOutcome {
   if (text.length > MAX_CONFIG_CHARS) return { refused: "too-large" };
-  const invalid: CoverageOutcome = { refused: "invalid-ini" };
+  const invalid: CoverageFileOutcome = { refused: "invalid-ini" };
   const lines = text.split(/\r\n|\r|\n/);
   const sections = new Map<string, Map<string, Pending>>();
   const defaults = new Map<string, Pending>();
@@ -158,5 +159,25 @@ export function readCoverageIni(text: string, flavor: "coveragerc" | "shared"): 
       }
     }
   }
-  return { settings: { run, report } };
+  return { settings: { run, report }, setsAny: setsAnyOption(sections, defaults, flavor) };
+}
+
+/**
+ * Whether the file sets anything coverage.py reads, which makes `setup.cfg` or `tox.ini` its config file: a chosen
+ * section on the option list (`COVERAGE_OPTIONS`) that holds, itself or through `[DEFAULT]`, one of that section's
+ * options, or a chosen `paths` section that holds at least one option, itself or through `[DEFAULT]`. A misspelt option
+ * counts for nothing.
+ */
+function setsAnyOption(
+  sections: ReadonlyMap<string, ReadonlyMap<string, Pending>>,
+  defaults: ReadonlyMap<string, Pending>,
+  flavor: "coveragerc" | "shared",
+): boolean {
+  for (const [section, options] of COVERAGE_OPTIONS) {
+    const own = chosen(sections, section, flavor);
+    if (own === null) continue;
+    for (const option of options) if (own.has(option) || defaults.has(option)) return true;
+  }
+  const paths = chosen(sections, COVERAGE_PATHS_SECTION, flavor);
+  return paths !== null && (paths.size > 0 || defaults.size > 0);
 }
