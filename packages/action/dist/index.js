@@ -25910,6 +25910,10 @@ var MESSAGE_FIXES = {
     kind: "none",
     hint: "Check the changed test lines past the cut by hand, or split the change into smaller pull requests."
   },
+  TEST_INTEGRITY_VENDORED_SKIPPED: {
+    kind: "none",
+    hint: "Check the named files by hand if they are not generated or third-party code; the base branch's `.gitattributes` marks them vendored, so a pull request cannot mark its own files."
+  },
   TEST_INTEGRITY_ACCEPTED: {
     kind: "none",
     hint: "Check that the sign-off covers the findings listed in the report, and remove the label if a later push should be judged again."
@@ -26291,6 +26295,7 @@ function createUnifiedDiffReader(options = {}) {
       keptLines: 0,
       truncated: false,
       lineCut: false,
+      addedLineCut: false,
       keepAdded: void 0,
       priority: false,
       addedText: [],
@@ -26342,6 +26347,9 @@ function createUnifiedDiffReader(options = {}) {
     }
     e.keptLines++;
     if (text.length > MAX_KEPT_LINE_CHARS && !e.lineCut) e.lineCut = hasInkFrom(text, MAX_KEPT_LINE_CHARS);
+    if (kind === "added" && text.length > MAX_KEPT_LINE_CHARS && !e.addedLineCut) {
+      e.addedLineCut = hasInkFrom(text, MAX_KEPT_LINE_CHARS);
+    }
     hunk[kind].push({ line, text: text.length > MAX_KEPT_LINE_CHARS ? text.slice(0, MAX_KEPT_LINE_CHARS) : text });
   };
   const push2 = (line) => {
@@ -26441,6 +26449,7 @@ function createUnifiedDiffReader(options = {}) {
         ...decideKeep(e) ? { hunks: e.hunks } : {},
         ...e.truncated ? { textTruncated: true } : {},
         ...e.lineCut ? { textLineCut: true } : {},
+        ...e.addedLineCut ? { textAddedLineCut: true } : {},
         ...e.status !== "deleted" && decideKeepAdded(e) ? { addedText: e.addedText } : {},
         ...e.addedCut ? { addedTextCut: true } : {}
       });
@@ -26647,18 +26656,18 @@ function testIntegritySignalMessages(signals, options = {}) {
   for (const {
     id,
     code: code2,
-    message: { allPaths, text }
+    message: { allPaths: allPaths2, text }
   } of SIGNAL_MESSAGES) {
     const own = signals.filter((signal2) => signal2.id === id);
     if (own.length === 0) continue;
     const top = own.some((s) => s.severity === "block") ? "block" : own.some((s) => s.severity === "warn") ? "warn" : "info";
     const level = top === "block" ? "error" : top === "warn" ? "warn" : "info";
-    const previous = allPaths === true ? options.previous?.find((message) => message.code === code2) : void 0;
+    const previous = allPaths2 === true ? options.previous?.find((message) => message.code === code2) : void 0;
     if (previous !== void 0) {
       messages.push({ level, code: code2, text: previous.text });
       continue;
     }
-    const named = [...new Set(own.filter((s) => allPaths === true || s.severity === top).map((s) => s.path))];
+    const named = [...new Set(own.filter((s) => allPaths2 === true || s.severity === top).map((s) => s.path))];
     messages.push({ level, code: code2, text: text(top, pathList(named), notListedText(id, options.omitted ?? [])) });
   }
   return messages;
@@ -26824,6 +26833,14 @@ function buildReport(input) {
       level: cutLevel,
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
       text: textTruncatedText(cut, input.textLineCutFiles ?? [])
+    });
+  }
+  const vendoredSkipped = input.vendoredSkippedFiles ?? [];
+  if (testIntegrity2?.mode !== "off" && vendoredSkipped.length > 0) {
+    messages.push({
+      level: "info",
+      code: "TEST_INTEGRITY_VENDORED_SKIPPED",
+      text: vendoredSkippedText(vendoredSkipped)
     });
   }
   const exercise = testIntegrity2?.mode === "off" || input.testExercise === void 0 || input.testExercise.notExercised.length === 0 ? void 0 : input.testExercise;
@@ -27019,6 +27036,12 @@ function textTruncatedText(cut, lineCut) {
     return `${head} ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`;
   const reads = `${MAX_KEPT_LINES} changed lines of a file and the first ${MAX_KEPT_LINE_CHARS} characters of a line`;
   return `${head} ${reads}, so a weakened test past them is not seen.`;
+}
+function vendoredSkippedText(paths) {
+  return `No test-integrity signal read ${allPaths(paths)}: the root \`.gitattributes\` at the merge base marks ${paths.length === 1 ? "it" : "them"} \`linguist-vendored\`. Check ${paths.length === 1 ? "it" : "them"} by hand if ${paths.length === 1 ? "it is" : "they are"} not generated or third-party code.`;
+}
+function allPaths(paths) {
+  return paths.map(codeSpan).join(", ");
 }
 function pathList(paths) {
   const named = paths.slice(0, MAX_NAMED_PATHS).map(codeSpan).join(", ");
@@ -33890,10 +33913,15 @@ function keepSignalFileText(configPath, repoRoot) {
   return (file) => keepTestFileText(file) || isWorkflowFile(file.path) || isWorkflowFile(file.oldPath) || isPackageJsonFile(file.path) || isPackageJsonFile(file.oldPath) || isPytestConfigFile(file.path) || isPytestConfigFile(file.oldPath) || coverageSourceLanguage(file.path) !== null || coverageSourceLanguage(file.oldPath) !== null || config !== null && (file.path === config || file.oldPath === config);
 }
 function textCutSignalFiles(diff, configPath, repoRoot) {
-  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textTruncated === true || file.textLineCut === true);
+  return cutFilesRead(
+    diff,
+    configPath,
+    repoRoot,
+    (file) => file.textTruncated === true || file.textAddedLineCut === true
+  );
 }
 function lineCutSignalFiles(diff, configPath, repoRoot) {
-  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textLineCut === true);
+  return cutFilesRead(diff, configPath, repoRoot, (file) => file.textAddedLineCut === true);
 }
 function cutFilesRead(diff, configPath, repoRoot, isCut) {
   const config = configRepoPath(configPath, repoRoot);
@@ -43459,6 +43487,107 @@ function detectTI17(diff, touched) {
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
 
+// ../core/src/gitattributes.ts
+var MARKER = "linguist-vendored";
+function tokenState(token) {
+  if (token === MARKER || token === `${MARKER}=true`) return "set";
+  if (token === `-${MARKER}`) return "unset";
+  if (token === `!${MARKER}`) return "unspecified";
+  if (token.startsWith(`${MARKER}=`)) return "other";
+  const bare = token.startsWith("-") || token.startsWith("!") ? token.slice(1) : token;
+  if (bare === MARKER || bare.startsWith(`${MARKER}=`)) return "malformed";
+  return null;
+}
+function basenameOf(path) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+function patternMatcher(pattern) {
+  if (pattern === "" || /[?[\\"]/.test(pattern)) return null;
+  if (pattern.startsWith("!") || pattern.startsWith("/") || pattern.endsWith("/")) return null;
+  const segments = pattern.split("/");
+  if (segments.some((segment) => segment === "")) return null;
+  const last = segments[segments.length - 1] ?? "";
+  const stars = (text) => text.includes("*");
+  if (segments.length === 2 && segments[0] === "**") {
+    const name = last;
+    if (stars(name)) return null;
+    return (path) => basenameOf(path) === name;
+  }
+  if (segments.length >= 2 && last === "**") {
+    const dir = segments.slice(0, -1);
+    if (dir.some(stars)) return null;
+    const prefix = `${dir.join("/")}/`;
+    return (path) => path.length > prefix.length && path.startsWith(prefix);
+  }
+  if (segments.length === 1 && pattern.startsWith("*.")) {
+    const suffix = pattern.slice(1);
+    if (suffix.length < 2 || stars(suffix)) return null;
+    return (path) => basenameOf(path).endsWith(suffix);
+  }
+  if (stars(pattern)) return null;
+  if (segments.length === 1) return (path) => basenameOf(path) === pattern;
+  return (path) => path === pattern;
+}
+function parseVendoredAttributes(text) {
+  const rules = [];
+  let poisoned = false;
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.replace(/\r$/, "").replace(/^[ \t]+|[ \t]+$/g, "");
+    if (line === "" || line.startsWith("#")) continue;
+    const tokens2 = line.split(/[ \t]+/);
+    const pattern = tokens2[0] ?? "";
+    let state = null;
+    let malformed = false;
+    for (const token of tokens2.slice(1)) {
+      const tokenResult = tokenState(token);
+      if (tokenResult === null) continue;
+      if (tokenResult === "malformed") malformed = true;
+      state = tokenResult;
+    }
+    if (state === null) continue;
+    if (malformed) {
+      poisoned = true;
+      continue;
+    }
+    const match = patternMatcher(pattern);
+    if (match === null) {
+      if (state !== "set") poisoned = true;
+      continue;
+    }
+    rules.push({ match, set: state === "set" });
+  }
+  return { rules, poisoned };
+}
+function isVendoredPath(attributes, path) {
+  if (attributes.poisoned) return false;
+  for (let i = attributes.rules.length - 1; i >= 0; i--) {
+    const rule2 = attributes.rules[i];
+    if (rule2?.match(path)) return rule2.set;
+  }
+  return false;
+}
+
+// ../core/src/signals/vendoredFiles.ts
+function splitVendoredFiles(diff, baseGitattributes, configPath, repoRoot) {
+  if (baseGitattributes === void 0) return { signalDiff: diff, skipped: [] };
+  const attributes = parseVendoredAttributes(baseGitattributes);
+  if (attributes.rules.length === 0) return { signalDiff: diff, skipped: [] };
+  const kept = keepSignalFileText(configPath, repoRoot);
+  const selectedByName = (path) => kept({ path, oldPath: path }) || isSnapshotFile(path) || testConfigKind(path) !== null || isTestConfigFile(path);
+  const signalDiff = [];
+  const skipped = /* @__PURE__ */ new Set();
+  for (const file of diff) {
+    const vendored2 = file.status === "renamed" ? isVendoredPath(attributes, file.path) && isVendoredPath(attributes, file.oldPath) : file.status === "deleted" ? isVendoredPath(attributes, file.oldPath) : isVendoredPath(attributes, file.path);
+    if (!vendored2) {
+      signalDiff.push(file);
+      continue;
+    }
+    if (selectedByName(file.path) || selectedByName(file.oldPath)) skipped.add(file.path);
+  }
+  if (signalDiff.length === diff.length) return { signalDiff: diff, skipped: [] };
+  return { signalDiff, skipped: [...skipped].sort(byCodeUnit) };
+}
+
 // ../core/src/testIndex/pythonSides.ts
 function sideFiles(side) {
   if ("unavailable" in side) return [];
@@ -43496,44 +43625,47 @@ function check(input) {
   const configPaths = parsedDiff === null ? [] : changedConfigPaths(parsedDiff, input.configPath, input.repoRoot);
   const testPaths = parsedDiff === null ? [] : deletedTestFiles(parsedDiff);
   const testIntegrity2 = resolveTestIntegrityMode(input.testIntegrityMode);
-  const touched = parsedDiff !== null && testIntegrity2.mode !== "off" && input.testSources !== void 0 ? indexTouchedTestFiles(parsedDiff, input.testSources, input.pythonTestIndex) : null;
-  const deletedFiles = touched === null || touched.notRun !== null || parsedDiff === null || input.testSources === void 0 ? void 0 : indexDeletedTestFiles(parsedDiff, input.testSources, input.pythonTestIndex);
+  const vendored2 = parsedDiff === null || testIntegrity2.mode === "off" ? void 0 : splitVendoredFiles(parsedDiff, input.baseGitattributes, input.configPath, input.repoRoot);
+  const signalDiff = vendored2 === void 0 || parsedDiff === null ? parsedDiff : vendored2.signalDiff;
+  const touched = signalDiff !== null && testIntegrity2.mode !== "off" && input.testSources !== void 0 ? indexTouchedTestFiles(signalDiff, input.testSources, input.pythonTestIndex) : null;
+  const exerciseTouched = signalDiff === parsedDiff ? touched : parsedDiff !== null && testIntegrity2.mode !== "off" && input.testSources !== void 0 ? indexTouchedTestFiles(parsedDiff, input.testSources, input.pythonTestIndex) : null;
+  const deletedFiles = touched === null || touched.notRun !== null || signalDiff === null || input.testSources === void 0 ? void 0 : indexDeletedTestFiles(signalDiff, input.testSources, input.pythonTestIndex);
   const match = touched === null || touched.notRun !== null ? void 0 : matchTests(touched, deletedFiles);
-  const testIntegritySignals = parsedDiff === null || testIntegrity2.mode === "off" ? [] : sortSignals2([
+  const testIntegritySignals = signalDiff === null || testIntegrity2.mode === "off" ? [] : sortSignals2([
     ...detectTI01(
-      parsedDiff,
+      signalDiff,
       testIntegrity2.mode,
       match?.movedFiles.moved,
       match?.movedFiles.compared,
       deletedFiles?.unparsed,
       input.repoFiles
     ),
-    ...detectTI04(parsedDiff, testIntegrity2.mode),
-    ...detectTI08(parsedDiff),
-    ...detectTI10(parsedDiff, {
+    ...detectTI04(signalDiff, testIntegrity2.mode),
+    ...detectTI08(signalDiff),
+    ...detectTI10(signalDiff, {
       repoFiles: input.repoFiles,
       mode: testIntegrity2.mode,
       ...input.testSources === void 0 ? {} : { sources: input.testSources }
     }),
-    ...detectTI11(parsedDiff, testIntegrity2.mode),
-    ...detectTI13(parsedDiff, testIntegrity2.mode),
-    ...detectTI14(parsedDiff, {
+    ...detectTI11(signalDiff, testIntegrity2.mode),
+    ...detectTI13(signalDiff, testIntegrity2.mode),
+    ...detectTI14(signalDiff, {
       configPath: input.configPath,
       repoRoot: input.repoRoot,
       exclude: [...input.exclude ?? [], ...input.headConfigExclude ?? []],
       mode: testIntegrity2.mode,
       ...input.baseConfigExclude !== void 0 && input.headConfigExclude !== void 0 ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } } : {}
     }),
-    ...detectTI16(parsedDiff),
-    ...detectTI17(parsedDiff, touched ?? void 0)
+    ...detectTI16(signalDiff),
+    ...detectTI17(signalDiff, touched ?? void 0)
   ]);
   let comparison = null;
   const comparedMode = testIntegrity2.mode;
   let testChanges;
   let ti03Pairs = [];
   const ti03AliasMaps = comparedMode === "off" ? void 0 : ti03Aliases(input.testSources, input.pythonTestIndex);
-  if (parsedDiff !== null && comparedMode !== "off" && input.testSources !== void 0 && touched !== null) {
-    const configs = detectTI09(parsedDiff, input.testSources, comparedMode);
+  if (signalDiff !== null && comparedMode !== "off" && input.testSources !== void 0 && touched !== null) {
+    const configs = detectTI09(signalDiff, input.testSources, comparedMode);
     const configUnavailable = configs.notRun !== null ? { notRun: configs.notRun } : configs.unavailable.length > 0 ? { files: configs.unavailable } : void 0;
     if (touched.notRun !== null) {
       const capped = capFindings(configs.signals);
@@ -43553,7 +43685,7 @@ function check(input) {
         match: judged,
         touched,
         ...deletedFiles === void 0 ? {} : { movedGroups: new Map(deletedFiles.files.map((file) => [file.path, file.groups])) },
-        diff: parsedDiff,
+        diff: signalDiff,
         sources: input.testSources,
         ...ti03AliasMaps === void 0 ? {} : { aliases: ti03AliasMaps }
       });
@@ -43561,8 +43693,8 @@ function check(input) {
         ...detectTI02(match, comparedMode),
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged),
-        ...detectTI07(judged, parsedDiff),
-        ...detectTI12(touched, parsedDiff),
+        ...detectTI07(judged, signalDiff),
+        ...detectTI12(touched, signalDiff),
         ...configs.signals
       ]);
       comparison = {
@@ -43581,16 +43713,16 @@ function check(input) {
     testIntegritySignals.push(...comparison.signals);
     sortSignals2(testIntegritySignals);
   }
-  if (parsedDiff !== null && testIntegrity2.mode !== "off") {
-    testIntegritySignals.push(...detectTI03(parsedDiff, testIntegrity2.mode, ti03AliasMaps, ti03Pairs));
+  if (signalDiff !== null && testIntegrity2.mode !== "off") {
+    testIntegritySignals.push(...detectTI03(signalDiff, testIntegrity2.mode, ti03AliasMaps, ti03Pairs));
     sortSignals2(testIntegritySignals);
   }
   const pythonIndex = input.pythonTestIndex;
   const noInterpreter = pythonIndex === void 0 ? input.testSources !== void 0 && pythonTestSourceFiles(input.testSources).length > 0 : !pythonIndex.available && (pythonIndex.reason === "python-not-found" || pythonIndex.reason === "python-too-old");
-  const testExercise = parsedDiff !== null && touched !== null && touched.notRun === null && input.testSources !== void 0 && !("unavailable" in input.testSources.head) ? detectUnexercisedChanges(parsedDiff, touched, input.repoFiles, isExcluded, !noInterpreter) ?? void 0 : void 0;
-  const cutOff = parsedDiff === null || testIntegrity2.mode === "off";
-  const textTruncatedFiles = cutOff ? [] : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
-  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
+  const testExercise = parsedDiff !== null && exerciseTouched !== null && exerciseTouched.notRun === null && input.testSources !== void 0 && !("unavailable" in input.testSources.head) ? detectUnexercisedChanges(parsedDiff, exerciseTouched, input.repoFiles, isExcluded, !noInterpreter) ?? void 0 : void 0;
+  const cutOff = signalDiff === null || testIntegrity2.mode === "off";
+  const textTruncatedFiles = cutOff ? [] : textCutSignalFiles(signalDiff, input.configPath, input.repoRoot);
+  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(signalDiff, input.configPath, input.repoRoot);
   const coverageInput = input.coverage;
   const files = "files" in coverageInput ? coverageInput.files : "missingFile" in coverageInput ? [coverageInput] : [];
   let trackedCoverage = null;
@@ -43696,7 +43828,7 @@ function check(input) {
     settings: dependencySettings,
     ...input.dependencyLookups === void 0 ? {} : { lookups: input.dependencyLookups }
   });
-  const testIndexUnavailable = parsedDiff === null || testIntegrity2.mode === "off" ? comparison?.unavailable : withBinaryTestFiles(comparison?.unavailable, binaryTouchedTestFiles(parsedDiff));
+  const testIndexUnavailable = signalDiff === null || testIntegrity2.mode === "off" ? comparison?.unavailable : withBinaryTestFiles(comparison?.unavailable, binaryTouchedTestFiles(signalDiff));
   const base = {
     version: input.version,
     diffCoverage: null,
@@ -43719,6 +43851,7 @@ function check(input) {
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
     textLineCutFiles,
+    vendoredSkippedFiles: vendored2?.skipped,
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,
@@ -48620,7 +48753,22 @@ async function gatherSources(deps, options) {
   if (staleInstructionSources !== void 0) out.staleInstructionSources = staleInstructionSources;
   const dependencySources = await gatherDependencySources(deps, options);
   if (dependencySources !== void 0) out.dependencySources = dependencySources;
+  const baseGitattributes = await gatherBaseGitattributes(deps, options);
+  if (baseGitattributes !== void 0) out.baseGitattributes = baseGitattributes;
   return out;
+}
+async function gatherBaseGitattributes(deps, options) {
+  if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return void 0;
+  const { diff, revisions } = options;
+  if (baseAndHeadUnread(options) !== null || revisions === void 0 || !("parsed" in diff)) return void 0;
+  const touched = diff.parsed.some((file) => file.path === ".gitattributes" || file.oldPath === ".gitattributes");
+  if (options.repoFiles.length > 0 && !options.repoFiles.includes(".gitattributes") && !touched) return void 0;
+  const copy = await readConfigFileAt(deps, { revisions, path: ".gitattributes" });
+  if (copy.kind === "text") return copy.text;
+  if (copy.kind === "unreadable") {
+    options.log("pharn-ci: could not read .gitattributes at the merge base, so no file is exempt as linguist-vendored");
+  }
+  return void 0;
 }
 async function headIsInBase(revisions) {
   const resolved = await revisions.resolve();

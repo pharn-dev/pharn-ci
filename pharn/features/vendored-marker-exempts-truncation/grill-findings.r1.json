@@ -1,0 +1,69 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "important",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:114",
+      "problem": "The live keepLine evaluates the cut only while !e.lineCut (unified.ts:244), so an addedLineCut folded into that branch is never set when a long removed line comes first in the same file, and no planned test (Step 10, AC-7's two separate diffs) covers a file with a long removed line followed by a long added line, so this fail-open ordering would pass every test.",
+      "evidence": "Add an `addedLineCut` flag to `Entry`. In `keepLine`, set it only for `kind === \"added\"`, with the same `hasInkFrom` test."
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:181",
+      "problem": "The plan keeps the output.md row, the LIMITS section 8 item and the test-integrity paragraph saying a cut generated file gets past block only with the accept label or mode warn, and routes around the CORE-407 docs test that bars .gitattributes there, so after this change those passages understate the ways past and the test's intent is now stale; whether to fix that test under AGENTS.md rule 4 (fix a wrong test and say why) or keep the passages silent is a question for the human.",
+      "evidence": "It must contain neither \".gitattributes\" nor anything matching `/exclud/i` (`ac-cut-blocks-all-files-docs.test.ts`, `ac-long-line-cut-docs.test.ts`)."
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:35",
+      "problem": "The list of test-integrity readers moved to signalDiff omits binaryTouchedTestFiles(parsedDiff) at check.ts:687, so a binary vendored test file would still raise a per-file TEST_INTEGRITY_INDEX_UNAVAILABLE error in mode block; the plan does not say whether that is intended.",
+      "evidence": "Every test-integrity signal and the cut lists read `signalDiff`: the touched and deleted test-file indexing, `matchTests`, TI01 to TI17, the comparison, TI03's line and pair passes, `textCutSignalFiles` and `lineCutSignalFiles`."
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:42",
+      "problem": "The SPEC scope asks for an info message that names each changed vendored file skipped, but the plan caps the named paths at MAX_NAMED_PATHS (5) with an 'and N more' tail, so a dist rebuild touching more than five vendored files leaves some unnamed; the plan does not state this narrowing.",
+      "evidence": "Its text names the files (`pathList`, at most `MAX_NAMED_PATHS`), `.gitattributes` and `linguist-vendored`, and says the marker was read from the merge-base copy."
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:172",
+      "problem": "The SPEC constraint that this repository's .gitattributes keeps packages/action/dist/** vendored and linguist-generated=false (THREAT-MODEL G1, and the dogfood exemption) is tested only against a fixture copy, which cannot detect a later edit of the live root file.",
+      "evidence": "`this-repo.txt` (a copy of this repository's `.gitattributes`, asserting `packages/action/dist/index.js` is vendored)"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:127",
+      "problem": "The declared splitVendoredFiles signature takes only the diff and the .gitattributes text, yet its skipped list is said to use keepSignalFileText with the config path and repo root, so the signature as written cannot compute what the step describes.",
+      "evidence": "`splitVendoredFiles(diff: readonly DiffFile[], baseGitattributes: string | undefined)` returns"
+    },
+    {
+      "id": "G1-7",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/vendored-marker-exempts-truncation/PLAN.md:61",
+      "problem": "With a compare-API diff, PR-number mode or an unresolvable merge base the exemption silently does not apply and only the unreadable case logs a line, so a user whose vendored dist still gets TEST_INTEGRITY_TEXT_TRUNCATED in such a run has no report or log hint that the merge-base .gitattributes was not read.",
+      "evidence": "A compare-API diff, PR-number mode and an unresolvable merge base read nothing, so no file is exempt."
+    }
+  ]
+}

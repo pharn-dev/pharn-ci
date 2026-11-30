@@ -80,6 +80,7 @@ import { detectTI13 } from "./signals/ti13.js";
 import { detectTI14 } from "./signals/ti14.js";
 import { detectTI16 } from "./signals/ti16.js";
 import { detectTI17 } from "./signals/ti17.js";
+import { splitVendoredFiles } from "./signals/vendoredFiles.js";
 import { deletedTestFiles } from "./testFiles.js";
 import { type PythonTestIndex, pythonTestSourceFiles } from "./testIndex/pythonSides.js";
 import { resolveTestIntegrityMode, type TestIntegrityModeSettings } from "./testIntegrityMode.js";
@@ -212,6 +213,15 @@ export interface CheckInput {
    * no skip.
    */
   pythonTestIndex?: PythonTestIndex | undefined;
+  /**
+   * The text of the root `.gitattributes` at the merge base, read by the adapters (never at `HEAD` or in the working
+   * tree, so a change cannot exempt its own file). A changed file it marks `linguist-vendored` (a set marker, in one
+   * of five pattern forms; `gitattributes.ts`) is read by no test-integrity signal and is not counted by
+   * `TEST_INTEGRITY_TEXT_TRUNCATED`; a changed file such a signal would have read is named in one
+   * `TEST_INTEGRITY_VENDORED_SKIPPED` info message. Diff coverage and every check that is not a test-integrity signal
+   * still read the whole diff. Absent means that copy was not read, is not there or could not be read: no file is exempt.
+   */
+  baseGitattributes?: string | undefined;
   /**
    * The text of the agent config files (the machine-readable agent setup kinds) as committed at HEAD, gathered by the
    * CLI and the Action for the secret scan of check A7: the files read and the files dropped with a reason, or why
@@ -347,42 +357,60 @@ export function check(input: CheckInput): Report {
   const configPaths = parsedDiff === null ? [] : changedConfigPaths(parsedDiff, input.configPath, input.repoRoot);
   const testPaths = parsedDiff === null ? [] : deletedTestFiles(parsedDiff);
   const testIntegrity = resolveTestIntegrityMode(input.testIntegrityMode);
+  // The test-integrity signals and the cut read `signalDiff`: the diff without the entries the merge base's
+  // `.gitattributes` marks `linguist-vendored`. With no such text, or in mode off, it is `parsedDiff` itself. The gate
+  // inputs above, diff coverage, the injection scan, dependencies, stale instructions, the policy rules and the
+  // tests-exercise check keep reading the whole diff.
+  const vendored =
+    parsedDiff === null || testIntegrity.mode === "off"
+      ? undefined
+      : splitVendoredFiles(parsedDiff, input.baseGitattributes, input.configPath, input.repoRoot);
+  const signalDiff = vendored === undefined || parsedDiff === null ? parsedDiff : vendored.signalDiff;
   // The touched test files are indexed once, only with the sources, a diff and a mode that is not off: the
   // base-and-head signals compare them, and TI01 reads which deleted test files moved.
   const touched =
-    parsedDiff !== null && testIntegrity.mode !== "off" && input.testSources !== undefined
-      ? indexTouchedTestFiles(parsedDiff, input.testSources, input.pythonTestIndex)
+    signalDiff !== null && testIntegrity.mode !== "off" && input.testSources !== undefined
+      ? indexTouchedTestFiles(signalDiff, input.testSources, input.pythonTestIndex)
       : null;
+  // The tests-exercise check is not a test-integrity signal: a changed vendored test file still counts there as
+  // evidence that the sources it imports were exercised, so it reads an index of the whole diff. With no exempt
+  // entry that is `touched` itself and nothing is indexed twice.
+  const exerciseTouched =
+    signalDiff === parsedDiff
+      ? touched
+      : parsedDiff !== null && testIntegrity.mode !== "off" && input.testSources !== undefined
+        ? indexTouchedTestFiles(parsedDiff, input.testSources, input.pythonTestIndex)
+        : null;
   // The pairing runs once, when the touched files could be compared; it also finds the deleted test files whose tests
   // moved, which TI01 reads. `touched !== null` implies a diff and the sources.
   const deletedFiles =
-    touched === null || touched.notRun !== null || parsedDiff === null || input.testSources === undefined
+    touched === null || touched.notRun !== null || signalDiff === null || input.testSources === undefined
       ? undefined
-      : indexDeletedTestFiles(parsedDiff, input.testSources, input.pythonTestIndex);
+      : indexDeletedTestFiles(signalDiff, input.testSources, input.pythonTestIndex);
   const match = touched === null || touched.notRun !== null ? undefined : matchTests(touched, deletedFiles);
   // Mode off computes nothing; the signals carry their effective severity for the mode. TI15 is not emitted (CORE-144).
   const testIntegritySignals =
-    parsedDiff === null || testIntegrity.mode === "off"
+    signalDiff === null || testIntegrity.mode === "off"
       ? []
       : sortSignals([
           ...detectTI01(
-            parsedDiff,
+            signalDiff,
             testIntegrity.mode,
             match?.movedFiles.moved,
             match?.movedFiles.compared,
             deletedFiles?.unparsed,
             input.repoFiles,
           ),
-          ...detectTI04(parsedDiff, testIntegrity.mode),
-          ...detectTI08(parsedDiff),
-          ...detectTI10(parsedDiff, {
+          ...detectTI04(signalDiff, testIntegrity.mode),
+          ...detectTI08(signalDiff),
+          ...detectTI10(signalDiff, {
             repoFiles: input.repoFiles,
             mode: testIntegrity.mode,
             ...(input.testSources === undefined ? {} : { sources: input.testSources }),
           }),
-          ...detectTI11(parsedDiff, testIntegrity.mode),
-          ...detectTI13(parsedDiff, testIntegrity.mode),
-          ...detectTI14(parsedDiff, {
+          ...detectTI11(signalDiff, testIntegrity.mode),
+          ...detectTI13(signalDiff, testIntegrity.mode),
+          ...detectTI14(signalDiff, {
             configPath: input.configPath,
             repoRoot: input.repoRoot,
             exclude: [...(input.exclude ?? []), ...(input.headConfigExclude ?? [])],
@@ -391,8 +419,8 @@ export function check(input: CheckInput): Report {
               ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } }
               : {}),
           }),
-          ...detectTI16(parsedDiff),
-          ...detectTI17(parsedDiff, touched ?? undefined),
+          ...detectTI16(signalDiff),
+          ...detectTI17(signalDiff, touched ?? undefined),
         ]);
   // The base-and-head signals: the touched test files are compared between the merge base and HEAD. Only with the
   // sources, a diff and a mode that is not off; otherwise nothing runs and the report is the one it was.
@@ -408,8 +436,8 @@ export function check(input: CheckInput): Report {
   let ti03Pairs: Ti03Finding[] = [];
   // TI03's alias maps, built once: the Python index's import bindings per side, never read from the test text here.
   const ti03AliasMaps = comparedMode === "off" ? undefined : ti03Aliases(input.testSources, input.pythonTestIndex);
-  if (parsedDiff !== null && comparedMode !== "off" && input.testSources !== undefined && touched !== null) {
-    const configs = detectTI09(parsedDiff, input.testSources, comparedMode);
+  if (signalDiff !== null && comparedMode !== "off" && input.testSources !== undefined && touched !== null) {
+    const configs = detectTI09(signalDiff, input.testSources, comparedMode);
     const configUnavailable: TestConfigUnavailable | undefined =
       configs.notRun !== null
         ? { notRun: configs.notRun }
@@ -438,7 +466,7 @@ export function check(input: CheckInput): Report {
         ...(deletedFiles === undefined
           ? {}
           : { movedGroups: new Map(deletedFiles.files.map((file) => [file.path, file.groups])) }),
-        diff: parsedDiff,
+        diff: signalDiff,
         sources: input.testSources,
         ...(ti03AliasMaps === undefined ? {} : { aliases: ti03AliasMaps }),
       });
@@ -446,8 +474,8 @@ export function check(input: CheckInput): Report {
         ...detectTI02(match, comparedMode),
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged),
-        ...detectTI07(judged, parsedDiff),
-        ...detectTI12(touched, parsedDiff),
+        ...detectTI07(judged, signalDiff),
+        ...detectTI12(touched, signalDiff),
         ...configs.signals,
       ]);
       comparison = {
@@ -471,8 +499,8 @@ export function check(input: CheckInput): Report {
   }
   // TI03 runs after the comparison: its line pass and, when the test files were compared, its pair pass give one
   // finding per line.
-  if (parsedDiff !== null && testIntegrity.mode !== "off") {
-    testIntegritySignals.push(...detectTI03(parsedDiff, testIntegrity.mode, ti03AliasMaps, ti03Pairs));
+  if (signalDiff !== null && testIntegrity.mode !== "off") {
+    testIntegritySignals.push(...detectTI03(signalDiff, testIntegrity.mode, ti03AliasMaps, ti03Pairs));
     sortSignals(testIntegritySignals);
   }
   // The tests-exercise check (A8 step 1) reads the imports of the touched test files: only when they were indexed, so
@@ -488,19 +516,20 @@ export function check(input: CheckInput): Report {
         (pythonIndex.reason === "python-not-found" || pythonIndex.reason === "python-too-old");
   const testExercise =
     parsedDiff !== null &&
-    touched !== null &&
-    touched.notRun === null &&
+    exerciseTouched !== null &&
+    exerciseTouched.notRun === null &&
     input.testSources !== undefined &&
     !("unavailable" in input.testSources.head)
-      ? (detectUnexercisedChanges(parsedDiff, touched, input.repoFiles, isExcluded, !noInterpreter) ?? undefined)
+      ? (detectUnexercisedChanges(parsedDiff, exerciseTouched, input.repoFiles, isExcluded, !noInterpreter) ??
+        undefined)
       : undefined;
   // A file whose kept text was cut can hide a finding past the cut; the report names it rather than stay silent. In
   // mode block the message is an error for every cut file it names, because a change can pad any file a signal reads
   // past the bound to hide a finding. Computed from the diff alone, so it holds without `testSources`. A file cut at a
   // long line (not only past 5000 lines) is also in `textLineCutFiles`, which changes the message text only.
-  const cutOff = parsedDiff === null || testIntegrity.mode === "off";
-  const textTruncatedFiles = cutOff ? [] : textCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
-  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(parsedDiff, input.configPath, input.repoRoot);
+  const cutOff = signalDiff === null || testIntegrity.mode === "off";
+  const textTruncatedFiles = cutOff ? [] : textCutSignalFiles(signalDiff, input.configPath, input.repoRoot);
+  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(signalDiff, input.configPath, input.repoRoot);
   // A missing single file is several files with one entry, so there is one path through the check; discovery that found
   // no report has no file to read or name.
   const coverageInput = input.coverage;
@@ -682,9 +711,9 @@ export function check(input: CheckInput): Report {
   // A modified or added test file that git shows as binary (CORE-50) is named whether or not the sources hold it: the
   // diff alone says its text was not read. Only with a diff and a mode that is not off.
   const testIndexUnavailable =
-    parsedDiff === null || testIntegrity.mode === "off"
+    signalDiff === null || testIntegrity.mode === "off"
       ? comparison?.unavailable
-      : withBinaryTestFiles(comparison?.unavailable, binaryTouchedTestFiles(parsedDiff));
+      : withBinaryTestFiles(comparison?.unavailable, binaryTouchedTestFiles(signalDiff));
   // An empty list and an absent one read the same in buildReport.
   const base: BuildReportInput = {
     version: input.version,
@@ -711,6 +740,7 @@ export function check(input: CheckInput): Report {
     testIntegritySignals: finalSignals,
     textTruncatedFiles,
     textLineCutFiles,
+    vendoredSkippedFiles: vendored?.skipped,
     testIntegrityLanguages: comparison?.languages,
     omittedSignals,
     testIndexUnavailable,

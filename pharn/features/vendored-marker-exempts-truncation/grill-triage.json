@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "0a7fffce284ab1e31c27c2188023b40501b04379523ccee241e2f852914c03d9",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "The SPEC Assumptions already accept that a removed line past the cut can hide a removal from a signal and say docs/LIMITS.md names it; the fix is wording inside the planned Step 12 LIMITS item, so the build should word it for any removal a signal looks for (TI10 removed test scripts, TI11 a lost test command or pull_request trigger in removed workflow lines), not only assertions."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "proceed",
+      "reason": "Dropping vendored test files from the testChanges summary, languages and per-file unavailable list follows from the SPEC's 'not read by any test-integrity signal' and fails nothing open; the build may add one sentence on it to the new test-integrity.md paragraph."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "proceed",
+      "reason": "Minor wording bound: parsing is linear and matching is a pass over the rules per path, the rules come only from text already on the base branch (1 MiB cap), so the build should word A10 as linear parsing and per-path matching, not claim the whole pass is linear."
+    },
+    {
+      "id": "G3-4",
+      "disposition": "proceed",
+      "reason": "A report hint on the arming pull request would be a SPEC change and is outside scope; residual 46 already names review of .gitattributes on main as the backstop, and the build may add that the arming pull request itself gets no finding and the exemption starts with the next one."
+    }
+  ]
+}

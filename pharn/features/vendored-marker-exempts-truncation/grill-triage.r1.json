@@ -1,0 +1,42 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "914c7b36590c764137b098b752a5936cc16de5a2fcdcba6d7ab73aefb2258b1c",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Checked unified.ts keepLine: the existing lineCut test is guarded by !e.lineCut, so a long removed line first would stop an added-side flag set in that branch. The plan must say addedLineCut is evaluated on its own for kind added, not behind the lineCut guard, and Step 10 must add a unit case with a long removed line followed by a long added line in one file."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "Cannot tell from the SPEC whether the locked CORE-407 docs test may be fixed under AGENTS.md rule 4 or whether the three passages stay silent on the exemption; the plan must state which, and if the passages stay silent it must not satisfy the test by naming linguist-vendored there while omitting the literal .gitattributes. Escalates to the supervisor for that decision."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "check.ts line 687 still passes parsedDiff to binaryTouchedTestFiles, so a binary vendored test file would raise TEST_INTEGRITY_INDEX_UNAVAILABLE although the SPEC says a vendored file is read by no signal. The plan must move that call to signalDiff, or state why not, and cover it with a test."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "The SPEC says the info message names each skipped vendored file, while the plan caps the list at MAX_NAMED_PATHS. The plan must either name every file or state the cap as a deliberate narrowing the SPEC allows, and AC tests must not assume more than the cap."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "The plan states the fixture copy this-repo.txt openly; guarding the live root .gitattributes against later edits is a minor improvement beyond the SPEC criteria, and the dogfood ci step already fails if the dist exemption is lost."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "The splitVendoredFiles signature in Step 4 takes only the diff and the text, but the skipped list needs the config path and repo root for keepSignalFileText; the plan must add those parameters to the signature and to the check.ts call."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "proceed",
+      "reason": "The SPEC says no merge-base copy means no exemption and asks for no hint when the copy was not read; a log or report hint for compare-API or PR-number runs is outside the SPEC scope, and the plan already logs the unreadable case."
+    }
+  ]
+}

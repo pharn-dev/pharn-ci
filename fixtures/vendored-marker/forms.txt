@@ -1,0 +1,10 @@
+# One line per pattern form and marker state (CORE-603). Each line decides the path named in its comment.
+src/a.js linguist-vendored
+lib/** linguist-vendored=true
+**/c.js linguist-vendored
+*.min.js linguist-vendored
+d.js linguist-vendored
+e.js linguist-vendored=false
+f.js -linguist-vendored
+g.js !linguist-vendored
+i.js linguist-generated

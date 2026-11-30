@@ -28,6 +28,7 @@ import {
   unavailableTestSources,
 } from "@pharn-ci/core";
 import { readAgentConfigSources, readPolicySettingsSources } from "./agentConfigSources.js";
+import { readConfigFileAt } from "./configFile.js";
 import { firstLine } from "./gitBlobs.js";
 import { readPolicyFileAt } from "./policyFile.js";
 import { indexPythonTests } from "./pythonIndex.js";
@@ -83,6 +84,7 @@ export interface GatheredSources {
   selfModificationSources?: TestSources;
   staleInstructionSources?: StaleInstructionSources;
   dependencySources?: TestSources;
+  baseGitattributes?: string;
 }
 
 /**
@@ -100,6 +102,10 @@ export interface GatheredSources {
  * - `selfModificationSources` (P13, under an app or file policy) and `dependencySources` (A13, unless the mode is
  *   `never`): read at the base and at HEAD from a local diff only; empty when the diff touches none of their files.
  * - `staleInstructionSources` (SI01 to SI03): only with a local diff.
+ * - `baseGitattributes` (the `linguist-vendored` exemption of the test-integrity signals): the root `.gitattributes` at
+ *   the merge base, read from committed objects (never HEAD or the working tree) unless the mode is off or the diff did
+ *   not come from local git, and not when the tracked files hold no root `.gitattributes` and the diff does not touch
+ *   one; absent when the file is not there or could not be read.
  *
  * The `file:` policy's merge-base copy is not read here: `gatherPolicyFileBase` reads it before `applyPolicy`, which
  * unites it with the head copy for every key a file may set.
@@ -138,7 +144,33 @@ export async function gatherSources(deps: GatherSourcesDeps, options: GatherSour
   if (staleInstructionSources !== undefined) out.staleInstructionSources = staleInstructionSources;
   const dependencySources = await gatherDependencySources(deps, options);
   if (dependencySources !== undefined) out.dependencySources = dependencySources;
+  const baseGitattributes = await gatherBaseGitattributes(deps, options);
+  if (baseGitattributes !== undefined) out.baseGitattributes = baseGitattributes;
   return out;
+}
+
+/**
+ * The root `.gitattributes` at the merge base, for the `linguist-vendored` exemption; undefined when the effective
+ * test-integrity mode is off, the diff did not come from local git, or the file is absent or unreadable (no file is then
+ * exempt). A change that adds or edits `.gitattributes` is never read, so it cannot exempt its own files.
+ */
+async function gatherBaseGitattributes(
+  deps: GatherSourcesDeps,
+  options: GatherSourcesOptions,
+): Promise<string | undefined> {
+  if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return undefined;
+  const { diff, revisions } = options;
+  if (baseAndHeadUnread(options) !== null || revisions === undefined || !("parsed" in diff)) return undefined;
+  // With a trustworthy list of the tracked files (not empty), a repository with no root `.gitattributes` at HEAD whose
+  // change does not touch one has none at the merge base either: nothing to read, and no git call.
+  const touched = diff.parsed.some((file) => file.path === ".gitattributes" || file.oldPath === ".gitattributes");
+  if (options.repoFiles.length > 0 && !options.repoFiles.includes(".gitattributes") && !touched) return undefined;
+  const copy = await readConfigFileAt(deps, { revisions, path: ".gitattributes" });
+  if (copy.kind === "text") return copy.text;
+  if (copy.kind === "unreadable") {
+    options.log("pharn-ci: could not read .gitattributes at the merge base, so no file is exempt as linguist-vendored");
+  }
+  return undefined;
 }
 
 /**

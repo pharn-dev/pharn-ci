@@ -2163,12 +2163,19 @@ limited by git, Node or GitHub alone.
   (`pytest.ini`, `pyproject.toml`, `setup.cfg` and `tox.ini`) keep their text too, for TI08. A finding past the cut is not
   seen. When a signal reads the cut file (a test file in JS/TS, Python or Go, a workflow, a modified `package.json`, a
   pytest config file, a source file or the pharn-ci config) and the file is not deleted, the report adds `TEST_INTEGRITY_TEXT_TRUNCATED`
-  naming it (`warn`, or an error in mode `block` for every file it names, not only a modified test file), so a change cannot pass in silence by padding a file past the cut. A cut generated file (a generated source file or workflow) therefore fails `block` on every pull request that changes it past the cut. A reviewer who is not the PR author can lower it to a warning with the accept label (Action only), and mode `warn` keeps it a warning; these are two ways past it, and the check does not close every padding route. A deleted file is not named:
-  TI01 already counts a cut test file. A changed line longer than 400 characters whose part past character 400 holds
-  a character other than a space, a tab or a carriage return marks the file as cut too (`textLineCut`, beside
+  naming it (`warn`, or an error in mode `block` for every file it names, not only a modified test file), so a change
+  cannot pass in silence by padding a file past the cut. A cut generated file that a signal reads (a generated source
+  file or workflow) therefore fails `block` on every pull request that changes it past the cut. A reviewer who is not
+  the PR author can lower it to a warning with the accept label (Action only), and mode `warn` keeps it a warning;
+  these are two ways past it, and the check does not close every padding route. The files no signal reads are in the
+  `Vendored files.` item below. A deleted file is not named:
+  TI01 already counts a cut test file. An ADDED line longer than 400 characters whose part past character 400 holds
+  a character other than a space, a tab or a carriage return marks the file as cut too (`textAddedLineCut`, beside
   `textTruncated` for the 5000-line cut), and `TEST_INTEGRITY_TEXT_TRUNCATED` names it the same way: a minified or
   generated line over 400 characters in a test file is therefore an error in mode `block`, which the accept label
-  lowers. A line padded only with spaces, tabs or carriage returns past character 400 is not marked. For the
+  lowers. A line padded only with spaces, tabs or carriage returns past character 400 is not marked. A long line
+  only on the removed side does not mark the file (`textLineCut` still records it, for TI01's deleted test file), so
+  a removed assertion on such a line can stay hidden from a signal; the 5000-line cut counts added and removed lines. For the
   prompt-injection scan it also keeps the full text of the added lines
   of every file outside the scan's default exemptions, apart from that: at most 50,000 lines per file and 8,000,000
   characters across the diff for agent instruction and Markdown files plus 8,000,000 for all other files
@@ -2176,6 +2183,17 @@ limited by git, Node or GitHub alone.
   timeout still applies. From the GitHub compare API (the
   Action's fallback, and PR-number mode) it is limited by GitHub's own compare limit; past it the
   diff is unavailable and the report says `DIFF_UNAVAILABLE`.
+- **Vendored files.** A changed file that the root `.gitattributes` at the merge base marks `linguist-vendored` is read
+  by no test-integrity signal and is not counted for the cut, so whatever a signal would have found in it is not seen:
+  a vendored file that a pull request changes is judged by diff coverage and the other checks only. Only the root file
+  at the merge base is read: a nested `.gitattributes`, `.git/info/attributes`, a global attributes file and a copy
+  that the pull request adds or edits are not. Only five pattern forms and four spellings of the marker count
+  ([docs/checks/test-integrity.md](checks/test-integrity.md) lists them); any other form grants
+  nothing, and a line that could unset the marker and cannot be read exempts no path. A compare-API diff and PR-number
+  mode have no merge-base copy, so nothing is exempt there. A repository can mark any path it controls on its base
+  branch vendored, a workflow or the pharn-ci config included, so review of `.gitattributes` changes is the backstop
+  (THREAT-MODEL residual 46). Vendored test files still count against the read caps of the test sources, which can
+  only fail closed. `TEST_INTEGRITY_VENDORED_SKIPPED` names every changed vendored file a signal would have read.
 - **lcov coverage.** Read line by line from the file, with no fixed limit. Memory holds the coverage
   map (a hit count per covered line), not the text. One single line longer than the longest string
   the JavaScript engine can build still fails with `Invalid string length`: the CLI exits 2 after

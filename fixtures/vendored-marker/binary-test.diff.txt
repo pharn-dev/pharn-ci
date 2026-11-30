@@ -1,0 +1,3 @@
+diff --git a/vendor/x.test.ts b/vendor/x.test.ts
+index 1111111..2222222 100644
+Binary files a/vendor/x.test.ts and b/vendor/x.test.ts differ

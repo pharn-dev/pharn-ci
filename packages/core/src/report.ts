@@ -282,6 +282,7 @@ export type MessageCode =
   | TestIntegrityMessageCode
   | "TEST_INTEGRITY_INDEX_UNAVAILABLE"
   | "TEST_INTEGRITY_TEXT_TRUNCATED"
+  | "TEST_INTEGRITY_VENDORED_SKIPPED"
   | "TEST_INTEGRITY_ACCEPTED"
   | "TEST_INTEGRITY_ACCEPT_IGNORED"
   | "AGENT_CONFIG_SECRET_S01"
@@ -450,6 +451,12 @@ export interface BuildReportInput {
    * 5000 lines.
    */
   textLineCutFiles?: readonly string[] | undefined;
+  /**
+   * The changed files the merge base's `.gitattributes` marks `linguist-vendored` that a test-integrity signal would
+   * otherwise have read by name, sorted. Adds one `TEST_INTEGRITY_VENDORED_SKIPPED` info message naming every one of
+   * them, with no cap, unless the mode is off. Absent or empty adds nothing.
+   */
+  vendoredSkippedFiles?: readonly string[] | undefined;
   /** The sorted languages of the test files the base-and-head signals indexed; fills `testIntegrity.languages`. */
   testIntegrityLanguages?: readonly ("ts" | "js" | "py" | "go")[] | undefined;
   /** Findings the per-file cap left out of `testIntegrity.signals`; the TI02, TI05, TI06, TI09 and TI12 messages say how many. */
@@ -775,6 +782,14 @@ export function buildReport(input: BuildReportInput): Report {
       text: textTruncatedText(cut, input.textLineCutFiles ?? []),
     });
   }
+  const vendoredSkipped = input.vendoredSkippedFiles ?? [];
+  if (testIntegrity?.mode !== "off" && vendoredSkipped.length > 0) {
+    messages.push({
+      level: "info",
+      code: "TEST_INTEGRITY_VENDORED_SKIPPED",
+      text: vendoredSkippedText(vendoredSkipped),
+    });
+  }
   const exercise =
     testIntegrity?.mode === "off" || input.testExercise === undefined || input.testExercise.notExercised.length === 0
       ? undefined
@@ -1089,6 +1104,19 @@ function textTruncatedText(cut: readonly string[], lineCut: readonly string[]): 
     return `${head} ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`;
   const reads = `${MAX_KEPT_LINES} changed lines of a file and the first ${MAX_KEPT_LINE_CHARS} characters of a line`;
   return `${head} ${reads}, so a weakened test past them is not seen.`;
+}
+
+/**
+ * The text of `TEST_INTEGRITY_VENDORED_SKIPPED`: every skipped path, none left out (the message exists so that a
+ * skipped file is never silent), and where the marker was read from.
+ */
+function vendoredSkippedText(paths: readonly string[]): string {
+  return `No test-integrity signal read ${allPaths(paths)}: the root \`.gitattributes\` at the merge base marks ${paths.length === 1 ? "it" : "them"} \`linguist-vendored\`. Check ${paths.length === 1 ? "it" : "them"} by hand if ${paths.length === 1 ? "it is" : "they are"} not generated or third-party code.`;
+}
+
+/** Every path as a code span joined with `, `, with no cap (`pathList` caps at `MAX_NAMED_PATHS`). */
+function allPaths(paths: readonly string[]): string {
+  return paths.map(codeSpan).join(", ");
 }
 
 function pathList(paths: readonly string[]): string {

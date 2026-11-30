@@ -81,17 +81,38 @@ The JS/TS test files of the same change are still compared. When TI02 and TI05, 
 not run at all because the test text could not be read (a shallow checkout, or `pr-number` mode), or because no
 Python was found, that message is an error in `test-integrity: block`, so the check fails closed. A test file the
 change modifies that cannot be read at HEAD (nested too deeply, over 512 KiB, pushed past the 200-file cap) is an
-error in `block` too, and a file cut past 5000 changed lines or at a changed line longer than 400 characters with a character other than a space, a tab or a carriage return past character 400 makes `TEST_INTEGRITY_TEXT_TRUNCATED` an error in mode `block` for every file it names: a test file in JS/TS, Python or Go, modified or added, a workflow, a modified or renamed `package.json`, a pytest config file, a source file or the pharn-ci config. The accept label lowers both. So is a modified test file the sources dropped on one side
+error in `block` too, and a file cut past 5000 changed lines or at an added line longer than 400 characters makes
+`TEST_INTEGRITY_TEXT_TRUNCATED` an error in mode `block` for every file it names: a test file in JS/TS, Python or Go,
+modified or added, a workflow, a modified or renamed `package.json`, a pytest config file, a source file or the
+pharn-ci config. A line counts as cut only when a character other than a space, a tab or a carriage return lies past
+character 400; a long line only on the removed side does not count for the line cut (the 5000-line cut counts added and
+removed lines). The accept label lowers both, in the Action only; the CLI has no accept label, and the cut is not
+reported in mode `off`. So is a modified test file the sources dropped on one side
 past the 200-file or the 16 MiB total cap, or as too large, non-UTF-8 or an unsafe path while the other side was read.
 An added JS/TS test file that cannot be read stays a warning, and so does a file already out of reach on both sides (too
 large or non-UTF-8 at the merge base and at HEAD), while an added test file cut past 5000 changed lines is an error in
-mode `block`. A cut generated file gets past `block` with the accept label, applied by a reviewer who is not the PR
-author (Action only), or with mode `warn`. The CLI has no accept label, so a `pharn-ci check` run in mode `block` exits 1
-on such a file, and mode `warn` keeps it a warning. A file renamed into a test path from a path that is not a test file counts as an added one. The
+mode `block`. A cut generated file that a signal reads gets past `block` with the accept label, applied by a reviewer who
+is not the PR author (Action only), or with mode `warn`. The CLI has no accept label, so a `pharn-ci check` run in mode
+`block` exits 1 on such a file, and mode `warn` keeps it a warning. The next paragraph names the files no signal reads.
+A file renamed into a test path from a path that is not a test file counts as an added one. The
 test files the change modifies are read before the added and deleted ones.
 The Python parser has its own cap of 200 files, shared by the merge base and HEAD: a modified `.py` test file counts once on each side and an added
 or deleted one once, so about 100 modified `.py` test files (fewer when the change also adds or deletes some) can push
 a modified one past it at HEAD, which is also an error in `block`.
+
+A changed file that the root `.gitattributes` at the merge base marks `linguist-vendored` is read by no test-integrity
+signal and is not counted for the cut, so a vendored bundle that is committed on purpose does not fail `block`. The
+marker is read from the merge base only, never from the pull request, so a pull request cannot exempt its own file.
+The marker counts when it is set (`linguist-vendored` or `linguist-vendored=true`) on a line whose pattern is one of
+five forms: `**/name`, `dir/**`, `*.ext`, a bare name, or a path with a `/` and no `*`; the last matching line decides,
+as in git. Any other spelling of the marker (`linguist-vendored=false`, a leading `-` or `!`, a prefix with a value) and
+any other pattern form grants nothing, and a line that could unset the marker and cannot be read makes the reader
+exempt no path at all. A renamed file is exempt only when both its paths are vendored. `linguist-generated` grants
+nothing. A changed vendored file that a signal would otherwise have read is named, every one with no cap, in one
+`info` message, `TEST_INTEGRITY_VENDORED_SKIPPED`, so a skipped file is never silent. Diff coverage, the other checks
+and the tests-exercise check still read these files, and a changed vendored test file still counts there as evidence
+for the sources it imports. A compare-API diff and the CLI without a local base have no merge-base copy, so nothing is
+exempt there.
 
 The block signals were measured on 600 merged pull requests of three open-source vitest repositories: TI01, TI02 and
 TI11 each falsely block 1 of 600 (0.17 %). The method, the reviewed findings and the warn and info signals' sampled
