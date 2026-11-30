@@ -43528,11 +43528,18 @@ function patternMatcher(pattern) {
   if (segments.length === 1) return (path) => basenameOf(path) === pattern;
   return (path) => path === pattern;
 }
+function trimSpaceTab(text) {
+  let start = 0;
+  let end = text.length;
+  while (start < end && (text[start] === " " || text[start] === "	")) start++;
+  while (end > start && (text[end - 1] === " " || text[end - 1] === "	")) end--;
+  return text.slice(start, end);
+}
 function parseVendoredAttributes(text) {
   const rules = [];
   let poisoned = false;
   for (const rawLine of text.split("\n")) {
-    const line = rawLine.replace(/\r$/, "").replace(/^[ \t]+|[ \t]+$/g, "");
+    const line = trimSpaceTab(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
     if (line === "" || line.startsWith("#")) continue;
     const tokens2 = line.split(/[ \t]+/);
     const pattern = tokens2[0] ?? "";

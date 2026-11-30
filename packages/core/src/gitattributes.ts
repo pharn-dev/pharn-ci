@@ -80,12 +80,21 @@ function patternMatcher(pattern: string): ((path: string) => boolean) | null {
   return (path) => path === pattern;
 }
 
+/** Strip leading and trailing spaces and tabs only, with index scans (no regular expression, linear time). */
+function trimSpaceTab(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && (text[start] === " " || text[start] === "\t")) start++;
+  while (end > start && (text[end - 1] === " " || text[end - 1] === "\t")) end--;
+  return text.slice(start, end);
+}
+
 /** Parse the root `.gitattributes` text for `linguist-vendored`. One pass; never throws. */
 export function parseVendoredAttributes(text: string): VendoredAttributes {
   const rules: VendoredRule[] = [];
   let poisoned = false;
   for (const rawLine of text.split("\n")) {
-    const line = rawLine.replace(/\r$/, "").replace(/^[ \t]+|[ \t]+$/g, "");
+    const line = trimSpaceTab(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
     if (line === "" || line.startsWith("#")) continue;
     const tokens = line.split(/[ \t]+/);
     const pattern = tokens[0] ?? "";

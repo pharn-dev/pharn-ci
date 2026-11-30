@@ -193,3 +193,15 @@ describe("splitVendoredFiles", () => {
     expect(splitVendoredFiles(diff, attributes, "/elsewhere/ci.yml", "/repo").skipped).toEqual([]);
   });
 });
+
+describe("line trimming", () => {
+  it("strips spaces, tabs and a final carriage return around a line", () => {
+    expect(vendored(" \t gen/** linguist-vendored \t \r\n", "gen/a.js")).toBe(true);
+  });
+
+  it("parses a line padded with a long run of tabs (no backtracking regex)", () => {
+    const pad = "\t".repeat(100_000);
+    expect(vendored(`${pad}gen/** linguist-vendored${pad}x\n`, "gen/a.js")).toBe(true);
+    expect(vendored(`${pad}\n`, "gen/a.js")).toBe(false);
+  });
+});
