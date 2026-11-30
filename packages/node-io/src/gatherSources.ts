@@ -241,7 +241,8 @@ async function gatherTestSources(
   if (unread !== null || revisions === undefined || !("parsed" in diff)) {
     return unavailableTestSources(unread ?? "reading git objects is not available");
   }
-  const sources = await readTestSources(deps, { revisions, diff: diff.parsed });
+  // `repoFiles` and the parsed diff are what `check()` reads, so core and node-io agree on the root coverage.py files.
+  const sources = await readTestSources(deps, { revisions, diff: diff.parsed, repoFiles: options.repoFiles });
   if ("unavailable" in sources.base) {
     options.log(
       `pharn-ci: could not read the test and test-config files from git, so they are not compared: ${sources.base.unavailable}`,

@@ -209,24 +209,35 @@ describe("TI09 coverage pass: the shadow warning", () => {
   });
 });
 
-describe("TI09 coverage pass: a renamed .coveragerc (a named limit)", () => {
-  it("a root .coveragerc with fail_under renamed to pkg/.coveragerc gives no signal", () => {
+// CORE-614: a rename into or out of the root is a change of which root file coverage.py reads, so it is judged by the
+// effective comparison of the five root files. Before it these two tests pinned the rename as a named limit (no
+// signal); they now pin the SPEC's outcomes.
+describe("TI09 coverage pass: a renamed .coveragerc", () => {
+  it("a root .coveragerc with fail_under renamed to pkg/.coveragerc gives one block at .coveragerc, fail_under removed", () => {
     const text = "[report]\nfail_under = 90\n";
     const sources: TestSources = {
       base: { files: [{ path: ".coveragerc", text }], dropped: [] },
       head: { files: [{ path: "pkg/.coveragerc", text }], dropped: [] },
     };
-    expect(ti09(run(renamedDiff(".coveragerc", "pkg/.coveragerc"), sources, ["pkg/.coveragerc"]))).toEqual([]);
+    const signals = ti09(run(renamedDiff(".coveragerc", "pkg/.coveragerc"), sources, ["pkg/.coveragerc"]));
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.severity).toBe("block");
+    expect(signals[0]?.path).toBe(".coveragerc");
+    expect(signals[0]?.detail).toContain("fail_under removed");
   });
 
-  it("pkg/.coveragerc renamed to the root beside a tracked pyproject.toml gives no signal", () => {
+  it("pkg/.coveragerc renamed to the root beside a tracked pyproject.toml absent from the sources gives one warn, cannot be compared, naming pyproject.toml", () => {
     const text = "[run]\nomit = tests/*\n";
     const sources: TestSources = {
       base: { files: [{ path: "pkg/.coveragerc", text }], dropped: [] },
       head: { files: [{ path: ".coveragerc", text }], dropped: [] },
     };
-    expect(
-      ti09(run(renamedDiff("pkg/.coveragerc", ".coveragerc"), sources, [".coveragerc", "pyproject.toml"])),
-    ).toEqual([]);
+    const signals = ti09(
+      run(renamedDiff("pkg/.coveragerc", ".coveragerc"), sources, [".coveragerc", "pyproject.toml"]),
+    );
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.severity).toBe("warn");
+    expect(signals[0]?.detail).toContain("cannot be compared");
+    expect(signals[0]?.detail).toContain("pyproject.toml");
   });
 });

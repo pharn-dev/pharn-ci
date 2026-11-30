@@ -1,4 +1,5 @@
 import type { DiffFile } from "./diff/unified.js";
+import { rootCoverageFilesBySide } from "./testConfig/rootCoverage.js";
 import { isSnapFile, isTestFile } from "./testFiles.js";
 import { byCodeUnit } from "./text.js";
 
@@ -114,11 +115,19 @@ const isTestSource = (path: string) => !isSnapFile(path) && (isTestFile(path) ||
  * The paths whose text is read on each side. The base side gets the old path of a modified, deleted or renamed entry,
  * the head side the path of an added, modified or renamed entry, each only when that path itself is a test file or a
  * test-config file, and never a snapshot (`.snap`) file: no signal reads one. Each side is de-duplicated and sorted in
- * code-unit order, so the entry order never matters.
+ * code-unit order, so the entry order never matters. With `repoFiles` given and the diff touching a root coverage.py file
+ * (`rootCoverageFilesBySide`), the root coverage.py files of each side join the selection, touched or not: TI09 needs
+ * all five to know which one coverage.py reads. Without `repoFiles` the result is the one above.
  */
-export function selectTestSourcePaths(diff: readonly DiffFile[]): { base: string[]; head: string[] } {
+export function selectTestSourcePaths(
+  diff: readonly DiffFile[],
+  repoFiles?: readonly string[],
+): { base: string[]; head: string[] } {
   const base = new Set<string>();
   const head = new Set<string>();
+  const root = repoFiles === undefined ? null : rootCoverageFilesBySide(diff, repoFiles);
+  for (const path of root?.base ?? []) base.add(path);
+  for (const path of root?.head ?? []) head.add(path);
   for (const file of diff) {
     if (
       (file.status === "modified" || file.status === "deleted" || file.status === "renamed") &&
@@ -157,6 +166,10 @@ export interface TestSourceObject {
   size: number;
 }
 
+const isSetList = (
+  value: ReadonlySet<string> | readonly ReadonlySet<string>[],
+): value is readonly ReadonlySet<string>[] => Array.isArray(value);
+
 /**
  * Decides from object types and sizes alone which files are read. `objects` maps each safe path to its object, or to
  * null when it is absent at that revision. Paths are taken in code-unit order and each gets the first outcome that
@@ -165,23 +178,30 @@ export interface TestSourceObject {
  * take it past `MAX_TEST_SOURCE_TOTAL_BYTES`, which trips it for every later path. Otherwise the file is read and its
  * size is added to the total. Paths are taken in code-unit order, except that the paths in `first` (when given) are
  * taken before all others, each group in code-unit order, so the other paths cannot use up the caps ahead of them.
- * `read` and `dropped` are each returned in path order whatever the order they were planned in.
+ * `first` is one set, or an array of sets taken as tiers in order: a path takes the first tier that holds it, each tier
+ * in code-unit order, then the rest. `read` and `dropped` are each returned in path order whatever the order they were
+ * planned in.
  */
 export function planTestSourceReads(
   paths: readonly string[],
   objects: ReadonlyMap<string, TestSourceObject | null>,
   limits: TestSourceReadLimits = TEST_SOURCE_LIMITS,
-  first?: ReadonlySet<string>,
+  first?: ReadonlySet<string> | readonly ReadonlySet<string>[],
 ): { read: string[]; dropped: TestSourceDrop[] } {
   const read: string[] = [];
   const dropped: TestSourceDrop[] = [];
   let total = 0;
   let tripped = false;
   const unique = [...new Set(paths)].sort(byCodeUnit);
-  const ordered =
-    first === undefined || first.size === 0
-      ? unique
-      : [...unique.filter((path) => first.has(path)), ...unique.filter((path) => !first.has(path))];
+  const tiers: readonly ReadonlySet<string>[] = first === undefined ? [] : isSetList(first) ? first : [first];
+  const ordered = tiers.every((tier) => tier.size === 0)
+    ? unique
+    : [
+        ...tiers.flatMap((tier, i) =>
+          unique.filter((path) => tier.has(path) && !tiers.slice(0, i).some((t) => t.has(path))),
+        ),
+        ...unique.filter((path) => !tiers.some((tier) => tier.has(path))),
+      ];
   for (const path of ordered) {
     if (isUnsafeTestSourcePath(path)) {
       dropped.push({ path, reason: "unsafe-path" });

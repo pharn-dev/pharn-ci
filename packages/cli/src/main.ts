@@ -22,6 +22,7 @@ import {
   VERSION,
 } from "@pharn-ci/core";
 import {
+  alignRootCoverageFiles,
   diffEnds,
   type FileStamp,
   gatherPolicyFileBase,
@@ -395,7 +396,13 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
   // `--full-name -- :/` lists the whole repository relative to its root wherever the CLI runs, so coverage
   // paths are compared with the same names from a subdirectory.
   const lsFiles = await git(deps, ["ls-files", "-z", "--full-name", "--", ":/"], "git ls-files failed");
-  const repoFiles = lsFiles.split("\0").filter((p) => p !== "");
+  // The index can differ from HEAD; TI09's five root coverage.py names follow HEAD, which coverage.py reads (CORE-614).
+  // A failed listing of HEAD stops the run (exit 2) rather than trust an index that may hide the file coverage.py reads.
+  const repoFiles = await alignRootCoverageFiles(
+    { git: (args) => git(deps, args, "git ls-tree HEAD failed, so the root coverage.py files at HEAD are not known") },
+    lsFiles.split("\0").filter((p) => p !== ""),
+    diffFiles,
+  );
 
   // The sources the checks read from committed git objects, decided as in the action (CORE-136). The working tree is
   // the head under review, so the files at HEAD are read whether or not the diff is available; nothing read is printed.

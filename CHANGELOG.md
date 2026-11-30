@@ -25,15 +25,33 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   `[run] omit`, a narrowed `[run] source`, and a lowered or removed `[report] fail_under`. TI09 now reads
   `.coveragerc` and the coverage sections of `setup.cfg`, `tox.ini` and `pyproject.toml` as coverage.py 7.18.1a0
   chooses its sections, and warns when an added `.coveragerc` or `.coveragerc.toml` hides another coverage config.
-  The limits: coverage settings set by CLI flags in scripts or workflows remain the gap; `.coveragerc.toml` is not
-  read; a dotted `source` package reads as narrowed; `.coveragerc` fails closed when its head cannot be read; a
-  deleted `.coveragerc` is not read; a renamed `.coveragerc` is compared in place; settings moved between files or
-  between `[run]` and `[report]` `omit` read as false blocks; the pytest-cov `addopts` flags `--cov-fail-under`,
-  `--no-cov` and `--cov-config` are not judged; a removed `test.coverage.include`, `collectCoverageFrom`, `source` or
-  `omit` key is not judged; only ASCII decimal `fail_under` values are read (an unreadable head counts as lowered,
-  an unreadable base is not compared); `[report] omit`, `[run] include`, `[report] include` and `source_pkgs` are
-  not judged; the effective coverage.py config is not compared across files. Details in `docs/LIMITS.md`. No
-  schema, message code or message text changes.
+  The limits: coverage settings set by CLI flags in scripts or workflows remain the gap; a dotted `source` package
+  reads as narrowed; `.coveragerc` fails closed when its head cannot be read; an `omit` moved between `[run]` and
+  `[report]` reads as a false block; the pytest-cov `addopts` flags `--cov-fail-under`, `--no-cov` and `--cov-config`
+  are not judged; a removed `test.coverage.include`, `collectCoverageFrom`, `source` or `omit` key is not judged; only
+  ASCII decimal `fail_under` values are read (an unreadable head counts as lowered, an unreadable base is not
+  compared); `[report] omit`, `[run] include`, `[report] include` and `source_pkgs` are not judged. The effective
+  coverage.py config across the root files, `.coveragerc.toml`, a deleted `.coveragerc` and a rename into or out of the
+  root, is compared by the next entry (CORE-614), and settings moved between those files compare equal. Details in
+  `docs/LIMITS.md`. No schema, message code or message text changes.
+- TI09 compares coverage.py's effective config (CORE-614). Whenever a change touches one of the five root files
+  `.coveragerc`, `.coveragerc.toml`, `setup.cfg`, `tox.ini` and `pyproject.toml`, the CLI and the Action read all five
+  at the merge base and at HEAD, before the modified test files, and TI09 compares the settings of the file coverage.py
+  uses at base with those of the file it uses at head, in coverage.py's order, a shared file counting as used only when
+  it sets an option on coverage.py 7.18.1a0's `CONFIG_FILE_OPTIONS` (or a `[paths]` entry) and a side with no used file
+  being coverage.py's defaults. So a deleted root file, a root file added where another was used, a rename into or out
+  of the root and an added `.coveragerc.toml` are judged, settings moved between root files give nothing, a root file
+  that cannot be read fails closed at head, and a base that cannot be built gives one `warn`. The detail names both
+  files when they differ. With the test sources unavailable (the Action's PR-number mode, a compare-API diff, no merge
+  base), a deleted root coverage.py file, one renamed away from the root, or an added `.coveragerc.toml` now makes TI09
+  report that it did not run, an error in mode `block`; a modified or added root `setup.cfg`, `tox.ini` or
+  `pyproject.toml` stays silent there as before. Limits: `COVERAGE_RCFILE` and `--cov-config` are not read; nested
+  coverage.py files are compared file by file; an untouched root file the tracked-file list does not show is not
+  consulted. The CLI takes the five root names from `git ls-tree HEAD` rather than the index when the change touches one,
+  and exits 2 when it cannot list `HEAD`. Details in `docs/LIMITS.md`. No schema or message code changes.
+- `TEST_INTEGRITY_VENDORED_SKIPPED` no longer names a vendored root coverage.py file whose text TI09's effective
+  comparison read (CORE-614), so its "No test-integrity signal read" stays true; when that was the only vendored file,
+  the message is gone. A vendored root file the comparison did not reach is still named. The text is unchanged.
 - Four more ways an agent switches off a test in place are reported, each a `warn` (CORE-409). TI06 reports an
   assertion moved under a condition that is always false (`if (false)`, `if (0)`, `if (!true)`, Python `if False:`).
   TI03 reports an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added

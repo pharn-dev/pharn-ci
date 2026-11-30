@@ -1,0 +1,22 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "593667d1b34da62947aad0c811f4d03bc3fb416e34fd64830ae0b42601fd65e2",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "replan",
+      "reason": "Design 10's docs/LIMITS.md text must name the miss, not only that another coverage.py reads files differently: on a coverage.py that does not read .coveragerc.toml, an added .coveragerc.toml copying the current settings, with a lower fail_under or wider omit in pyproject.toml, setup.cfg or tox.ini in the same change, gets no finding because TI09 picks an earlier winner than that version does. Add that to the planned LIMITS line and the Risks bullet beside the 7.18.1a0.dev1 version line; the SPEC keeps other versions out of scope, so the design stays."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "replan",
+      "reason": "The rootCoverageNotRunTrigger predicate is wrong for a deleted entry, because the parser sets path equal to oldPath for it (diff/unified.ts finish and pathsOf), so the clause 'differs from its path' never holds and the deleted setup.cfg case and AC-12 would fail. Restate it per status: a deleted entry whose path is a root coverage file, a renamed entry whose oldPath is a root coverage file, or an added or renamed entry whose path is .coveragerc.toml; drop the 'differs' clause."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "replan",
+      "reason": "The planned docs/LIMITS.md line for a root file staged but not committed promises one warn in every case, but under design 5 the warn appears only when that file sits at or before the base side's winner in coverage.py's order. When an earlier committed root file wins on both sides, both sides are built and the staged file is only named missing in TEST_INTEGRITY_INDEX_UNAVAILABLE. Reword the LIMITS line and the Risks bullet to say the outcome depends on the file's place in the order."
+    }
+  ]
+}

@@ -46,7 +46,7 @@ be added within v2, so a consumer must tolerate one it does not know, and no cod
 | `TEST_INTEGRITY_TI16`           | TI16: the change adds a comment that switches off a linter or type checker in a JS/TS or Python test file (`info`; it never blocks and leaves the verdict at `pass`). Every finding is in `testIntegrity.signals` |
 | `TEST_INTEGRITY_TI17`           | TI17: the change adds an assertion that always passes to a JS/TS or Python test file: a custom matcher whose pass is always true, a helper that always returns True, or a wildcard in place of an expected value (`warn` in modes `block` and `warn`; it never blocks unless an org policy sets it). One finding per test file, in `testIntegrity.signals` |
 | `TEST_INTEGRITY_TEXT_TRUNCATED` | A file a test-integrity signal reads has more than 5000 changed lines, or a changed line longer than 400 characters on the added side, so a finding past the cut is not seen (`warn`; an error in mode `block` for every file it names; a cut generated file gets past `block` with the accept label or mode `warn`; [more](checks/test-integrity.md)) |
-| `TEST_INTEGRITY_VENDORED_SKIPPED` | `info`. A changed file that the root `.gitattributes` at the merge base marks `linguist-vendored` and that a test-integrity signal would otherwise read is not read, and is not counted for the cut. The text names every such file, with no cap, so a skipped file is never silent ([details](checks/test-integrity.md)). Not in mode `off` |
+| `TEST_INTEGRITY_VENDORED_SKIPPED` | `info`. A changed file that the root `.gitattributes` at the merge base marks `linguist-vendored` and that a test-integrity signal would otherwise read is not read, and is not counted for the cut. The text names every such file, with no cap, so a skipped file is never silent, except a vendored root coverage.py file whose text TI09's effective comparison read, which is left out ([details](checks/test-integrity.md)). Not in mode `off` |
 | `TESTS_NOT_EXERCISING_CHANGES` | Changed JS/TS source files that no JS/TS test file the change adds or modifies imports directly with a relative import, and changed Python source files that no Python test file the change adds or modifies imports, while keeping or raising its assertion count (`warn` in every mode, never an error; not in mode `off`, without a diff, or when the touched test files were not read). The text names the count checked, the count not exercised and up to 10 paths; `testIntegrity.exercise` lists up to 200 |
 | `TEST_INTEGRITY_ACCEPTED`       | A reviewer who is not the PR author applied the [accept label](action.md#accept-label), so every block signal, and every per-file `TEST_INTEGRITY_INDEX_UNAVAILABLE` and `TEST_INTEGRITY_TEXT_TRUNCATED` error, was downgraded to `warn` (`info`; Action only). `testIntegrity.accepted` names the label and the reviewer |
 | `TEST_INTEGRITY_ACCEPT_IGNORED` | The accept label was looked at and does not count: the PR author applied it, a non-user account applied it, no labeling event was found, or the pull request or its events could not be read (`warn`; Action only). The block signals stand |
@@ -116,9 +116,11 @@ A raised retry count or timeout, a narrowing key set in a config that is new at 
 literal, are `warn`; a modified config read at the merge base that cannot be read or found at HEAD is one `(config)`
 finding at the mode's level. Two more cases are `warn` and say "cannot be compared": a coverage.py `omit` or `source`
 entry that holds `$`, `[`, `]`, `{` or `}` was gained or dropped with no other entry deciding, and a `.coveragerc` or
-`.coveragerc.toml` was added beside a `setup.cfg`, `tox.ini` or `pyproject.toml` already in the repository (coverage.py
-then reads only the added file). That warning can appear beside the TI09 did-not-run sentence of
-`TEST_INTEGRITY_INDEX_UNAVAILABLE`. The finding sits at the head path and the head line of the key (no line for JSON).
+`.coveragerc.toml` was added beside a `setup.cfg`, `tox.ini` or `pyproject.toml` already in the repository while the
+settings at the merge base cannot be compared (coverage.py then reads only the added file). The same `warn` says "cannot
+be compared" when a root coverage.py file could not be read at the merge base. That warning can appear beside the TI09
+did-not-run sentence of `TEST_INTEGRITY_INDEX_UNAVAILABLE`, whose list of unreadable files can name a root coverage.py
+file the change did not touch. The finding sits at the head path and the head line of the key (no line for JSON).
 The text names every file and says how many findings the cap of 20 per file left out; the listed findings are in
 `testIntegrity.signals`.
 
