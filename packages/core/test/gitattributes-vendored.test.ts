@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiffFile } from "../src/diff/unified.js";
 import { isVendoredPath, parseVendoredAttributes } from "../src/gitattributes.js";
 import { splitVendoredFiles } from "../src/signals/vendoredFiles.js";
+import { measureGrowth } from "./growth.js";
 import { fixture } from "./helpers.js";
 
 // CORE-603: the reader of the merge base's root .gitattributes (linguist-vendored) and the split of the parsed diff.
@@ -194,14 +195,41 @@ describe("splitVendoredFiles", () => {
   });
 });
 
-describe("line trimming", () => {
-  it("strips spaces, tabs and a final carriage return around a line", () => {
-    expect(vendored(" \t gen/** linguist-vendored \t \r\n", "gen/a.js")).toBe(true);
+describe("git's line rules", () => {
+  it("treats a carriage return as an attribute separator, so a CR-prefixed unset token unsets the marker", () => {
+    expect(vendored(fixtureLine("git-line-rules.txt", 0), "lib/x.test.ts")).toBe(false);
   });
 
-  it("parses a line padded with a long run of tabs (no backtracking regex)", () => {
-    const pad = "\t".repeat(100_000);
-    expect(vendored(`${pad}gen/** linguist-vendored${pad}x\n`, "gen/a.js")).toBe(true);
-    expect(vendored(`${pad}\n`, "gen/a.js")).toBe(false);
+  it("grants nothing for a line git drops for an invalid attribute name", () => {
+    expect(vendored(fixtureLine("git-line-rules.txt", 1), "lib/x.test.ts")).toBe(false);
+  });
+
+  it("keeps a valid companion attribute such as linguist-generated=false", () => {
+    expect(vendored(fixtureLine("git-line-rules.txt", 2), "packages/action/dist/index.js")).toBe(true);
+  });
+
+  it("lets a dropped line that would unset the marker exempt no path", () => {
+    const text = `${fixtureLine("git-line-rules.txt", 3)}\n${fixtureLine("git-line-rules.txt", 4)}\n`;
+    expect(vendored(fixtureLine("git-line-rules.txt", 3), "gen/a.js")).toBe(true);
+    expect(vendored(text, "gen/a.js")).toBe(false);
+  });
+
+  it("strips spaces, tabs and carriage returns around a line", () => {
+    expect(vendored(" \t\r gen/** linguist-vendored \t\r \r\n", "gen/a.js")).toBe(true);
+  });
+});
+
+describe("the reader runs in linear time", { timeout: 300_000 }, () => {
+  it("parses a line padded with a long run of tabs", async () => {
+    const line = (n: number) => `${"\t".repeat(n)}x\ngen/** linguist-vendored${"\t".repeat(n)}\n`;
+    const small = line(25_000);
+    const large = line(100_000);
+    expect(vendored(small, "gen/a.js")).toBe(true);
+    expect(vendored(large, "gen/a.js")).toBe(true);
+    const growth = await measureGrowth(
+      () => parseVendoredAttributes(small),
+      () => parseVendoredAttributes(large),
+    );
+    expect(growth.ratio, growth.detail).toBeLessThan(8);
   });
 });

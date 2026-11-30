@@ -80,13 +80,49 @@ function patternMatcher(pattern: string): ((path: string) => boolean) | null {
   return (path) => path === pattern;
 }
 
-/** Strip leading and trailing spaces and tabs only, with index scans (no regular expression, linear time). */
-function trimSpaceTab(text: string): string {
+/** git's attribute blanks (attr.c): a space, a tab or a carriage return; lines are already split on `\n`. */
+function isBlank(ch: string | undefined): boolean {
+  return ch === " " || ch === "\t" || ch === "\r";
+}
+
+/** Strip leading and trailing blanks with index scans (no regular expression, linear time). */
+function trimBlanks(text: string): string {
   let start = 0;
   let end = text.length;
-  while (start < end && (text[start] === " " || text[start] === "\t")) start++;
-  while (end > start && (text[end - 1] === " " || text[end - 1] === "\t")) end--;
+  while (start < end && isBlank(text[start])) start++;
+  while (end > start && isBlank(text[end - 1])) end--;
   return text.slice(start, end);
+}
+
+/** Split a trimmed line into tokens at runs of blanks, with one index scan (linear time). */
+function splitBlanks(line: string): string[] {
+  const tokens: string[] = [];
+  let start = -1;
+  for (let i = 0; i <= line.length; i++) {
+    if (i === line.length || isBlank(line[i])) {
+      if (start >= 0) tokens.push(line.slice(start, i));
+      start = -1;
+    } else if (start < 0) {
+      start = i;
+    }
+  }
+  return tokens;
+}
+
+/**
+ * Whether a token's attribute name is one git accepts (attr.c `attr_name_valid`): after one leading `-` or `!` and
+ * before any `=value`, one or more of `A-Z a-z 0-9 _ . -`, not starting with `-`. git drops a line with any invalid name.
+ */
+function attrNameValid(token: string): boolean {
+  let name = token.startsWith("-") || token.startsWith("!") ? token.slice(1) : token;
+  const eq = name.indexOf("=");
+  if (eq >= 0) name = name.slice(0, eq);
+  if (name === "" || name.startsWith("-")) return false;
+  for (const ch of name) {
+    const ok = (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || (ch >= "0" && ch <= "9");
+    if (!ok && ch !== "_" && ch !== "." && ch !== "-") return false;
+  }
+  return true;
 }
 
 /** Parse the root `.gitattributes` text for `linguist-vendored`. One pass; never throws. */
@@ -94,9 +130,9 @@ export function parseVendoredAttributes(text: string): VendoredAttributes {
   const rules: VendoredRule[] = [];
   let poisoned = false;
   for (const rawLine of text.split("\n")) {
-    const line = trimSpaceTab(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
+    const line = trimBlanks(rawLine);
     if (line === "" || line.startsWith("#")) continue;
-    const tokens = line.split(/[ \t]+/);
+    const tokens = splitBlanks(line);
     const pattern = tokens[0] ?? "";
     let state: MarkerState | null = null;
     let malformed = false;
@@ -109,6 +145,12 @@ export function parseVendoredAttributes(text: string): VendoredAttributes {
     if (state === null) continue;
     if (malformed) {
       poisoned = true;
+      continue;
+    }
+    // git drops the whole line when any attribute name on it is invalid: it grants nothing, and one that would unset
+    // or negate the marker leaves no path exempt (fail closed, as for an uninterpretable pattern).
+    if (!tokens.slice(1).every(attrNameValid)) {
+      if (state !== "set") poisoned = true;
       continue;
     }
     const match = patternMatcher(pattern);

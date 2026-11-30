@@ -107,7 +107,9 @@ The marker counts when it is set (`linguist-vendored` or `linguist-vendored=true
 five forms: `**/name`, `dir/**`, `*.ext`, a bare name, or a path with a `/` and no `*`; the last matching line decides,
 as in git. Any other spelling of the marker (`linguist-vendored=false`, a leading `-` or `!`, a prefix with a value) and
 any other pattern form grants nothing, and a line that could unset the marker and cannot be read makes the reader
-exempt no path at all. A renamed file is exempt only when both its paths are vendored. `linguist-generated` grants
+exempt no path at all. As in git, a space, a tab or a carriage return separates attributes, and a line with an
+invalid attribute name (such as a trailing `# comment`) is dropped: it grants nothing. A renamed file is exempt only
+when both its paths are vendored. `linguist-generated` grants
 nothing. A changed vendored file that a signal would otherwise have read is named, every one with no cap, in one
 `info` message, `TEST_INTEGRITY_VENDORED_SKIPPED`, so a skipped file is never silent. Diff coverage, the other checks
 and the tests-exercise check still read these files, and a changed vendored test file still counts there as evidence

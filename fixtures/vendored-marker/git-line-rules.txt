@@ -1,0 +1,5 @@
+lib/** linguist-vendored -linguist-vendored
+lib/** linguist-vendored # vendor libs
+packages/action/dist/** linguist-generated=false linguist-vendored=true
+gen/** linguist-vendored
+lib/** -linguist-vendored bad~name

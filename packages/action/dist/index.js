@@ -43528,20 +43528,47 @@ function patternMatcher(pattern) {
   if (segments.length === 1) return (path) => basenameOf(path) === pattern;
   return (path) => path === pattern;
 }
-function trimSpaceTab(text) {
+function isBlank8(ch) {
+  return ch === " " || ch === "	" || ch === "\r";
+}
+function trimBlanks(text) {
   let start = 0;
   let end = text.length;
-  while (start < end && (text[start] === " " || text[start] === "	")) start++;
-  while (end > start && (text[end - 1] === " " || text[end - 1] === "	")) end--;
+  while (start < end && isBlank8(text[start])) start++;
+  while (end > start && isBlank8(text[end - 1])) end--;
   return text.slice(start, end);
+}
+function splitBlanks(line) {
+  const tokens2 = [];
+  let start = -1;
+  for (let i = 0; i <= line.length; i++) {
+    if (i === line.length || isBlank8(line[i])) {
+      if (start >= 0) tokens2.push(line.slice(start, i));
+      start = -1;
+    } else if (start < 0) {
+      start = i;
+    }
+  }
+  return tokens2;
+}
+function attrNameValid(token) {
+  let name = token.startsWith("-") || token.startsWith("!") ? token.slice(1) : token;
+  const eq = name.indexOf("=");
+  if (eq >= 0) name = name.slice(0, eq);
+  if (name === "" || name.startsWith("-")) return false;
+  for (const ch of name) {
+    const ok = ch >= "a" && ch <= "z" || ch >= "A" && ch <= "Z" || ch >= "0" && ch <= "9";
+    if (!ok && ch !== "_" && ch !== "." && ch !== "-") return false;
+  }
+  return true;
 }
 function parseVendoredAttributes(text) {
   const rules = [];
   let poisoned = false;
   for (const rawLine of text.split("\n")) {
-    const line = trimSpaceTab(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
+    const line = trimBlanks(rawLine);
     if (line === "" || line.startsWith("#")) continue;
-    const tokens2 = line.split(/[ \t]+/);
+    const tokens2 = splitBlanks(line);
     const pattern = tokens2[0] ?? "";
     let state = null;
     let malformed = false;
@@ -43554,6 +43581,10 @@ function parseVendoredAttributes(text) {
     if (state === null) continue;
     if (malformed) {
       poisoned = true;
+      continue;
+    }
+    if (!tokens2.slice(1).every(attrNameValid)) {
+      if (state !== "set") poisoned = true;
       continue;
     }
     const match = patternMatcher(pattern);
