@@ -26,6 +26,14 @@ comment are cleaned up to one, but the older run may write last. Keep the `|| gi
 fallback: a `merge_group` event has no PR number, so without it every queue entry shares one group
 and cancels the others' required check.
 
+`test-integrity: block` makes a block-level test-integrity finding fail the check: a deleted, removed, skipped or
+emptied test, a `.only`, a loosened runner setting or test script, CI that stopped running tests, a coverage-ignore
+comment or a lowered pharn-ci threshold. Without it the default `warn` reports the same findings and never fails the
+check on them. Some cheats only warn even in `block` (a weakened matcher, an edited expected value, a mocked module
+under test, an always-true matcher, injection phrases in agent files); the table in
+[What fails in the quick start](checks/test-integrity.md#what-fails-in-the-quick-start) lists each, and
+[`examples/policy-strict.json`](../examples/policy-strict.json) raises them to block.
+
 Each GitHub API request pharn-ci makes is aborted after 30 s, and a 5xx, a network error or a rate
 limit that asks for at most 60 s is retried once; each `git` call is killed after 2 minutes. The OIDC
 token request (only with `id-token: write`) is given up after 30 s, and the run goes on as if the runner offered no
