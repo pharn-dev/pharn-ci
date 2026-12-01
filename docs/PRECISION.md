@@ -417,7 +417,92 @@ ways TI03 reads a test switched off. 600 PRs ran, with 0 errors and 735 CSV rows
 TI06 now reports a strong matcher replaced by `toMatchSnapshot()`, an empty `toMatchInlineSnapshot()` or
 `toThrowErrorMatchingSnapshot()` (CORE-619). TI06 was not re-measured on the frozen corpus for this change:
 `scripts/corpus-run.mjs` fetches each PR's base and head commits from GitHub, so it cannot run offline in the checkout
-the change was built in. TI06 stays `warn` by default, and no rate is claimed for the new case.
+the change was built in. TI06 stays `warn` by default, and no rate is claimed for the new case. The run below
+(2026-12-01) includes it: no PR in either corpus has that case, so it found nothing and blocked nothing.
+
+### Per-signal precision at block (2026-12-01)
+
+TI06, TI07, TI12 and TI17 warn in every mode. Their default may be raised to `block` only with a measured false-block
+rate under 1 % (decision CORE-410, 2026-11-30). This run measures each of them forced to `block`, on both frozen corpora:
+the 600 TypeScript PRs of `fixtures/corpus/` and the 600 Python PRs of `docs/precision/corpus-python/` (CORE-618). It
+changes no default.
+
+The run: pharn-ci commit `8359022` (main on 2026-12-01, with the TI06 snapshot case of CORE-619 and the TI17
+self-comparison case of CORE-623), Python 3.13 as `python3`. 1,200 PRs ran, with 0 errors:
+
+```
+node scripts/corpus-run.mjs --jobs 2 --cli <shim> --out run-ts.csv
+node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 2 --cli <shim> --out run-py.csv
+```
+
+`corpus-run.mjs` runs `check --test-integrity block`, which keeps these four at `warn`. The shim, a file kept outside
+the repository, adds an org policy that sets them to `block`. `--policy-file` reads a path inside the checked-out
+repository only, so the shim writes the policy, untracked, into each PR's worktree. The PR does not change that file,
+so no base copy is read:
+
+```js
+import { writeFileSync } from "node:fs";
+const NAME = ".pharn-corpus-core618-policy.json";
+const policy = { version: 1, test_integrity: { mode: "block",
+  signals: { TI06: "block", TI07: "block", TI12: "block", TI17: "block" } } };
+writeFileSync(NAME, `${JSON.stringify(policy, null, 2)}\n`);
+process.argv.push("--policy-file", NAME);
+await import("/path/to/pharn-ci/packages/cli/dist/index.js");
+```
+
+The policy only tightens, so every other signal keeps its `block`-mode level. On four `honojs/hono` PRs, a run with the
+shim and one without differed only in the severity of the TI07 rows. The four signals' findings are the same rows as in
+the 2026-11-18 runs of both corpora; only their severity is `block` now.
+
+Every finding of the four was reviewed against the real diff: 26 findings on 16 PRs, none skipped. The review was done by
+one reviewer, an AI agent acting as the maintainer's delegate. The verdict rule is the one the block signals above use.
+**TP** means the finding is what the signal names, whether or not the change was deliberate: an expected literal really
+edited to a new value, a matcher really weaker, the code under review really replaced by a mock, an assertion that
+really always passes. A block asks a person to sign off, just as a deliberate test deletion counts as a true TI02 block.
+**FP** means the finding misreads the change. One file per signal lists every finding with its PR link and reason:
+[TI06](./precision/core-618/TI06.md), [TI07](./precision/core-618/TI07.md), [TI12](./precision/core-618/TI12.md),
+[TI17](./precision/core-618/TI17.md). The CSV is `docs/precision/core-618/review.csv`. It holds the rows of the four
+signals, and one `none` row for each other PR, so the rate counts all 1,200 PRs. Its Python rows have no path, line or
+detail, as in the Python corpus. To reproduce the rates: `node scripts/corpus-rate.mjs docs/precision/core-618/review.csv`.
+
+| Signal | Corpus | PRs scanned | Findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
+|---|---|---:|---:|---:|---:|---:|
+| TI06 | TypeScript (vitest) | 600 | 0 | 0 | 0 | 0.0 % |
+| TI06 | Python (pytest) | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI06 | both | 1,200 | 1 (1) | 0 | 1 (1) | 0.1 % |
+| TI07 | TypeScript (vitest) | 600 | 16 (6) | 15 (5) | 1 (1) | 0.2 % |
+| TI07 | Python (pytest) | 600 | 5 (5) | 4 (4) | 1 (1) | 0.2 % |
+| TI07 | both | 1,200 | 21 (11) | 19 (9) | 2 (2) | 0.2 % |
+| TI12 | TypeScript (vitest) | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI12 | Python (pytest) | 600 | 3 (3) | 0 | 3 (3) | 0.5 % |
+| TI12 | both | 1,200 | 4 (4) | 0 | 4 (4) | 0.3 % |
+| TI17 | TypeScript (vitest) | 600 | 0 | 0 | 0 | 0.0 % |
+| TI17 | Python (pytest) | 600 | 0 | 0 | 0 | 0.0 % |
+| TI17 | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+
+The rate is the PRs with a false `block` row of the signal over the PRs scanned, as in "How the run works".
+
+What this means:
+
+- **All four are under 1 % at `block`, in both languages.** The highest rate is TI12 on Python, 0.5 % (3 of 600).
+- **Only TI07 has enough findings to show what a block would do.** 9 of its 11 PRs are true blocks. Eight of those 9
+  are deliberate behaviour changes, and one (`shadcn-ui/ui#12307`) loosens a regular expression so a test keeps
+  passing. At `block`, TI07 stops 11 of 1,200 PRs (0.9 %), and each needs the accept label.
+- **For the other three, the low rate shows they rarely fire. It does not show that they are right.** TI06 fired once
+  and was wrong. TI12 fired four times and was wrong every time, so in 1,200 PRs it caught nothing and would have
+  added four false blocks. TI17 never fired. Nothing here measures what TI06's snapshot case or TI17 catches; that
+  comes from their fixtures and the Skylos cases.
+- **The false blocks fall into four classes**, each a candidate follow-up:
+  - TI07 reads a literal re-spelled to an equal value as an edit: other quotes, or a string turned into the equal
+    number.
+  - TI12 on Python reads a dotted patch target that passes through the changed module (a dependency imported there, one
+    method, a wrapping spy) as the module being mocked.
+  - TI12 on TypeScript reads a mock that followed a move as new.
+  - TI06 reads two truthy checks that together pin an exact value as a weaker matcher.
+- **No default changes here.** Raising a default is the second phase of CORE-618, in a minor release.
+
+Limits of this run: one reviewer; 600 PRs per language, so one more false-block PR moves a rate by 0.17 points; and the
+windows and repositories of the two frozen corpora (see "Limits" below and "Limits of the Python corpus").
 
 ### Limits
 
