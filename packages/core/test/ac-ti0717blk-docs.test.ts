@@ -178,13 +178,13 @@ describe("docs/LIMITS.md states the new levels", () => {
 });
 
 describe("docs/output.md states the new levels", () => {
-  it("AC-12: the TEST_INTEGRITY_TI07 and TEST_INTEGRITY_TI17 rows name block in mode block and warn in mode warn, and neither says it never blocks", () => {
+  it("AC-12: the TEST_INTEGRITY_TI07 and TEST_INTEGRITY_TI17 rows name the message level error in mode block and warn in mode warn, and neither says it never blocks", () => {
     const lines = read("docs/output.md").split("\n");
     for (const code of ["TEST_INTEGRITY_TI07", "TEST_INTEGRITY_TI17"]) {
       const rows = lines.filter((l) => l.startsWith("|") && cells(l)[0] === `\`${code}\``);
       expect(rows, `one ${code} row`).toHaveLength(1);
       const row = rows[0] as string;
-      expect(row, `${code}: block in mode block`).toMatch(/`block` in mode `block`/);
+      expect(row, `${code}: error in mode block`).toMatch(/`error` in mode `block`/);
       expect(row, `${code}: warn in mode warn`).toMatch(/`warn` in mode `warn`/);
       expect(row, `${code}: no never-blocks`).not.toMatch(NEVER_BLOCKS);
     }

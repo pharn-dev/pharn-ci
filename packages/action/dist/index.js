@@ -44174,13 +44174,51 @@ function identifierEnd(text, from) {
   while (at < text.length && isIdentifierCode(text.charCodeAt(at))) at++;
   return at;
 }
+var RUNNER_REQUIRE_MODULES = /* @__PURE__ */ new Set([
+  "vitest",
+  "@jest/globals",
+  "node:test",
+  "node:assert",
+  "assert",
+  "node:assert/strict",
+  "assert/strict",
+  "chai"
+]);
+function isRunnerRequire(text, from) {
+  let at = skipBlanks5(text, from);
+  if (text[at] !== "=" || text[at + 1] === "=") return false;
+  at = skipBlanks5(text, at + 1);
+  if (!text.startsWith("require", at)) return false;
+  at = skipBlanks5(text, at + "require".length);
+  if (text[at] !== "(") return false;
+  at = skipBlanks5(text, at + 1);
+  const quote = text[at];
+  if (quote !== '"' && quote !== "'") return false;
+  const close = text.indexOf(quote, at + 1);
+  if (close < 0) return false;
+  const specifier = text.slice(at + 1, close);
+  if (specifier.includes("\\") || !RUNNER_REQUIRE_MODULES.has(specifier)) return false;
+  at = skipBlanks5(text, close + 1);
+  if (text[at] !== ")") return false;
+  at = skipBlanks5(text, at + 1);
+  while (text[at] === ".") {
+    const start = skipBlanks5(text, at + 1);
+    const end = identifierEnd(text, start);
+    if (end === start) return false;
+    at = skipBlanks5(text, end);
+  }
+  if (text[at] === ";") at = skipBlanks5(text, at + 1);
+  return at === text.length || text.startsWith("//", at);
+}
 function bindingKey(text, names) {
   let at = skipBlanks5(text, 0);
   for (const keyword of ["const", "let", "var"]) {
     if (!text.startsWith(keyword, at) || !isBlank7(text[at + keyword.length])) continue;
     const start = skipBlanks5(text, at + keyword.length);
-    const name2 = text.slice(start, identifierEnd(text, start));
-    return names.has(name2) ? `var\0${name2}` : null;
+    const end = identifierEnd(text, start);
+    const name2 = text.slice(start, end);
+    if (!names.has(name2) || isRunnerRequire(text, end)) return null;
+    return `var\0${name2}`;
   }
   if (text.startsWith("async", at) && isBlank7(text[at + 5])) at = skipBlanks5(text, at + 5);
   if (!text.startsWith("function", at)) return null;

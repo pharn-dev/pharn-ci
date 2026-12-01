@@ -1277,8 +1277,11 @@ pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-in
   among `expect`, `assert`, `it`, `test` and `describe`; and a name the file calls as a global (`it.skip(`,
   `assert.equal(`) with no binding of it anywhere in the file at the merge base. An added line that starts, after white
   space, with `const`, `let` or `var` (or `function`, `async function`, `function*`) and one of those names, whole
-  (`const expect = …` matches, `const expected = …` and `function testHelper()` do not), is one `warn` finding at the
-  lowest such line. A removed line that binds the same name the same way accounts for one added binding. It is its own
+  (`const expect = …` matches, `const expected = …` and `function testHelper()` do not), is one finding at the lowest
+  such line, at TI17's level (`block` in mode `block`, `warn` in mode `warn`). A `const`, `let` or `var` line whose
+  value is exactly a `require` of a runner module (the six above, `node:assert/strict` or `assert/strict`, optionally
+  with `.member` accesses, a `;` and a `//` comment after it) binds the runner itself and is not a shadow, so a file
+  switching from an ES import to `require` gives no finding. A removed line that binds the same name the same way accounts for one added binding. It is its own
   finding, so a file can now hold two TI17 findings (an always-true one and a shadow). The message
   `TEST_INTEGRITY_TI17` still speaks of assertions that always pass; the finding's `detail` carries the accurate
   sentence. Missed or wrong:
@@ -1287,9 +1290,8 @@ pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-in
     bindings either.
   - The match ignores scope: a `const test = cases[0]` in a helper of a file that calls the global `test(` warns, and
     so does a same-file Vitest `test.extend` rebind.
-  - A runner-module `require` added as its own binding (`const assert = require("node:assert")`, for example a file
-    switching from an ES import to `require`) is read as a shadow of the runner it binds: a known false positive,
-    `warn` only.
+  - A runner-module `require` written any other way (a template-literal specifier, a call with more after it such as
+    `require("node:assert") || stub`, or a second statement on the line) is still read as a shadow.
   - A binding from a module outside the six (Playwright's `expect` from `@playwright/test`) is not a runner name; the
     six are exact, so `node:assert/strict` and `assert/strict` are not counted and a file that gets `assert` only from
     them is not read.
