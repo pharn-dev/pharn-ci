@@ -9,6 +9,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- Docs: `docs/PRECISION.md` measures TI06, TI07, TI12 and TI17 each forced to `block` (CORE-618), on both frozen corpora
+  (600 TypeScript and 600 Python PRs). Every finding is reviewed in `docs/precision/core-618/`. False-block rates, as
+  PRs with a false block over all 1,200 PRs scanned: TI06 0.1 % (1 PR; its only finding), TI07 0.2 % (2 PRs, of the 11
+  PRs it blocks), TI12 0.3 % (4 PRs; all 4 of its findings), TI17 0.0 % (no finding). All four are under 1 %. No
+  default level changes.
 - TI17 reports a value compared with itself (`expect(x).toBe(x)`, `assert x == x`, `self.assertEqual(r, r)`) (CORE-623),
   `warn` by default and with no new message code. It reads one added line of call-free operands; `docs/LIMITS.md` names
   what it misses.
