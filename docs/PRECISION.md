@@ -537,6 +537,10 @@ The false block:
   two test files, but a word with `*` is not read, so the base counts as a full run and the head directory as a filter.
   [LIMITS.md](./LIMITS.md) names this false block.
 
+A later commit of the same PR makes a positional match every tracked test file that ends with it (a review finding:
+`vitest run one.test.ts` runs every `one.test.ts`). That can only remove findings, and the one above still fires, so
+the table stands.
+
 TI11's new case warns and has no rate rule. It gave 1 new warn in 1,200 PRs (`langchain-ai/langchain#41487`, Python),
 a true one: an added line runs `python -m unittest discover` on one named test file, a self-test of a CI script that
 stands in for no full run. The TypeScript corpus gave none.
