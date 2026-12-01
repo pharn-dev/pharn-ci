@@ -1,4 +1,5 @@
 import type { DiffFile } from "../diff/unified.js";
+import { sourceLanguage } from "../sourceLanguage.js";
 import type { PythonTestIndex } from "../testIndex/pythonSides.js";
 import type { PythonIndexFile } from "../testIndex/pythonTypes.js";
 import type { TestSourceSide, TestSources } from "../testSources.js";
@@ -7,20 +8,26 @@ import type { TestSourceSide, TestSources } from "../testSources.js";
 type AliasMap = ReadonlyMap<string, string>;
 
 /**
- * The alias maps TI03 resolves Python skip spellings with (`@pt.mark.skip` is `@pytest.mark.skip` under
- * `import pytest as pt`). They come from the Python test index only: its `aliases` field, the top-level `import` and
- * `from ... import` bindings the interpreter's own parser read. Core reads no import statement itself.
+ * The alias maps TI03 and TI04 resolve skip and focus spellings with. For Python (`@pt.mark.skip` is
+ * `@pytest.mark.skip` under `import pytest as pt`) they come from the Python test index only: its `aliases` field, the
+ * top-level `import` and `from ... import` bindings the interpreter's own parser read. For JS/TS
+ * (`d("all", ...)` is `describe.skip("all", ...)` under `const d = describe.skip`) they come from the JS/TS test index's
+ * own parse (`readConstAliases`): the same-file top-level `const` aliases bound exactly once, counted on each side's own
+ * text. Core reads no import statement and no declaration itself.
  */
 export interface Ti03Aliases {
-  /** The base side's map of a path: undefined for a non-Python path, no sources and a side the index did not index. */
+  /**
+   * The base side's map of a path: undefined for a path that is neither Python nor JS/TS, no sources and a side the index
+   * did not index. A deleted JS/TS file's map serves its path on the base side.
+   */
   base(path: string): AliasMap | undefined;
   /** The head side's map of a path, under the same rule. */
   head(path: string): AliasMap | undefined;
   /**
-   * The maps for a diff entry: removed lines read with `base`, added lines with `head`. A side with no text at all (a
-   * drop such as `missing`, or the old path of a rename from a non-test path) takes the other side's map when that
-   * side's file was indexed; a side whose text was held but not indexed (no Python index, or a refusal of the file)
-   * has none, and borrows nothing.
+   * The maps for a diff entry: removed lines read with `base`, added lines with `head`. A Python side with no text at all
+   * (a drop such as `missing`, or the old path of a rename from a non-test path) takes the other side's map when that
+   * side's file was indexed; a Python side whose text was held but not indexed (no Python index, or a refusal of the file)
+   * has none, and borrows nothing. A JS/TS side never borrows: it has its own map or none.
    */
   forFile(file: DiffFile): { base?: AliasMap; head?: AliasMap };
 }
@@ -53,8 +60,17 @@ function pairsOf(file: PythonIndexFile): AliasMap {
  * test index. One rule for every file: a side whose text the sources held and whose index entry is parsed uses that
  * entry's `aliases` (none given: an empty map); a side whose text was held but not indexed has no map; a side without
  * text borrows the other side's map as `forFile` says. Maps are built when first asked for and kept.
+ *
+ * A JS/TS path (`sourceLanguage` is `ts` or `js`) takes its map from `js` (the touched files' sides, by each side's own
+ * path) and, on the base side, from `deletedBase` (the deleted files' base maps); a side with no entry in them has none.
+ * `forFile` returns the base map of the old path and the head map of the new one, each left out when absent.
  */
-export function ti03Aliases(sources: TestSources | undefined, python: PythonTestIndex | undefined): Ti03Aliases {
+export function ti03Aliases(
+  sources: TestSources | undefined,
+  python: PythonTestIndex | undefined,
+  js?: { base: ReadonlyMap<string, AliasMap>; head: ReadonlyMap<string, AliasMap> },
+  deletedBase?: ReadonlyMap<string, AliasMap>,
+): Ti03Aliases {
   const held = { base: heldPaths(sources?.base), head: heldPaths(sources?.head) };
   const index = { base: new Map<string, PythonIndexFile>(), head: new Map<string, PythonIndexFile>() };
   if (python !== undefined && python.available) {
@@ -74,7 +90,15 @@ export function ti03Aliases(sources: TestSources | undefined, python: PythonTest
     return state;
   };
 
+  const isJsTs = (path: string): boolean => {
+    const language = sourceLanguage(path);
+    return language === "ts" || language === "js";
+  };
+  const jsMap = (side: "base" | "head", path: string): AliasMap | undefined =>
+    side === "base" ? (js?.base.get(path) ?? deletedBase?.get(path)) : js?.head.get(path);
+
   const own = (side: "base" | "head", path: string): AliasMap | undefined => {
+    if (isJsTs(path)) return jsMap(side, path);
     const state = stateOf(side, path);
     return state.text ? state.map : undefined;
   };
@@ -83,6 +107,11 @@ export function ti03Aliases(sources: TestSources | undefined, python: PythonTest
     base: (path) => own("base", path),
     head: (path) => own("head", path),
     forFile(file) {
+      if (isJsTs(file.path)) {
+        const base = jsMap("base", file.oldPath);
+        const head = jsMap("head", file.path);
+        return { ...(base === undefined ? {} : { base }), ...(head === undefined ? {} : { head }) };
+      }
       if (!file.path.endsWith(".py")) return {};
       const base = stateOf("base", file.oldPath);
       const head = stateOf("head", file.path);

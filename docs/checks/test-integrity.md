@@ -79,7 +79,10 @@ accept label lowers it to a warning). A `.py` test file whose merge-base side al
 and so does one whose merge-base side the sources dropped as missing; TI03 compares the skips of such a file's head
 against a base with no skip (see [docs/LIMITS.md](../LIMITS.md#what-ti03-misses)). TI03 resolves aliased skip spellings
 (`import pytest as pt`) from the parser's own reading of a file's top-level imports, so on a side the parser did not
-read, aliased spellings are not read there; only the literal ones are.
+read, aliased spellings are not read there; only the literal ones are. In JS/TS test files, TI03 and TI04 also read a skip
+or focus called through a same-file top-level `const` alias (`const d = describe.skip;`), taken from the test index's
+own parse, when the name is bound exactly once in the file; on a side the index did not read, only the literal spellings
+are read (see [docs/LIMITS.md](../LIMITS.md#what-ti03-misses)).
 The JS/TS test files of the same change are still compared. When TI02 and TI05, or TI09, did
 not run at all because the test text could not be read (a shallow checkout, or `pr-number` mode), or because no
 Python was found, that message is an error in `test-integrity: block`, so the check fails closed. A test file the

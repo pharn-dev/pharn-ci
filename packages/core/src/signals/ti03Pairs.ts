@@ -49,12 +49,17 @@ interface FileView {
   parent: Int32Array;
   /** Each group's effective state: its own, or that of the group holding it when that is stronger. */
   groupState: SkipState[];
+  /** The side's same-file `const` aliases a JS/TS opening line is read through; undefined for Python and for none. */
+  aliases: ReadonlyMap<string, string> | undefined;
 }
 
-/** A JS/TS `skipIf(true)` or `runIf(false)` (unconditional), `skipIf(false)` or `runIf(true)` (no skip), else null. */
-function jsConstant(text: string | undefined): SkipState | null {
+/**
+ * A JS/TS `skipIf(true)` or `runIf(false)` (unconditional), `skipIf(false)` or `runIf(true)` (no skip), else null. The
+ * line is read through the side's `const` aliases (`d(true)("a", ...)` under `const d = it.skipIf`).
+ */
+function jsConstant(text: string | undefined, aliases: ReadonlyMap<string, string> | undefined): SkipState | null {
   if (text === undefined) return null;
-  const parsed = parseJsTestCall(text);
+  const parsed = parseJsTestCall(text, aliases);
   if (parsed === null || parsed.kind !== "call") return null;
   if (parsed.token === "skipIf") {
     return parsed.condition === "true" ? UNCONDITIONAL : parsed.condition === "false" ? NONE : null;
@@ -66,7 +71,7 @@ function jsConstant(text: string | undefined): SkipState | null {
 }
 
 /** A block's own skip state: the stronger of its modifiers' state and what else switches it off. */
-function ownState(block: TestBlock, view: Pick<FileView, "python" | "lines">): SkipState {
+function ownState(block: TestBlock, view: Pick<FileView, "python" | "lines" | "aliases">): SkipState {
   return stronger(modifierState(block, view), switchOffState(block));
 }
 
@@ -86,17 +91,23 @@ function switchOffState(block: TestBlock): SkipState {
  * the line is read from the source text); in a Python file `fails` with `skipIf` (a conditional xfail) is conditional,
  * and no Python condition is read as a constant.
  */
-function modifierState(block: TestBlock, view: Pick<FileView, "python" | "lines">): SkipState {
+function modifierState(block: TestBlock, view: Pick<FileView, "python" | "lines" | "aliases">): SkipState {
   const modifiers = block.modifiers;
   if (modifiers.includes("skip") || modifiers.includes("todo")) return UNCONDITIONAL;
   if (modifiers.includes("fails") && !(view.python && modifiers.includes("skipIf"))) return UNCONDITIONAL;
   if (!modifiers.includes("skipIf") && !modifiers.includes("runIf")) return NONE;
   if (view.python) return CONDITIONAL;
-  return jsConstant(view.lines?.[block.line - 1]) ?? CONDITIONAL;
+  return jsConstant(view.lines?.[block.line - 1], view.aliases) ?? CONDITIONAL;
 }
 
-function viewOf(path: string, groups: readonly TestBlock[], text: string | undefined): FileView {
+function viewOf(
+  path: string,
+  groups: readonly TestBlock[],
+  text: string | undefined,
+  jsAliases: ReadonlyMap<string, string> | undefined,
+): FileView {
   const python = languageOf(path) === "py";
+  const aliases = python ? undefined : jsAliases;
   const lines = text === undefined ? null : text.split(/\r\n|\r|\n/);
   const sorted = [...groups].sort((a, b) => a.line - b.line || b.endLine - a.endLine);
   const parent = new Int32Array(sorted.length).fill(-1);
@@ -106,10 +117,13 @@ function viewOf(path: string, groups: readonly TestBlock[], text: string | undef
     while (open.length > 0 && !contains(sorted[open[open.length - 1] as number] as TestBlock, group)) open.pop();
     const up = open.length > 0 ? (open[open.length - 1] as number) : -1;
     parent[index] = up;
-    groupState[index] = stronger(ownState(group, { python, lines }), up === -1 ? NONE : (groupState[up] as SkipState));
+    groupState[index] = stronger(
+      ownState(group, { python, lines, aliases }),
+      up === -1 ? NONE : (groupState[up] as SkipState),
+    );
     open.push(index);
   });
-  return { python, lines, groups: sorted, parent, groupState };
+  return { python, lines, groups: sorted, parent, groupState, aliases };
 }
 
 /** The index of the innermost group of the view whose line range holds `block`, or -1. */
@@ -166,7 +180,10 @@ export interface Ti03PairInput {
   movedGroups?: ReadonlyMap<string, readonly TestBlock[]>;
   diff: readonly DiffFile[];
   sources: TestSources;
-  /** The index-backed alias maps; a Python skip line is read through the head file's map after its literal spelling. */
+  /**
+   * The index-backed alias maps; a Python skip line is read through the head file's map after its literal spelling, and a
+   * JS/TS block's opening line through its own side's `const` alias map (`jsConstant`), base and head alike.
+   */
   aliases?: Ti03Aliases;
 }
 
@@ -212,7 +229,7 @@ export function detectTI03Pairs(input: Ti03PairInput): Ti03Finding[] {
   const view = (side: "base" | "head", path: string): FileView => {
     let found = views[side].get(path);
     if (found === undefined) {
-      found = viewOf(path, groups[side].get(path) ?? [], texts[side].get(path));
+      found = viewOf(path, groups[side].get(path) ?? [], texts[side].get(path), input.aliases?.[side](path));
       views[side].set(path, found);
     }
     return found;

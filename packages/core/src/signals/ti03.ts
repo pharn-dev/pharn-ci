@@ -118,16 +118,16 @@ function goSkip(text: string): SkipLine | null {
 function readSkip(language: TestLanguage, text: string, aliases?: AliasMap): SkipLine | null {
   if (language === "python") return pythonSkip(text, aliases);
   if (language === "go") return goSkip(text);
-  const parsed = parseJsTestCall(text);
+  const parsed = parseJsTestCall(text, aliases);
   return parsed === null ? null : jsSkip(parsed);
 }
 
-/** The names of the JS/TS test-opening lines the file's removed lines held. */
-function removedOpenings(hunks: readonly DiffHunk[]): Set<string> {
+/** The names of the JS/TS test-opening lines the file's removed lines held (read with the base side's aliases). */
+function removedOpenings(hunks: readonly DiffHunk[], aliases?: AliasMap): Set<string> {
   const names = new Set<string>();
   for (const hunk of hunks) {
     for (const entry of hunk.removed) {
-      const parsed = parseJsTestCall(entry.text);
+      const parsed = parseJsTestCall(entry.text, aliases);
       if (parsed !== null && parsed.kind === "call") names.add(parsed.name);
     }
   }
@@ -186,7 +186,7 @@ function findingsOf(
   aliases: { base?: AliasMap; head?: AliasMap },
 ): Found[] {
   const before = removedSkips(hunks, language, aliases.base);
-  const openings = language === "jsts" ? removedOpenings(hunks) : new Set<string>();
+  const openings = language === "jsts" ? removedOpenings(hunks, aliases.base) : new Set<string>();
   const found: Found[] = [];
   for (const hunk of hunks) {
     hunk.added.forEach((entry, index) => {
@@ -235,6 +235,11 @@ function findingsOf(
  * drop such as `missing`) borrows the other side's map; a side whose text was held but that the index did not index (no
  * Python index, or a refusal of the file) resolves no aliased spelling, and only the literal ones are read there. The
  * literal spelling is always tried first, so an alias can only add a match.
+ *
+ * A JS/TS line is likewise read through the same-file top-level `const` aliases (`const d = describe.skip;`, then
+ * `d("all", ...)`), taken from the JS/TS test index's own parse (`Ti03Aliases`). A name is read as an alias only when it
+ * is bound exactly once in the file, by that `const`, counted on each side's own text; removed lines use the base side's
+ * map and added lines the head side's, and a JS/TS side never borrows the other side's map.
  */
 export function detectTI03(
   diff: readonly DiffFile[],
@@ -259,7 +264,7 @@ export function detectTI03(
     const language = testLanguage(file.path);
     if (language === null) continue;
     if (testFile) {
-      const maps = language === "python" ? (aliases?.forFile(file) ?? {}) : {};
+      const maps = language === "go" ? {} : (aliases?.forFile(file) ?? {});
       for (const { line, category } of findingsOf(file, file.hunks, language, maps)) {
         note(file.path, line, category);
       }

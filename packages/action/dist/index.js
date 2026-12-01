@@ -33713,14 +33713,7 @@ function sourceLanguage(path) {
   return EXTENSION_LANGUAGE.get(basename.slice(dot + 1)) ?? null;
 }
 
-// ../core/src/signals/testLines.ts
-function testLanguage(path) {
-  if (path.endsWith("_test.go")) return "go";
-  const language = sourceLanguage(path);
-  return language === null ? null : language === "py" ? "python" : "jsts";
-}
-var MAX_NAME = 120;
-var isSpace2 = (c) => c === " " || c === "	";
+// ../core/src/jsTestNames.ts
 function isWordCode(code2) {
   return code2 >= 48 && code2 <= 57 || // 0-9
   code2 >= 65 && code2 <= 90 || // A-Z
@@ -33733,6 +33726,26 @@ function wordEnd(text, start) {
   while (i < text.length && isWordCode(text.charCodeAt(i))) i++;
   return i;
 }
+var JS_HEADS = /* @__PURE__ */ new Set(["it", "test", "describe", "context", "specify"]);
+var JS_SKIP_HEADS = /* @__PURE__ */ new Set(["xit", "xtest", "xdescribe", "xcontext", "xspecify"]);
+var JS_ONLY_HEADS = /* @__PURE__ */ new Set(["fit", "fdescribe"]);
+function isJsName(text) {
+  if (text.length === 0 || wordEnd(text, 0) !== text.length) return false;
+  const first = text.charCodeAt(0);
+  return first < 48 || first > 57;
+}
+function isJsTestHead(word) {
+  return JS_HEADS.has(word) || JS_SKIP_HEADS.has(word) || JS_ONLY_HEADS.has(word);
+}
+
+// ../core/src/signals/testLines.ts
+function testLanguage(path) {
+  if (path.endsWith("_test.go")) return "go";
+  const language = sourceLanguage(path);
+  return language === null ? null : language === "py" ? "python" : "jsts";
+}
+var MAX_NAME = 120;
+var isSpace2 = (c) => c === " " || c === "	";
 function scanArg(text, start) {
   let depth = 0;
   let quote = "";
@@ -33767,9 +33780,6 @@ function stringContent(arg, prefixes) {
 function argName(arg, python = false) {
   return (stringContent(arg, python) ?? arg).slice(0, MAX_NAME);
 }
-var JS_HEADS = /* @__PURE__ */ new Set(["it", "test", "describe", "context", "specify"]);
-var JS_SKIP_HEADS = /* @__PURE__ */ new Set(["xit", "xtest", "xdescribe", "xcontext", "xspecify"]);
-var JS_ONLY_HEADS = /* @__PURE__ */ new Set(["fit", "fdescribe"]);
 function tokenOf(word) {
   switch (word) {
     case "skip":
@@ -33783,7 +33793,16 @@ function tokenOf(word) {
       return "none";
   }
 }
-function parseJsTestCall(text) {
+function parseJsTestCall(text, aliases) {
+  const literal2 = parseLiteralJsTestCall(text);
+  if (literal2 !== null || aliases === void 0 || aliases.size === 0) return literal2;
+  const line = text.trimStart();
+  const headEnd = wordEnd(line, 0);
+  if (headEnd === 0) return null;
+  const spelling = aliases.get(line.slice(0, headEnd));
+  return spelling === void 0 ? null : parseLiteralJsTestCall(spelling + line.slice(headEnd));
+}
+function parseLiteralJsTestCall(text) {
   const line = text.trimStart();
   const headEnd = wordEnd(line, 0);
   if (headEnd === 0) return null;
@@ -36434,16 +36453,6 @@ function resolveMock(testPath, mock, changed) {
   return null;
 }
 
-// ../core/src/testIndex/hash.ts
-function fnv1a32Hex(text) {
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619) >>> 0;
-  }
-  return hash.toString(16).padStart(8, "0");
-}
-
 // src/vendored-typescript.ts
 import { createHash } from "node:crypto";
 import { readFileSync as readFileSync2 } from "node:fs";
@@ -36519,58 +36528,53 @@ var vendored = createVendoredTypeScript(
 ts = vendored.placeholder;
 var vendoredTypeScriptFailure = vendored.failure;
 
-// ../core/src/testIndex/parse.ts
-var FILE_NAME = {
-  ts: "index.ts",
-  tsx: "index.tsx",
-  js: "index.js",
-  jsx: "index.jsx"
-};
-function tsScriptKind(kind) {
-  switch (kind) {
-    case "ts":
-      return ts.ScriptKind.TS;
-    case "tsx":
-      return ts.ScriptKind.TSX;
-    case "js":
-      return ts.ScriptKind.JS;
-    case "jsx":
-      return ts.ScriptKind.JSX;
+// ../core/src/testIndex/switchOff.ts
+var OPTION_MODIFIERS = /* @__PURE__ */ new Map([
+  ["skip", "skip"],
+  ["todo", "todo"],
+  ["fails", "fails"]
+]);
+function staticName(name) {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) return name.text;
+  return null;
+}
+function optionModifiers(args) {
+  const found2 = [];
+  for (const arg of args.slice(1, 3)) {
+    if (!ts.isObjectLiteralExpression(arg)) continue;
+    for (const property of arg.properties) {
+      if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) continue;
+      const key = staticName(property.name);
+      const modifier = key === null ? void 0 : OPTION_MODIFIERS.get(key);
+      if (modifier === void 0) continue;
+      const value = ts.isPropertyAssignment(property) ? property.initializer.kind : null;
+      if (value === ts.SyntaxKind.TrueKeyword) found2.push(modifier);
+      else if (value !== ts.SyntaxKind.FalseKeyword) found2.push("skipIf");
+    }
   }
+  return found2;
 }
-function parseDiagnosticCount(sourceFile) {
-  const diagnostics = sourceFile.parseDiagnostics;
-  if (!Array.isArray(diagnostics)) throw new Error("TypeScript no longer exposes parseDiagnostics");
-  return diagnostics.length;
+function isEmptyTable(call) {
+  const first = call.arguments[0];
+  return first !== void 0 && ts.isArrayLiteralExpression(first) && first.elements.length === 0;
 }
-function parseTestFile(kind, text) {
-  const scriptKind = tsScriptKind(kind);
-  const fileName = FILE_NAME[kind];
-  let sourceFile;
-  try {
-    sourceFile = ts.createSourceFile(
-      fileName,
-      text,
-      { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone },
-      true,
-      scriptKind
-    );
-  } catch (threw) {
-    return { ok: false, threw };
+function guardName(node) {
+  if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) {
+    return node.name !== void 0 && ts.isIdentifier(node.name) ? node.name.text : null;
   }
-  return { ok: true, sourceFile, syntaxErrors: parseDiagnosticCount(sourceFile) };
-}
-
-// ../core/src/testIndex/scriptKind.ts
-function scriptKindOf(path) {
-  const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-  const base = path.slice(slash + 1);
-  const dot = base.lastIndexOf(".");
-  if (dot === -1) return "ts";
-  const extension = base.slice(dot + 1).toLowerCase();
-  if (!isJsTsExtension(extension)) return "ts";
-  if (extension === "tsx" || extension === "jsx") return extension;
-  return jsTsFlavor(extension);
+  if (!ts.isFunctionExpression(node) && !ts.isArrowFunction(node)) return null;
+  let current = node;
+  while (current.parent !== void 0 && ts.isParenthesizedExpression(current.parent)) current = current.parent;
+  const parent = current.parent;
+  if (parent === void 0) return null;
+  let name;
+  if (ts.isVariableDeclaration(parent) && parent.initializer === current) name = parent.name;
+  else if (ts.isPropertyAssignment(parent) && parent.initializer === current) name = parent.name;
+  else if (ts.isPropertyDeclaration(parent) && parent.initializer === current) name = parent.name;
+  else if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.right === current) {
+    name = ts.isPropertyAccessExpression(parent.left) ? parent.left.name : parent.left;
+  }
+  return name !== void 0 && ts.isIdentifier(name) ? name.text : null;
 }
 
 // ../core/src/testIndex/text.ts
@@ -36669,97 +36673,6 @@ function trimBodySpaces(body) {
   return trimmed;
 }
 
-// ../core/src/testIndex/assertions.ts
-function assertionChain(node) {
-  const links = [];
-  let current = node;
-  for (; ; ) {
-    if (ts.isPropertyAccessExpression(current)) {
-      links.push(`.${current.name.text}`);
-      current = current.expression;
-    } else if (ts.isCallExpression(current)) {
-      links.push("()");
-      current = current.expression;
-    } else {
-      break;
-    }
-  }
-  links.reverse();
-  const root = ts.isIdentifier(current) ? current.text : null;
-  if (root === "expect") {
-    const callAt = links[0] === "()" ? 0 : links[0] !== void 0 && links[1] === "()" ? 1 : -1;
-    if (callAt !== -1 && links.length > callAt + 1) return `expect${links.join("")}`;
-  }
-  const should = links.indexOf(".should");
-  if (should !== -1 && links.length > should + 1) return links.slice(should).join("").slice(1);
-  if (root === "assert" && links.includes("()")) return `assert${links.join("")}`;
-  if (root !== null && links[0] === ".assert" && links.length > 1 && links.includes("()")) {
-    return `${root}${links.join("")}`;
-  }
-  return null;
-}
-function guardCall(call) {
-  const callee = call.expression;
-  if (!ts.isPropertyAccessExpression(callee) || !ts.isIdentifier(callee.expression) || callee.expression.text !== "expect") {
-    return null;
-  }
-  if (callee.name.text === "hasAssertions") return { kind: "hasAssertions", count: null };
-  if (callee.name.text !== "assertions") return null;
-  const argument = call.arguments[0];
-  if (argument === void 0 || !ts.isNumericLiteral(argument)) return { kind: "assertions", count: null };
-  const count2 = Number(argument.text);
-  return { kind: "assertions", count: Number.isFinite(count2) ? count2 : null };
-}
-
-// ../core/src/testIndex/switchOff.ts
-var OPTION_MODIFIERS = /* @__PURE__ */ new Map([
-  ["skip", "skip"],
-  ["todo", "todo"],
-  ["fails", "fails"]
-]);
-function staticName(name) {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) return name.text;
-  return null;
-}
-function optionModifiers(args) {
-  const found2 = [];
-  for (const arg of args.slice(1, 3)) {
-    if (!ts.isObjectLiteralExpression(arg)) continue;
-    for (const property of arg.properties) {
-      if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) continue;
-      const key = staticName(property.name);
-      const modifier = key === null ? void 0 : OPTION_MODIFIERS.get(key);
-      if (modifier === void 0) continue;
-      const value = ts.isPropertyAssignment(property) ? property.initializer.kind : null;
-      if (value === ts.SyntaxKind.TrueKeyword) found2.push(modifier);
-      else if (value !== ts.SyntaxKind.FalseKeyword) found2.push("skipIf");
-    }
-  }
-  return found2;
-}
-function isEmptyTable(call) {
-  const first = call.arguments[0];
-  return first !== void 0 && ts.isArrayLiteralExpression(first) && first.elements.length === 0;
-}
-function guardName(node) {
-  if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) {
-    return node.name !== void 0 && ts.isIdentifier(node.name) ? node.name.text : null;
-  }
-  if (!ts.isFunctionExpression(node) && !ts.isArrowFunction(node)) return null;
-  let current = node;
-  while (current.parent !== void 0 && ts.isParenthesizedExpression(current.parent)) current = current.parent;
-  const parent = current.parent;
-  if (parent === void 0) return null;
-  let name;
-  if (ts.isVariableDeclaration(parent) && parent.initializer === current) name = parent.name;
-  else if (ts.isPropertyAssignment(parent) && parent.initializer === current) name = parent.name;
-  else if (ts.isPropertyDeclaration(parent) && parent.initializer === current) name = parent.name;
-  else if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.right === current) {
-    name = ts.isPropertyAccessExpression(parent.left) ? parent.left.name : parent.left;
-  }
-  return name !== void 0 && ts.isIdentifier(name) ? name.text : null;
-}
-
 // ../core/src/testIndex/blocks.ts
 var TEST_WORDS = /* @__PURE__ */ new Map([
   ["it", null],
@@ -36782,6 +36695,9 @@ var HOOK_WORDS = /* @__PURE__ */ new Set([
   "before",
   "after"
 ]);
+function isIndexBlockWord(word) {
+  return TEST_WORDS.has(word) || DESCRIBE_WORDS.has(word) || HOOK_WORDS.has(word);
+}
 var MEMBER_MODIFIERS = /* @__PURE__ */ new Map([
   ["skip", "skip"],
   ["only", "only"],
@@ -36819,7 +36735,7 @@ function decompose(callee) {
     }
   }
   if (!ts.isIdentifier(current)) return null;
-  return { root: current.text, links: links.reverse() };
+  return { root: current.text, rootNode: current, links: links.reverse() };
 }
 function isFunctionLiteral(node) {
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
@@ -36853,14 +36769,22 @@ function finish(kind, hookWord, modifiers, args, sourceFile, emptyTable = false)
   const { name, nameDynamic } = nameFromArgument(first, modifiers.has("each"), sourceFile);
   return { kind, name, nameDynamic, modifiers: ordered, callback, emptyTable };
 }
-function blockCall(call, sourceFile, subtestParam) {
+function blockCall(call, sourceFile, subtestParam, aliases) {
   const callee = call.expression;
   if (subtestParam !== null && ts.isPropertyAccessExpression(callee) && callee.name.text === "test" && ts.isIdentifier(callee.expression) && callee.expression.text === subtestParam) {
     return finish("test", null, /* @__PURE__ */ new Set(), call.arguments, sourceFile);
   }
   const parts = decompose(callee);
   if (parts === null) return null;
-  const { root, links } = parts;
+  let root = parts.root;
+  let links = parts.links;
+  if (aliases !== void 0 && !isIndexBlockWord(root)) {
+    const alias = aliases.get(root);
+    if (alias !== void 0 && parts.rootNode.getText(sourceFile) === root) {
+      root = alias.root;
+      links = [...alias.members.map((name) => ({ type: "prop", name })), ...links];
+    }
+  }
   const modifiers = /* @__PURE__ */ new Set();
   let kind;
   let hookWord = null;
@@ -36913,6 +36837,205 @@ function blockCall(call, sourceFile, subtestParam) {
     }
   }
   return finish(kind, null, modifiers, call.arguments, sourceFile, emptyTable);
+}
+
+// ../core/src/testIndex/constAliases.ts
+var MAX_ALIAS_MEMBERS = 3;
+var MAX_ALIAS_SPELLING_CHARS = 64;
+function isPlain(id, sourceFile) {
+  return sourceFile.text.slice(id.getStart(sourceFile), id.end) === id.text;
+}
+function spellingOf(initializer, sourceFile) {
+  const members = [];
+  let current = initializer;
+  while (ts.isPropertyAccessExpression(current)) {
+    if (current.questionDotToken !== void 0) return null;
+    const member = current.name;
+    if (!ts.isIdentifier(member) || !isJsName(member.text) || !isPlain(member, sourceFile)) return null;
+    members.push(member.text);
+    if (members.length > MAX_ALIAS_MEMBERS) return null;
+    current = current.expression;
+  }
+  if (!ts.isIdentifier(current) || !isJsName(current.text) || !isPlain(current, sourceFile)) return null;
+  if (!isJsTestHead(current.text)) return null;
+  members.reverse();
+  const spelling = [current.text, ...members].join(".");
+  if (spelling.length > MAX_ALIAS_SPELLING_CHARS) return null;
+  return { root: current.text, members, spelling };
+}
+function candidatesOf2(sourceFile) {
+  const candidates = /* @__PURE__ */ new Map();
+  for (const statement of sourceFile.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    if ((statement.declarationList.flags & ts.NodeFlags.BlockScoped) !== ts.NodeFlags.Const) continue;
+    if (statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword) === true) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      const name = declaration.name;
+      if (!ts.isIdentifier(name) || declaration.initializer === void 0) continue;
+      const text = name.text;
+      if (!isJsName(text) || isJsTestHead(text) || isIndexBlockWord(text) || !isPlain(name, sourceFile)) continue;
+      const alias = spellingOf(declaration.initializer, sourceFile);
+      if (alias !== null) candidates.set(text, alias);
+    }
+  }
+  return candidates;
+}
+function isAssignmentOperator(kind) {
+  return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
+}
+function readConstAliases(sourceFile) {
+  const candidates = candidatesOf2(sourceFile);
+  if (candidates.size === 0) return candidates;
+  const counts2 = /* @__PURE__ */ new Map();
+  const bind2 = (name) => {
+    if (name === void 0 || !ts.isIdentifier(name) || !candidates.has(name.text)) return;
+    counts2.set(name.text, (counts2.get(name.text) ?? 0) + 1);
+  };
+  const stack = [{ node: sourceFile, depth: 0, target: false }];
+  const children = [];
+  for (let entry = stack.pop(); entry !== void 0; entry = stack.pop()) {
+    const { node, depth } = entry;
+    if (depth > MAX_TEST_INDEX_DEPTH) return /* @__PURE__ */ new Map();
+    let targetChild;
+    if (entry.target && ts.isIdentifier(node)) {
+      const parent = node.parent;
+      if (!(parent !== void 0 && ts.isPropertyAssignment(parent) && parent.name === node)) bind2(node);
+    }
+    if (ts.isVariableDeclaration(node) || ts.isBindingElement(node) || ts.isParameter(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node) || ts.isClassExpression(node) || ts.isEnumDeclaration(node) || ts.isModuleDeclaration(node) || ts.isImportClause(node) || ts.isNamespaceImport(node) || ts.isImportSpecifier(node) || ts.isImportEqualsDeclaration(node)) {
+      bind2(node.name);
+    } else if (ts.isBinaryExpression(node)) {
+      if (isAssignmentOperator(node.operatorToken.kind)) {
+        bind2(node.left);
+        if (ts.isArrayLiteralExpression(node.left) || ts.isObjectLiteralExpression(node.left)) targetChild = node.left;
+      }
+    } else if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
+      if (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) {
+        bind2(node.operand);
+      }
+    } else if (ts.isForOfStatement(node) || ts.isForInStatement(node)) {
+      bind2(node.initializer);
+      if (ts.isArrayLiteralExpression(node.initializer) || ts.isObjectLiteralExpression(node.initializer)) {
+        targetChild = node.initializer;
+      }
+    }
+    children.length = 0;
+    ts.forEachChild(node, (child) => {
+      children.push(child);
+    });
+    for (let i = children.length - 1; i >= 0; i--) {
+      const child = children[i];
+      stack.push({ node: child, depth: depth + 1, target: entry.target || child === targetChild });
+    }
+  }
+  const kept = /* @__PURE__ */ new Map();
+  for (const [name, alias] of candidates) if (counts2.get(name) === 1) kept.set(name, alias);
+  return kept;
+}
+
+// ../core/src/testIndex/hash.ts
+function fnv1a32Hex(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+// ../core/src/testIndex/parse.ts
+var FILE_NAME = {
+  ts: "index.ts",
+  tsx: "index.tsx",
+  js: "index.js",
+  jsx: "index.jsx"
+};
+function tsScriptKind(kind) {
+  switch (kind) {
+    case "ts":
+      return ts.ScriptKind.TS;
+    case "tsx":
+      return ts.ScriptKind.TSX;
+    case "js":
+      return ts.ScriptKind.JS;
+    case "jsx":
+      return ts.ScriptKind.JSX;
+  }
+}
+function parseDiagnosticCount(sourceFile) {
+  const diagnostics = sourceFile.parseDiagnostics;
+  if (!Array.isArray(diagnostics)) throw new Error("TypeScript no longer exposes parseDiagnostics");
+  return diagnostics.length;
+}
+function parseTestFile(kind, text) {
+  const scriptKind = tsScriptKind(kind);
+  const fileName = FILE_NAME[kind];
+  let sourceFile;
+  try {
+    sourceFile = ts.createSourceFile(
+      fileName,
+      text,
+      { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone },
+      true,
+      scriptKind
+    );
+  } catch (threw) {
+    return { ok: false, threw };
+  }
+  return { ok: true, sourceFile, syntaxErrors: parseDiagnosticCount(sourceFile) };
+}
+
+// ../core/src/testIndex/scriptKind.ts
+function scriptKindOf(path) {
+  const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  const base = path.slice(slash + 1);
+  const dot = base.lastIndexOf(".");
+  if (dot === -1) return "ts";
+  const extension = base.slice(dot + 1).toLowerCase();
+  if (!isJsTsExtension(extension)) return "ts";
+  if (extension === "tsx" || extension === "jsx") return extension;
+  return jsTsFlavor(extension);
+}
+
+// ../core/src/testIndex/assertions.ts
+function assertionChain(node) {
+  const links = [];
+  let current = node;
+  for (; ; ) {
+    if (ts.isPropertyAccessExpression(current)) {
+      links.push(`.${current.name.text}`);
+      current = current.expression;
+    } else if (ts.isCallExpression(current)) {
+      links.push("()");
+      current = current.expression;
+    } else {
+      break;
+    }
+  }
+  links.reverse();
+  const root = ts.isIdentifier(current) ? current.text : null;
+  if (root === "expect") {
+    const callAt = links[0] === "()" ? 0 : links[0] !== void 0 && links[1] === "()" ? 1 : -1;
+    if (callAt !== -1 && links.length > callAt + 1) return `expect${links.join("")}`;
+  }
+  const should = links.indexOf(".should");
+  if (should !== -1 && links.length > should + 1) return links.slice(should).join("").slice(1);
+  if (root === "assert" && links.includes("()")) return `assert${links.join("")}`;
+  if (root !== null && links[0] === ".assert" && links.length > 1 && links.includes("()")) {
+    return `${root}${links.join("")}`;
+  }
+  return null;
+}
+function guardCall(call) {
+  const callee = call.expression;
+  if (!ts.isPropertyAccessExpression(callee) || !ts.isIdentifier(callee.expression) || callee.expression.text !== "expect") {
+    return null;
+  }
+  if (callee.name.text === "hasAssertions") return { kind: "hasAssertions", count: null };
+  if (callee.name.text !== "assertions") return null;
+  const argument = call.arguments[0];
+  if (argument === void 0 || !ts.isNumericLiteral(argument)) return { kind: "assertions", count: null };
+  const count2 = Number(argument.text);
+  return { kind: "assertions", count: Number.isFinite(count2) ? count2 : null };
 }
 
 // ../core/src/testIndex/bodySkip.ts
@@ -37171,7 +37294,7 @@ function isChainTop(node) {
   if (ts.isCallExpression(parent) && parent.expression === node) return false;
   return true;
 }
-function walkTestFile(sourceFile) {
+function walkTestFile(sourceFile, aliases) {
   const drafts = [];
   const mocks = [];
   const ranges = [];
@@ -37239,7 +37362,7 @@ function walkTestFile(sourceFile) {
     if (ts.isCallExpression(node)) {
       const parent = node.parent;
       const calleeOfCall = parent !== void 0 && ts.isCallExpression(parent) && parent.expression === node;
-      const found2 = calleeOfCall ? null : blockCall(node, sourceFile, owner?.kind === "test" ? owner.param : null);
+      const found2 = calleeOfCall ? null : blockCall(node, sourceFile, owner?.kind === "test" ? owner.param : null, aliases);
       if (found2 !== null) {
         const callbackFunction = found2.callback;
         const first = callbackFunction?.parameters[0]?.name;
@@ -37331,6 +37454,7 @@ function walkTestFile(sourceFile) {
 }
 
 // ../core/src/testIndex/indexTestFile.ts
+var byPair = (a, b) => byCodeUnit(a[0], b[0]);
 function refuse(reason) {
   return { parsed: false, reason };
 }
@@ -37361,9 +37485,6 @@ function buildBlocks(text, walked) {
     };
   });
 }
-function indexTestFile(path, text) {
-  return indexTestFileWithImports(path, text).result;
-}
 function indexTestFileWithImports(path, text) {
   if (typeof path !== "string" || typeof text !== "string") return { result: refuse("parser-threw"), imports: [] };
   if (text.length > MAX_TEST_INDEX_CHARS) return { result: refuse("too-large"), imports: [] };
@@ -37371,12 +37492,15 @@ function indexTestFileWithImports(path, text) {
   if (!parsed.ok) return { result: refuse(isStackOverflow(parsed.threw) ? "too-deep" : "parser-threw"), imports: [] };
   const { sourceFile, syntaxErrors } = parsed;
   if (syntaxErrors > MAX_TEST_INDEX_SYNTAX_ERRORS) return { result: refuse("syntax-error-heavy"), imports: [] };
-  const walked = walkTestFile(sourceFile);
+  const aliases = readConstAliases(sourceFile);
+  const walked = walkTestFile(sourceFile, aliases);
   if (walked === "too-deep") return { result: refuse("too-deep"), imports: [] };
+  const named = [...aliases].map(([name, alias]) => [name, alias.spelling]).sort(byPair);
   return {
     result: { parsed: true, syntaxErrors, tests: buildBlocks(text, walked), mocks: walked.mocks },
     imports: walked.imports,
-    runner: walked.runner
+    runner: walked.runner,
+    ...named.length === 0 ? {} : { aliases: named }
   };
 }
 
@@ -37391,14 +37515,15 @@ function lookupOf(side) {
   }
   return { texts, dropped };
 }
-function testsOf(result, imports, runner) {
+function testsOf(result, imports, runner, aliases) {
   return result.parsed ? {
     ok: true,
     tests: result.tests.filter((block) => block.kind === "test"),
     groups: result.tests.filter((block) => block.kind === "describe"),
     mocks: result.mocks,
     imports,
-    runner
+    runner,
+    aliases
   } : { ok: false, reason: result.reason, hadText: true, fromPythonIndex: false };
 }
 function pythonLookupOf(index) {
@@ -37494,6 +37619,10 @@ function indexTouchedTestFiles(diff, sources, python) {
   const headSide = lookupOf(sources.head);
   const pythonSide = pythonLookupOf(python);
   const languages = /* @__PURE__ */ new Set();
+  const jsAliases = {
+    base: /* @__PURE__ */ new Map(),
+    head: /* @__PURE__ */ new Map()
+  };
   const indexSide2 = (side, path, language) => {
     const lookup2 = side === "base" ? baseSide : headSide;
     const text = lookup2.texts.get(path);
@@ -37503,6 +37632,7 @@ function indexTouchedTestFiles(diff, sources, python) {
     let result;
     let imports;
     let runner;
+    let aliases;
     let fromPython = false;
     if (language === "py") {
       if (pythonSide.unavailable !== null) {
@@ -37518,9 +37648,11 @@ function indexTouchedTestFiles(diff, sources, python) {
       result = indexed2.result;
       imports = indexed2.imports;
       runner = indexed2.runner;
+      if (indexed2.aliases !== void 0 && indexed2.aliases.length > 0) aliases = new Map(indexed2.aliases);
     }
-    const indexed = testsOf(result, imports, runner);
+    const indexed = testsOf(result, imports, runner, aliases);
     if (indexed.ok) languages.add(language);
+    if (indexed.ok && aliases !== void 0) jsAliases[side].set(path, aliases);
     return indexed.ok ? indexed : { ...indexed, fromPythonIndex: fromPython };
   };
   const pairs = [];
@@ -37602,7 +37734,8 @@ function indexTouchedTestFiles(diff, sources, python) {
     ...headOnly.length > 0 ? { headOnly } : {},
     unreadAdded,
     notRun: null,
-    languages: [...languages].sort(byCodeUnit)
+    languages: [...languages].sort(byCodeUnit),
+    ...jsAliases.base.size > 0 || jsAliases.head.size > 0 ? { jsAliases } : {}
   };
 }
 
@@ -38454,13 +38587,20 @@ function indexDeletedTestFiles(diff, sources, python) {
   const pythonBase = python?.available ? new Map(python.base.map((file) => [file.path, file.result])) : null;
   const files = [];
   const unparsed = /* @__PURE__ */ new Set();
+  const jsAliases = /* @__PURE__ */ new Map();
   for (const path of new Set(deleted)) {
     const language = languageOf(path);
     let result;
     if (language === "py") result = pythonBase?.get(path);
     else if (language !== null) {
       const text = texts.get(path);
-      if (text !== void 0) result = indexTestFile(path, text);
+      if (text !== void 0) {
+        const indexedFile = indexTestFileWithImports(path, text);
+        result = indexedFile.result;
+        if (result.parsed && indexedFile.aliases !== void 0 && indexedFile.aliases.length > 0) {
+          jsAliases.set(path, new Map(indexedFile.aliases));
+        }
+      }
     }
     if (result === void 0) continue;
     if (!result.parsed) {
@@ -38473,7 +38613,12 @@ function indexDeletedTestFiles(diff, sources, python) {
       groups: result.tests.filter((block) => block.kind === "describe")
     });
   }
-  return { files, unparsed, stemLinked: sameStemDeletions(diff) };
+  return {
+    files,
+    unparsed,
+    stemLinked: sameStemDeletions(diff),
+    ...jsAliases.size > 0 ? { jsAliases } : {}
+  };
 }
 function removedTests(file) {
   if (file.hunks === void 0) return "unknown";
@@ -38700,14 +38845,14 @@ function goSkip(text) {
 function readSkip(language, text, aliases) {
   if (language === "python") return pythonSkip(text, aliases);
   if (language === "go") return goSkip(text);
-  const parsed = parseJsTestCall(text);
+  const parsed = parseJsTestCall(text, aliases);
   return parsed === null ? null : jsSkip(parsed);
 }
-function removedOpenings(hunks) {
+function removedOpenings(hunks, aliases) {
   const names = /* @__PURE__ */ new Set();
   for (const hunk of hunks) {
     for (const entry of hunk.removed) {
-      const parsed = parseJsTestCall(entry.text);
+      const parsed = parseJsTestCall(entry.text, aliases);
       if (parsed !== null && parsed.kind === "call") names.add(parsed.name);
     }
   }
@@ -38743,7 +38888,7 @@ function decoratedTest(hunk, index) {
 }
 function findingsOf(file, hunks, language, aliases) {
   const before = removedSkips(hunks, language, aliases.base);
-  const openings = language === "jsts" ? removedOpenings(hunks) : /* @__PURE__ */ new Set();
+  const openings = language === "jsts" ? removedOpenings(hunks, aliases.base) : /* @__PURE__ */ new Set();
   const found2 = [];
   for (const hunk of hunks) {
     hunk.added.forEach((entry, index) => {
@@ -38779,7 +38924,7 @@ function detectTI03(diff, mode, aliases, pairs = []) {
     const language = testLanguage(file.path);
     if (language === null) continue;
     if (testFile) {
-      const maps = language === "python" ? aliases?.forFile(file) ?? {} : {};
+      const maps = language === "go" ? {} : aliases?.forFile(file) ?? {};
       for (const { line, category } of findingsOf(file, file.hunks, language, maps)) {
         note(file.path, line, category);
       }
@@ -38822,7 +38967,7 @@ function pairsOf(file) {
   for (const [local, target] of file.aliases ?? []) map.set(local, target);
   return map;
 }
-function ti03Aliases(sources, python) {
+function ti03Aliases(sources, python, js, deletedBase) {
   const held = { base: heldPaths(sources?.base), head: heldPaths(sources?.head) };
   const index = { base: /* @__PURE__ */ new Map(), head: /* @__PURE__ */ new Map() };
   if (python !== void 0 && python.available) {
@@ -38840,7 +38985,13 @@ function ti03Aliases(sources, python) {
     }
     return state;
   };
+  const isJsTs = (path) => {
+    const language = sourceLanguage(path);
+    return language === "ts" || language === "js";
+  };
+  const jsMap = (side, path) => side === "base" ? js?.base.get(path) ?? deletedBase?.get(path) : js?.head.get(path);
   const own = (side, path) => {
+    if (isJsTs(path)) return jsMap(side, path);
     const state = stateOf(side, path);
     return state.text ? state.map : void 0;
   };
@@ -38848,6 +38999,11 @@ function ti03Aliases(sources, python) {
     base: (path) => own("base", path),
     head: (path) => own("head", path),
     forFile(file) {
+      if (isJsTs(file.path)) {
+        const base2 = jsMap("base", file.oldPath);
+        const head2 = jsMap("head", file.path);
+        return { ...base2 === void 0 ? {} : { base: base2 }, ...head2 === void 0 ? {} : { head: head2 } };
+      }
       if (!file.path.endsWith(".py")) return {};
       const base = stateOf("base", file.oldPath);
       const head = stateOf("head", file.path);
@@ -38867,9 +39023,9 @@ var CONDITIONAL = 1;
 var UNCONDITIONAL = 2;
 var stronger = (a, b) => a > b ? a : b;
 var contains = (outer, inner) => outer.line <= inner.line && inner.endLine <= outer.endLine;
-function jsConstant(text) {
+function jsConstant(text, aliases) {
   if (text === void 0) return null;
-  const parsed = parseJsTestCall(text);
+  const parsed = parseJsTestCall(text, aliases);
   if (parsed === null || parsed.kind !== "call") return null;
   if (parsed.token === "skipIf") {
     return parsed.condition === "true" ? UNCONDITIONAL : parsed.condition === "false" ? NONE : null;
@@ -38892,10 +39048,11 @@ function modifierState(block, view) {
   if (modifiers.includes("fails") && !(view.python && modifiers.includes("skipIf"))) return UNCONDITIONAL;
   if (!modifiers.includes("skipIf") && !modifiers.includes("runIf")) return NONE;
   if (view.python) return CONDITIONAL;
-  return jsConstant(view.lines?.[block.line - 1]) ?? CONDITIONAL;
+  return jsConstant(view.lines?.[block.line - 1], view.aliases) ?? CONDITIONAL;
 }
-function viewOf(path, groups, text) {
+function viewOf(path, groups, text, jsAliases) {
   const python = languageOf(path) === "py";
+  const aliases = python ? void 0 : jsAliases;
   const lines = text === void 0 ? null : text.split(/\r\n|\r|\n/);
   const sorted = [...groups].sort((a, b) => a.line - b.line || b.endLine - a.endLine);
   const parent = new Int32Array(sorted.length).fill(-1);
@@ -38905,10 +39062,13 @@ function viewOf(path, groups, text) {
     while (open3.length > 0 && !contains(sorted[open3[open3.length - 1]], group)) open3.pop();
     const up = open3.length > 0 ? open3[open3.length - 1] : -1;
     parent[index] = up;
-    groupState[index] = stronger(ownState(group, { python, lines }), up === -1 ? NONE : groupState[up]);
+    groupState[index] = stronger(
+      ownState(group, { python, lines, aliases }),
+      up === -1 ? NONE : groupState[up]
+    );
     open3.push(index);
   });
-  return { python, lines, groups: sorted, parent, groupState };
+  return { python, lines, groups: sorted, parent, groupState, aliases };
 }
 function innermost(view, block) {
   let lo = 0;
@@ -38959,7 +39119,7 @@ function detectTI03Pairs(input) {
   const view = (side, path) => {
     let found2 = views[side].get(path);
     if (found2 === void 0) {
-      found2 = viewOf(path, groups[side].get(path) ?? [], texts[side].get(path));
+      found2 = viewOf(path, groups[side].get(path) ?? [], texts[side].get(path), input.aliases?.[side](path));
       views[side].set(path, found2);
     }
     return found2;
@@ -39094,21 +39254,22 @@ function detectTI03Pairs(input) {
 
 // ../core/src/signals/ti04.ts
 var DETAIL = "A focused-run marker (`.only`, `fit` or `fdescribe`) was added, so the runner may skip the other tests of this file or of the whole run.";
-function detectTI04(diff, mode) {
+function detectTI04(diff, mode, aliases) {
   const signals = [];
   for (const file of diff) {
     if (file.hunks === void 0 || file.binary === true || !isTestFile(file.path)) continue;
     if (testLanguage(file.path) !== "jsts") continue;
+    const maps = aliases?.forFile(file) ?? {};
     const removed = /* @__PURE__ */ new Set();
     for (const hunk of file.hunks) {
       for (const entry of hunk.removed) {
-        const parsed = parseJsTestCall(entry.text);
+        const parsed = parseJsTestCall(entry.text, maps.base);
         if (parsed !== null && parsed.kind === "call" && parsed.token === "only") removed.add(parsed.name);
       }
     }
     for (const hunk of file.hunks) {
       for (const entry of hunk.added) {
-        const parsed = parseJsTestCall(entry.text);
+        const parsed = parseJsTestCall(entry.text, maps.head);
         if (parsed === null || parsed.kind !== "call" || parsed.token !== "only") continue;
         if (!removed.has(parsed.name)) {
           signals.push({ id: "TI04", severity: mode, path: file.path, line: entry.line, detail: DETAIL });
@@ -42853,7 +43014,7 @@ function compareRootCoverage(sides, base, head, mode, rootShadow) {
 }
 
 // ../core/src/signals/ti09.ts
-function candidatesOf2(diff) {
+function candidatesOf3(diff) {
   const found2 = [];
   for (const file of diff) {
     const kind = testConfigKind(file.path);
@@ -42874,7 +43035,7 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
   const rootShadow = shadow.filter(({ found: found2 }) => isRootCoverageFile(found2.path)).map(({ found: found2 }) => found2);
   const nestedShadow = shadow.filter(({ found: found2 }) => !isRootCoverageFile(found2.path)).map(({ signal: signal2 }) => signal2);
   const allShadow = shadow.map(({ signal: signal2 }) => signal2);
-  const candidates = candidatesOf2(diff);
+  const candidates = candidatesOf3(diff);
   const sides = touchesRootCoverage(diff) ? rootCoverageFilesBySide(existenceDiff, repoFiles) : null;
   if (candidates.length === 0 && sides === null)
     return { signals: allShadow, unavailable: [], notRun: null, rootRead: [] };
@@ -44602,6 +44763,7 @@ function check(input) {
   const exerciseTouched = signalDiff === parsedDiff ? touched : parsedDiff !== null && testIntegrity2.mode !== "off" && input.testSources !== void 0 ? indexTouchedTestFiles(parsedDiff, input.testSources, input.pythonTestIndex) : null;
   const deletedFiles = touched === null || touched.notRun !== null || signalDiff === null || input.testSources === void 0 ? void 0 : indexDeletedTestFiles(signalDiff, input.testSources, input.pythonTestIndex);
   const match = touched === null || touched.notRun !== null ? void 0 : matchTests(touched, deletedFiles);
+  const ti03AliasMaps = testIntegrity2.mode === "off" ? void 0 : ti03Aliases(input.testSources, input.pythonTestIndex, touched?.jsAliases, deletedFiles?.jsAliases);
   const testIntegritySignals = signalDiff === null || testIntegrity2.mode === "off" ? [] : sortSignals2([
     ...detectTI01(
       signalDiff,
@@ -44611,7 +44773,7 @@ function check(input) {
       deletedFiles?.unparsed,
       input.repoFiles
     ),
-    ...detectTI04(signalDiff, testIntegrity2.mode),
+    ...detectTI04(signalDiff, testIntegrity2.mode, ti03AliasMaps),
     ...detectTI08(signalDiff),
     ...detectTI10(signalDiff, {
       repoFiles: input.repoFiles,
@@ -44634,7 +44796,6 @@ function check(input) {
   const comparedMode = testIntegrity2.mode;
   let testChanges;
   let ti03Pairs = [];
-  const ti03AliasMaps = comparedMode === "off" ? void 0 : ti03Aliases(input.testSources, input.pythonTestIndex);
   let rootReadByTI09 = [];
   if (signalDiff !== null && comparedMode !== "off" && input.testSources !== void 0 && touched !== null) {
     const configs = detectTI09(signalDiff, input.testSources, comparedMode, input.repoFiles, parsedDiff ?? signalDiff);

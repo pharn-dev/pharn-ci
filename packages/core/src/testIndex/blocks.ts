@@ -1,4 +1,5 @@
 import ts from "typescript5";
+import type { ConstAlias } from "./constAliases.js";
 import { isEmptyTable, optionModifiers } from "./switchOff.js";
 import { collapseWhitespace, cutName } from "./text.js";
 import { TEST_MODIFIER_ORDER, type TestBlockKind, type TestModifier } from "./types.js";
@@ -29,6 +30,11 @@ export const HOOK_WORDS: ReadonlySet<string> = new Set([
   "before",
   "after",
 ]);
+
+/** Whether the word is one the index reads as it stands: a test, describe or hook word (so never an alias name). */
+export function isIndexBlockWord(word: string): boolean {
+  return TEST_WORDS.has(word) || DESCRIBE_WORDS.has(word) || HOOK_WORDS.has(word);
+}
 
 /** The property names that may follow a block word, and what each adds (`null` adds nothing). */
 export const MEMBER_MODIFIERS: ReadonlyMap<string, TestModifier | null> = new Map([
@@ -67,8 +73,8 @@ export interface BlockCall {
   emptyTable: boolean;
 }
 
-/** The callee as its root identifier and the links after it, or `null` when it is any other shape. */
-function decompose(callee: ts.Expression): { root: string; links: Link[] } | null {
+/** The callee as its root identifier (and that node) and the links after it, or `null` when it is any other shape. */
+function decompose(callee: ts.Expression): { root: string; rootNode: ts.Identifier; links: Link[] } | null {
   const links: Link[] = [];
   let current: ts.Expression = callee;
   for (;;) {
@@ -86,7 +92,7 @@ function decompose(callee: ts.Expression): { root: string; links: Link[] } | nul
     }
   }
   if (!ts.isIdentifier(current)) return null;
-  return { root: current.text, links: links.reverse() };
+  return { root: current.text, rootNode: current, links: links.reverse() };
 }
 
 function isFunctionLiteral(node: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression {
@@ -145,11 +151,17 @@ function finish(
  * Whether a call opens a test block, and which. `subtestParam` is the first parameter of the innermost enclosing
  * test's callback: `<param>.test(…)` is then a subtest. A call that is itself the callee of another call is the
  * caller's business, not a block.
+ *
+ * `aliases` are the same-file top-level `const` aliases of the file (`const d = describe.skip`). A callee whose root is in
+ * none of the word tables, is a key of the map and is written with no escape is read as the alias's spelling written in
+ * its place: the alias's members come first, as property links, before the call's own links. The word tables are always
+ * consulted first, so an alias never changes how a literal spelling is read.
  */
 export function blockCall(
   call: ts.CallExpression,
   sourceFile: ts.SourceFile,
   subtestParam: string | null,
+  aliases?: ReadonlyMap<string, ConstAlias>,
 ): BlockCall | null {
   const callee = call.expression;
   if (
@@ -164,7 +176,15 @@ export function blockCall(
 
   const parts = decompose(callee);
   if (parts === null) return null;
-  const { root, links } = parts;
+  let root = parts.root;
+  let links = parts.links;
+  if (aliases !== undefined && !isIndexBlockWord(root)) {
+    const alias = aliases.get(root);
+    if (alias !== undefined && parts.rootNode.getText(sourceFile) === root) {
+      root = alias.root;
+      links = [...alias.members.map((name): Link => ({ type: "prop", name })), ...links];
+    }
+  }
   const modifiers = new Set<TestModifier>();
 
   let kind: TestBlockKind;

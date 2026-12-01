@@ -1,0 +1,4 @@
+const d = it.runIf;
+d(true)("a", () => {
+  expect(1).toBe(1);
+});

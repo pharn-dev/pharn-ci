@@ -361,9 +361,24 @@ Both readings give one finding per line, the stronger one kept.
   tagged-template table, and `runIf` or `only` keys in an options object are not read.
 - **Forms at the start of a line.** A form is recognised only at the start of a line after white space, so a one-line
   `if (slow) this.skip()`, a skip written after another statement on the same line and a skip built through a helper
-  are missed. So is a skip through an alias (`const d = describe.skip; d("all", ...)`; follow-up CORE-620); a
-  conditional alias (`cond ? describe : describe.skip`) cannot be evaluated statically and stays missed. A call wrapped over lines is read from its first line only: `it` alone with `.skip(...)` on the next line
-  is missed, and `it.skip(` with the name on the next line reads as a skip inside a body (`warn`). Comments and strings are never read as skips.
+  are missed. A skip or focus called through an alias (`const d = describe.skip; d("all", ...)`) is read when the alias
+  name is bound exactly once in the file, by one top-level `const` whose value is a bare spelling (a head word and at
+  most three `.name` members). The test index and the line reading read the alias name the same way, with one name
+  grammar (ASCII letters, digits, `_` and `$`, written with no `\u` escape), so a name with another letter, or written
+  with an escape, is read by neither. What stays missed:
+  any other binding of the name (a second declaration at any depth, a parameter, an import, an assignment); `let` and
+  `var`; destructuring; an alias of an alias, or one from another file; an alias inside a function or block; an
+  initializer that is not a bare spelling (a call such as `it.skipIf(x)`, an element access, parentheses, a cast, or more
+  than three members); the conditional alias `cond ? describe : describe.skip`, which cannot be evaluated statically; an
+  alias named like a word either reader already reads (`const it = test.skip`, `const suite = context`), which is never
+  read, so that an alias cannot change a literal reading; a side whose text is unavailable or that the test index
+  refused, where only literal spellings are read; and a focus that only a changed alias declaration adds, because
+  TI04 reads call lines only (a skip added that way is caught by the pair reading). The name is counted on
+  each side's own text. So a change that only removes another binding of the name reads a skip the base already had as added: an extra
+  finding at the test's line, for a skip that was already there. A change that only adds another binding lists the tests
+  under the alias call as renamed in the tests-changed summary, and gives no finding. A call wrapped over lines is read
+  from its first line only: `it` alone with `.skip(...)` on the next line is missed, and `it.skip(` with the name on the
+  next line reads as a skip inside a body (`warn`). Comments and strings are never read as skips.
 - **Runner words read only by the pair reading.** Playwright's `test.fixme` and `test.fail` are read by the test index
   as `skip` and `fails`, so the pair reading reports one put on a test that exists at base as an unconditional skip of
   an existing test (the mode's level), like `it.skip` and `test.fails`. The line reading does not know these two words,
@@ -482,7 +497,8 @@ TI04 reads the added and removed lines of JS/TS test files the same way.
 - **Forms at the start of a line.** `.only` is recognised only on a test call at the start of a line after white space,
   so a marker after another statement on the same line, or in a call built through a helper, is missed. A bare `fit(`
   at the start of a line is read as the Jasmine `fit`; a test helper that happens to be named `fit` and is called at
-  the start of a line fires.
+  the start of a line fires. A focus through a same-file top-level `const` alias (`const f = it.only; f("a", ...)`) is
+  read under the TI03 rule above, and a focus that only a changed alias declaration adds is missed.
 - **JS/TS only.** Python (`pytest -k`, `-m`) and Go (`-run`, `t.Parallel` filters) have no marker in the source that this
   reads, so a Python or Go test file never gives TI04. `.only` written in a file that is not a test file, or in a
   JSON fixture, is not read.

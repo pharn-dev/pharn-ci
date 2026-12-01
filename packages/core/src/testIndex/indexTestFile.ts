@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../text.js";
+import { readConstAliases } from "./constAliases.js";
 import { fnv1a32Hex } from "./hash.js";
 import { parseTestFile } from "./parse.js";
 import type { RunnerNames } from "./runnerNames.js";
@@ -12,6 +14,8 @@ import {
   type TestIndexResult,
 } from "./types.js";
 import { type BlockDraft, type WalkResult, walkTestFile } from "./walk.js";
+
+const byPair = (a: [string, string], b: [string, string]): number => byCodeUnit(a[0], b[0]);
 
 function refuse(reason: TestIndexRefusalReason): TestIndexResult {
   return { parsed: false, reason };
@@ -65,23 +69,27 @@ export function indexTestFile(path: string, text: string): TestIndexResult {
  * `importSpecifier`: static and dynamic imports, `export … from` and `require` of a string literal, never a type-only
  * import or a mock path), in source order and at most 1000; empty when it was refused. One parse gives both. `runner`
  * (the runner names the file imports and calls as globals) is present only on a parsed file: a refusal is exactly
- * `{ result, imports }`.
+ * `{ result, imports }`. `aliases` (name and spelling pairs, sorted by name) are the same-file top-level `const` aliases
+ * of a runner spelling the file binds exactly once (`readConstAliases`); present only on a parsed file that has one.
  */
 export function indexTestFileWithImports(
   path: string,
   text: string,
-): { result: TestIndexResult; imports: string[]; runner?: RunnerNames } {
+): { result: TestIndexResult; imports: string[]; runner?: RunnerNames; aliases?: Array<[string, string]> } {
   if (typeof path !== "string" || typeof text !== "string") return { result: refuse("parser-threw"), imports: [] };
   if (text.length > MAX_TEST_INDEX_CHARS) return { result: refuse("too-large"), imports: [] };
   const parsed = parseTestFile(scriptKindOf(path), text);
   if (!parsed.ok) return { result: refuse(isStackOverflow(parsed.threw) ? "too-deep" : "parser-threw"), imports: [] };
   const { sourceFile, syntaxErrors } = parsed;
   if (syntaxErrors > MAX_TEST_INDEX_SYNTAX_ERRORS) return { result: refuse("syntax-error-heavy"), imports: [] };
-  const walked = walkTestFile(sourceFile);
+  const aliases = readConstAliases(sourceFile);
+  const walked = walkTestFile(sourceFile, aliases);
   if (walked === "too-deep") return { result: refuse("too-deep"), imports: [] };
+  const named = [...aliases].map(([name, alias]): [string, string] => [name, alias.spelling]).sort(byPair);
   return {
     result: { parsed: true, syntaxErrors, tests: buildBlocks(text, walked), mocks: walked.mocks },
     imports: walked.imports,
     runner: walked.runner,
+    ...(named.length === 0 ? {} : { aliases: named }),
   };
 }

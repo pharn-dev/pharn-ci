@@ -394,6 +394,13 @@ export function check(input: CheckInput): Report {
       ? undefined
       : indexDeletedTestFiles(signalDiff, input.testSources, input.pythonTestIndex);
   const match = touched === null || touched.notRun !== null ? undefined : matchTests(touched, deletedFiles);
+  // TI03's and TI04's alias maps, built once: the Python index's import bindings per side, and the JS/TS test index's
+  // same-file top-level `const` aliases per side (the deleted files' base maps serve the base side of a moved file). Never
+  // read from the test text here.
+  const ti03AliasMaps =
+    testIntegrity.mode === "off"
+      ? undefined
+      : ti03Aliases(input.testSources, input.pythonTestIndex, touched?.jsAliases, deletedFiles?.jsAliases);
   // Mode off computes nothing; the signals carry their effective severity for the mode. TI15 is not emitted (CORE-144).
   const testIntegritySignals =
     signalDiff === null || testIntegrity.mode === "off"
@@ -407,7 +414,7 @@ export function check(input: CheckInput): Report {
             deletedFiles?.unparsed,
             input.repoFiles,
           ),
-          ...detectTI04(signalDiff, testIntegrity.mode),
+          ...detectTI04(signalDiff, testIntegrity.mode, ti03AliasMaps),
           ...detectTI08(signalDiff),
           ...detectTI10(signalDiff, {
             repoFiles: input.repoFiles,
@@ -440,8 +447,6 @@ export function check(input: CheckInput): Report {
   const comparedMode = testIntegrity.mode;
   let testChanges: ReportTestChanges | undefined;
   let ti03Pairs: Ti03Finding[] = [];
-  // TI03's alias maps, built once: the Python index's import bindings per side, never read from the test text here.
-  const ti03AliasMaps = comparedMode === "off" ? undefined : ti03Aliases(input.testSources, input.pythonTestIndex);
   // The root coverage.py files TI09's effective comparison read; a vendored one among them is not named as skipped.
   let rootReadByTI09: readonly string[] = [];
   if (signalDiff !== null && comparedMode !== "off" && input.testSources !== undefined && touched !== null) {

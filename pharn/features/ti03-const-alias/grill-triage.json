@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "c53eaf4dbc15bfa9972df0b59abe402a85ab3fa09b5da23992d7d89ba2eb2222",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "Minor and derivable: the plan's Approach states the line for each case (AC-1 and AC-8 line 2, AC-4 falls back to the test's line 3, the skip-member and only-member cases are the AC-1 and AC-2 shapes with a member after the alias name, so line 2); the build fixes each expected line from the fixture's own diff and the stated carrier rule, and the fixture test fails if it is wrong."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "proceed",
+      "reason": "Minor, SPEC-conformance only: the plan calls the destructuring-assignment count over-inclusive on purpose, so a shorthand target such as ({ d } = o) counts and only the key of a key: target pair is excluded; the build counts the shorthand target and adds it as a Step 14 case, with no plan change needed."
+    }
+  ]
+}

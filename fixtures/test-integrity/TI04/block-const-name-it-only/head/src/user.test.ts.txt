@@ -1,0 +1,2 @@
+const f = it.only;
+f("a", () => {});

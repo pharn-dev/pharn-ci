@@ -5,7 +5,11 @@
  * comment, a string, `if (x) this.skip()`, `solver.fit(x)`) is not read.
  */
 
+import { isJsName, isJsTestHead, isWordCode, JS_HEADS, JS_ONLY_HEADS, JS_SKIP_HEADS, wordEnd } from "../jsTestNames.js";
 import { sourceLanguage } from "../sourceLanguage.js";
+
+// The one JS/TS test-name grammar lives in `../jsTestNames.ts`, shared with the test index and copied nowhere.
+export { isJsName, isJsTestHead };
 
 /** The language a test file's one-line forms are read in. */
 export type TestLanguage = "jsts" | "python" | "go";
@@ -21,23 +25,6 @@ export function testLanguage(path: string): TestLanguage | null {
 const MAX_NAME = 120;
 
 const isSpace = (c: string | undefined): boolean => c === " " || c === "\t";
-
-function isWordCode(code: number): boolean {
-  return (
-    (code >= 48 && code <= 57) || // 0-9
-    (code >= 65 && code <= 90) || // A-Z
-    (code >= 97 && code <= 122) || // a-z
-    code === 95 || // _
-    code === 36 // $
-  );
-}
-
-/** The index just after the identifier that starts at `start` (equal to `start` when there is none). */
-function wordEnd(text: string, start: number): number {
-  let i = start;
-  while (i < text.length && isWordCode(text.charCodeAt(i))) i++;
-  return i;
-}
 
 interface Arg {
   /** The argument text, trimmed. */
@@ -112,10 +99,6 @@ export interface JsTestLine {
   condition: string;
 }
 
-const JS_HEADS: ReadonlySet<string> = new Set(["it", "test", "describe", "context", "specify"]);
-const JS_SKIP_HEADS: ReadonlySet<string> = new Set(["xit", "xtest", "xdescribe", "xcontext", "xspecify"]);
-const JS_ONLY_HEADS: ReadonlySet<string> = new Set(["fit", "fdescribe"]);
-
 function tokenOf(word: string): JsToken {
   switch (word) {
     case "skip":
@@ -134,8 +117,23 @@ function tokenOf(word: string): JsToken {
  * Reads a JS/TS test call at the start of a line: a head word (`it`, `test`, `describe`, `context`, `specify`, the
  * `x`-prefixed ones, bare `fit` and `fdescribe`), any `.word` modifiers, then `(`; or `this.skip(`. Null when the line
  * is anything else.
+ *
+ * With `aliases` (name to spelling: the same-file top-level `const` aliases the test index read, `const d = describe.skip`)
+ * the literal spelling is tried first. Only when that gives null and the line's head word is a key of the map is the
+ * spelling, followed by the rest of the line after the head word, read with no map, so an alias of an alias is never
+ * followed. A spelling is at most 64 characters, so the line is still read in linear time.
  */
-export function parseJsTestCall(text: string): JsTestLine | null {
+export function parseJsTestCall(text: string, aliases?: ReadonlyMap<string, string>): JsTestLine | null {
+  const literal = parseLiteralJsTestCall(text);
+  if (literal !== null || aliases === undefined || aliases.size === 0) return literal;
+  const line = text.trimStart();
+  const headEnd = wordEnd(line, 0);
+  if (headEnd === 0) return null;
+  const spelling = aliases.get(line.slice(0, headEnd));
+  return spelling === undefined ? null : parseLiteralJsTestCall(spelling + line.slice(headEnd));
+}
+
+function parseLiteralJsTestCall(text: string): JsTestLine | null {
   const line = text.trimStart();
   const headEnd = wordEnd(line, 0);
   if (headEnd === 0) return null;

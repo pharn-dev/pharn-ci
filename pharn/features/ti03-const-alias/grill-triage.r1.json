@@ -1,0 +1,47 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "5dd1e242e15f84869e2272d8479fb62f7ca1a44337b86bebe3c15bf48b916700",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "The plan must exclude every word the index tables read (suite and the hook words in blocks.ts) from alias candidate names, or look up the word tables before the alias in blockCall, so an alias never removes a reading the literal spelling gives; add a must-not-downgrade fixture and unit case."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "The plan needs a cap on alias candidacy (a few members or a bounded spelling length) in constAliases.ts, applied before an alias is read, so both the line re-parse and the index prepend stay linear in the file; add a unit case for an over-long spelling."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "The plan should put the name grammar and head-word test in a neutral module that both testLines.ts and testIndex import (testLines re-exports it), so testIndex does not import from signals; one source, never copied, which keeps the SPEC intent. Re-plan states this; the supervisor confirms the layering choice."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "The plan must add a test, in const-aliases.test.ts or a fixture, for the pair-pass jsConstant reading through the alias map (an alias of it.skipIf called with true counts as unconditional, with false as conditional), so skipping that edit fails a planned test."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "replan",
+      "reason": "The plan must handle the moved-file base side that TI01's indexDeletedTestFiles indexes (its path gets no jsAliases map), for example by recording that side's map too or by making jsConstant agree with the index there; otherwise a half-applied alias can turn a literal skipIf(true) into a false existing block. Add a test."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "docs/checks/test-integrity.md lines about TI03 alias resolution name Python import aliases only; the plan must declare that file in Files and add a sentence on the JS/TS top-level const alias reading."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "replan",
+      "reason": "The plan's LIMITS sentence must not claim identical alias-name reading: an identifier-escape ASCII name is read by the index but not by the line reader. Either word the sentence to state that miss, or make the index refuse names whose source text differs from their text; Step 13 already tests the escape spelling."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "replan",
+      "reason": "The plan must state that constAliases.ts reads ts.NodeFlags, SyntaxKind and the binding-kind checks inside functions only, never in module-level tables, as parse.ts does, and name ac-bundle-size-lazy.test.ts after pnpm build as the check."
+    }
+  ]
+}
