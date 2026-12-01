@@ -1,0 +1,11 @@
+diff --git a/package.json b/package.json
+index 1111111..2222222 100644
+--- a/package.json
++++ b/package.json
+@@ -7,3 +7,3 @@
+-    "test:py": "pytest -k slow",
+-    "test:mocha": "mocha -g adds",
+-    "test:jest": "jest -t adds",
++    "test:py": "pytest -k \"not slow\"",
++    "test:mocha": "mocha -g \"adds two\"",
++    "test:jest": "jest -t \"adds two\"",

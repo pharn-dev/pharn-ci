@@ -40646,6 +40646,209 @@ function readPackageScripts(text) {
   return { values, lines };
 }
 
+// ../core/src/signals/scriptPositionals.ts
+var MAX_POSITIONALS = 16;
+var PM_PLAIN_FLAGS = /* @__PURE__ */ new Set([
+  "-r",
+  "--recursive",
+  "-w",
+  "--workspace-root",
+  "-ws",
+  "--workspaces",
+  "--if-present"
+]);
+var PM_VALUE_FLAGS = /* @__PURE__ */ new Set([
+  "--filter",
+  "-F",
+  "-C",
+  "--dir",
+  "--prefix",
+  "--workspace",
+  "--cwd"
+]);
+var PACKAGE_MANAGERS2 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
+var RUNNERS = /* @__PURE__ */ new Set(["vitest", "jest", "mocha", "pytest"]);
+var VITEST_SUBCOMMANDS = /* @__PURE__ */ new Set([
+  "run",
+  "watch",
+  "dev",
+  "related",
+  "bench",
+  "list",
+  "typecheck"
+]);
+var PM_VALUE_FLAG_EQUALS = /^(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)=\S+$/;
+var TEST_SCRIPT = /^test(?::\S+)?$/;
+var RUNNER_VALUE_FLAGS = /* @__PURE__ */ new Set([
+  "-c",
+  "--config",
+  "-r",
+  "--root",
+  "--dir",
+  "--rootDir",
+  "--roots",
+  "--rootdir",
+  "--project",
+  "--outputFile",
+  "--coverageDirectory",
+  "--coverage.reportsDirectory",
+  "--reporter",
+  "--reporters",
+  "--junitxml",
+  "--require",
+  "--import",
+  "--ignore",
+  "--cwd",
+  "-t",
+  "--testNamePattern",
+  "--testPathPattern",
+  "--exclude",
+  "--testPathIgnorePatterns",
+  "-k",
+  "-m",
+  "-g",
+  "--grep"
+]);
+function testFilesOf(repoFiles) {
+  const files = /* @__PURE__ */ new Set();
+  const under = /* @__PURE__ */ new Map();
+  for (const path of repoFiles) {
+    if (files.has(path) || !hasTestBasename(path)) continue;
+    files.add(path);
+    for (let slash = path.indexOf("/"); slash !== -1; slash = path.indexOf("/", slash + 1)) {
+      const directory = path.slice(0, slash);
+      under.set(directory, (under.get(directory) ?? 0) + 1);
+    }
+  }
+  return { files, size: files.size, under };
+}
+function normalisePositional(word) {
+  let text = word;
+  const first = text.charAt(0);
+  if (text.length >= 2 && (first === "'" || first === '"') && text.endsWith(first)) text = text.slice(1, -1);
+  if (text.startsWith("./")) text = text.slice(2);
+  const id = text.indexOf("::");
+  if (id !== -1) text = text.slice(0, id);
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) >= 48 && text.charCodeAt(end - 1) <= 57) end--;
+  if (end < text.length && end > 0 && text.charAt(end - 1) === ":") text = text.slice(0, end - 1);
+  if (text.endsWith("/")) text = text.slice(0, -1);
+  return text;
+}
+function isTestName(path) {
+  return !path.includes("*") && hasTestBasename(path);
+}
+function namesTestFile(word) {
+  return isTestName(normalisePositional(word));
+}
+function commandsOf(value) {
+  const commands = [];
+  let words = [];
+  let word = "";
+  const endWord = () => {
+    if (word !== "") words.push(word);
+    word = "";
+  };
+  const endCommand = () => {
+    endWord();
+    if (words.length > 0) commands.push(words);
+    words = [];
+  };
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charAt(i);
+    if (c === "'" || c === '"') {
+      const close = value.indexOf(c, i + 1);
+      const end = close === -1 ? value.length : close + 1;
+      word += value.slice(i, end);
+      i = end - 1;
+    } else if (c === "&" && (value.charAt(i - 1) === ">" || value.charAt(i - 1) === "<")) {
+      word += c;
+    } else if (c === ";" || c === "|" || c === "&" || c === "\n") {
+      endCommand();
+    } else if (c === " " || c === "	" || c === "(" || c === ")") {
+      endWord();
+    } else {
+      word += c;
+    }
+  }
+  endCommand();
+  return commands;
+}
+var lastSegment = (word) => word.slice(word.lastIndexOf("/") + 1);
+function scriptStart(words) {
+  if (!PACKAGE_MANAGERS2.has(words[0])) return -1;
+  let i = 1;
+  for (; ; ) {
+    const word = words[i];
+    if (word === void 0) break;
+    if (PM_PLAIN_FLAGS.has(word)) i += 1;
+    else if (PM_VALUE_FLAGS.has(word) && words[i + 1] !== void 0) i += 2;
+    else if (PM_VALUE_FLAG_EQUALS.test(word)) i += 1;
+    else break;
+  }
+  if (words[i] === "run") i += 1;
+  const script = words[i];
+  return script !== void 0 && TEST_SCRIPT.test(script) ? i + 1 : -1;
+}
+function runnerStart(words) {
+  const script = scriptStart(words);
+  if (script >= 0) return script;
+  let node = false;
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const name = lastSegment(word);
+    if (RUNNERS.has(name)) {
+      const next = words[i + 1];
+      return name === "vitest" && next !== void 0 && VITEST_SUBCOMMANDS.has(next) ? i + 2 : i + 1;
+    }
+    if (word === "playwright" && words[i + 1] === "test") return i + 2;
+    if (word === "--test" && node) return i + 1;
+    if (name === "node") node = true;
+  }
+  return -1;
+}
+function narrowsByPositionals(value, tests) {
+  let runnerCommands = 0;
+  let positionals = 0;
+  let everyCommandNames = true;
+  const named = [];
+  for (const words of commandsOf(value)) {
+    const start = runnerStart(words);
+    if (start < 0) continue;
+    runnerCommands += 1;
+    let names = false;
+    for (let i = start; i < words.length; i++) {
+      const word = words[i];
+      if (word.startsWith("-")) {
+        if (word === "--cov") {
+          const next = words[i + 1];
+          if (next !== void 0 && !namesTestFile(next)) i += 1;
+        } else if (!word.includes("=") && RUNNER_VALUE_FLAGS.has(word)) {
+          i += 1;
+        }
+        continue;
+      }
+      positionals += 1;
+      if (positionals > MAX_POSITIONALS) return true;
+      const path = normalisePositional(word);
+      if (path !== "" && !path.includes("*") && (hasTestBasename(path) || tests.under.has(path))) {
+        names = true;
+        named.push(path);
+      }
+    }
+    if (!names) everyCommandNames = false;
+  }
+  if (runnerCommands === 0 || !everyCommandNames) return false;
+  if (tests.size === 0) return named.some(isTestName);
+  const distinct = [...new Set(named)];
+  const outermost = distinct.filter(
+    (path) => !distinct.some((other) => other !== path && path.startsWith(`${other}/`))
+  );
+  let matched = 0;
+  for (const path of outermost) matched += (tests.files.has(path) ? 1 : 0) + (tests.under.get(path) ?? 0);
+  return matched < tests.size;
+}
+
 // ../core/src/signals/ti10.ts
 var DETAILS2 = {
   "or-true": "A test script now ignores the exit status of a command, so it passes even when the tests fail.",
@@ -40714,11 +40917,11 @@ var TEST_RUNNERS2 = /* @__PURE__ */ new Set([
   "cypress",
   "pytest"
 ]);
-var PACKAGE_MANAGERS2 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
+var PACKAGE_MANAGERS3 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
 function runsTests(words) {
   const first = words[0] ?? "";
   return words.some(
-    (word) => TEST_RUNNERS2.has(word.slice(word.lastIndexOf("/") + 1)) || first === "node" && word === "--test" || PACKAGE_MANAGERS2.has(first) && /^test(?::\S+)?$/.test(word)
+    (word) => TEST_RUNNERS2.has(word.slice(word.lastIndexOf("/") + 1)) || first === "node" && word === "--test" || PACKAGE_MANAGERS3.has(first) && /^test(?::\S+)?$/.test(word)
   );
 }
 var RUNS_MOCHA = /(?:^|[\s/])mocha(?:\s|$)/;
@@ -40782,8 +40985,18 @@ function scanKinds(value) {
   endCommand("");
   return found2;
 }
+function kindsOf(value, tests, positional) {
+  const found2 = scanKinds(value);
+  if (positional && narrowsByPositionals(value, tests)) found2.add("path-filter");
+  return found2;
+}
 function detectTI10(diff, options) {
   const noTestFiles = options.repoFiles.length > 0 && !options.repoFiles.some((path) => isTestFile(path)) && deletedTestFiles(diff).length === 0;
+  let tests;
+  const testFiles = () => {
+    tests ??= testFilesOf(options.repoFiles);
+    return tests;
+  };
   const signals = [];
   for (const file of diff) {
     if (!isPackageJsonFile(file.path)) continue;
@@ -40791,12 +41004,12 @@ function detectTI10(diff, options) {
     const found2 = [];
     const scripts = options.sources === void 0 ? null : scriptsOf(options.sources, file);
     if (scripts !== null) {
-      found2.push(...scriptsObjectFindings(scripts.base, scripts.head, noTestFiles));
+      found2.push(...scriptsObjectFindings(scripts.base, scripts.head, noTestFiles, testFiles()));
     } else if (file.binary === true) {
       signals.push({ id: "TI10", severity: options.mode, path: file.path, line: null, detail: BINARY_CHANGES_DETAIL });
       continue;
     } else if (file.hunks !== void 0) {
-      found2.push(...diffLineFindings(file.hunks, noTestFiles));
+      found2.push(...diffLineFindings(file.hunks, noTestFiles, testFiles()));
     } else {
       continue;
     }
@@ -40819,14 +41032,14 @@ function scriptsOf(sources, file) {
   const head = readPackageScripts(headText);
   return base === null || head === null ? null : { base, head };
 }
-function scriptsObjectFindings(base, head, noTestFiles) {
+function scriptsObjectFindings(base, head, noTestFiles, tests) {
   const found2 = /* @__PURE__ */ new Map();
   const add = (line, kind) => found2.set(`${line}\0${kind}`, { line, kind });
   for (const [key, value] of head.values) {
     if (!key.startsWith("test")) continue;
     const baseValue = base.values.get(key);
-    const before = baseValue === void 0 ? /* @__PURE__ */ new Set() : scanKinds(baseValue);
-    for (const kind of scanKinds(value)) {
+    const before = baseValue === void 0 ? /* @__PURE__ */ new Set() : kindsOf(baseValue, tests, true);
+    for (const kind of kindsOf(value, tests, baseValue !== void 0)) {
       if (before.has(kind)) continue;
       if (kind === "pass-with-no-tests" && noTestFiles) continue;
       add(head.lines.get(key) ?? null, kind);
@@ -40837,7 +41050,7 @@ function scriptsObjectFindings(base, head, noTestFiles) {
   }
   return [...found2.values()];
 }
-function diffLineFindings(hunks, noTestFiles) {
+function diffLineFindings(hunks, noTestFiles, tests) {
   const removedKinds = /* @__PURE__ */ new Map();
   const removedHooks = [];
   const addedKeys = /* @__PURE__ */ new Set();
@@ -40848,7 +41061,7 @@ function diffLineFindings(hunks, noTestFiles) {
       if (script === null) continue;
       if (script.key.startsWith("test")) {
         const kinds = removedKinds.get(script.key) ?? /* @__PURE__ */ new Set();
-        for (const kind of scanKinds(script.value)) kinds.add(kind);
+        for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
         removedKinds.set(script.key, kinds);
       } else if (script.key === "pretest" || script.key === "posttest") {
         removedHooks.push({ key: script.key, line: entry.line });
@@ -40862,7 +41075,7 @@ function diffLineFindings(hunks, noTestFiles) {
       addedKeys.add(script.key);
       if (!script.key.startsWith("test")) continue;
       const before = removedKinds.get(script.key);
-      for (const kind of scanKinds(script.value)) {
+      for (const kind of kindsOf(script.value, tests, before !== void 0)) {
         if (before?.has(kind)) continue;
         if (kind === "pass-with-no-tests" && noTestFiles) continue;
         found2.push({ line: entry.line, kind });
@@ -43141,7 +43354,7 @@ function commandText(line) {
   const text = stripComment(line).replace(/^-\s+/, "").replace(/^run\s*:\s*/, "");
   return text.replace(/\s+/g, " ").trim();
 }
-var PM_PLAIN_FLAGS = /* @__PURE__ */ new Set([
+var PM_PLAIN_FLAGS2 = /* @__PURE__ */ new Set([
   "-r",
   "--recursive",
   "-w",
@@ -43150,7 +43363,7 @@ var PM_PLAIN_FLAGS = /* @__PURE__ */ new Set([
   "--workspaces",
   "--if-present"
 ]);
-var PM_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var PM_VALUE_FLAGS2 = /* @__PURE__ */ new Set([
   "--filter",
   "-F",
   "-C",
@@ -43159,9 +43372,9 @@ var PM_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--workspace",
   "--cwd"
 ]);
-var PACKAGE_MANAGERS3 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
-var RUNNERS = /* @__PURE__ */ new Set(["vitest", "jest", "mocha"]);
-function runnerStart(tokens2) {
+var PACKAGE_MANAGERS4 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
+var RUNNERS2 = /* @__PURE__ */ new Set(["vitest", "jest", "mocha"]);
+function runnerStart2(tokens2) {
   const first = tokens2[0];
   let start = -1;
   if (first === "npx" || first === "bunx") start = 1;
@@ -43172,24 +43385,24 @@ function runnerStart(tokens2) {
   if (start < 0) return -1;
   const runner = tokens2[start];
   if (runner === void 0) return -1;
-  if (RUNNERS.has(runner) || runner === "playwright" && tokens2[start + 1] === "test") return start;
+  if (RUNNERS2.has(runner) || runner === "playwright" && tokens2[start + 1] === "test") return start;
   return -1;
 }
 function keyOf2(part) {
   const tokens2 = part.split(" ");
-  const runner = runnerStart(tokens2);
+  const runner = runnerStart2(tokens2);
   if (runner >= 0) return tokens2.slice(runner).join(" ");
   const manager = tokens2[0];
-  if (!PACKAGE_MANAGERS3.has(manager)) return part;
+  if (!PACKAGE_MANAGERS4.has(manager)) return part;
   let i = 1;
   const flags = [];
   for (; ; ) {
     const token = tokens2[i];
     if (token === void 0) break;
-    if (PM_PLAIN_FLAGS.has(token)) {
+    if (PM_PLAIN_FLAGS2.has(token)) {
       flags.push(token);
       i += 1;
-    } else if (PM_VALUE_FLAGS.has(token) && tokens2[i + 1] !== void 0) {
+    } else if (PM_VALUE_FLAGS2.has(token) && tokens2[i + 1] !== void 0) {
       flags.push(token, tokens2[i + 1]);
       i += 2;
     } else if (/^(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)=\S+$/.test(token)) {
@@ -43290,6 +43503,12 @@ function testKeysOf(line) {
   if (text === "") return [];
   return text.split(/\s*(?:&&|;)\s*/).filter((part) => TEST_COMMAND.test(part)).map(keyOf2);
 }
+var NAMED_TEST_FILES = "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
+function withoutNamedTestFiles(key) {
+  const [first, ...rest] = key.split(" ");
+  const kept = rest.filter((token) => !namesTestFile(token));
+  return kept.length === rest.length ? null : [first, ...kept].join(" ");
+}
 function carriesPullRequestTrigger(line) {
   const text = stripComment(line);
   if (/^['"]?pull_request(?:_target)?['"]?\s*:/.test(text)) return true;
@@ -43345,6 +43564,18 @@ function detectTI11(diff, mode) {
     if (list === void 0) addedByBase.set(base, [flags]);
     else list.push(flags);
   }
+  let removedKeys;
+  const removedKeysOf = (all) => {
+    const keys = /* @__PURE__ */ new Set();
+    for (const file of all) {
+      for (const hunk of file.hunks ?? []) {
+        for (const entry of hunk.removed) {
+          for (const key of testKeysOf(entry.text)) keys.add(key);
+        }
+      }
+    }
+    return keys;
+  };
   for (const file of files) {
     const path = file.path;
     const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
@@ -43354,6 +43585,17 @@ function detectTI11(diff, mode) {
       (entry) => testKeysOf(entry.text).some((key) => !keptBy(key, addedKeys, addedByBase))
     );
     if (lostCommand !== void 0) emit(mode, lostCommand.line, SENTENCES2.testStep);
+    if (lostCommand === void 0) {
+      const named = added.find(
+        (entry) => testKeysOf(entry.text).some((key) => {
+          const full = withoutNamedTestFiles(key);
+          if (full === null || addedKeys.has(full)) return false;
+          removedKeys ??= removedKeysOf(files);
+          return !removedKeys.has(key);
+        })
+      );
+      if (named !== void 0) emit("warn", named.line, NAMED_TEST_FILES);
+    }
     const lostTrigger = removed.find((entry) => carriesPullRequestTrigger(entry.text));
     if (lostTrigger !== void 0 && !added.some((entry) => carriesPullRequestTrigger(entry.text))) {
       emit(mode, lostTrigger.line, SENTENCES2.trigger);

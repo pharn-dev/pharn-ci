@@ -1,0 +1,37 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "31dac820d72d52a9f72e8026a4a8d8b7427ef2ee2176636768448c90a07a985c",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "The SPEC's runner word is `--test` after `node`, and the plan reads it only when `node` is the first word of the command. Read this run: that is how runsTests in ti10.ts reads a command today, so the plan mirrors the existing code, but it is narrower than the SPEC's wording and leaves `c8 node --test <file>` and `NODE_ENV=test node --test <file>` unread, both ordinary spellings for node's test runner, with no AC, no launcher case and no planned LIMITS clause that names them. The re-plan must take one of two: read `--test` when any earlier word of the same command is `node` and add one such spelling to the launcher test, or keep the first-word rule and name these spellings as a miss in the planned Positional test files bullet. Following the SPEC's wording is the first choice, because the positional reader is separate from runsTests and the existing kinds keep their reading either way."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "No code change is asked: the SPEC holds the package-manager flag lists equal to those of ti11.ts, and the script word (`test` or `test:<name>` after an optional `run`) is the SPEC's. But the spellings that then find neither a script word nor a runner (`npm t`, `npm run-script test`, a flag such as `-s` or `--silent` before the script word, npm's `-w <name>` read as a plain flag, `yarn workspace <name> test`, and a `playwright` reached by a path) are misses the planned text does not commit to naming: the Risks entry says LIMITS can name two of them, while the Docs section and Step 7 list only runners outside the list, which a reader takes to mean other test runners. Read this run: docs/LIMITS.md names `npm t` among the commands TI11 reads, so a reader would expect TI10 to read it too. The re-plan must add these spellings by name to the misses of the planned Positional test files bullet and make the Risks entry say that LIMITS names them."
+    },
+    {
+      "id": "G2-3",
+      "disposition": "replan",
+      "reason": "Ignoring a positional that is neither a test-basename path nor a directory holding files of T is the SPEC's rule and stays, but vitest reads a positional as a substring filter and jest reads it as a path pattern, so a path-shaped partial such as `vitest run src/one.test` or `jest src/cart/cart` narrows the run and is ignored. Read this run: hasTestBasename needs the full extension, so `src/one.test` has no test basename. The planned miss names only a bare-word pattern such as `jest cart`, which does not tell a reader that a path with its extension cut off is missed as well, and that is an easy spelling for a change that wants to narrow the run unseen. The re-plan must widen that clause of the planned bullet to any positional that is a pattern and not a tracked test file or a directory holding one, with one path-shaped example, and keep the words `jest cart` that the AC-21 test reads."
+    },
+    {
+      "id": "G2-4",
+      "disposition": "proceed",
+      "reason": "An accepted bound that the SPEC and the plan both state: SPEC Assumptions say T holds every tracked file with a test basename whatever its runner, so a script that names every test of its own runner still narrows, and that the coordinator's corpus run measures this before merge. The plan's Risks entry repeats it, the planned bullet says T includes other runners' test files, and its first false finding already says the uncovered tests may run in another script or CI step. Using one runner limited to its own directory beside another runner's e2e specs as the example in that false finding is wording inside a bullet the plan already declares, which the writer can do without a plan change; it is worth doing, because this is likely the most frequent honest block."
+    },
+    {
+      "id": "G2-5",
+      "disposition": "replan",
+      "reason": "Verified this run: docs/LIMITS.md holds the TI10 marker wrapped, with `follow-up` ending line 978 and `CORE-621)` starting line 979, while the TI11 marker sits whole on line 194. AC-TESTS.md maps AC-21 to a check that the whole file lacks the literal `follow-up CORE-621`, so once the build removes the TI11 marker the test passes whether or not the TI10 marker is gone, and the first clause of AC-21 has no test that can fail for a leftover TI10 marker. The re-plan must change the AC-21 mapping so the check matches with white space collapsed (or `follow-up`, any white space, then `CORE-621`), and should note in Approach that the TI10 phrase it quotes as one string is wrapped across two lines in the file."
+    },
+    {
+      "id": "G2-6",
+      "disposition": "proceed",
+      "reason": "An accepted bound the SPEC states, not a plan defect: the SPEC's TI11 excuse is an added line with the same key without the named-test-file tokens, the plan implements exactly that, and the false warn it leaves (a full run kept only with an extra report flag) is named in the planned TI11 LIMITS bullet, at warn severity and never a block. Read this run: keptBy exists in ti11.ts with the signature the finding gives, but the SPEC lists keptBy and the report-flag allow-list among the parts CORE-622 edits in parallel, so resting the new excuse on it would tie this rule to code that is changing, and widening the excuse is a SPEC decision no plan can take. It is noted as an open product question for the supervisor and a possible follow-up once CORE-622 has landed, beside G1-4 and G1-9 of round 1."
+    }
+  ]
+}

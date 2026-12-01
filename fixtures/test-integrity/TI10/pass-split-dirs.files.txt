@@ -1,0 +1,4 @@
+package.json
+tests/unit/a.test.ts
+tests/unit/b.test.ts
+tests/integration/c.test.ts
