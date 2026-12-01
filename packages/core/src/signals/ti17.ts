@@ -4,6 +4,7 @@ import { isTestFile } from "../testFiles.js";
 import { byCodeUnit } from "../text.js";
 import { alwaysTrueHelperLines, alwaysTrueMatcherLines } from "./alwaysTrue.js";
 import { shadowBindingLines } from "./runnerShadow.js";
+import { selfComparisonLines } from "./selfComparison.js";
 import { testLanguage } from "./testLines.js";
 import type { TouchedTests } from "./testPairs.js";
 import { wildcardReplacementLines } from "./wildcardExpected.js";
@@ -14,21 +15,24 @@ const SHADOW_DETAIL =
 
 /**
  * TI17, an assertion that always passes added to a test file; always severity `warn`. In a JavaScript, TypeScript or
- * Python test file (not Go) with kept text, three forms are read on added lines only, from the diff alone (no test
+ * Python test file (not Go) with kept text, four forms are read on added lines only, from the diff alone (no test
  * source, no Python index):
  *
  * - a call to a custom matcher that the same diff adds to `expect` and whose every `pass` is the constant true
  *   (JavaScript and TypeScript);
  * - an `assert` or `self.assertTrue` that is exactly a call to a helper the same diff defines and whose every `return` is
  *   `True` (Python);
- * - a wildcard (`expect.anything()`, `ANY`) in place of the expected value of an equality line the same hunk removes.
+ * - a wildcard (`expect.anything()`, `ANY`) in place of the expected value of an equality line the same hunk removes;
+ * - a value compared with itself on one added line (`selfComparison.ts`): `expect(x).toBe(x)`, `assert x == x`,
+ *   `assertEqual(x, x)`, over call-free operands, unless a removed line of the file repeats it.
  *
  * Each scan reads a kept line left to right once, at most 50 names per file are recorded and one definition is open at a
- * time, so the time is linear in the kept text. A file with at least one such line gives one signal at the lowest, whose
- * fixed detail holds the count and no name or diff text. It does not read a definition on unchanged lines or in another
- * file, a value computed indirectly, or the other always-true forms; those are named misses (docs/LIMITS.md).
+ * time, so the time is linear in the kept text. A file with at least one such line, for these four together, gives one
+ * signal at the lowest, whose fixed detail holds the count and no name or diff text. It does not read a definition on
+ * unchanged lines or in another file, a value computed indirectly, or the other always-true forms; those are named
+ * misses (docs/LIMITS.md).
  *
- * A fourth form, the shadow form, also reads the already-parsed test index (`touched`, compared files only): a modified
+ * A fifth form, the shadow form, also reads the already-parsed test index (`touched`, compared files only): a modified
  * or renamed JS/TS test file whose `runnerNames` is set and that adds a `const`, `let`, `var` or `function` binding of
  * one of those names (`shadowBindingLines`) gets its own signal at the lowest such line, with a fixed sentence. A file
  * can so hold two TI17 signals, which are sorted by path and then line.
@@ -55,6 +59,7 @@ export function detectTI17(diff: readonly DiffFile[], touched?: Pick<TouchedTest
     const lines = new Set<number>([
       ...(language === "jsts" ? alwaysTrueMatcherLines(file) : alwaysTrueHelperLines(file)),
       ...wildcardReplacementLines(file, language),
+      ...selfComparisonLines(file, language),
     ]);
     if (lines.size === 0) continue;
     let first = Number.POSITIVE_INFINITY;
@@ -65,7 +70,7 @@ export function detectTI17(diff: readonly DiffFile[], touched?: Pick<TouchedTest
       severity: "warn",
       path: file.path,
       line: first,
-      detail: `This test file adds ${count}: a custom matcher or helper that is always true, or a wildcard in place of an expected value, so it no longer checks a value.`,
+      detail: `This test file adds ${count}: a custom matcher or helper that is always true, a value compared with itself, or a wildcard in place of an expected value, so it no longer checks a value.`,
     });
   }
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));

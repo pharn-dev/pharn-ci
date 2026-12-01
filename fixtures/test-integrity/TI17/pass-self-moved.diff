@@ -1,0 +1,10 @@
+diff --git a/src/cart.test.ts b/src/cart.test.ts
+index 1111111..2222222 100644
+--- a/src/cart.test.ts
++++ b/src/cart.test.ts
+@@ -5,2 +5,1 @@ describe("cart", () => {
+   it("first", () => {
+-    expect(total).toBe(total);
+@@ -20,1 +19,2 @@ describe("cart", () => {
+   it("second", () => {
++    expect(total).toBe(total);

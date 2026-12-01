@@ -12,8 +12,8 @@ import { FIXTURES } from "./helpers.js";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const BENCHMARK = ["fixtures/skylos-nine", "fixtures/skylos-nine-pytest", "fixtures/skylos-nine-sources"];
 const ID = ["TI", "17"].join("");
-const DETECTIONS = ["matcher", "helper", "wildcard"] as const;
-const NAME = /^(warn|pass)-(matcher|helper|wildcard)-[a-z0-9-]+\.diff$/;
+const DETECTIONS = ["matcher", "helper", "wildcard", "self"] as const;
+const NAME = /^(warn|pass)-(matcher|helper|wildcard|self)-[a-z0-9-]+\.diff$/;
 
 const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
 

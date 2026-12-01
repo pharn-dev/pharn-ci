@@ -1,0 +1,51 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti17-self-compare-2/PLAN.md:145",
+      "problem": "The must-trigger fixture warn-self-nested-opener pins a self-comparison nested inside another assertion as reported, while the SPEC lists the nested forms out of scope and the plan's own LIMITS bullet (step 8) names 'the mirrored or nested forms' as missed, so the fixture and the docs would contradict each other; either LIMITS says a nested self-comparison behind a dot-prefixed opener is read, or the resumption is pinned another way.",
+      "evidence": "`warn-self-nested-opener` (`expect(a).toBe(b.expect(c).toBe(c));`, pins the `L - 1` resumption) ... the other spellings out of scope (`.resolves`/`.rejects`, `node:assert`, chai, `assertIs`, `assertEquals`, the mirrored or nested forms)"
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti17-self-compare-2/PLAN.md:87",
+      "problem": "The assertEqual reader accepts any receiver and a bare call (any `assertEqual(` after a non-word character), wider than the SPEC's `self.assertEqual(E, E)`, and the planned LIMITS bullet does not say so; a reader of the docs cannot tell that `tc.assertEqual(r, r)` or a bare `assertEqual(r, r)` also warns.",
+      "evidence": "for each `assertEqual(` whose preceding character is not a word character (`self.assertEqual(` and a bare `assertEqual(`)"
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti17-self-compare-2/PLAN.md:176",
+      "problem": "Step 8 says to rewrite the TI06 tautology bullet but does not say its bold opener stays, while the AC-9 test in AC-TESTS.md finds that bullet by the line starting `- **Tautologies are literal.**`; a rewrite that renames the bullet fails AC-9 for a reason unrelated to the behaviour.",
+      "evidence": "Rewrite the TI06 \"Tautologies are literal\" bullet: `expect(x).toBe(x)` and `assert x == x` are not TI06's; TI17 reports them"
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti17-self-compare-2/PLAN.md:191",
+      "problem": "SPEC AC-9 asks LIMITS to name a comparison that can fail at run time 'as missed', but the plan writes it 'as wrong rather than missed ... still reported', which is the accurate description of a false positive; the human should confirm which wording AC-9 means so the AC test and the doc agree.",
+      "evidence": "and, as wrong rather than missed, a comparison that can fail at run time (a `NaN` compared with `==` in Python, a custom `__eq__`, a getter that returns a new value), which is still reported."
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti17-self-compare-2/PLAN.md:277",
+      "problem": "docs/PRECISION.md reports TI17 at 0 findings over its measured corpus, which was measured before this form existed; the plan neither updates nor mentions it, so a reader may take the 0 as covering the self-comparison form.",
+      "evidence": "`docs/LIMITS.md` — TI06 tautology bullet; ... `docs/output.md` ... `docs/checks/test-integrity.md` ... `docs/THREAT-MODEL.md` ... `CHANGELOG.md` (no docs/PRECISION.md entry in ## Files)"
+    }
+  ]
+}
