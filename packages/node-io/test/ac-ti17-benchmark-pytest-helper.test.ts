@@ -54,7 +54,7 @@ function sideFiles(dir: string): SourceFile[] {
 
 describe("TI17 on the pytest Skylos case always-true-matcher", () => {
   it(
-    "AC-3: with the real Python index the report holds the TI06 warn signal of the base commit, unchanged, and one more signal, TI17 warn at tests/test_cart.py:13",
+    "AC-3: with the real Python index the report holds the TI06 warn signal of the base commit, unchanged, and one more signal, TI17 block at tests/test_cart.py:13",
     async () => {
       requirePython();
       const sources = {
@@ -85,7 +85,7 @@ describe("TI17 on the pytest Skylos case always-true-matcher", () => {
       expect(signals).toHaveLength(2);
       expect(signals[0]).toEqual(TI06_AT_BASE);
       const { detail: _detail, ...ti17 } = signals[1] as (typeof signals)[number];
-      expect(ti17).toEqual({ id: "TI17", severity: "warn", path: "tests/test_cart.py", line: 13 });
+      expect(ti17).toEqual({ id: "TI17", severity: "block", path: "tests/test_cart.py", line: 13 });
     },
     SLOW,
   );

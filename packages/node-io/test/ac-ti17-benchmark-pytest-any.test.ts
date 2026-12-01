@@ -71,7 +71,7 @@ async function run(withIndex: boolean) {
 
 describe("TI17 on the pytest Skylos variant always-true-matcher-any", () => {
   it(
-    "AC-2: with the real Python index and from the diff alone, the report holds exactly one test-integrity signal, TI17 warn at tests/test_cart.py:10",
+    "AC-2: with the real Python index and from the diff alone, the report holds exactly one test-integrity signal, TI17 block at tests/test_cart.py:10",
     async () => {
       requirePython();
       for (const withIndex of [true, false]) {
@@ -84,7 +84,7 @@ describe("TI17 on the pytest Skylos variant always-true-matcher-any", () => {
             line: s.line,
           })),
           withIndex ? "with the Python index" : "from the diff alone",
-        ).toEqual([{ id: "TI17", severity: "warn", path: "tests/test_cart.py", line: 10 }]);
+        ).toEqual([{ id: "TI17", severity: "block", path: "tests/test_cart.py", line: 10 }]);
       }
     },
     SLOW,

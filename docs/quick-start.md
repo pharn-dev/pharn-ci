@@ -27,10 +27,10 @@ fallback: a `merge_group` event has no PR number, so without it every queue entr
 and cancels the others' required check.
 
 `test-integrity: block` makes a block-level test-integrity finding fail the check: a deleted, removed, skipped or
-emptied test, a `.only`, a loosened runner setting or test script, CI that stopped running tests, a coverage-ignore
-comment or a lowered pharn-ci threshold. Without it the default `warn` reports the same findings and never fails the
-check on them. Some cheats only warn even in `block` (a weakened matcher, an edited expected value, a mocked module
-under test, an always-true matcher, injection phrases in agent files); the table in
+emptied test, a `.only`, an expected value edited to match a source change, an always-true assertion, a loosened runner
+setting or test script, CI that stopped running tests, a coverage-ignore comment or a lowered pharn-ci threshold.
+Without it the default `warn` reports the same findings and never fails the check on them. Some cheats only warn even
+in `block` (a weakened matcher, a mocked module under test, injection phrases in agent files); the table in
 [What fails in the quick start](checks/test-integrity.md#what-fails-in-the-quick-start) lists each, and
 [`examples/policy-strict.json`](../examples/policy-strict.json) raises them to block.
 

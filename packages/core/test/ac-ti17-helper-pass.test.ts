@@ -66,7 +66,7 @@ describe("TI17: Python helpers that are not always True, or not the whole assert
     expect(
       signalsOf(await runDiff(CONTROL), ID).map((s) => `${s.severity} ${s.path}:${s.line}`),
       "control: TI17 is live",
-    ).toEqual([`warn ${PATH}:13`]);
+    ).toEqual([`block ${PATH}:13`]);
 
     for (const [label, diff] of CASES) {
       expect(signalsOf(await runDiff(diff), ID), label).toEqual([]);

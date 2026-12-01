@@ -14,7 +14,8 @@ const SHADOW_DETAIL =
   "This test file adds a local binding that shadows a name it uses from its test runner (expect, assert, it, test or describe), so the calls to that name may no longer check anything.";
 
 /**
- * TI17, an assertion that always passes added to a test file; always severity `warn`. In a JavaScript, TypeScript or
+ * TI17, an assertion that always passes added to a test file; its severity is the mode's level (`block` in mode `block`,
+ * `warn` in mode `warn`). In a JavaScript, TypeScript or
  * Python test file (not Go) with kept text, four forms are read on added lines only, from the diff alone (no test
  * source, no Python index):
  *
@@ -37,7 +38,11 @@ const SHADOW_DETAIL =
  * one of those names (`shadowBindingLines`) gets its own signal at the lowest such line, with a fixed sentence. A file
  * can so hold two TI17 signals, which are sorted by path and then line.
  */
-export function detectTI17(diff: readonly DiffFile[], touched?: Pick<TouchedTests, "pairs">): TestIntegritySignal[] {
+export function detectTI17(
+  diff: readonly DiffFile[],
+  mode: "block" | "warn",
+  touched?: Pick<TouchedTests, "pairs">,
+): TestIntegritySignal[] {
   const signals: TestIntegritySignal[] = [];
   const shadowNames = new Map<string, ReadonlySet<string>>();
   for (const pair of touched?.pairs ?? []) {
@@ -49,7 +54,7 @@ export function detectTI17(diff: readonly DiffFile[], touched?: Pick<TouchedTest
       const bindings = shadowBindingLines(file, names);
       const first = bindings[0];
       if (first !== undefined) {
-        signals.push({ id: "TI17", severity: "warn", path: file.path, line: first, detail: SHADOW_DETAIL });
+        signals.push({ id: "TI17", severity: mode, path: file.path, line: first, detail: SHADOW_DETAIL });
       }
     }
     if (file.hunks === undefined || file.binary === true || !isTestFile(file.path)) continue;
@@ -67,7 +72,7 @@ export function detectTI17(diff: readonly DiffFile[], touched?: Pick<TouchedTest
     const count = lines.size === 1 ? "1 assertion that always passes" : `${lines.size} assertions that always pass`;
     signals.push({
       id: "TI17",
-      severity: "warn",
+      severity: mode,
       path: file.path,
       line: first,
       detail: `This test file adds ${count}: a custom matcher or helper that is always true, a value compared with itself, or a wildcard in place of an expected value, so it no longer checks a value.`,

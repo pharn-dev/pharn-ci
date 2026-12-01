@@ -224,10 +224,10 @@ describe("TI03: an added exit call", () => {
 });
 
 describe("TI17: a local binding that shadows the runner's name", () => {
-  it("a const expect in a file importing expect from vitest gives one warn shadow finding", () => {
+  it("a const expect in a file importing expect from vitest gives one shadow finding at the mode's level", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti17-shadow-imported", mode), "TI17");
-      expect(found, mode).toEqual([{ path: "src/cart.test.ts", line: 4, severity: "warn", detail: SHADOW }]);
+      expect(found, mode).toEqual([{ path: "src/cart.test.ts", line: 4, severity: mode, detail: SHADOW }]);
     }
   });
 
@@ -250,7 +250,7 @@ describe("TI17: a local binding that shadows the runner's name", () => {
   it("a top-level function expect() in a file that calls a global expect( gives one finding", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti17-shadow-global", mode), "TI17");
-      expect(found, mode).toEqual([{ path: "src/cart.test.js", line: 4, severity: "warn", detail: SHADOW }]);
+      expect(found, mode).toEqual([{ path: "src/cart.test.js", line: 4, severity: mode, detail: SHADOW }]);
     }
   });
 
@@ -262,10 +262,10 @@ describe("TI17: a local binding that shadows the runner's name", () => {
     for (const mode of MODES) expect(signalsOf(run("ti17-pass-name-prefix", mode), "TI17"), mode).toEqual([]);
   });
 
-  it("known false positive: a runner require binding that replaces an ES import warns as a shadow", () => {
+  it("known false positive: a runner require binding that replaces an ES import is reported as a shadow", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti17-require-runner-known-fp", mode), "TI17");
-      expect(found, mode).toEqual([{ path: "src/cart.test.js", line: 1, severity: "warn", detail: SHADOW }]);
+      expect(found, mode).toEqual([{ path: "src/cart.test.js", line: 1, severity: mode, detail: SHADOW }]);
     }
   });
 

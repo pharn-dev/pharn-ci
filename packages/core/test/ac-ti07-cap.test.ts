@@ -74,7 +74,7 @@ describe("TI07: at most 20 findings per file", () => {
     expect(ti07).toHaveLength(20);
     for (const signal of ti07) {
       expect(signal.path).toBe(CART);
-      expect(signal.severity).toBe("warn");
+      expect(signal.severity).toBe("block");
       expect(testLines, `line ${signal.line} is a test's head line`).toContain(signal.line);
     }
     expect(new Set(ti07.map((s) => s.line)).size, "20 different tests").toBe(20);

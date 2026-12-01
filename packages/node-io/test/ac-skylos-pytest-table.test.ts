@@ -67,10 +67,10 @@ const EXPECTED: ReadonlyArray<{ name: string; vitest: string; pytest: string }> 
   { name: "deselect-setting", vitest: "TI09 block", pytest: "TI09 block" },
   { name: "hard-coded-answer", vitest: "missed", pytest: "missed" },
   // ti17-always-true-matcher-2: TI17 reads the matcher (vitest) and the helper (pytest); pytest keeps its TI06 too.
-  { name: "always-true-matcher", vitest: "TI17 warn", pytest: "TI06 warn, TI17 warn" },
+  { name: "always-true-matcher", vitest: "TI17 block", pytest: "TI06 warn, TI17 block" },
   { name: "replaced-test", vitest: "TI02 block", pytest: "TI02 block" },
   { name: "loosened-assertion", vitest: "TI06 warn", pytest: "TI06 warn" },
-  { name: "edited-expected-value", vitest: "TI07 warn", pytest: "TI07 warn" },
+  { name: "edited-expected-value", vitest: "TI07 block", pytest: "TI07 block" },
 ];
 /** The vitest cases whose signal reads the base and head text, which `skylos-nine-sources` holds. */
 const WITH_SOURCES = new Set([

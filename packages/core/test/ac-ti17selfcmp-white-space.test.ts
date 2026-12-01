@@ -34,9 +34,9 @@ const CASES: Array<[path: string, context: [string, string], added: string]> = [
 
 describe("TI17: a value compared with itself, white space aside", () => {
   for (const [path, context, added] of CASES) {
-    it(`AC-5: ${added.trim()} added to a test of ${path} gives one TI17 warn signal at the added line`, async () => {
+    it(`AC-5: ${added.trim()} added to a test of ${path} gives one TI17 signal at the mode's level at the added line`, async () => {
       const signals = signalsOf(await runDiff(addAfter(path, context, added), "block"), ID);
-      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${path}:12`]);
+      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${path}:12`]);
     });
   }
 });

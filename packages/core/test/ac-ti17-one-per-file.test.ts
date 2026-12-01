@@ -57,8 +57,8 @@ describe("TI17: one finding per test file", () => {
     const report = await runDiff(DIFF);
     const signals = signalsOf(report, ID);
     expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([
-      "warn src/a.test.ts:9",
-      "warn tests/test_b.py:13",
+      "block src/a.test.ts:9",
+      "block tests/test_b.py:13",
     ]);
 
     const counts = [4, 1];

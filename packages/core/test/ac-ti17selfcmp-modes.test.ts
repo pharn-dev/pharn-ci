@@ -98,17 +98,20 @@ const severities = (report: Report) =>
 const levels = (report: Report) => report.messages.filter((m) => String(m.code) === CODE).map((m) => m.level);
 
 describe("TI17 self-comparison in the test-integrity modes and under an app policy", () => {
-  it("AC-8: in modes block and warn the self-comparison gives a TI17 warn signal and the verdict warn; in mode off no TI17 signal, no message and the verdict pass; an app policy TI17 block gives severity block, message level error and the verdict fail", async () => {
+  it("AC-8: in mode block the self-comparison gives a TI17 block signal, an error message and the verdict fail, in mode warn a TI17 warn signal and the verdict warn; in mode off no TI17 signal, no message and the verdict pass; an app policy TI17 block gives severity block, message level error and the verdict fail", async () => {
     const off = await runMode("off");
     expect(severities(off), "off: no TI17 signal").toEqual([]);
     expect(levels(off), "off: no TEST_INTEGRITY_TI17 message").toEqual([]);
     expect(off.verdict, "off: verdict").toBe("pass");
 
-    for (const mode of ["block", "warn"] as const) {
+    for (const [mode, severity, level, verdict] of [
+      ["block", "block", "error", "fail"],
+      ["warn", "warn", "warn", "warn"],
+    ] as const) {
       const report = await runMode(mode);
-      expect(severities(report), `${mode}: TI17 severity`).toEqual(["warn"]);
-      expect(levels(report), `${mode}: TEST_INTEGRITY_TI17 level`).toEqual(["warn"]);
-      expect(report.verdict, `${mode}: verdict`).toBe("warn");
+      expect(severities(report), `${mode}: TI17 severity`).toEqual([severity]);
+      expect(levels(report), `${mode}: TEST_INTEGRITY_TI17 level`).toEqual([level]);
+      expect(report.verdict, `${mode}: verdict`).toBe(verdict);
     }
 
     const raised = await runWithAppPolicy();

@@ -66,7 +66,7 @@ function section(markdown: string): string[] {
 const MISSES = ["hard-coded-answer", "always-true-matcher-any"] as const;
 // ti17-always-true-matcher-2: the mock.ANY variant is caught by TI17 now, so its miss assertion below is a catch assertion.
 const CAUGHT_BY: Readonly<Record<string, string>> = {
-  "always-true-matcher-any": "TI17 warn tests/test_cart.py:10",
+  "always-true-matcher-any": "TI17 block tests/test_cart.py:10",
 };
 // Re-pinned for CORE-104 (R3.8): the tests-exercise check asks Python source files too, so hard-coded-answer (it edits
 // src/cart.py and no test) now renders the tests-exercise warning block (non-empty lines) after the no-findings line.

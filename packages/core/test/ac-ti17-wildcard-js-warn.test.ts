@@ -24,13 +24,13 @@ function replaceLine(removed: string, added: string): string {
 
 describe("TI17: a wildcard in place of a concrete expected value (JS/TS)", () => {
   for (const matcher of ["toBe", "toEqual", "toStrictEqual"]) {
-    it(`AC-8: ${matcher}(5) replaced by ${matcher}(expect.anything()) in the same hunk gives one TI17 warn signal at the added line, from the diff alone`, async () => {
+    it(`AC-8: ${matcher}(5) replaced by ${matcher}(expect.anything()) in the same hunk gives one TI17 signal at the mode's level at the added line, from the diff alone`, async () => {
       const diff = replaceLine(
         `    expect(total([2, 3])).${matcher}(5);`,
         `    expect(total([2, 3])).${matcher}(${ANYTHING});`,
       );
       const signals = signalsOf(await runDiff(diff), ID);
-      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${PATH}:9`]);
+      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${PATH}:9`]);
     });
   }
 });

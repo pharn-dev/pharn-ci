@@ -129,7 +129,7 @@ async function runPython(c: Case): Promise<Report> {
 describe("TI07 on Python test files, through the Python test index", () => {
   for (const { name, matcher, holds } of CASES) {
     it(
-      `AC-2: ${name} in mode block gives one warn TI07 at the edited test's head line naming the ${matcher} matcher, and a warn TEST_INTEGRITY_TI07 message`,
+      `AC-2: ${name} in mode block gives one block TI07 at the edited test's head line naming the ${matcher} matcher, and an error TEST_INTEGRITY_TI07 message`,
       async () => {
         const c = loadCase(name);
         const files = diffFiles(c.diff);
@@ -151,7 +151,7 @@ describe("TI07 on Python test files, through the Python test index", () => {
         const ti07 = report.testIntegrity.signals.filter((s) => String(s.id) === "TI07");
         expect(ti07).toHaveLength(1);
         const signal = ti07[0] as Signal;
-        expect(signal.severity).toBe("warn");
+        expect(signal.severity).toBe("block");
         expect(signal.path).toBe(PATH);
         expect(signal.line).toBe(edited.line);
         expect(signal.detail).toContain(`"${edited.fullName}"`);
@@ -159,7 +159,7 @@ describe("TI07 on Python test files, through the Python test index", () => {
 
         const messages = report.messages.filter((m) => String(m.code) === "TEST_INTEGRITY_TI07");
         expect(messages).toHaveLength(1);
-        expect(messages[0]?.level).toBe("warn");
+        expect(messages[0]?.level).toBe("error");
         expect(messages[0]?.text).toContain(`\`${PATH}\``);
       },
       SLOW,

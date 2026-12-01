@@ -495,7 +495,7 @@ and the tests cite them.
     and pairs the candidates with the file's removed lines in one pass (`ti17-self-compare-growth.test.ts`). It adds no new input,
     reads no file the diff does not touch and makes no call. A file gives at most one finding, whose detail is fixed
     words and a count and never a matcher name, helper name or line of the diff (`ac-ti17-one-per-file.test.ts`), and
-    the signal is a `warn` that a pull request cannot use to lower its gate: an org policy replaces its severity and a
+    the signal is at the mode's level (`block` in mode `block`), and a pull request cannot use it to lower its gate: an org policy replaces its severity and a
     policy file can only raise it. **Residual:** TI17 sees a matcher or helper only when the change adds it on
     consecutive lines of the same test file, and a value compared with itself only when the whole assertion stands on
     one added line with call-free operands, so a definition elsewhere, a constant computed indirectly, a

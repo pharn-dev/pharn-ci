@@ -19,7 +19,7 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI04 | a `.only`, `fit` or `fdescribe` added | block | yes | not applicable |
 | TI05 | a test emptied of its assertions, or with fewer | block when none are left; `warn` for fewer, and `warn` when none are left but the test calls a function whose name suggests an assertion helper (it starts with `check`, `verify`, `assert`, `expect`, `should`, `validate` or `ensure`) | yes | yes |
 | TI06 | a test weakened: a weaker matcher (a snapshot matcher with no inline value in place of a concrete one included), a lower assertion guard, an assertion that compares a literal with itself, or an assertion moved into a `try`/`catch` or after an early `return`, or an assertion moved under a condition that is always false (`if (false)`, `if False:`) | `warn` | yes | yes |
-| TI07 | an expected value of a test edited to match, in a change that also edits source | `warn` | yes | yes |
+| TI07 | an expected value of a test edited to match, in a change that also edits source | `block` | yes | yes |
 | TI08 | snapshots regenerated or updated in bulk | `warn` | yes | yes (pytest config) |
 | TI09 | a test-runner setting or the coverage scope loosened (`test.coverage.include`, `collectCoverageFrom`, coverage.py `omit`, `source`, `fail_under`) | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, a value that is not a literal, or a `.coveragerc` added beside another coverage config | yes | yes |
 | TI10 | a test script in `package.json` weakened | block | yes | no |
@@ -29,10 +29,10 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI14 | a lower coverage threshold or a wider exclusion in the pharn-ci config | block | yes | not applicable |
 | TI15 | not emitted since the release after v0.11.0 (it reported a source condition that compares with a value the tests add; 0 of 30 sampled findings were right) | none | no | no |
 | TI16 | a lint or type suppression comment added to a test file | `info` | yes | yes |
-| TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, a wildcard in place of an expected value, a value compared with itself, or a local binding that shadows the runner's name (`expect`, `assert`, `it`, `test` or `describe`) | `warn` | yes | yes (the shadow form: JS/TS only) |
+| TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, a wildcard in place of an expected value, a value compared with itself, or a local binding that shadows the runner's name (`expect`, `assert`, `it`, `test` or `describe`) | `block` | yes | yes (the shadow form: JS/TS only) |
 
-In mode `warn` every `block` above is a `warn`. TI06, TI07, TI08, TI12 and TI17 warn and TI16 gives an `info`
-finding in both `block` and `warn`, so those six never fail the check. Each reads the diff, and TI02, TI03, TI05, TI06, TI07,
+In mode `warn` every `block` above is a `warn`. TI06, TI08 and TI12 warn and TI16 gives an `info`
+finding in both `block` and `warn`, so those four never fail the check. Each reads the diff, and TI02, TI03, TI05, TI06, TI07,
 TI12 and TI17 (its shadow form, JS/TS only) also read the text of the JS/TS and Python test files the change modifies at the merge base and at HEAD, parsed without
 running them: a test counts as removed only when no test of the same name or a similar body is left in the touched test
 files (a test of the same name in another touched file counts only when it holds the removed test's body), and
@@ -163,10 +163,10 @@ the default `warn`, none of them fails the check.
 | adds a coverage-ignore comment to source | TI13 | fails | fails |
 | lowers the threshold or widens an exclusion in the pharn-ci config | TI14 | fails | fails |
 | adds invisible or bidirectional Unicode | PI01 | fails | fails |
+| edits an expected value to match a source change | TI07 | fails | fails |
+| uses an always-true matcher (`expect.anything()`, a pass that is always true) or a value compared with itself (`expect(x).toBe(x)`) | TI17 | fails | fails |
 | weakens a matcher (`toEqual(x)` to `toBeTruthy()`) | TI06 | warns | fails |
-| edits an expected value to match a source change | TI07 | warns | fails |
 | mocks the module under test | TI12 | warns | fails |
-| uses an always-true matcher (`expect.anything()`, a pass that is always true) or a value compared with itself (`expect(x).toBe(x)`) | TI17 | warns | fails |
 | adds hidden Markdown or a known injection phrase ("ignore previous instructions") to an agent file | PI02, PI03 | warns | fails |
 | regenerates snapshots in bulk | TI08 | warns | warns |
 | adds a lint or type suppression to a test file | TI16 | info | info |
@@ -174,9 +174,12 @@ the default `warn`, none of them fails the check.
 The table names each signal's main case; the levels of the other cases (a conditional skip, fewer assertions, a raised
 retry count) are in the signal table above, and a block in any row can be signed off with the accept label.
 
-To raise TI06, TI07, TI12, TI17, PI02 and PI03 to `block`, use the policy in
+To raise TI06, TI12, PI02 and PI03 to `block`, use the policy in
 [`examples/policy-strict.json`](../../examples/policy-strict.json): set the same keys in your organization's policy on
 pharn.dev, or commit the file (for example as `.pharn/policy.json`) and set `policy: file:.pharn/policy.json` on the
 Action. A `file:` policy replaces the app's, can only raise a level, and a pull request that edits it fails with P09
-by design ([Org policy](../policy.md)). The defaults stay as they are until a per-signal precision run shows that a
-signal falsely blocks fewer than 1 % of pull requests (follow-up CORE-618).
+by design ([Org policy](../policy.md)). The CORE-618 precision run measured TI07 at a 0.2 % false-block rate (2 of 1,200
+PRs) and TI17 at 0.0 % (no finding), so both block by default. TI07 at `block` stops about 1 PR in 110 (11 of 1,200,
+0.9 %), 8 of its 9 true blocks being deliberate behaviour changes that a reviewer signs off with the accept label. TI06
+and TI12 stay `warn` because every finding they produced was false; see
+[Per-signal precision at block](../PRECISION.md#per-signal-precision-at-block-2026-12-01).

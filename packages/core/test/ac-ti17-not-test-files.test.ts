@@ -60,7 +60,7 @@ describe("TI17: lines outside JS/TS and Python test files, and removed lines", (
     expect(
       signalsOf(await runDiff(control), ID).map((s) => `${s.severity} ${s.path}:${s.line}`),
       "control: the same lines in test files give TI17",
-    ).toEqual(["warn src/cart.test.ts:9", "warn tests/test_cart.py:13", "warn tests/test_x.py:10"]);
+    ).toEqual(["block src/cart.test.ts:9", "block tests/test_cart.py:13", "block tests/test_x.py:10"]);
 
     for (const [label, diff] of CASES) {
       expect(signalsOf(await runDiff(diff), ID), label).toEqual([]);

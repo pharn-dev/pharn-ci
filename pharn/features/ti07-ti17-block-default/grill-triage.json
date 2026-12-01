@@ -1,0 +1,22 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "a5755be885eaa5cfc45081d8ae68a4117edbb6b3aa0822aaaf956f2cc005f1a9",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "replan",
+      "reason": "Step 6 and Risks 'Merge path' name /pharn-build as the actor that holds the PR, but no PHARN stage opens or pushes a PR; reword both to name the coordinator or the human who pushes and opens the PR after the loop as the one who must wait until the supervisor has picked a merge path and recorded it."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "replan",
+      "reason": "The Unreleased Added entry for CORE-409 still calls the TI17 shadow binding a 'warn'; add a reword of that line to the CHANGELOG step (like the CORE-623 line) so the notes do not call the form a warn while the Changed entry says it blocks in mode block."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "replan",
+      "reason": "The header comment of packages/core/test/ac-hints-no-dead-label.test.ts says TI17 is always warn unless a policy raises it, which becomes false; move the file from the untouched list into Files as a comment-only edit (no assertion changes) so the build may write it and the stale rationale is corrected."
+    }
+  ]
+}

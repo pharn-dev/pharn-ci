@@ -102,7 +102,8 @@ describe("schema/report.v2.json: testIntegrity.changes and TEST_INTEGRITY_TI07",
   // and are removed.
   // CORE-140: the schema's code description became one sentence and a link to the code table of docs/output.md, so the
   // TI07 row of that table is read.
-  it("AC-13: the code table documents TEST_INTEGRITY_TI07 with its level warn", () => {
-    expect(codeRow("TEST_INTEGRITY_TI07"), "the TI07 row names its level").toMatch(/`warn`/);
+  it("AC-13: the code table documents TEST_INTEGRITY_TI07 with its levels, block in mode block and warn in mode warn", () => {
+    expect(codeRow("TEST_INTEGRITY_TI07"), "the TI07 row names its level in mode block").toMatch(/`block`/);
+    expect(codeRow("TEST_INTEGRITY_TI07"), "the TI07 row names its level in mode warn").toMatch(/`warn`/);
   });
 });

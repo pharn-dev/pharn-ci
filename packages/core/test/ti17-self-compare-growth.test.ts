@@ -68,7 +68,7 @@ const per = (path: string, signals: ReturnType<typeof signalsOf>) => signals.fil
 describe("TI17: the self-comparison reader is bounded on hostile and on large diffs", () => {
   it("control: a self-comparison fixture gives one TI17, so the bound below is measured with the detector live", async () => {
     const signals = signalsOf(await runFixture(`${ID}/warn-self-tobe.diff`), ID);
-    expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual(["warn src/cart.test.ts:10"]);
+    expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual(["block src/cart.test.ts:10"]);
   });
 
   it("(a) 5000 hostile kept lines of 400 characters in a .test.ts and in a test_*.py file: under 5 seconds, at most one TI17 per file", async () => {

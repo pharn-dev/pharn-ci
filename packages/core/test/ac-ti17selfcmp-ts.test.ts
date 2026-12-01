@@ -35,12 +35,12 @@ const CASES = [
 
 describe("TI17: a value compared with itself (TypeScript)", () => {
   for (const added of CASES) {
-    it(`AC-1: ${added} added inside a test of ${PATH} gives one TI17 warn signal at the added line and one TEST_INTEGRITY_TI17 warn message`, async () => {
+    it(`AC-1: ${added} added inside a test of ${PATH} gives one TI17 signal at the added line and one TEST_INTEGRITY_TI17 message, at the mode's level`, async () => {
       const report = await runDiff(addInTest(added), "block");
       const signals = signalsOf(report, ID);
-      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${PATH}:12`]);
+      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${PATH}:12`]);
       const messages = messagesOf(report, CODE);
-      expect(messages.map((m) => m.level)).toEqual(["warn"]);
+      expect(messages.map((m) => m.level)).toEqual(["error"]);
     });
   }
 });

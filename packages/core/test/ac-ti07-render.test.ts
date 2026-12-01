@@ -15,6 +15,9 @@ const CASE = "warn-tobe-number";
 // CORE-140: the hint is the code's fix.hint, the one advice text of TEST_INTEGRITY_TI07.
 const HINT =
   "  - Hint: Restore the expected values; if the behaviour really changed, say why in the pull request and have a reviewer confirm it.";
+// ti07-ti17-block-default: in mode block the TI07 finding blocks, so the comment ends the hint with the accept-label clause.
+const ACCEPT =
+  "; a reviewer who is not the PR author can record that sign-off by applying the accept label `pharn/accepted`.";
 const FINDING = /^- \S+ \*\*(TI\d\d)\*\* `([^`]+)`/;
 
 const byPath = (a: SourceFile, b: SourceFile) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -79,6 +82,6 @@ describe("renderMarkdown(): TI07 in the Test integrity section", () => {
     const afterIcon = line.slice(line.indexOf(" **TI07** "));
     expect(afterIcon.startsWith(` **TI07** \`${signal.path}:${signal.line}\` `), afterIcon).toBe(true);
     expect(line.replace(/\\(.)/g, "$1"), "the finding line holds the detail").toContain(signal.detail);
-    expect(lines[at + 1]).toBe(HINT);
+    expect(lines[at + 1]).toBe(`${HINT.slice(0, -1)}${ACCEPT}`);
   });
 });

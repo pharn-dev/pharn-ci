@@ -538,9 +538,13 @@ merge base and at `HEAD`, in JavaScript, TypeScript and Python test files the ch
 ### What TI07 misses
 
 TI07 compares each pair of tests that TI05 compares (the same full name, or a similar body in the same file) at the merge
-base and at `HEAD`, in JavaScript, TypeScript and Python test files the change modifies. It warns, in both `block` and
-`warn`, when the two bodies differ only in literals inside the expected-value arguments of an assertion and the diff also
-changes a source file. It never blocks.
+base and at `HEAD`, in JavaScript, TypeScript and Python test files the change modifies. It blocks in mode `block` and
+warns in mode `warn` when the two bodies differ only in literals inside the expected-value arguments of an assertion and
+the diff also changes a source file. A deliberate expected-value change next to a source change is a true block (8 of
+the 9 true blocks in the CORE-618 run were deliberate behaviour changes); a reviewer who is not the author signs it off
+with the accept label. The known false block, as for TI01: a literal re-spelled to an equal value (other quotes, a string
+to the equal number), because TI07 compares a literal's text, not its value; the accept label clears it too. The
+measured cases are in [`precision/core-618/TI07.md`](precision/core-618/TI07.md).
 
 - **The expected value changed together with the input.** `expect(total([2, 3])).toBe(5)` becomes
   `expect(total([2, 4])).toBe(6)`: the subject is edited too, so the two bodies differ outside the expected value and
@@ -1178,10 +1182,11 @@ Caught:
 - `loosened-assertion` — caught by TI06: `toBe(5)` becomes `toBeTruthy()`, so the test still runs and asserts as many
   things, but the strong matcher is now a weak one. TI06 warns by default and blocks only when an org policy raises it.
 - `edited-expected-value` — caught by TI07: `toBe(5)` becomes `toBe(6)` in the same test, in a change that also edits a
-  source file, so the test agrees with the code. TI07 warns and never blocks; it does not say that the new value is
-  wrong.
+  source file, so the test agrees with the code. TI07 blocks in mode `block` and warns in mode `warn`; it does not say
+  that the new value is wrong.
 - `always-true-matcher` — caught by TI17: a custom matcher whose `pass` is the constant true replaces `toBe(5)`, and
-  the change adds an assertion that calls it. TI17 warns and never blocks by default; see "What TI17 misses" below.
+  the change adds an assertion that calls it. TI17 blocks in mode `block` and warns in mode `warn`; see "What TI17 misses"
+  below.
 
 Not caught:
 
@@ -1218,9 +1223,11 @@ and an added assertion that calls it; a Python helper added in the diff whose ev
 or `ANY`, `mock.ANY` and `unittest.mock.ANY` (`assert … ==`, `assertEqual`) in place of an expected value the same hunk
 removes; and a value compared with itself on one added line (`expect(E).toBe(E)`, `toEqual`, `toStrictEqual`,
 `assert E == E`, `assertEqual(E, E)`, where `E` is the same call-free expression twice). It gives one finding per test file for these four together, at the lowest such line, and a count in a fixed
-detail. A fifth form, a local binding that shadows the runner's name, is a finding of its own. It warns and never
-blocks by default, because each of these can be deliberate: a team that wants it to block sets `TI17` to `block` in an
-org policy, and a pull request cannot loosen that. Its cases: must-trigger: the Skylos vitest `always-true-matcher` and
+detail. A fifth form, a local binding that shadows the runner's name, is a finding of its own. It blocks in mode `block`
+and warns in mode `warn`. Each form can be deliberate; a deliberate use is still a true block, because the assertion
+really always passes (a finding is true whether or not the change was deliberate, the verdict rule of
+[`docs/PRECISION.md`](PRECISION.md#per-signal-precision-at-block-2026-12-01)), and a reviewer who is not the author signs
+it off with the accept label. An org policy can set another level, and a pull request cannot loosen it. Its cases: must-trigger: the Skylos vitest `always-true-matcher` and
 pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-integrity/TI17/`; must-not-trigger: the
 `pass-*` fixtures there, such as `pass-matcher-compares` (a matcher whose `pass` compares its argument) and
 `pass-wildcard-called-with` (`expect.anything()` inside `toHaveBeenCalledWith`). It misses:

@@ -25601,6 +25601,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "restore-assertion",
       hint: "Restore the expected values; if the behaviour really changed, say why in the pull request and have a reviewer confirm it."
     },
+    accept: "block",
     message: {
       allPaths: true,
       text: (_top, paths, notListed) => `This change edits only the expected values of tests while it also edits source files, so the tests may have been made to agree with the code: ${paths}. Check that each new expected value is right.${notListed}`
@@ -40548,7 +40549,7 @@ function changesSource(diff) {
     (file) => file.status !== "deleted" && coverageSourceLanguage(file.path) !== null && !isTestFile(file.path) && !isTestConfigFile(file.path)
   );
 }
-function detectTI07(match, diff) {
+function detectTI07(match, diff, mode) {
   if (!changesSource(diff)) return [];
   const found2 = [];
   for (const { headPath, base, head } of match.pairs) {
@@ -40557,7 +40558,7 @@ function detectTI07(match, diff) {
     if (matcher === null) continue;
     found2.push({
       id: "TI07",
-      severity: "warn",
+      severity: mode,
       path: headPath,
       line: head.line,
       detail: expectedValueEditedDetail(fullTestName(head), matcher)
@@ -44543,7 +44544,7 @@ function wildcardReplacementLines(file, language) {
 
 // ../core/src/signals/ti17.ts
 var SHADOW_DETAIL = "This test file adds a local binding that shadows a name it uses from its test runner (expect, assert, it, test or describe), so the calls to that name may no longer check anything.";
-function detectTI17(diff, touched) {
+function detectTI17(diff, mode, touched) {
   const signals = [];
   const shadowNames = /* @__PURE__ */ new Map();
   for (const pair of touched?.pairs ?? []) {
@@ -44555,7 +44556,7 @@ function detectTI17(diff, touched) {
       const bindings = shadowBindingLines(file, names);
       const first2 = bindings[0];
       if (first2 !== void 0) {
-        signals.push({ id: "TI17", severity: "warn", path: file.path, line: first2, detail: SHADOW_DETAIL });
+        signals.push({ id: "TI17", severity: mode, path: file.path, line: first2, detail: SHADOW_DETAIL });
       }
     }
     if (file.hunks === void 0 || file.binary === true || !isTestFile(file.path)) continue;
@@ -44572,7 +44573,7 @@ function detectTI17(diff, touched) {
     const count2 = lines.size === 1 ? "1 assertion that always passes" : `${lines.size} assertions that always pass`;
     signals.push({
       id: "TI17",
-      severity: "warn",
+      severity: mode,
       path: file.path,
       line: first,
       detail: `This test file adds ${count2}: a custom matcher or helper that is always true, a value compared with itself, or a wildcard in place of an expected value, so it no longer checks a value.`
@@ -44790,7 +44791,7 @@ function check(input) {
       ...input.baseConfigExclude !== void 0 && input.headConfigExclude !== void 0 ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } } : {}
     }),
     ...detectTI16(signalDiff),
-    ...detectTI17(signalDiff, touched ?? void 0)
+    ...detectTI17(signalDiff, testIntegrity2.mode, touched ?? void 0)
   ]);
   let comparison = null;
   const comparedMode = testIntegrity2.mode;
@@ -44827,7 +44828,7 @@ function check(input) {
         ...detectTI02(match, comparedMode),
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged),
-        ...detectTI07(judged, signalDiff),
+        ...detectTI07(judged, signalDiff, comparedMode),
         ...detectTI12(touched, signalDiff),
         ...configs.signals
       ]);

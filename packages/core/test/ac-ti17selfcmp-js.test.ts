@@ -25,8 +25,8 @@ const DIFF = [
 ].join("\n");
 
 describe("TI17: a value compared with itself (JavaScript)", () => {
-  it(`AC-2: ${ADDED} added inside a test of ${PATH} gives one TI17 warn signal at the added line`, async () => {
+  it(`AC-2: ${ADDED} added inside a test of ${PATH} gives one TI17 signal at the added line, at the mode's level`, async () => {
     const signals = signalsOf(await runDiff(DIFF, "block"), ID);
-    expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${PATH}:12`]);
+    expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${PATH}:12`]);
   });
 });

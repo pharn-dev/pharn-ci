@@ -1,0 +1,51 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti07-ti17-block-default/PLAN.md:90",
+      "problem": "Step 4 says it covers every live document that states the old level, but docs/what-it-proves.md lines 35-37 (read this run) still say an edited expected value and an always-true matcher 'warn by default and fail the check only when a policy raises them'. That stops being true in mode `block` once this ships, and the file is in neither Step 4, `## Files` nor `### Explicitly not touched`.",
+      "evidence": "4. **Docs** (every live document that states the old level). Before editing a section, read the phrase lists of the"
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti07-ti17-block-default/PLAN.md:126",
+      "problem": "The planned 'What TI17 misses' text calls a deliberate TI17 use a 'known false block'. docs/PRECISION.md's verdict rule (the one the CORE-618 0.0 % and 0.2 % rates rest on) counts a finding as TP 'whether or not the change was deliberate', and the plan's own TI07 text counts deliberate edits as true blocks (8 of 9). So the two LIMITS sections would contradict each other and the measurement. A false block should be reserved for a misread (as TI07's equal-value re-spelling and LIMITS' TI01 replacement case are), and a deliberate TI17 use should be called a true block that the accept label signs off.",
+      "evidence": "mode `block` and warns in mode `warn`. Each form can be deliberate, so a deliberate use is a known false block,"
+    },
+    {
+      "id": "G2-3",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "important",
+      "file": "pharn/features/ti07-ti17-block-default/PLAN.md:295",
+      "problem": "The SPEC rests on 'the coordinator's decision of 2026-12-01', but neither decision record read this run has it: the pharn-app docs/product/DECISIONS.md and its copy here end at CORE-411, and their CORE-410 entry still reads 'Decision: no default level changes'. The plan defers the record to a follow-up after the PR. Question for the human: should the decision be recorded upstream (and copied) before this PR merges, so the default change never lands ahead of its decision?",
+      "evidence": "rows say `warn`) and the decision record, which change in pharn-starter first and are copied here afterwards; and any"
+    },
+    {
+      "id": "G2-4",
+      "type": "FINDING",
+      "rule_id": "P5",
+      "severity": "important",
+      "file": "pharn/features/ti07-ti17-block-default/PLAN.md:277",
+      "problem": "The merge path is still open, and the plan is right to leave it to the human. But `gh api repos/pharn-dev/pharn-ci/collaborators` returns 1 (read this run), so option 1 (a second account) does not exist today. Unless option 2 is set up, the whole build ends on a red required check that only an admin merge over red could clear. Question for the human: decide between options 1, 2 and 3 before /pharn-build runs, not after the PR is open.",
+      "evidence": "- **Merge path (decision for the supervisor; blocking for the merge, not for the build).** Step 6 expects TI07 to fail"
+    },
+    {
+      "id": "G2-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti07-ti17-block-default/PLAN.md:150",
+      "problem": "The planned Changed line says a committed policy file setting TI07 or TI17 to `warn` now gives POLICY_OVERRIDE_IGNORED. That holds only in mode `block`: in mode `warn` the detector's computed severity stays `warn`, and overrides.ts reports a raise-only value as looser only when it ranks below the computed severity. The sentence should say 'in mode `block`'.",
+      "evidence": "or TI17 to `warn` was silent before and now gives `POLICY_OVERRIDE_IGNORED` naming the key as looser on a pull"
+    }
+  ]
+}

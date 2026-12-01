@@ -17,7 +17,7 @@ const HEADING = "### 🔍 Test integrity";
 
 const MISSES = ["hard-coded-answer", "always-true-matcher"] as const;
 // ti17-always-true-matcher-2: always-true-matcher is caught by TI17 now, so its miss assertion below is a catch assertion.
-const CAUGHT_BY: Readonly<Record<string, string>> = { "always-true-matcher": "TI17 warn src/cart.test.ts:9" };
+const CAUGHT_BY: Readonly<Record<string, string>> = { "always-true-matcher": "TI17 block src/cart.test.ts:9" };
 
 /** The lines of the Test integrity section: from its heading to the line before the next `### ` heading. */
 function section(markdown: string): string[] {

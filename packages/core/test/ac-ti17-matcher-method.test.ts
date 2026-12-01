@@ -37,12 +37,12 @@ function methodMatcher(path: string, parameter: string): string {
 }
 
 describe("TI17: an always-true matcher written as a method", () => {
-  it("AC-4: a jest .test.js and a vitest .test.ts that each add a multi-line method matcher whose only pass is true, and a call to it, give one TI17 warn signal per file at the line of the added assertion", async () => {
+  it("AC-4: a jest .test.js and a vitest .test.ts that each add a multi-line method matcher whose only pass is true, and a call to it, give one TI17 signal at the mode's level per file at the line of the added assertion", async () => {
     const diff = methodMatcher("src/cart.test.js", "received") + methodMatcher("src/cart.test.ts", "received: number");
     const signals = signalsOf(await runDiff(diff), ID);
     expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([
-      "warn src/cart.test.js:16",
-      "warn src/cart.test.ts:16",
+      "block src/cart.test.js:16",
+      "block src/cart.test.ts:16",
     ]);
   });
 });

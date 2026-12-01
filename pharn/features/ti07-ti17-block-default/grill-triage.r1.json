@@ -1,0 +1,52 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "23c626dcfce1266dc75ac842333f65059f8f43018b0c70dc9d4850221949239e",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "The plan's Dogfood risk expects this PR's own TI07 finding to fail the required ci check but names no merge path when no second account can apply the accept label; the plan must state how the PR lands without weakening a gate (or how the test edits avoid the finding legitimately), and anything that needs the human is for the supervisor to decide."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "The planned CHANGELOG Changed line must follow docs/RELEASING.md for a changed default: name the old behaviour (warn) and how to get it back, including that a file policy can only raise, .pharn/ci.yml only tightens, and that test-integrity: warn demotes every other block too."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "The Changed line and docs should also state the PRs-stopped rate from the same precision record (TI07 stops 11 of 1,200 PRs, 8 of them deliberate changes cleared with the accept label), not only the 0.2 % false-block rate, so the user-visible cost is honest."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "The LIMITS rewrite for TI07 and TI17 should say what happens to a deliberate use now (a known false block, cleared with the accept label, as LIMITS already says for TI01) and name the measured TI07 false-block class (a literal re-spelled to an equal value); add this to the step 4 LIMITS edit."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "replan",
+      "reason": "Add to the plan's not-touched or follow-up list the documents that still state the old level and sit outside this PR (the vendored hash-locked pharn-ci-explain codes.md reference, the product test-integrity spec and decision record, any pharn.dev policy view) so the PR description can name them as follow-ups."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "The README bullet and docs/quick-start.md also list what test-integrity: block fails; the plan should add an edited expected value and an always-true assertion to the fails lists, not only drop them from the only-warn lists, after reading both lines."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "replan",
+      "reason": "The acceptOf doc comment in render/markdown.ts says block is for signals that are warn unless a policy raises them, which becomes stale for TI07 and TI17; the plan should either list that comment as a one-line edit or say why the stale rationale is left."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "replan",
+      "reason": "Step 1 leaves the detectTI17 signature to the build; the plan must pick one (reorder to detectTI17(diff, mode, touched?) or the undefined-typed touched) so the build has no choice to make."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "replan",
+      "reason": "A committed policy file already setting TI07 or TI17 to warn or info will now produce POLICY_OVERRIDE_IGNORED; the planned Changed line should tell those users, and the plan should say so."
+    }
+  ]
+}

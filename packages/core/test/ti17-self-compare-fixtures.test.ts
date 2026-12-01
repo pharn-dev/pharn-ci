@@ -35,14 +35,14 @@ describe("TI17 self-comparison fixtures", () => {
     expect(passes.length).toBeGreaterThanOrEqual(30);
   });
 
-  it.each(warns)("%s gives exactly one TI17 warn at its added line", async (name) => {
+  it.each(warns)("%s gives exactly one TI17 at its added line, at the mode's level", async (name) => {
     for (const mode of ["block", "warn"] as const) {
       const report = await runFixture(`${ID}/${name}`, mode);
       const signals = signalsOf(report, ID);
       expect(
         signals.map((s) => ({ severity: s.severity, path: s.path, line: s.line })),
         `${name} in ${mode}`,
-      ).toEqual([{ severity: "warn", path: pathOf(name), line: 10 }]);
+      ).toEqual([{ severity: mode, path: pathOf(name), line: 10 }]);
       expect(messagesOf(report, CODE), `${name} message`).toHaveLength(1);
     }
   });
@@ -80,7 +80,7 @@ describe("TI17 self-comparison fixtures", () => {
     expectValidReport(report);
     const signals = signalsOf(report, ID);
     expect(signals.map((s) => ({ severity: s.severity, path: s.path, line: s.line }))).toEqual([
-      { severity: "warn", path: "src/cart.test.ts", line: 10 },
+      { severity: "block", path: "src/cart.test.ts", line: 10 },
     ]);
   });
 });
