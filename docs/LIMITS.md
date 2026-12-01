@@ -1026,7 +1026,10 @@ and no JSON parser.
     compared with repository-relative paths and matches no tracked file;
   - the value of a flag outside the listed value flags, read as a positional (`pytest --deselect tests/test_x.py::t`,
     `vitest --workspace vitest.workspace.e2e.ts`);
-  - a value with more than 16 positionals, whatever its words are.
+  - a value with more than 16 positionals, whatever its words are;
+  - a base glob changed to the directory it expands to (`bun test runtime-tests/bun/*` to `bun test runtime-tests/bun`,
+    `honojs/hono#5433`): a word with `*` is not read, so the base counts as a full run and the head directory as a
+    filter.
 - **Forms that lose the exit status or skip files.** A single `|` anywhere in a test script counts, whether it is quoted,
   a pipe into `xargs` (`cat list | xargs vitest run`) or a `>|` redirection. A single `&` counts when the command before
   it runs tests (`vitest run & wait`, `vitest run &>log`: `sh`, which is `dash` on Ubuntu runners, reads the `&` before
