@@ -170,7 +170,8 @@ TI14 reads the added and removed lines of the pharn-ci config in use, one line a
 
 ### What TI11 misses
 
-TI11 reads the added and removed lines of workflow files (`.github/workflows/*.yml` and `*.yaml`) the same way.
+TI11 reads the added and removed lines of workflow files (`.github/workflows/*.yml` and `*.yaml`) the same way. Its
+path-filter rule (below) also reads both copies of each changed workflow.
 
 - **No context lines.** An added `continue-on-error: true`, `if:` or `timeout-minutes` line cannot be tied to a test
   step or to the job it sits in, which is why those rules are `warn` in every mode but `off`. An `if:` other than a
@@ -231,14 +232,46 @@ TI11 reads the added and removed lines of workflow files (`.github/workflows/*.y
   would do, and nothing the pull request carries may loosen this block. Use the [accept label](action.md#accept-label)
   for a real move.
 - **Triggers by token.** A removed `pull_request` or `pull_request_target` is excused when any added line of the same
-  file names either. The `on` key may be quoted (`"on":`). Other filters (`branches`, `paths`, `paths-ignore`) are not
-  judged, not even a `paths-ignore: ["**"]` that stops the workflow on every pull request (follow-up CORE-622), and a
-  workflow that drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler
-  workflow).
+  file names either. The `on` key may be quoted (`"on":`). On a workflow read in full, other filters are not judged
+  (`branches`, `tags`, a `push` filter, and a pull request `paths` or `paths-ignore` filter that does not match every
+  path; the path-filter bullet says what a workflow that could not be read in full blocks on), and a workflow that
+  drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler workflow).
 - **Matrix by one-line list.** Only a flow list (`[18, 20, 22]`) that shrinks on the same key counts; a block list
   loses no entry here, and `branches`, `paths`, `types` and `runs-on` lists are not read as matrices.
 - **Needs policy.** A required-check job renamed and a `paths-ignore` widened over source need the list of required
   checks and the source paths from the app policy; they land with the policy work (E5), not here.
+- **Path filters on pull request triggers.** TI11 blocks a `pull_request` or `pull_request_target` filter that the pull
+  request makes match every path, on a workflow that runs tests. Both copies of each changed workflow are read through
+  the test-sources reader, with a budget of their own under its `200-file`, 512 KiB and 16 MiB caps. Comments are
+  stripped and spaces before a key's colon are ignored, as GitHub reads them. Not total: `/**`, `*`,
+  `['**', '!src/**']` and `paths: ~`; only the three total globs (`**`, `**/*`, `**/**`) and their negations count.
+  GitHub reads another spelling such as `**/**/**` as every path, and so it does an escaped glob (a double-quoted
+  entry spelled with `\x2a` escapes), but this rule does not: both pass with no signal, whether or not the workflow
+  was read in full, because the readable path does not count them as total and the fallback matches only the three
+  exact total globs. A filter value written as a block scalar is not read in full; the workflow takes the fallback,
+  which sees only an added line holding one of the three total globs. Other ways to stop a workflow on every pull
+  request that it does not judge on a workflow read in full: `branches-ignore: ['**']` or `branches: []` under
+  `pull_request:`, `types: [closed]`, and a `paths` list that names only directories that do not exist. On a workflow
+  that could not be read in full, an added line holding one of the three total globs blocks under any key (so
+  `branches-ignore: ['**']` blocks there); the others pass. Not judged on a workflow read in full, and right not to
+  be: `push` filters, `branches: ['**']`, `tags`, `path: '**'` under `with:`, and `run: echo a,**`. "Runs tests" uses
+  the command list above, so `make` and `cargo` do not count. A workflow whose test job calls a local reusable
+  workflow (`uses: ./.github/workflows/test.yml`) runs no test command by this rule either, so a total filter added to
+  it is not blocked on a workflow read in full. That opens a route over two pull requests that blocks on neither: the
+  first moves the test command into an added local reusable workflow, which TI11 counts as a moved command because it
+  is added in a workflow file of the same diff; the second adds the filter to the workflow that no longer holds a test
+  command. Done in one pull request, the filter blocks, because the merge-base copy still runs tests. Not followed: a
+  filter moved under a pull request trigger by deleting, renaming or reordering the trigger key; the reusable
+  workflows and composite actions a job calls. The fallback: a copy that could not be read in full, because of a cap,
+  a missing copy (a `shallow checkout`, a `compare-API` diff), or a shape (tab indentation, anchors, aliases, merge
+  keys, tags, a second document, a lone CR, U+2028, a flow under `on:` across lines), is judged from the diff's added
+  lines alone. Its false blocks: it blocks on added lines whether or not the workflow runs tests, on any added total
+  glob under any key, and on an added block-list filter whose items run into a line the diff does not show. These are
+  known false blocks that the accept label clears. Its misses: a removed line of a pull request path filter is not
+  seen when the merge-base copy was not read in full. That happens with no copy read (a `compare-API` diff, a
+  `shallow checkout`), with a base copy over a cap (more than 200 modified workflow files, or a copy over 512 KiB),
+  or with a base copy the reader refuses (anchors, for instance, which an earlier merge can bring in). With such a
+  base and a readable HEAD, only an added filter line counts.
 - **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8).
 
 ### What TI02 misses
@@ -2332,9 +2365,11 @@ run. What it does not do:
 
 ## 8. Size limits
 
-Which inputs have a size limit, what it is, and what you see when it is passed. Only the text of
-the test and test-config files has caps set by pharn-ci (the last bullet); every other input is
-limited by git, Node or GitHub alone.
+Which inputs have a size limit, what it is, and what you see when it is passed. Three reads have caps
+set by pharn-ci: the text of the test and test-config files (the last bullet), the text of the changed
+workflow files (read with the same caps, for TI11's path filters and, under a policy, P13), and the
+manifests and lockfiles dependency safety reads (100 files, 32 MiB per file and per side). Every other
+input is limited by git, Node or GitHub alone.
 
 - **The diff.** From local git (the CLI, and the Action when the checkout has the base) it is read
   line by line as git writes it, with no fixed limit. Memory holds the changed paths and their added
@@ -2397,7 +2432,10 @@ limited by git, Node or GitHub alone.
   `setup.cfg`, `tox.ini`, `conftest.py`, `package.json` and `.coveragerc`, by basename at any depth) that the change touches: the
   base side at the merge base, the head side at `HEAD`. Three caps apply to each side, with fixed values that no input,
   flag or config key changes: at most 200 files, at most 524288 bytes (512 KiB) per file, and at most 16777216 bytes
-  (16 MiB) in all. The test files the change modifies (a modified entry, or a rename with a
+  (16 MiB) in all. TI11's path-filter rule reads both copies of each changed workflow file (the base copy at a
+  rename's old path) in a read of its own with the same three caps. So a change that also touches workflow files can
+  make the job hold up to another 16 MiB per side, and a workflow copy dropped past a cap is judged from the diff
+  alone (`docs/LIMITS.md`, What TI11 misses). The test files the change modifies (a modified entry, or a rename with a
   test-file path on both sides) are read first on both sides, then the added and deleted test files and the test-config
   files, each group in code-unit order, so other files cannot use up the 200-file cap ahead of a modified test file and
   which files are read does not depend on the order of the diff. When the change touches one of the five root

@@ -7,6 +7,7 @@ import {
   DEPENDENCY_SOURCE_LIMITS,
   type DependencySettingsLayers,
   type DiffFile,
+  mergeWorkflowSources,
   type PolicyFileBase,
   type PolicySettingsSources,
   type PythonIndexRun,
@@ -23,6 +24,7 @@ import {
   scanAgentSetup,
   selectDependencyPaths,
   selectSelfModificationPaths,
+  selectWorkflowSourcePaths,
   type TestIntegrityModeSettings,
   type TestSources,
   unavailableTestSources,
@@ -95,7 +97,8 @@ export interface GatheredSources {
  *
  * - `repoFileBytes` (empty agent setup files): `git ls-tree` of HEAD, unless HEAD is not the head (PR-number mode).
  * - `testSources` and `pythonTestIndex` (test integrity): unless the mode is off; read at the base and at HEAD from a
- *   local diff only, otherwise an unavailable marker that says why.
+ *   local diff only, otherwise an unavailable marker that says why. The changed workflow files are read too, for TI11's
+ *   path-filter rule, in a read of their own with a budget of their own, and merged into the test sources.
  * - `agentConfigSources` (secret scan A7), `agentInstructionSources` (P07, under a policy with P07 in effect) and
  *   `policySettingsSources` (P02 to P06, under an app or file policy): read at HEAD when the checkout is the head,
  *   whether or not there is a diff; otherwise an unavailable marker.
@@ -247,8 +250,16 @@ async function gatherTestSources(
     options.log(
       `pharn-ci: could not read the test and test-config files from git, so they are not compared: ${sources.base.unavailable}`,
     );
+    return sources;
   }
-  return sources;
+  // The changed workflow files are read in a read of their own, with the same caps, so a change that touches many test
+  // files cannot use up the budget of the workflow copies TI11's path-filter rule reads.
+  const workflows = await readChangedSources(deps, options, {
+    select: selectWorkflowSourcePaths,
+    what: "the changed workflow files",
+    effect: "TI11 judged their path filters from the diff alone",
+  });
+  return mergeWorkflowSources(sources, workflows);
 }
 
 /**

@@ -1,0 +1,12 @@
+name: CI
+on:
+  pull_request:
+    paths-ignore: ['**']
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    env: &defaults
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - run: pnpm test

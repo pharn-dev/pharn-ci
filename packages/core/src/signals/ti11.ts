@@ -397,3 +397,7 @@ export function detectTI11(diff: readonly DiffFile[], mode: "block" | "warn"): T
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail),
   );
 }
+
+export function runsTestCommand(line: string): boolean {
+  return testKeysOf(line).length > 0;
+}

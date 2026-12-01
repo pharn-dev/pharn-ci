@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "7c6cbbaf42dcc01dafcddf33e684ae9967ba3067b844dbde69048d7fcb0b0047",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "The plan already hands the Moved steps sentence to the human as an open question under Risks and writes the new bullet so it stands alone; the finding only asks for better wording of that question, which changes no file, code step or test the build carries out, and the SPEC's docs scope is the SPEC's to widen."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "proceed",
+      "reason": "The seventeen untracked skills directories are PHARN workflow tooling outside the plan's declared Files; the build writes only declared files and the ship stage stages by path, so an inaccurate live-state heading changes nothing the build does."
+    }
+  ]
+}
