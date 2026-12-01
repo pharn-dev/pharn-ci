@@ -1383,12 +1383,28 @@ if (!payload || typeof payload !== "object" || Array.isArray(payload)) denyMalfo
 const toolName = payload.tool_name || payload.toolName || "";
 const toolInput = payload.tool_input || payload.toolInput || {};
 const writePaths = extractPaths(toolInput);
-const isWrite = /^(Write|Edit|MultiEdit|NotebookEdit)$/i.test(toolName) || (!toolName && writePaths.length);
+// A write call must carry a path this hook can read (guard-pathless-write, 7.33.1). A call whose tool name is one of
+// the four write tools, or that names no tool, is judged. With no string path in file_path, path, notebook_path or
+// edits[].file_path (a renamed key, a number, no tool_input) the decision below has nothing to judge, and the hook used
+// to allow it. It now denies, like the other input it cannot use, with fixed text. An empty path names no file either,
+// and the two guards disagreed on it; it denies in both (protect-trusted-paths.cjs carries the same rule). A tool name
+// outside the four stays allowed unread, so a guard wired under a wider matcher leaves Read and Bash alone
+// (pharn/LIMITS.md §7).
+const isWrite = /^(Write|Edit|MultiEdit|NotebookEdit)$/i.test(toolName) || !toolName;
 // The payload's session fields, validated or null (THE OUT-OF-PROJECT PLACES). Read only by the install posture's
 // out-of-project rule; never rendered in a message.
 const session = sessionFields(payload);
 
 if (isWrite) {
+  if (writePaths.length === 0)
+    denyMalformedHookInput("a write call carries no path in file_path, path, notebook_path or edits[].file_path");
+  if (writePaths.some((p) => p === "")) denyMalformedHookInput("a write call carries an empty path");
+  // A NUL byte in any payload path denies before the decision judges it (guard-nul-parity, 7.33.2), as
+  // protect-trusted-paths.cjs has since audit SEC-11. No file has such a name (Node's `fs` refuses it). Before, this
+  // guard judged such a path by its scope like any other name, so it allowed one its scope allowed where protect denied
+  // it: `x\u0000y.md` under the install posture's permissive default, `.dev/features/x/PLAN\u0000.md` in a dev
+  // checkout. Fixed text; never echoed.
+  if (writePaths.some((p) => p.includes("\0"))) denyMalformedHookInput("a path contains a NUL byte");
   // THE WHOLE DECISION runs inside this try/catch: an error while deciding denies with a fixed message
   // (exit 2) rather than exiting 1, which Claude Code reads as a non-blocking error that would let the
   // write through — see the header, "A GUARD ERROR DENIES".
