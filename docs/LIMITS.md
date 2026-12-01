@@ -196,7 +196,9 @@ path-filter rule (below) also reads both copies of each changed workflow.
   of the same command (the key without the test files) is added on another line of the diff, or the same step is
   removed elsewhere in it; a file that gives the removed-step signal gets no warn. Directories and globs are not judged
   (`npx jest src/cart`), and a full run in an unchanged workflow is not read, so a new narrow step beside an old full
-  run warns. Two false warns: a flag value whose name is a test name counts as a named test file
+  run warns. Added lines are read one at a time, so a test command continued with a backslash
+  (`npx vitest run \` with the file on the next line) gives no warn. Two false warns: a flag value whose name is a test
+  name counts as a named test file
   (`npx vitest run --config vitest.config.e2e.ts`), and a full run kept on another added line with any extra flag, a
   report flag included (`npx vitest run --coverage` beside `npx vitest run src/smoke.test.ts`), does not excuse the
   step.
@@ -1001,10 +1003,12 @@ and no JSON parser.
   included. A kept full run (`vitest run && vitest run src/a.test.ts`) and a union that covers them all give nothing.
   Misses:
   - a new script key, which has no base to compare with, and a base that already had a filter, by a positional or a
-    flag;
+    flag; a script word is not followed into the script it runs, so an existing `test` pointed at a new narrowed key
+    (`npm run test:one`, with `test:one` running `vitest run src/one.test.ts`) is missed too;
   - a positional that is a pattern and is neither a tracked test file nor a directory holding one, which the runner
     may still read as a filter: `jest cart`, `vitest run src/one.test`, `jest src/cart/cart`;
-  - a narrow glob such as `src/one*.test.ts`, runners outside the list and `--spec`;
+  - a narrow glob such as `src/one*.test.ts`, runners outside the list and `--spec`, and a listed runner started
+    through its file by `node` (`node --experimental-vm-modules node_modules/jest/bin/jest.js`), which has no runner word;
   - the spellings that reach no script word and no listed runner: `npm t`, `npm run-script test`, a flag such as `-s`
     or `--silent` before the script word, npm's `-w <name>` (read as a plain flag), `yarn workspace <name> test`, and
     a `playwright` reached by a path (`./node_modules/.bin/playwright test`);
@@ -1037,7 +1041,8 @@ and no JSON parser.
   (`|| (true)`, `; (exit 0)`) reads like the command inside it. `--exclude` and `--testPathIgnorePatterns`, alone or
   with `=`, added to a test script count as skipping test files. All of these are found only when added: an existing
   pipe or flag is excused by key.
-- **Two false blocks.** Outside the `&` rule, TI10 does not know which command is the test runner, so two honest scripts
+- **Two false blocks.** Outside the `&` rule and the positional reading, the weakening kinds do not know which command
+  is the test runner, so two honest scripts
   block when the form is added: a coverage upload after the runner (`vitest run --coverage && cat coverage/lcov.info | coveralls`), and a
   coverage wrapper's own flag (`c8 --exclude dist vitest run`, `nyc --exclude …`). Two fixtures pin both
   (`block-pipe-after-and-upload`, `block-coverage-wrapper-exclude`). The accept label is the way through.
