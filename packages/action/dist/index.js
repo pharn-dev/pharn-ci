@@ -44191,7 +44191,29 @@ function isSelfComparison(entry, language) {
   if (language === "jsts") return openerHit(text, EXPECT_OPEN, jsAttempt);
   return pythonAssertHit(text) || openerHit(text, ASSERT_EQUAL_OPEN, assertEqualAttempt);
 }
-var withoutWhiteSpace = (text) => text.replace(/\s+/g, "");
+var WHITE_SPACE = /\s/;
+function withoutWhiteSpace(text) {
+  let out = "";
+  let quote = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (quote !== "") {
+      out += c;
+      if (c === "\\" && i + 1 < text.length) {
+        i++;
+        out += text.charAt(i);
+      } else if (c === quote) {
+        quote = "";
+      }
+    } else if (c === '"' || c === "'" || c === "`") {
+      quote = c;
+      out += c;
+    } else if (!WHITE_SPACE.test(c)) {
+      out += c;
+    }
+  }
+  return out;
+}
 function cut(text) {
   return text.length > MAX_LINE3 ? text.slice(0, MAX_LINE3) : text;
 }

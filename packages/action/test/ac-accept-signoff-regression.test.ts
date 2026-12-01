@@ -194,6 +194,7 @@ const ADDED_AFTER_BASE: ReadonlySet<string> = new Set([
   "TI17/warn-self-optional-chain.diff",
   "TI17/warn-self-python-replaced-expected.diff",
   "TI17/warn-self-pytest-message.diff",
+  "TI17/warn-self-pytest-spaced-key.diff",
   "TI17/warn-self-pytest.diff",
   "TI17/warn-self-replaced-expected.diff",
   "TI17/warn-self-string-key.diff",

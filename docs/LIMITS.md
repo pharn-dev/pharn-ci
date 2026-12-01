@@ -1233,7 +1233,8 @@ pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-in
   and `foo(expect(x).toBe(x))` warn, though `b.expect` is not the runner's `expect`. The receiver of `assertEqual` is not
   checked: `self.assertEqual(r, r)`, `tc.assertEqual(r, r)` and a bare `assertEqual(r, r)` all warn. Two operands are the
   same when their text is the same with blanks removed (`rows[ 0 ]` and `rows[0]`), and a line a removed line of the
-  file repeats, white space aside, is a move and is not reported. So a TypeScript `cart!.total` or `x as T`,
+  file repeats, white space outside quoted strings aside, is a move and is not reported. So a TypeScript `cart!.total`
+  or `x as T`,
   `expect<T>(x)`, a `#private` field, a parenthesized operand or `assert (x == x)`, `def test_a(): assert x == x`,
   `xs[-1]`, `a?.[0]`, a slice, a key with an escape, and the same key quoted two ways are not read. Missed: an
   expression holding a call, `await`, `new`, `++`, `--` or a template literal (a string key holding `(` is refused too);

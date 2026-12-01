@@ -211,7 +211,35 @@ function isSelfComparison(entry: DiffLineText, language: Language): boolean {
   return pythonAssertHit(text) || openerHit(text, ASSERT_EQUAL_OPEN, assertEqualAttempt);
 }
 
-const withoutWhiteSpace = (text: string): string => text.replace(/\s+/g, "");
+const WHITE_SPACE = /\s/;
+
+/**
+ * The line's pairing key: its text with white space removed outside quoted strings (`'`, `"` and a backtick, with a
+ * backslash escaping the next character inside one), so a re-indented or re-spaced line pairs with its removed copy
+ * while `a["f x"]` and `a["fx"]` stay distinct. An unclosed quote keeps the rest of the line as written.
+ */
+function withoutWhiteSpace(text: string): string {
+  let out = "";
+  let quote = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (quote !== "") {
+      out += c;
+      if (c === "\\" && i + 1 < text.length) {
+        i++;
+        out += text.charAt(i);
+      } else if (c === quote) {
+        quote = "";
+      }
+    } else if (c === '"' || c === "'" || c === "`") {
+      quote = c;
+      out += c;
+    } else if (!WHITE_SPACE.test(c)) {
+      out += c;
+    }
+  }
+  return out;
+}
 
 function cut(text: string): string {
   return text.length > MAX_LINE ? text.slice(0, MAX_LINE) : text;
@@ -219,7 +247,7 @@ function cut(text: string): string {
 
 /**
  * The lines, ascending and distinct, of the added lines of a test file that compare a value with itself and that no
- * removed line of the same file repeats (white space aside).
+ * removed line of the same file repeats (white space outside quoted strings aside).
  */
 export function selfComparisonLines(file: DiffFile, language: Language): number[] {
   const candidates: DiffLineText[] = [];
