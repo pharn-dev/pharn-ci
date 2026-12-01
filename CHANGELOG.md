@@ -67,13 +67,14 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 - `TEST_INTEGRITY_VENDORED_SKIPPED` no longer names a vendored root coverage.py file whose text TI09's effective
   comparison read (CORE-614), so its "No test-integrity signal read" stays true; when that was the only vendored file,
   the message is gone. A vendored root file the comparison did not reach is still named. The text is unchanged.
-- Four more ways an agent switches off a test in place are reported, each a `warn` (CORE-409). TI06 reports an
+- Four more ways an agent switches off a test in place are reported (CORE-409). TI06 reports an
   assertion moved under a condition that is always false (`if (false)`, `if (0)`, `if (!true)`, Python `if False:`).
   TI03 reports an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added
   `process.exit`, `os._exit` or `sys.exit` in a test file, a test setup file (`vitest.setup`, `jest.setup`,
   `setupTests`) or a `conftest.py`. TI17 reports a local binding that shadows the runner's name (`expect`, `assert`,
-  `it`, `test` or `describe`) in a modified JS/TS test file. `docs/LIMITS.md` lists what each misses and the known
-  false positives. No schema, message code or message text changes.
+  `it`, `test` or `describe`) in a modified JS/TS test file. The TI06 and TI03 forms warn; the TI17 one takes TI17's
+  level, `block` in mode `block` since CORE-618 and `warn` in mode `warn`. `docs/LIMITS.md` lists what each misses and
+  the known false positives. No schema, message code or message text changes.
 - A refused upload is explained (CORE-443). For a `403` from pharn.dev the Action reads the answer's `code` and names it
   in the job log (`failed: runs:repo_not_enabled`, `runs:repo_over_plan_limit`, `upload-url:installation_suspended`,
   `runs:run_mismatch`, `runs:object_key_mismatch`), where every 403 used to read as `repo_not_in_installation`. For the

@@ -7,10 +7,11 @@ import { fixture } from "./helpers.js";
 import { expectValidReport } from "./schema.js";
 import { check } from "./text-coverage.js";
 
-// CORE-73 (R2.10). The accept label is read only when a test-integrity finding blocks. TI06, TI12 and TI17 are always
-// `warn` unless an org policy raises them, so their hints no longer offer the label in the comment or in `fix.hint`;
-// the hints of the signals that block by default (TI02, TI03, TI05, TI09, TI10, TI13) still name it. A TI06, TI12 or
-// TI17 finding that an org policy raised to `block` keeps the label clause, because there the label does count.
+// CORE-73 (R2.10). The accept label is read only when a test-integrity finding blocks. A TI06, TI12 or TI17 finding
+// at `warn` (TI06 and TI12 always unless an org policy raises them; TI17 in mode `warn` since CORE-618) does not offer
+// the label in the comment or in `fix.hint`; the hints of the signals that block by default (TI02, TI03, TI05, TI09,
+// TI10, TI13) still name it. A TI06, TI12 or TI17 finding at `block` keeps the label clause, because there the label
+// does count.
 
 const REPO_ROOT = "/home/runner/work/demo/demo";
 const HEADING = "### 🔍 Test integrity";
