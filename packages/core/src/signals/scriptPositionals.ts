@@ -215,9 +215,11 @@ function runnerStart(words: readonly string[]): number {
  * Whether the runner commands of a script value limit the run to some of the tracked test files (T). A positional
  * names tests when it is a test file name or a directory holding one; a glob and a pattern that is neither name none.
  * Every runner command needs a naming positional, else the value keeps a full run and does not narrow. With T non-empty
- * the naming positionals are deduplicated, those under another one are dropped, and the value narrows when the files
- * they match are fewer than T. With T empty it narrows when a naming positional has a test basename. A value with more
- * than `MAX_POSITIONALS` positionals narrows.
+ * a positional matches a file of T that it equals, that ends with it or that sits under it, each at whole segments, so
+ * a bare `one.test.ts` matches every `one.test.ts` (a runner filters by part of the path) and a path given from a
+ * nested package's directory matches the file below it; the value narrows when the files matched are fewer than T. With
+ * T empty it narrows when a naming positional has a test basename. A value with more than `MAX_POSITIONALS`
+ * positionals narrows.
  */
 export function narrowsByPositionals(value: string, tests: TestFiles): boolean {
   let runnerCommands = 0;
@@ -254,10 +256,10 @@ export function narrowsByPositionals(value: string, tests: TestFiles): boolean {
   if (tests.size === 0) return named.some(isTestName);
 
   const distinct = [...new Set(named)];
-  const outermost = distinct.filter(
-    (path) => !distinct.some((other) => other !== path && path.startsWith(`${other}/`)),
-  );
   let matched = 0;
-  for (const path of outermost) matched += (tests.files.has(path) ? 1 : 0) + (tests.under.get(path) ?? 0);
+  for (const file of tests.files) {
+    const rooted = `/${file}`;
+    if (distinct.some((path) => rooted.endsWith(`/${path}`) || rooted.includes(`/${path}/`))) matched += 1;
+  }
   return matched < tests.size;
 }

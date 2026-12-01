@@ -1000,7 +1000,10 @@ and no JSON parser.
   runners are skipped with their value, and `--cov` takes the next word unless it names a test file. Quoted words are
   one word, `./`, `::<id>`, `:<line>` and a trailing `/` are stripped, and more than 16 positionals count as a filter.
   The tracked test files are those whose name is a test name (`*.test.ts`, `test_*.py`, ...), other runners' files
-  included. A kept full run (`vitest run && vitest run src/a.test.ts`) and a union that covers them all give nothing.
+  included. A positional matches every tracked test file that equals it, ends with it or sits under it, at whole
+  segments, because a runner filters by part of the path: `vitest run one.test.ts` covers `src/one.test.ts` and
+  `lib/one.test.ts`. A kept full run (`vitest run && vitest run src/a.test.ts`) and a union that covers them all give
+  nothing.
   Misses:
   - a new script key, which has no base to compare with, and a base that already had a filter, by a positional or a
     flag; a script word is not followed into the script it runs, so an existing `test` pointed at a new narrowed key
@@ -1016,14 +1019,14 @@ and no JSON parser.
   - `vitest related`, `go test` packages, and `--cov` followed by a test-named path;
   - a test file that is a test only by its directory (below `test`, `tests` or `__tests__`, mocha's default
     `test/*.js`), which is outside the tracked test files and never counts as unmatched;
-  - a directory in a nested `package.json`, read from the repository root, which names no tracked test.
+  - a directory in a nested `package.json`, read from the repository root, which names no tracked test;
+  - a narrowing that the suffix match hides: `pytest src` runs only `./src`, but it counts every tracked test below
+    any `src` directory, and `vitest run src/one.test.ts` counts `lib/src/one.test.ts` as covered too.
 
   False findings, each at TI10's level and cleared with the accept label:
   - a run split into directories that do not cover every test, because the uncovered tests may run in another script
     or CI step; most often one runner limited to its own directory while the repository also tracks another runner's
     tests (`vitest run` to `vitest run src` beside Playwright's `e2e/*.spec.ts`);
-  - a file positional in a nested `package.json` (`packages/app` running `vitest run src/one.test.ts`), which is
-    compared with repository-relative paths and matches no tracked file;
   - the value of a flag outside the listed value flags, read as a positional (`pytest --deselect tests/test_x.py::t`,
     `vitest --workspace vitest.workspace.e2e.ts`);
   - a value with more than 16 positionals, whatever its words are;

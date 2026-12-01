@@ -85,6 +85,7 @@ const CORE621_ADDED: ReadonlySet<string> = new Set([
   "TI10/pass-mocha-glob.diff",
   "TI10/pass-node-test-glob.diff",
   "TI10/pass-quoted-name-filter.diff",
+  "TI10/pass-bare-basename.diff",
   "TI11/warn-added-positional.diff",
   "TI11/block-modified-positional.diff",
   "TI11/pass-added-full-run.diff",

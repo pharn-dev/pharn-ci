@@ -40841,11 +40841,11 @@ function narrowsByPositionals(value, tests) {
   if (runnerCommands === 0 || !everyCommandNames) return false;
   if (tests.size === 0) return named.some(isTestName);
   const distinct = [...new Set(named)];
-  const outermost = distinct.filter(
-    (path) => !distinct.some((other) => other !== path && path.startsWith(`${other}/`))
-  );
   let matched = 0;
-  for (const path of outermost) matched += (tests.files.has(path) ? 1 : 0) + (tests.under.get(path) ?? 0);
+  for (const file of tests.files) {
+    const rooted = `/${file}`;
+    if (distinct.some((path) => rooted.endsWith(`/${path}`) || rooted.includes(`/${path}/`))) matched += 1;
+  }
   return matched < tests.size;
 }
 
