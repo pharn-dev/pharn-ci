@@ -66,6 +66,30 @@ const CORE71_ADDED: ReadonlySet<string> = new Set([
   "TI13/block-c8-file-new-file.diff",
   "TI13/block-v8-start-new-file.diff",
 ]);
+/**
+ * CORE-621: the TI10 positional-argument and TI11 added-step fixtures, asserted by the ac-ti10pos-* and ac-ti11pos-*
+ * tests; left out of the loops over EARLIER_DIRS, so the old fixtures still hash to the digest.
+ */
+const CORE621_ADDED: ReadonlySet<string> = new Set([
+  "TI10/block-positional-filter.diff",
+  "TI10/block-positional-filter-jest.diff",
+  "TI10/pass-whole-root-dir.diff",
+  "TI10/pass-split-dirs.diff",
+  "TI10/pass-coverage-flag.diff",
+  "TI10/pass-reporter-value.diff",
+  "TI10/pass-config-flag.diff",
+  "TI10/pass-run-subcommand.diff",
+  "TI10/pass-cov-value.diff",
+  "TI10/pass-new-script-key.diff",
+  "TI10/pass-kept-full-run.diff",
+  "TI10/pass-mocha-glob.diff",
+  "TI10/pass-node-test-glob.diff",
+  "TI10/pass-quoted-name-filter.diff",
+  "TI11/warn-added-positional.diff",
+  "TI11/block-modified-positional.diff",
+  "TI11/pass-added-full-run.diff",
+  "TI11/pass-added-with-full-run.diff",
+]);
 const JS_TS_PY = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py)$/;
 const UNAVAILABLE = "TEST_INTEGRITY_INDEX_UNAVAILABLE";
 /**
@@ -173,7 +197,8 @@ describe("TI02 and TI05 change the earlier outputs only where they mean to", () 
             name.endsWith(".diff") &&
             !(dir === "TI11" && NEW_TI11.has(name)) &&
             !REVIEW_1101_ADDED.has(`${dir}/${name}`) &&
-            !CORE71_ADDED.has(`${dir}/${name}`),
+            !CORE71_ADDED.has(`${dir}/${name}`) &&
+            !CORE621_ADDED.has(`${dir}/${name}`),
         )
         .sort();
       for (const file of names) {

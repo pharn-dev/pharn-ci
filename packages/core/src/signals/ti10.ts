@@ -6,6 +6,7 @@ import type { TestSourceSide, TestSources } from "../testSources.js";
 import { byCodeUnit } from "../text.js";
 import { capFindings, MAX_FINDINGS_PER_FILE } from "./findingCap.js";
 import { type PackageScripts, readPackageScripts } from "./packageScripts.js";
+import { narrowsByPositionals, type TestFiles, testFilesOf } from "./scriptPositionals.js";
 import { isPackageJsonFile } from "./signalFiles.js";
 
 /** The ways the value of a test script can be weakened, plus the removal of a script that runs with the tests. */
@@ -155,7 +156,8 @@ export function runsMocha(value: string): boolean {
  * `echo start && vitest run` is a banner, not a weakening). `true` or `:` after `||` or `;` ignores the status before
  * it; at the start, with nothing after it or only `||`, it is the whole status (`"test": "true"`), read as `exit 0`.
  * `-t` is a name filter except in a script that runs mocha. `--exclude` and `--testPathIgnorePatterns` (alone or with
- * `=`) are `ignore-filter`. The scan is one pass, linear in the value.
+ * `=`) are `ignore-filter`. The scan is one pass, linear in the value. It reads no positional argument; `kindsOf` adds
+ * the `path-filter` of a positional test file or directory beside it.
  */
 function scanKinds(value: string): Set<Kind> {
   const found = new Set<Kind>();
@@ -223,13 +225,28 @@ function scanKinds(value: string): Set<Kind> {
 }
 
 /**
+ * The kinds of a script value: those of `scanKinds`, plus `path-filter` when `positional` is true and the runner
+ * commands of the value name only some of the tracked test files (a positional test file or directory, CORE-621).
+ * `positional` is false for a script that has no base value: a new key gives no positional finding.
+ */
+function kindsOf(value: string, tests: TestFiles, positional: boolean): Set<Kind> {
+  const found = scanKinds(value);
+  if (positional && narrowsByPositionals(value, tests)) found.add("path-filter");
+  return found;
+}
+
+/**
  * TI10, a test script in `package.json` weakened. In a modified or renamed `package.json` (root or nested), a test
  * script is one whose key starts with `test`. A test script gives one signal per weakening kind in its value, at its
  * line in the new file, unless the same key already had that kind at base: `||` before `true`, `echo` or `exit 0` as a
  * command (at the start, after `||`, after `;` or after a line feed), `--passWithNoTests`, `--testPathPattern`, `-t` or
  * `--testNamePattern`, a single `|`, a single `&` after the test run or at the end (the exit status is no longer the
  * runner's), and `--exclude` or
- * `--testPathIgnorePatterns`. A `pretest` or `posttest` script removed is a signal at its old line.
+ * `--testPathIgnorePatterns`. A positional test file or directory after a listed runner (`vitest run src/one.test.ts`,
+ * `jest src/cart`) is a `path-filter` when the script's runner commands together name fewer than all the tracked test
+ * files and the script was present at base (or had a removed line, in the diff-line reading); a kept full run, a glob
+ * and a pattern that names no tracked test excuse or give nothing (`scriptPositionals.ts`). A `pretest` or `posttest`
+ * script removed is a signal at its old line.
  *
  * When `options.sources` holds both the base text and the head text of the file and both parse as JSON, the `scripts`
  * objects are compared, so the layout of the file does not matter. Otherwise (no sources, a side unavailable, a text
@@ -248,6 +265,13 @@ export function detectTI10(diff: readonly DiffFile[], options: TI10Options): Tes
     !options.repoFiles.some((path) => isTestFile(path)) &&
     deletedTestFiles(diff).length === 0;
 
+  // The tracked test files, built once and only when a package.json entry is read.
+  let tests: TestFiles | undefined;
+  const testFiles = (): TestFiles => {
+    tests ??= testFilesOf(options.repoFiles);
+    return tests;
+  };
+
   const signals: TestIntegritySignal[] = [];
   for (const file of diff) {
     if (!isPackageJsonFile(file.path)) continue;
@@ -256,13 +280,13 @@ export function detectTI10(diff: readonly DiffFile[], options: TI10Options): Tes
     const found: Array<{ line: number | null; kind: Kind }> = [];
     const scripts = options.sources === undefined ? null : scriptsOf(options.sources, file);
     if (scripts !== null) {
-      found.push(...scriptsObjectFindings(scripts.base, scripts.head, noTestFiles));
+      found.push(...scriptsObjectFindings(scripts.base, scripts.head, noTestFiles, testFiles()));
     } else if (file.binary === true) {
       // Git shows the file as binary, so the diff has no line to read: one fixed finding (CORE-50).
       signals.push({ id: "TI10", severity: options.mode, path: file.path, line: null, detail: BINARY_CHANGES_DETAIL });
       continue;
     } else if (file.hunks !== undefined) {
-      found.push(...diffLineFindings(file.hunks, noTestFiles));
+      found.push(...diffLineFindings(file.hunks, noTestFiles, testFiles()));
     } else {
       continue;
     }
@@ -298,14 +322,15 @@ function scriptsObjectFindings(
   base: PackageScripts,
   head: PackageScripts,
   noTestFiles: boolean,
+  tests: TestFiles,
 ): Array<{ line: number | null; kind: Kind }> {
   const found = new Map<string, { line: number | null; kind: Kind }>();
   const add = (line: number | null, kind: Kind) => found.set(`${line}\0${kind}`, { line, kind });
   for (const [key, value] of head.values) {
     if (!key.startsWith("test")) continue;
     const baseValue = base.values.get(key);
-    const before = baseValue === undefined ? new Set<Kind>() : scanKinds(baseValue);
-    for (const kind of scanKinds(value)) {
+    const before = baseValue === undefined ? new Set<Kind>() : kindsOf(baseValue, tests, true);
+    for (const kind of kindsOf(value, tests, baseValue !== undefined)) {
       if (before.has(kind)) continue;
       if (kind === "pass-with-no-tests" && noTestFiles) continue;
       add(head.lines.get(key) ?? null, kind);
@@ -321,6 +346,7 @@ function scriptsObjectFindings(
 function diffLineFindings(
   hunks: NonNullable<DiffFile["hunks"]>,
   noTestFiles: boolean,
+  tests: TestFiles,
 ): Array<{ line: number | null; kind: Kind }> {
   const removedKinds = new Map<string, Set<Kind>>();
   const removedHooks: Array<{ key: string; line: number }> = [];
@@ -333,7 +359,7 @@ function diffLineFindings(
       if (script === null) continue;
       if (script.key.startsWith("test")) {
         const kinds = removedKinds.get(script.key) ?? new Set<Kind>();
-        for (const kind of scanKinds(script.value)) kinds.add(kind);
+        for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
         removedKinds.set(script.key, kinds);
       } else if (script.key === "pretest" || script.key === "posttest") {
         removedHooks.push({ key: script.key, line: entry.line });
@@ -347,7 +373,7 @@ function diffLineFindings(
       addedKeys.add(script.key);
       if (!script.key.startsWith("test")) continue;
       const before = removedKinds.get(script.key);
-      for (const kind of scanKinds(script.value)) {
+      for (const kind of kindsOf(script.value, tests, before !== undefined)) {
         if (before?.has(kind)) continue;
         if (kind === "pass-with-no-tests" && noTestFiles) continue;
         found.push({ line: entry.line, kind });

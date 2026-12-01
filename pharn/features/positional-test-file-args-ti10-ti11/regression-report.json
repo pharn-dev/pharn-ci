@@ -1,0 +1,156 @@
+{
+  "base": "7add7aecda069c832ea118a6507c9033f19d1d4f",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/checks/test-integrity.md",
+    "docs/output.md",
+    "packages/action/dist/index.js",
+    "packages/action/test/ac-accept-signoff-regression.test.ts",
+    "packages/core/src/signals/ti10.ts",
+    "packages/core/src/signals/ti11.ts",
+    "packages/core/test/ac-ti0205-regression.test.ts",
+    "packages/core/test/ac-ti06-ti12-unchanged.test.ts",
+    "fixtures/test-integrity/TI10/block-positional-filter-jest.diff",
+    "fixtures/test-integrity/TI10/block-positional-filter-jest.files.txt",
+    "fixtures/test-integrity/TI10/block-positional-filter.diff",
+    "fixtures/test-integrity/TI10/block-positional-filter.files.txt",
+    "fixtures/test-integrity/TI10/pass-config-flag.diff",
+    "fixtures/test-integrity/TI10/pass-cov-value.diff",
+    "fixtures/test-integrity/TI10/pass-cov-value.files.txt",
+    "fixtures/test-integrity/TI10/pass-coverage-flag.diff",
+    "fixtures/test-integrity/TI10/pass-kept-full-run.diff",
+    "fixtures/test-integrity/TI10/pass-mocha-glob.diff",
+    "fixtures/test-integrity/TI10/pass-mocha-glob.files.txt",
+    "fixtures/test-integrity/TI10/pass-new-script-key.diff",
+    "fixtures/test-integrity/TI10/pass-new-script-key.files.txt",
+    "fixtures/test-integrity/TI10/pass-node-test-glob.diff",
+    "fixtures/test-integrity/TI10/pass-node-test-glob.files.txt",
+    "fixtures/test-integrity/TI10/pass-quoted-name-filter.diff",
+    "fixtures/test-integrity/TI10/pass-quoted-name-filter.files.txt",
+    "fixtures/test-integrity/TI10/pass-reporter-value.diff",
+    "fixtures/test-integrity/TI10/pass-run-subcommand.diff",
+    "fixtures/test-integrity/TI10/pass-split-dirs.diff",
+    "fixtures/test-integrity/TI10/pass-split-dirs.files.txt",
+    "fixtures/test-integrity/TI10/pass-whole-root-dir.diff",
+    "fixtures/test-integrity/TI10/pass-whole-root-dir.files.txt",
+    "fixtures/test-integrity/TI11/block-modified-positional.diff",
+    "fixtures/test-integrity/TI11/pass-added-full-run.diff",
+    "fixtures/test-integrity/TI11/pass-added-with-full-run.diff",
+    "fixtures/test-integrity/TI11/warn-added-positional.diff",
+    "packages/core/src/signals/scriptPositionals.ts",
+    "packages/core/test/ac-posargs-docs.test.ts",
+    "packages/core/test/ac-posargs-limits.test.ts",
+    "packages/core/test/ac-ti10pos-base-excuse.test.ts",
+    "packages/core/test/ac-ti10pos-block-filter.test.ts",
+    "packages/core/test/ac-ti10pos-cap.test.ts",
+    "packages/core/test/ac-ti10pos-cov-value.test.ts",
+    "packages/core/test/ac-ti10pos-directories.test.ts",
+    "packages/core/test/ac-ti10pos-flag-values.test.ts",
+    "packages/core/test/ac-ti10pos-jest-directory.test.ts",
+    "packages/core/test/ac-ti10pos-kept-full-run.test.ts",
+    "packages/core/test/ac-ti10pos-new-key-fallback.test.ts",
+    "packages/core/test/ac-ti10pos-new-key-scripts.test.ts",
+    "packages/core/test/ac-ti10pos-no-tracked-tests.test.ts",
+    "packages/core/test/ac-ti10pos-pm-flags.test.ts",
+    "packages/core/test/ac-ti10pos-pytest-forms.test.ts",
+    "packages/core/test/ac-ti10pos-quotes-globs.test.ts",
+    "packages/core/test/ac-ti10pos-runners.test.ts",
+    "packages/core/test/ac-ti11pos-added-step.test.ts",
+    "packages/core/test/ac-ti11pos-excuses.test.ts",
+    "packages/core/test/ac-ti11pos-forms.test.ts",
+    "packages/core/test/ac-ti11pos-modified-step.test.ts",
+    "packages/core/test/ac-ti11pos-one-per-file.test.ts",
+    "packages/core/test/ti10-positional-launchers.test.ts",
+    "pharn/features/positional-test-file-args-ti10-ti11/AC-TESTS.lock.json",
+    "pharn/features/positional-test-file-args-ti10-ti11/AC-TESTS.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/BUILD.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/GRILL.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/GRILL.r1.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/GRILL.r2.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/PLAN.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/PLAN.r1.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/PLAN.r2.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/SPEC.md",
+    "pharn/features/positional-test-file-args-ti10-ti11/SUPERVISOR.json",
+    "pharn/features/positional-test-file-args-ti10-ti11/grill-findings.json",
+    "pharn/features/positional-test-file-args-ti10-ti11/grill-findings.r1.json",
+    "pharn/features/positional-test-file-args-ti10-ti11/grill-findings.r2.json",
+    "pharn/features/positional-test-file-args-ti10-ti11/grill-triage.json",
+    "pharn/features/positional-test-file-args-ti10-ti11/grill-triage.r1.json",
+    "pharn/features/positional-test-file-args-ti10-ti11/grill-triage.r2.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "17c84100f4cfa41b4b80cb07cbbd76afc994667dd2e8b6a50d5fa0994cdcacbf",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "5a9442c405914ad5408e318822a484800589d37c632da3ecdf4182770045ba59"
+      }
+    },
+    "head": {
+      "stamp_sha256": "47335a13f206b95efecbaaa1f973a4a86512259620a212a561b2340d0bcdc367",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "64cc5cad41fe51788ce8a47c7d8f24517a9285f579138b22c1f6293412e3cc15"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "c7478c6a8372c322bb8b9519450cc7f1b9df25e6eaa05142a90422ed1f02b8d8",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "shape-mismatch",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "dba2deb459baf6133db9205a35ff92194c9cbc69c63cd3e2a63139f4810eb7a8"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

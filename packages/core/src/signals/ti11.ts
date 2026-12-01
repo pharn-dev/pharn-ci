@@ -2,6 +2,7 @@ import { BINARY_CHANGES_DETAIL } from "../binaryDetails.js";
 import type { DiffFile, DiffLineText } from "../diff/unified.js";
 import type { TestIntegritySignal } from "../report.js";
 import { byCodeUnit } from "../text.js";
+import { namesTestFile } from "./scriptPositionals.js";
 import { isWorkflowFile } from "./signalFiles.js";
 import { flowItems, keyValue, stripComment, unquote } from "./yamlLines.js";
 
@@ -255,6 +256,20 @@ function testKeysOf(line: string): string[] {
     .map(keyOf);
 }
 
+/** The fixed sentence of the added-step rule: a step that runs only named test files (CORE-621). */
+const NAMED_TEST_FILES =
+  "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
+
+/**
+ * A test key without its test-file tokens (the first token is kept), or null when it names none. A glob holds `*`, so
+ * it is never dropped: directories and globs are not judged here.
+ */
+function withoutNamedTestFiles(key: string): string | null {
+  const [first, ...rest] = key.split(" ");
+  const kept = rest.filter((token) => !namesTestFile(token));
+  return kept.length === rest.length ? null : [first, ...kept].join(" ");
+}
+
 /** Whether a line names a pull request event as a key, a list item or in the value of `on:`. */
 function carriesPullRequestTrigger(line: string): boolean {
   const text = stripComment(line);
@@ -311,6 +326,12 @@ function flowOf(line: string): { key: string; items: Set<string> } | null {
  * without context lines the line cannot be tied to a test step. One signal per rule per file, on its first matching
  * line; the detail is a fixed sentence.
  *
+ * A further warn rule (`warn` in every mode, CORE-621) covers an added step that runs only named test files
+ * (`npx vitest run src/one.test.ts`). It applies in a file that gives no removed-step signal, to the first added line
+ * with a test key that holds a test-file token (a glob or a directory is not one, so it is not judged), and it has two
+ * excuses: the key without those tokens is added on another line of the diff (a full run beside it), or the key itself
+ * is removed elsewhere in the diff (the step moved); a removed step not kept gives the removed-step signal instead.
+ *
  * A workflow file that git shows as binary (a `-diff` or `binary` attribute, or non-text content; CORE-50) has no line
  * to read: whatever its status (added, modified, renamed or deleted) it is one signal at the mode's severity, with line
  * null and a fixed sentence. That pass runs before and outside the text rules below, which skip binary entries.
@@ -342,6 +363,20 @@ export function detectTI11(diff: readonly DiffFile[], mode: "block" | "warn"): T
     else list.push(flags);
   }
 
+  // The test keys of the removed lines of every workflow file, built when a candidate line first needs them.
+  let removedKeys: Set<string> | undefined;
+  const removedKeysOf = (all: readonly DiffFile[]): Set<string> => {
+    const keys = new Set<string>();
+    for (const file of all) {
+      for (const hunk of file.hunks ?? []) {
+        for (const entry of hunk.removed) {
+          for (const key of testKeysOf(entry.text)) keys.add(key);
+        }
+      }
+    }
+    return keys;
+  };
+
   for (const file of files) {
     const path = file.path;
     const added: DiffLineText[] = (file.hunks ?? []).flatMap((hunk) => hunk.added);
@@ -353,6 +388,18 @@ export function detectTI11(diff: readonly DiffFile[], mode: "block" | "warn"): T
       testKeysOf(entry.text).some((key) => !keptBy(key, addedKeys, addedByBase)),
     );
     if (lostCommand !== undefined) emit(mode, lostCommand.line, SENTENCES.testStep);
+
+    if (lostCommand === undefined) {
+      const named = added.find((entry) =>
+        testKeysOf(entry.text).some((key) => {
+          const full = withoutNamedTestFiles(key);
+          if (full === null || addedKeys.has(full)) return false;
+          removedKeys ??= removedKeysOf(files);
+          return !removedKeys.has(key);
+        }),
+      );
+      if (named !== undefined) emit("warn", named.line, NAMED_TEST_FILES);
+    }
 
     const lostTrigger = removed.find((entry) => carriesPullRequestTrigger(entry.text));
     if (lostTrigger !== undefined && !added.some((entry) => carriesPullRequestTrigger(entry.text))) {

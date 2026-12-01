@@ -1,0 +1,3 @@
+package.json
+tests/a.test.ts
+tests/nested/b.test.ts

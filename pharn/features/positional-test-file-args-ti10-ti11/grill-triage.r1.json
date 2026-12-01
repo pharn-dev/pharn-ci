@@ -1,0 +1,67 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "8def3234bbe48fbd92cb852f18fe21cf7a28e64a908fb5269e2dcfbb50cdbacd",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "The plan's runner-word rule is ambiguous where the SPEC is not: the SPEC's runner word is a union (any word of the command whose last path segment is vitest, jest, mocha or pytest, or a package-manager test script), which is also how runsTests in ti10.ts reads a command today, while the plan's package-manager branch does not say what happens when the word after the flags and the optional run is not a test script. The re-plan must state that such a command falls through to the runner-name search (pnpm vitest run <file>, yarn jest <file>, pnpm exec vitest run <file>, bun x vitest <file>), and must plan a check()-level test for those spellings, because none of the AC-3 pairs exercises them and a build could miss them with every planned test green."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "T being the whole repository is the SPEC's stated choice (Scope, T; Assumptions accept the same effect for another runner's tests), so no SPEC change is needed, but the plan's Risks entry is incomplete: in a nested package.json a file positional is compared with repository-relative paths, matches no file of T and therefore gives a finding even when the script names every test of its own package, a false block in mode block. docs/LIMITS.md already names TI10's false blocks as such, so the re-plan must add this one to the planned Positional test files bullet (beside the nested-directory quiet miss it already names) and correct the Risks sentence that calls the file case correct without that exception."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "The closed value-flag list and the cap that counts every positional are SPEC choices and stay, but their consequence is a block-severity false positive the planned LIMITS text does not name: the value of a flag outside the list is read as a positional, so it can name tests (a test-basename value, or a word equal to a directory that holds test files) and narrow the value, and seventeen such words pass the cap with no test named. The re-plan must add to the planned TI10 bullet that the value of any flag not in the listed value flags is read as a positional and can give a false finding, with one example, and that a value past the cap is a finding whatever its words are; the accept label is the way through, as for the false blocks LIMITS already names."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "Outside the SPEC's scope, and the build does not need it: the SPEC's in-scope list for TI11 is the new rule, its fixed detail sentence, fixtures and four doc places, and it does not name the message text of registry.ts. Read this run: the TEST_INTEGRITY_TI11 message opens with a clause that covers the new warn (CI may run fewer tests), its closing list already leaves out two existing warn rules (continue-on-error and timeout-minutes), and the signal's own detail sentence names the added step. No test, golden or doc under fixtures, the three test directories or docs holds that closing list, so a later rewording is a small follow-up; it is noted for the supervisor as an open product question, not a plan defect."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "replan",
+      "reason": "The two cases follow from rules the SPEC states (TI11 reads no flags for this rule; the excuse needs an added line with exactly the stripped key), so the behaviour stays, but they are false positives an ordinary workflow can hit and the planned TI11 LIMITS bullet lists only what is not judged. The re-plan must add both to that bullet: a flag value whose basename is a test basename counts as a named test file (a config file ending in .e2e.ts is the plain example), and a full run kept on another added line with any extra flag, a report flag included, does not excuse the step because the keys differ. Both are warn severity, never a block."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "proceed",
+      "reason": "Already handled in the plan: the Docs section lists the split-directory case with the note that it is then a finding, AC-21 requires only that the two sections name it, and the SPEC leaves the placement and wording of each named case to the writer. Saying in that clause that the finding can be a false positive when the uncovered tests run in another script or CI step is wording inside the planned bullet, which the build can write without a plan change."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "replan",
+      "reason": "T built from test basenames only is the SPEC's definition and stays, but it leaves a common layout unread that the planned LIMITS text does not name: a test file that is a test only by its directory (below test, tests or __tests__ with no test basename, mocha's default layout) is not in T, so a positional that names such a file is ignored and such files never count as unmatched. The project rule is that LIMITS names what a signal misses, so the re-plan must add this miss to the planned Positional test files bullet."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "proceed",
+      "reason": "A cost wording point with no effect on what is built: the SPEC asks only that T is built once per call, which the plan does, and path depth is small, so the ancestor map is cheap at any real repository size. The exact bound is the path length times its depth, not the summed lengths; a doc comment in the new module should state it that way or state no bound, and building T only when a positional reading first needs it is an optional refinement the build may take without a plan change."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "proceed",
+      "reason": "An accepted bound the plan states and ties to the SPEC: the Risks section names the per-file rebuild of the removed-key set and says a single set above the loop would be linear overall but the SPEC keeps the change inside the test-command part of the per-file loop because CORE-622 edits the same file in parallel. A re-plan cannot remove the cost without breaking that constraint, the set is built only for a file that has a candidate line, and a diff rarely holds more than a few workflow files. Whether one variable above the loop is acceptable is a SPEC-constraint question; it is noted for the supervisor and can be a follow-up once CORE-622 has landed."
+    },
+    {
+      "id": "G1-10",
+      "disposition": "replan",
+      "reason": "The SPEC's scope asks for a test that holds the reader's package-manager flag lists equal to the two lists of ti11.ts, and the planned AC-4 test proves one direction only: every flag read from ti11.ts gives a signal, so a flag missing from the copy fails, but an extra flag in the copy passes. The re-plan must add the other direction, for example by exporting the plain and value flag sets from scriptPositionals.ts (the export ban covers ti11.ts only) and having the AC-4 test compare them, as sets, with the flags it extracts from the text of ti11.ts, in addition to the check()-level cases."
+    },
+    {
+      "id": "G1-11",
+      "disposition": "replan",
+      "reason": "The SPEC's normalising strips one surrounding pair of quotes and stays as it is, but the result is a miss the planned LIMITS text does not name: a positional quoted only in part keeps a quote character inside the word, so it has no test basename and equals no directory of T, and the narrowing gives nothing. The planned text names a flag written in quotes, which is a different case. The re-plan must add one clause to the planned TI10 bullet naming a positional quoted in part as a miss; no code change is asked."
+    },
+    {
+      "id": "G1-12",
+      "disposition": "proceed",
+      "reason": "Covered by the SPEC and by the planned docs: the SPEC defines the base excuse per kind (a key whose base value already had path-filter gives nothing), AC-12 pins it in one direction, and the plan's LIMITS bullet names a base that already had a filter among the misses, which is this case. Read this run: no existing TI10 fixture or test has a positional at base with --testPathPattern added at head, so no pinned result changes. The writer should word that named miss so it says the excuse holds whichever way the base filtered, by a positional or by a flag."
+    }
+  ]
+}

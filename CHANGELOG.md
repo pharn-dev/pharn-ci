@@ -15,6 +15,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   its own, with the same caps, and a workflow that could not be read in full fails closed on the diff's added and
   removed lines. There is no new message code (`TEST_INTEGRITY_TI11`), field or input; the severity follows the
   test-integrity mode like the other TI11 rules.
+- TI10 reads positional test-file arguments (CORE-621): a test script that already existed and now runs a listed runner
+  on some of the tracked test files (`vitest run` to `vitest run src/one.test.ts`, `jest src/cart`) is a path filter,
+  at TI10's level. TI11 warns on an added step that runs only named test files (`npx vitest run src/one.test.ts`),
+  unless a full run of the same command is added or the step only moved. No new message code; `docs/LIMITS.md` names
+  what both still miss and the false findings.
 - Docs: `docs/PRECISION.md` measures TI06, TI07, TI12 and TI17 each forced to `block` (CORE-618), on both frozen corpora
   (600 TypeScript and 600 Python PRs). Every finding is reviewed in `docs/precision/core-618/`. False-block rates, as
   PRs with a false block over all 1,200 PRs scanned: TI06 0.1 % (1 PR; its only finding), TI07 0.2 % (2 PRs, of the 11

@@ -1,0 +1,32 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "ab1a9674c3517dc3e717af481665e76b1f0653a0fc48c08b0036d2b496529707",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "replan",
+      "reason": "Checked against the plan's own rule: for `npm run test:one` the package-manager branch takes `test:one` as the script word and no positional follows, so the command is a runner command with no naming positional and excuses the value like a kept full run, and the new `test:one` key is not read because it has no base value (AC-10 pins that). So a `test` script redirected to a new narrowed script gives no TI10 signal, in two lines of one file, and the SPEC's Intent asks docs/LIMITS.md to say what stays missed. Read this run: the What TI10 misses section says nothing about a test script that runs another script. The planned miss names only a new script key, which does not tell a reader that the existing key can be pointed at it; rounds 1 and 2 held the planned bullet to naming such easy spellings. No code change is asked and the new-key miss stays a SPEC non-goal. The plan must widen that clause of the Positional test files bullet: a script run through a package manager's script word is not followed, so an existing test script changed to run another script, a new one included, is read as a full run; the words `a new script key`, which the AC-21 test reads, stay. Closing the miss itself would be a SPEC change and a follow-up."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "replan",
+      "reason": "Verified against the plan and the code read this run: the runner word is a word whose last path segment is exactly `vitest`, `jest`, `mocha` or `pytest`, so `node_modules/jest/bin/jest.js` (last segment `jest.js`) is no runner word, and with no `--test` the command is not a runner command and its positionals are never read. runsTests in ti10.ts and TI11's test-command pattern do not read this spelling either, so nothing read today is lost and no code change is asked. But it is jest's own launch for ES modules, jest is a listed runner, and the planned miss says only runners outside the list, which a reader with jest in the script takes to mean other runners; round 2 had the same gap for a `playwright` reached by a path, and the plan now names that one. The plan must add one clause to the misses of the Positional test files bullet: a listed runner started through its file by `node` (for example `node --experimental-vm-modules node_modules/jest/bin/jest.js`) has no runner word and is not read."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "replan",
+      "reason": "Read this run: the Two false blocks bullet of What TI10 misses (docs/LIMITS.md line 965) says that outside the `&` rule TI10 does not know which command is the test runner. After this change the positional reading picks a runner word in each command, and the planned Positional test files bullet says so, so the two bullets would contradict each other and the older sentence would be false for part of TI10. The plan's Docs section and Step 7 list every LIMITS edit, and this bullet is not among them, so a build that follows the plan leaves it as it is. The plan must add the edit: one clause in that bullet that limits the sentence to the weakening kinds (the pipe and exclude forms the two false blocks come from) and says the positional reading names its runner; the two fixtures the bullet names and the rest of its text stay."
+    },
+    {
+      "id": "G3-4",
+      "disposition": "replan",
+      "reason": "Verified in ti11.ts this run: testKeysOf reads one added line at a time and commandText joins nothing, so in a step whose command ends a line with a backslash the first line keys as the runner command with no test-basename token, and the next line, which holds the file name, is not a test command; the planned rule therefore gives no warn. That follows from how TI11 reads a diff and no code change is asked. But the rewritten TI11 bullet in the plan names only directories, globs and unchanged workflows as not judged, and the What TI11 misses section has no clause on a command split over lines, while LIMITS names that case for other line-based readings (TI10's script split over lines). The plan must add one clause to the rewritten bullet: a test command continued on the next line (a backslash at the end of a line in a multi-line `run:` step) is read line by line, so file names on the continuation line are not seen and the step gives no warn."
+    },
+    {
+      "id": "G3-5",
+      "disposition": "proceed",
+      "reason": "The plan's reading holds, and the build needs no plan or SPEC change for it. The SPEC puts the sentence in its cap bullet and in the constraint that also holds the cap of 16 and T built once per call, so it is a cost bound, and the planned positional reader is one linear pass over the value. The SPEC also requires two different readings of the same value: the positional reader groups quoted words, while the existing kinds keep today's reading with no quote model (Scope, Out of scope, Constraints), and the plan leaves scanKinds untouched for that reason. No criterion observes how many loops run, the total cost stays linear, and Step 8 keeps ti10-scan-growth.test.ts green unchanged, which is the test that would catch a pass that is not linear. The plan states all this under Risks. The wording point is left as a note for the supervisor and the owner: if one traversal in total was meant, that is a SPEC edit, because merging the two readings touches code the SPEC says stays as it is."
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/positional-test-file-args-ti10-ti11/PLAN.md:111",
+      "problem": "The SPEC's runner word reads `--test` after `node`, but the plan reads it only when `node` is the first word of the command, so `c8 node --test test/one.test.js` and `NODE_ENV=test node --test test/one.test.js` are never read; no AC tests these spellings and the planned LIMITS bullet does not name them, so either follow the SPEC wording (any `--test` after a `node` word) or ask whether the narrowing is meant and name it as a miss.",
+      "evidence": "- `--test` in a command whose first word is `node`."
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/positional-test-file-args-ti10-ti11/PLAN.md:464",
+      "problem": "Several package-manager spellings find no script word, fall through, and then find no runner, so their positionals are never read: `npm t <file>` (the alias TI11 reads), `npm run-script test`, `npm run -s test` or `--silent` before the script word, `npm -w core test <file>` (npm's `-w` takes a value, but the copied list reads it as a plain flag) and `yarn workspace core test <file>`, plus `./node_modules/.bin/playwright test`; the Risks entry only says LIMITS \"can\" name two of them, and the Docs section and Step 7 do not commit to naming any.",
+      "evidence": "- **Not read**, and LIMITS can name them as runners outside the list: `npm run-script test` (only `run` is skipped). A `playwright` reached by a path (`./node_modules/.bin/playwright test`) is not read either"
+    },
+    {
+      "id": "G2-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/positional-test-file-args-ti10-ti11/PLAN.md:254",
+      "problem": "vitest treats a positional as a substring filter and jest treats it as a path regex, so a path-shaped positional that is neither a test file nor a tracked directory (`vitest run src/one.test`, `jest src/cart/cart`) narrows the run but is ignored by the reader; the planned miss \"a bare-word pattern such as `jest cart`\" does not tell a reader that path-shaped partial patterns are missed too.",
+      "evidence": "- Its misses: a new script key; a base that already had a filter, by a positional or by a flag; a bare-word pattern such as `jest cart`;"
+    },
+    {
+      "id": "G2-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/positional-test-file-args-ti10-ti11/PLAN.md:262",
+      "problem": "The planned false-findings list leaves out what is probably the most common honest block: a repository that adds Playwright `*.spec.ts` e2e tests and restricts vitest to its unit directory (`vitest run` to `vitest run src`) leaves the e2e specs unmatched in T and blocks; the T description says other runners' test files are included, but the false-findings list (split directories, nested package, unlisted flag value, the cap) does not name this case or show it as an example.",
+      "evidence": "- Its false findings, each at TI10's level and cleared with the accept label, as for the false blocks LIMITS already names:"
+    },
+    {
+      "id": "G2-5",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/positional-test-file-args-ti10-ti11/PLAN.md:50",
+      "problem": "The TI10 marker in docs/LIMITS.md is wrapped across two lines (line 978 ends `follow-up` and line 979 starts `CORE-621)`), so the AC-21 check as mapped (the whole file lacks the literal `follow-up CORE-621`) passes whether or not the build removes that marker; the plan should say the check matches with white space collapsed, or the AC-21 test cannot catch a leftover TI10 marker.",
+      "evidence": "- `docs/LIMITS.md`: \"What TI10 misses\" holds the phrase \"a positional path filter (`vitest run src/one.test.ts`; follow-up CORE-621)\" in its \"Other weakening forms\" bullet"
+    },
+    {
+      "id": "G2-6",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/positional-test-file-args-ti10-ti11/PLAN.md:214",
+      "problem": "A question for the human: the second false warn the plan names in LIMITS (a full run kept only with a report flag, such as `npx vitest run --coverage` next to `npx vitest run src/smoke.test.ts`) would go away if the excuse called the existing `keptBy(stripped, addedKeys, addedByBase)` instead of `addedKeys.has(stripped)`, which calls keptBy without editing it; it widens the SPEC's \"same key\" excuse only by report flags, so whether to take it is a SPEC call, not a build choice.",
+      "evidence": "2. `addedKeys` does not hold that stripped key. `addedKeys` is the existing set over the added lines of every workflow file, so a kept full run excuses the step;"
+    }
+  ]
+}

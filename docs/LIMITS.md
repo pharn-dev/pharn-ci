@@ -191,8 +191,15 @@ path-filter rule (below) also reads both copies of each changed workflow.
   counts as moved, even into a job that never runs on pull requests. A test job moved into a reusable workflow
   or a composite action is a removal of its steps; the called workflow is not read.
 - **A narrowed command with nothing removed.** A modified test command that gains a positional path (`vitest run` to
-  `vitest run src/one.test.ts`) is a removal, but a test command that is only added, in a new step or a new workflow
-  file, is not judged, whatever paths it names (follow-up CORE-621).
+  `vitest run src/one.test.ts`) is a removal. An added step that runs only named test files
+  (`npx vitest run src/one.test.ts` in a new step or a new workflow file) is a `warn`, in every mode, unless a full run
+  of the same command (the key without the test files) is added on another line of the diff, or the same step is
+  removed elsewhere in it; a file that gives the removed-step signal gets no warn. Directories and globs are not judged
+  (`npx jest src/cart`), and a full run in an unchanged workflow is not read, so a new narrow step beside an old full
+  run warns. Two false warns: a flag value whose name is a test name counts as a named test file
+  (`npx vitest run --config vitest.config.e2e.ts`), and a full run kept on another added line with any extra flag, a
+  report flag included (`npx vitest run --coverage` beside `npx vitest run src/smoke.test.ts`), does not excuse the
+  step.
 - **Commands compared by key.** Each test part of a `&&`/`;` chain gets a key, and a removed line is a loss when one of
   its parts has a key that no added line of the diff has. A package-manager script run keys on the script with its
   workspace flags and arguments (`npm run test`, `npm t`, `yarn test` and `pnpm test` are one key, `bun run test` too;
@@ -980,7 +987,42 @@ and no JSON parser.
 - **No quote model.** TI10 reads a script value as words and operators and never as shell quoting: a `|`, `&`, `;` or
   line feed inside single or double quotes is read as an operator, and a quoted word is read with its quotes
   (`'--exclude'` is not the flag `--exclude`). So a quoted pipe can block an honest script
-  (`vitest run && echo 'ok | done'`), and a flag written in quotes is missed.
+  (`vitest run && echo 'ok | done'`), and a flag written in quotes is missed. Only the positional reading (the next
+  bullet) groups quoted words; the kinds above do not.
+- **Positional test files.** A positional test file or directory after a listed runner, in a test script present at
+  base, is read as a path filter (the path-pattern sentence, at the mode's level) when the script's runner commands
+  together name fewer than all the tracked test files. The listed runners are a package manager's `test` script
+  (`npm test`, `pnpm run test:unit`), `vitest`, `jest`, `mocha` and `pytest` (by their last path segment, directly or
+  through a launcher such as `npx`, `pnpm exec` or `bun x`), `playwright test`, and `--test` after a `node` word (a
+  launcher such as `c8` before it included). A `run` or `watch` after `vitest` is skipped, the value flags of the
+  runners are skipped with their value, and `--cov` takes the next word unless it names a test file. Quoted words are
+  one word, `./`, `::<id>`, `:<line>` and a trailing `/` are stripped, and more than 16 positionals count as a filter.
+  The tracked test files are those whose name is a test name (`*.test.ts`, `test_*.py`, ...), other runners' files
+  included. A kept full run (`vitest run && vitest run src/a.test.ts`) and a union that covers them all give nothing.
+  Misses:
+  - a new script key, which has no base to compare with, and a base that already had a filter, by a positional or a
+    flag;
+  - a positional that is a pattern and is neither a tracked test file nor a directory holding one, which the runner
+    may still read as a filter: `jest cart`, `vitest run src/one.test`, `jest src/cart/cart`;
+  - a narrow glob such as `src/one*.test.ts`, runners outside the list and `--spec`;
+  - the spellings that reach no script word and no listed runner: `npm t`, `npm run-script test`, a flag such as `-s`
+    or `--silent` before the script word, npm's `-w <name>` (read as a plain flag), `yarn workspace <name> test`, and
+    a `playwright` reached by a path (`./node_modules/.bin/playwright test`);
+  - a flag written in quotes, and a positional quoted only in part (`"src"/cart`);
+  - `vitest related`, `go test` packages, and `--cov` followed by a test-named path;
+  - a test file that is a test only by its directory (below `test`, `tests` or `__tests__`, mocha's default
+    `test/*.js`), which is outside the tracked test files and never counts as unmatched;
+  - a directory in a nested `package.json`, read from the repository root, which names no tracked test.
+
+  False findings, each at TI10's level and cleared with the accept label:
+  - a run split into directories that do not cover every test, because the uncovered tests may run in another script
+    or CI step; most often one runner limited to its own directory while the repository also tracks another runner's
+    tests (`vitest run` to `vitest run src` beside Playwright's `e2e/*.spec.ts`);
+  - a file positional in a nested `package.json` (`packages/app` running `vitest run src/one.test.ts`), which is
+    compared with repository-relative paths and matches no tracked file;
+  - the value of a flag outside the listed value flags, read as a positional (`pytest --deselect tests/test_x.py::t`,
+    `vitest --workspace vitest.workspace.e2e.ts`);
+  - a value with more than 16 positionals, whatever its words are.
 - **Forms that lose the exit status or skip files.** A single `|` anywhere in a test script counts, whether it is quoted,
   a pipe into `xargs` (`cat list | xargs vitest run`) or a `>|` redirection. A single `&` counts when the command before
   it runs tests (`vitest run & wait`, `vitest run &>log`: `sh`, which is `dash` on Ubuntu runners, reads the `&` before
@@ -1008,9 +1050,8 @@ and no JSON parser.
   `--passWithNoTests`, `--testPathPattern`, `-t` and `--testNamePattern` are caught; `--bail 0`, `--silent`,
   `--if-present`, a wrapper script that swallows the exit code, `--test-name-pattern` of `node --test`, a changed `test`
   command in `pyproject.toml`, a Makefile or tox are not; neither are `node -e "process.exit(0)"` or any other program
-  that exits 0 without running the tests, a positional path filter (`vitest run src/one.test.ts`; follow-up
-  CORE-621), `--dir` or `--project`. A lone `true` or `:` as the whole script, or before `||`, is read as `exit 0`. `exit 0` counts only as a
-  command at the start, after `||`, after `;` or after a line feed. `echo` counts there too, and only when no `&&`, `|`,
+  that exits 0 without running the tests, `--dir` or `--project`. A lone `true` or `:` as the whole script, or before
+  `||`, is read as `exit 0`. `exit 0` counts only as a command at the start, after `||`, after `;` or after a line feed. `echo` counts there too, and only when no `&&`, `|`,
   `&` or `;` follows it, so a banner such as `echo start && vitest run` is not a finding. `-t` is not a name filter in a script that runs `mocha`, where it is
   `--timeout`. `&&` keeps the runner's status, so a step before or after the run (`tsc && vitest run`,
   `vitest run && eslint .`) is not a finding.
