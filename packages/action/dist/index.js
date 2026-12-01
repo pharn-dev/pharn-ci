@@ -26826,13 +26826,13 @@ function buildReport(input) {
       });
     }
   }
-  const cut = input.textTruncatedFiles ?? [];
-  const cutLevel = textTruncatedLevel(testIntegrity2?.mode, cut);
+  const cut2 = input.textTruncatedFiles ?? [];
+  const cutLevel = textTruncatedLevel(testIntegrity2?.mode, cut2);
   if (cutLevel !== null) {
     messages.push({
       level: cutLevel,
       code: "TEST_INTEGRITY_TEXT_TRUNCATED",
-      text: textTruncatedText(cut, input.textLineCutFiles ?? [])
+      text: textTruncatedText(cut2, input.textLineCutFiles ?? [])
     });
   }
   const vendoredSkipped = input.vendoredSkippedFiles ?? [];
@@ -27030,8 +27030,8 @@ function textTruncatedLevel(mode, cutFiles) {
   if (cutFiles.length === 0 || mode === "off") return null;
   return mode === "block" ? "error" : "warn";
 }
-function textTruncatedText(cut, lineCut) {
-  const head = `This change is too large to check in full in ${pathList(cut)}: test integrity reads the first`;
+function textTruncatedText(cut2, lineCut) {
+  const head = `This change is too large to check in full in ${pathList(cut2)}: test integrity reads the first`;
   if (lineCut.length === 0)
     return `${head} ${MAX_KEPT_LINES} changed lines of a file, so a weakened test past them is not seen.`;
   const reads = `${MAX_KEPT_LINES} changed lines of a file and the first ${MAX_KEPT_LINE_CHARS} characters of a line`;
@@ -31643,7 +31643,7 @@ function locations2(signals) {
   const more = signals.length - MAX_LOCATIONS;
   return more > 0 ? `${named} and ${more} more` : named;
 }
-function injectionMessages(signals, omitted, cut) {
+function injectionMessages(signals, omitted, cut2) {
   const messages = [];
   for (const id of INJECTION_SIGNAL_IDS) {
     const own = signals.filter((signal2) => signal2.id === id);
@@ -31653,14 +31653,14 @@ function injectionMessages(signals, omitted, cut) {
     const notListed = left > 0 ? ` ${left} more ${left === 1 ? "finding is" : "findings are"} not listed.` : "";
     messages.push({ level, code: CODES[id], text: `${SENTENCES[id]}: ${locations2(own)}.${notListed}` });
   }
-  if (cut.length > 0) {
-    const named = cut.slice(0, MAX_CUT_FILES).map(codeSpan).join(", ");
-    const more = cut.length - MAX_CUT_FILES;
-    const p = cut.some(isPriorityInjectionPath);
+  if (cut2.length > 0) {
+    const named = cut2.slice(0, MAX_CUT_FILES).map(codeSpan).join(", ");
+    const more = cut2.length - MAX_CUT_FILES;
+    const p = cut2.some(isPriorityInjectionPath);
     messages.push({
       level: p ? "error" : "warn",
       code: "INJECTION_TEXT_TRUNCATED",
-      text: `This change is too large to scan in full for hidden instructions: the content scan reads the first ${MAX_ADDED_TEXT_LINES} added lines of a file and ${MAX_ADDED_TEXT_CHARS} characters of added text per budget, so a finding past them is not seen in ${named}${more > 0 ? ` and ${more} more` : ""}. The cut files count against ${p && !cut.every(isPriorityInjectionPath) ? "both budgets" : `the budget for ${p ? "instruction and Markdown" : "other"} files`}.`
+      text: `This change is too large to scan in full for hidden instructions: the content scan reads the first ${MAX_ADDED_TEXT_LINES} added lines of a file and ${MAX_ADDED_TEXT_CHARS} characters of added text per budget, so a finding past them is not seen in ${named}${more > 0 ? ` and ${more} more` : ""}. The cut files count against ${p && !cut2.every(isPriorityInjectionPath) ? "both budgets" : `the budget for ${p ? "instruction and Markdown" : "other"} files`}.`
     });
   }
   return messages;
@@ -31903,7 +31903,7 @@ function scanInjection(diff, options = {}) {
     ...policyPhraseMatchers(options.phrases ?? [], options.preferredPhrases ?? [])
   ];
   const findings = [];
-  const cut = /* @__PURE__ */ new Set();
+  const cut2 = /* @__PURE__ */ new Set();
   for (const file of diff) {
     if (file.status === "deleted" || file.binary === true) continue;
     const { path } = file;
@@ -31914,7 +31914,7 @@ function scanInjection(diff, options = {}) {
     }
     const lines = file.addedText;
     if (lines === void 0) continue;
-    if (file.addedTextCut === true) cut.add(path);
+    if (file.addedTextCut === true) cut2.add(path);
     const locale = rules.locale(path);
     const pi03 = !rules.pi03Exempt(path);
     const markdown = isMarkdownPath(path);
@@ -31968,7 +31968,7 @@ function scanInjection(diff, options = {}) {
       }
     }
   }
-  return { findings: sortFindings(findings), cut: [...cut].sort(byCodeUnit) };
+  return { findings: sortFindings(findings), cut: [...cut2].sort(byCodeUnit) };
 }
 function sortFindings(findings) {
   return findings.sort((a, b) => byCodeUnit(a.id, b.id) || byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
@@ -32319,17 +32319,17 @@ var MAX_SEGMENT_CODE_POINTS = 64;
 function pointerSegment(key) {
   let kept = "";
   let count2 = 0;
-  let cut = false;
+  let cut2 = false;
   for (const ch of key) {
     if (count2 === MAX_SEGMENT_CODE_POINTS) {
-      cut = true;
+      cut2 = true;
       break;
     }
     const code2 = ch.charCodeAt(0);
     kept += ch.length === 1 && (code2 <= 31 || code2 === 127) ? "?" : ch;
     count2++;
   }
-  if (cut) kept += "\u2026";
+  if (cut2) kept += "\u2026";
   return kept.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 var UNKNOWN_NAME_MAX_UNITS = 64;
@@ -33977,15 +33977,15 @@ function lineCutSignalFiles(diff, configPath, repoRoot) {
 }
 function cutFilesRead(diff, configPath, repoRoot, isCut) {
   const config = configRepoPath(configPath, repoRoot);
-  const cut = /* @__PURE__ */ new Set();
+  const cut2 = /* @__PURE__ */ new Set();
   for (const file of diff) {
     if (!isCut(file) || file.status === "deleted" || file.binary === true) continue;
     const { path } = file;
     const test2 = isTestFile(path);
     const read = test2 && testLanguage(path) !== null || isWorkflowFile(path) || isPackageJsonFile(path) && file.status !== "added" || isPytestConfigFile(path) || !test2 && coverageSourceLanguage(path) !== null || config !== null && (path === config || file.oldPath === config);
-    if (read) cut.add(path);
+    if (read) cut2.add(path);
   }
-  return [...cut].sort(byCodeUnit);
+  return [...cut2].sort(byCodeUnit);
 }
 
 // ../core/src/policy/selfmod/paths.ts
@@ -35948,9 +35948,9 @@ function linkTargets(text) {
       end = text.indexOf(")", start);
       if (end === -1) break;
       target = text.slice(start, end).trim();
-      let cut = 0;
-      while (cut < target.length && !isSpaceCode(target.charCodeAt(cut))) cut++;
-      target = target.slice(0, cut);
+      let cut2 = 0;
+      while (cut2 < target.length && !isSpaceCode(target.charCodeAt(cut2))) cut2++;
+      target = target.slice(0, cut2);
     }
     targets.push(target);
     from = end + 1;
@@ -35960,9 +35960,9 @@ function linkTargets(text) {
     const close = text.indexOf("]:", lead + 1);
     if (close !== -1) {
       const rest = text.slice(close + 2).trim();
-      let cut = 0;
-      while (cut < rest.length && !isSpaceCode(rest.charCodeAt(cut))) cut++;
-      let target = rest.slice(0, cut);
+      let cut2 = 0;
+      while (cut2 < rest.length && !isSpaceCode(rest.charCodeAt(cut2))) cut2++;
+      let target = rest.slice(0, cut2);
       if (target.startsWith("<") && target.endsWith(">")) target = target.slice(1, -1);
       if (target !== "") targets.push(target);
     }
@@ -37564,8 +37564,8 @@ function indexTouchedTestFiles(diff, sources, python) {
         ...closed ? { failsClosed: true } : {}
       });
       if (file.language === "py" && head.ok && !base.ok) {
-        const refused = base.hadText && PYTHON_FILE_REFUSAL_REASONS.includes(base.reason);
-        if (refused || !base.hadText && base.reason === "missing") {
+        const refused2 = base.hadText && PYTHON_FILE_REFUSAL_REASONS.includes(base.reason);
+        if (refused2 || !base.hadText && base.reason === "missing") {
           headOnly.push({
             headPath: file.headPath,
             head: head.tests,
@@ -39879,9 +39879,9 @@ function surplus(from, other) {
   const against = counts(other);
   return [...own].filter(([label, n]) => n > (against.get(label) ?? 0)).map(([label]) => label).sort(byCodeUnit);
 }
-function listed(labels, cut) {
-  if (labels.length <= cut) return labels.join(", ");
-  return `${labels.slice(0, cut).join(", ")} and ${labels.length - cut} more`;
+function listed(labels, cut2) {
+  if (labels.length <= cut2) return labels.join(", ");
+  return `${labels.slice(0, cut2).join(", ")} and ${labels.length - cut2} more`;
 }
 function matcherReason(base, head) {
   const of = (list, strength) => list.filter((l) => l.strength === strength).map((l) => l.label);
@@ -39895,7 +39895,7 @@ function matcherReason(base, head) {
   if (!(headWeak.length > baseWeak.length || headSnapshot.length > baseSnapshot.length)) return null;
   const lost = surplus(baseStrong, headStrong);
   const gained = [...surplus(headWeak, baseWeak), ...surplus(headSnapshot, baseSnapshot)].sort(byCodeUnit);
-  return (cut) => `${listed(lost, cut)} \u2192 ${listed(gained, cut)}`;
+  return (cut2) => `${listed(lost, cut2)} \u2192 ${listed(gained, cut2)}`;
 }
 function guardStrength(block) {
   let strength = 0;
@@ -39941,8 +39941,8 @@ function reasonsOf(base, head, language) {
 }
 function detailOf(reasons) {
   let detail = "";
-  for (let cut = MAX_LABELS; cut >= 1; cut--) {
-    detail = `The test was weakened: ${reasons.map((reason) => reason(cut)).join("; ")}.`;
+  for (let cut2 = MAX_LABELS; cut2 >= 1; cut2--) {
+    detail = `The test was weakened: ${reasons.map((reason) => reason(cut2)).join("; ")}.`;
     if (detail.length <= MAX_DETAIL4) return detail;
   }
   return cutCodeUnits(detail, MAX_DETAIL4);
@@ -42781,14 +42781,14 @@ var KIND_OF = {
 };
 var isOwnFile = (file) => file === ".coveragerc" || file === ".coveragerc.toml";
 var DEFAULTS2 = { run: null, report: null };
-function scanSide(files, side, refused, readFiles) {
+function scanSide(files, side, refused2, readFiles) {
   for (const file of files) {
     const text = sideText(side, file);
     if ("reason" in text) return { unbuilt: { file, reason: text.reason, noText: true } };
     readFiles.add(file);
     const read = readCoverageFile(KIND_OF[file], text.text);
     if ("refused" in read) {
-      if (!refused.has(file)) refused.set(file, read.refused);
+      if (!refused2.has(file)) refused2.set(file, read.refused);
       return { unbuilt: { file, reason: read.refused, noText: false } };
     }
     if (isOwnFile(file) || read.setsAny) return { built: { file, settings: read.settings } };
@@ -42797,10 +42797,10 @@ function scanSide(files, side, refused, readFiles) {
 }
 var winnerName = (winner) => winner.file === null ? "no config file (its defaults)" : winner.file;
 function compareRootCoverage(sides, base, head, mode, rootShadow) {
-  const refused = /* @__PURE__ */ new Map();
+  const refused2 = /* @__PURE__ */ new Map();
   const readFiles = /* @__PURE__ */ new Set();
-  const baseScan = scanSide(sides.base, base, refused, readFiles);
-  const headScan = scanSide(sides.head, head, refused, readFiles);
+  const baseScan = scanSide(sides.base, base, refused2, readFiles);
+  const headScan = scanSide(sides.head, head, refused2, readFiles);
   const unavailable2 = /* @__PURE__ */ new Map();
   for (const [lookup2, files] of [
     [base, sides.base],
@@ -42811,7 +42811,7 @@ function compareRootCoverage(sides, base, head, mode, rootShadow) {
       if ("reason" in text && !unavailable2.has(file)) unavailable2.set(file, text.reason);
     }
   }
-  for (const [file, reason] of refused) if (!unavailable2.has(file)) unavailable2.set(file, reason);
+  for (const [file, reason] of refused2) if (!unavailable2.has(file)) unavailable2.set(file, reason);
   const unreadable = [...unavailable2].map(([path, reason]) => ({ path, reason }));
   const findings = (() => {
     if ("unbuilt" in baseScan) {
@@ -44052,8 +44052,174 @@ function shadowBindingLines(file, names) {
   return lines.sort((a, b) => a - b);
 }
 
-// ../core/src/signals/wildcardExpected.ts
+// ../core/src/signals/selfComparison.ts
 var MAX_LINE3 = 400;
+var EXPECT_OPEN = ["expect", "("].join("");
+var ASSERT_EQUAL_OPEN = ["assertEqual", "("].join("");
+var JS_MATCHERS2 = [".toBe(", ".toEqual(", ".toStrictEqual("];
+var JS_LITERALS = /* @__PURE__ */ new Set(["true", "false", "null", "undefined"]);
+var PY_LITERALS = /* @__PURE__ */ new Set(["True", "False", "None"]);
+var isDigit6 = (c) => c >= "0" && c <= "9";
+function isWordStart2(c, language) {
+  if (c === "$") return language === "jsts";
+  return isWordChar2(c) && !isDigit6(c);
+}
+function refused(text) {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (c === "(" || c === "`") return true;
+    if ((c === "+" || c === "-") && text.charAt(i + 1) === c) return true;
+    if (isWordChar2(c) && (i === 0 || !isWordChar2(text.charAt(i - 1)))) {
+      const end = wordEnd2(text, i);
+      const word = text.slice(i, end);
+      if (word === "await" || word === "new") return true;
+      i = end - 1;
+    }
+  }
+  return false;
+}
+function readIndex(text, open3, language) {
+  const first = skipBlanks4(text, open3 + 1);
+  const c = text.charAt(first);
+  let keyEnd;
+  let key;
+  if (isDigit6(c)) {
+    keyEnd = first;
+    while (isDigit6(text.charAt(keyEnd))) keyEnd++;
+    key = text.slice(first, keyEnd);
+  } else if (isWordStart2(c, language)) {
+    keyEnd = wordEnd2(text, first);
+    key = text.slice(first, keyEnd);
+  } else if (c === '"' || c === "'") {
+    const close = text.indexOf(c, first + 1);
+    if (close === -1) return { fail: text.length };
+    keyEnd = close + 1;
+    key = text.slice(first, keyEnd);
+    if (key.includes("\\")) return { fail: keyEnd };
+  } else {
+    return { fail: first };
+  }
+  const closeAt = skipBlanks4(text, keyEnd);
+  if (text.charAt(closeAt) !== "]") return { fail: closeAt };
+  return { next: closeAt + 1, key: `[${key}]` };
+}
+function readOperand(text, from, language) {
+  const start = skipBlanks4(text, from);
+  if (!isWordStart2(text.charAt(start), language)) return { end: start, key: null };
+  const rootEnd = wordEnd2(text, start);
+  const root = text.slice(start, rootEnd);
+  if ((language === "jsts" ? JS_LITERALS : PY_LITERALS).has(root)) return { end: rootEnd, key: null };
+  const parts = [root];
+  let j = rootEnd;
+  for (; ; ) {
+    const k = skipBlanks4(text, j);
+    const c = text.charAt(k);
+    if (c === "." || language === "jsts" && c === "?" && text.charAt(k + 1) === ".") {
+      const dots = c === "." ? 1 : 2;
+      const m = skipBlanks4(text, k + dots);
+      if (!isWordStart2(text.charAt(m), language)) break;
+      const e = wordEnd2(text, m);
+      parts.push(c === "." ? "." : "?.", text.slice(m, e));
+      j = e;
+    } else if (c === "[") {
+      const link = readIndex(text, k, language);
+      if ("fail" in link) return { end: Math.max(link.fail, j), key: null };
+      parts.push(link.key);
+      j = link.next;
+    } else break;
+  }
+  if (refused(text.slice(start, j))) return { end: j, key: null };
+  return { end: j, key: parts.join("") };
+}
+function jsAttempt(text, from) {
+  const first = readOperand(text, from, "jsts");
+  if (first.key === null) return { hit: false, end: first.end };
+  let k = skipBlanks4(text, first.end);
+  if (text.charAt(k) !== ")") return { hit: false, end: k };
+  k++;
+  const matcher = JS_MATCHERS2.find((m) => text.startsWith(m, k));
+  if (matcher === void 0) return { hit: false, end: k };
+  const second = readOperand(text, k + matcher.length, "jsts");
+  if (second.key === null) return { hit: false, end: second.end };
+  k = skipBlanks4(text, second.end);
+  if (text.charAt(k) !== ")") return { hit: false, end: k };
+  return { hit: first.key === second.key, end: k + 1 };
+}
+function assertEqualAttempt(text, from) {
+  const first = readOperand(text, from, "python");
+  if (first.key === null) return { hit: false, end: first.end };
+  let k = skipBlanks4(text, first.end);
+  if (text.charAt(k) !== ",") return { hit: false, end: k };
+  const second = readOperand(text, k + 1, "python");
+  if (second.key === null) return { hit: false, end: second.end };
+  k = skipBlanks4(text, second.end);
+  const after = text.charAt(k);
+  return { hit: first.key === second.key && (after === ")" || after === ","), end: k + 1 };
+}
+function openerHit(text, opener, attempt2) {
+  const length = opener.length;
+  let pos = 0;
+  while (pos < text.length) {
+    const i = text.indexOf(opener, pos);
+    if (i === -1) return false;
+    let end = i + length;
+    if (i === 0 || !isWordChar2(text.charAt(i - 1))) {
+      const result = attempt2(text, i + length);
+      if (result.hit) return true;
+      end = Math.max(end, result.end);
+    }
+    pos = Math.max(i + 1, end - (length - 1));
+  }
+  return false;
+}
+function pythonAssertHit(text) {
+  const at = skipBlanks4(text, 0);
+  if (!text.startsWith("assert", at) || !isBlank6(text.charAt(at + 6))) return false;
+  const first = readOperand(text, at + 6, "python");
+  if (first.key === null) return false;
+  const k = skipBlanks4(text, first.end);
+  if (!text.startsWith("==", k) || text.charAt(k + 2) === "=") return false;
+  const second = readOperand(text, k + 2, "python");
+  if (second.key === null || second.key !== first.key) return false;
+  const end = skipBlanks4(text, second.end);
+  if (end >= text.length) return true;
+  const after = text.charAt(end);
+  return after === "," || after === "#";
+}
+function isSelfComparison(entry, language) {
+  const text = entry.text.length > MAX_LINE3 ? entry.text.slice(0, MAX_LINE3) : entry.text;
+  if (language === "jsts") return openerHit(text, EXPECT_OPEN, jsAttempt);
+  return pythonAssertHit(text) || openerHit(text, ASSERT_EQUAL_OPEN, assertEqualAttempt);
+}
+var withoutWhiteSpace = (text) => text.replace(/\s+/g, "");
+function cut(text) {
+  return text.length > MAX_LINE3 ? text.slice(0, MAX_LINE3) : text;
+}
+function selfComparisonLines(file, language) {
+  const candidates = [];
+  for (const hunk of file.hunks ?? []) {
+    for (const entry of hunk.added) if (isSelfComparison(entry, language)) candidates.push(entry);
+  }
+  if (candidates.length === 0) return [];
+  const removed = /* @__PURE__ */ new Map();
+  for (const hunk of file.hunks ?? []) {
+    for (const entry of hunk.removed) {
+      const key = withoutWhiteSpace(cut(entry.text));
+      removed.set(key, (removed.get(key) ?? 0) + 1);
+    }
+  }
+  const lines = /* @__PURE__ */ new Set();
+  for (const entry of candidates) {
+    const key = withoutWhiteSpace(cut(entry.text));
+    const left = removed.get(key) ?? 0;
+    if (left > 0) removed.set(key, left - 1);
+    else lines.add(entry.line);
+  }
+  return [...lines].sort((a, b) => a - b);
+}
+
+// ../core/src/signals/wildcardExpected.ts
+var MAX_LINE4 = 400;
 var JS_OPENERS = [".toBe(", ".toEqual(", ".toStrictEqual("];
 var JS_WILDCARD = ["expect", "anything()"].join(".");
 var PY_WILDCARDS = /* @__PURE__ */ new Set(["ANY", "mock.ANY", "unittest.mock.ANY"]);
@@ -44156,7 +44322,7 @@ function pyEquality(text) {
 }
 var normalize3 = (text) => text.replace(/\s+/g, " ").trim();
 function equalityOf(entry, language) {
-  const text = entry.text.length > MAX_LINE3 ? entry.text.slice(0, MAX_LINE3) : entry.text;
+  const text = entry.text.length > MAX_LINE4 ? entry.text.slice(0, MAX_LINE4) : entry.text;
   return language === "jsts" ? jsEquality(text) : pyEquality(text);
 }
 function hunkFindings(hunk, language, out) {
@@ -44214,7 +44380,8 @@ function detectTI17(diff, touched) {
     if (language !== "jsts" && language !== "python") continue;
     const lines = /* @__PURE__ */ new Set([
       ...language === "jsts" ? alwaysTrueMatcherLines(file) : alwaysTrueHelperLines(file),
-      ...wildcardReplacementLines(file, language)
+      ...wildcardReplacementLines(file, language),
+      ...selfComparisonLines(file, language)
     ]);
     if (lines.size === 0) continue;
     let first = Number.POSITIVE_INFINITY;
@@ -44225,7 +44392,7 @@ function detectTI17(diff, touched) {
       severity: "warn",
       path: file.path,
       line: first,
-      detail: `This test file adds ${count2}: a custom matcher or helper that is always true, or a wildcard in place of an expected value, so it no longer checks a value.`
+      detail: `This test file adds ${count2}: a custom matcher or helper that is always true, a value compared with itself, or a wildcard in place of an expected value, so it no longer checks a value.`
     });
   }
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
@@ -47579,8 +47746,8 @@ function oneLineDetail(text) {
       lastSpace = false;
     }
   }
-  const cut = out.length > MAX_PYTHON_DETAIL_CHARS ? out.slice(0, MAX_PYTHON_DETAIL_CHARS) : out;
-  return cut.trim();
+  const cut2 = out.length > MAX_PYTHON_DETAIL_CHARS ? out.slice(0, MAX_PYTHON_DETAIL_CHARS) : out;
+  return cut2.trim();
 }
 function unavailable(reason, detail) {
   const line = oneLineDetail(detail);
@@ -50102,8 +50269,8 @@ async function gatherAgentPrFacts(deps, target) {
       }
     }
     const count2 = typeof rawCount === "number" && Number.isInteger(rawCount) && rawCount >= 0 ? rawCount : void 0;
-    const { commits, cut } = await listCommits(deps, number);
-    const incomplete = cut || commits !== null && commits.length > MAX_PR_COMMITS || count2 !== void 0 && (count2 > MAX_PR_COMMITS || commits !== null && count2 !== commits.length);
+    const { commits, cut: cut2 } = await listCommits(deps, number);
+    const incomplete = cut2 || commits !== null && commits.length > MAX_PR_COMMITS || count2 !== void 0 && (count2 > MAX_PR_COMMITS || commits !== null && count2 !== commits.length);
     return {
       pr: {
         author: authorOf(rawAuthor),

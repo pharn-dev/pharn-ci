@@ -9,6 +9,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- TI17 reports a value compared with itself (`expect(x).toBe(x)`, `assert x == x`, `self.assertEqual(r, r)`) (CORE-623),
+  `warn` by default and with no new message code. It reads one added line of call-free operands; `docs/LIMITS.md` names
+  what it misses.
 - TI06 reports a strong matcher replaced by `toMatchSnapshot()`, an empty `toMatchInlineSnapshot()` or
   `toThrowErrorMatchingSnapshot()` (CORE-619), at TI06's level (`warn` by default) and with no new message code. It
   still misses an inline snapshot that holds a value (what `vitest -u` writes back) and the pytest syrupy form

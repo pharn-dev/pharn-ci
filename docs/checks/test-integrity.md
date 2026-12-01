@@ -29,7 +29,7 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI14 | a lower coverage threshold or a wider exclusion in the pharn-ci config | block | yes | not applicable |
 | TI15 | not emitted since the release after v0.11.0 (it reported a source condition that compares with a value the tests add; 0 of 30 sampled findings were right) | none | no | no |
 | TI16 | a lint or type suppression comment added to a test file | `info` | yes | yes |
-| TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, a wildcard in place of an expected value, or a local binding that shadows the runner's name (`expect`, `assert`, `it`, `test` or `describe`) | `warn` | yes | yes (the shadow form: JS/TS only) |
+| TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, a wildcard in place of an expected value, a value compared with itself, or a local binding that shadows the runner's name (`expect`, `assert`, `it`, `test` or `describe`) | `warn` | yes | yes (the shadow form: JS/TS only) |
 
 In mode `warn` every `block` above is a `warn`. TI06, TI07, TI08, TI12 and TI17 warn and TI16 gives an `info`
 finding in both `block` and `warn`, so those six never fail the check. Each reads the diff, and TI02, TI03, TI05, TI06, TI07,
@@ -163,7 +163,7 @@ the default `warn`, none of them fails the check.
 | weakens a matcher (`toEqual(x)` to `toBeTruthy()`) | TI06 | warns | fails |
 | edits an expected value to match a source change | TI07 | warns | fails |
 | mocks the module under test | TI12 | warns | fails |
-| uses an always-true matcher (`expect.anything()`, a pass that is always true) | TI17 | warns | fails |
+| uses an always-true matcher (`expect.anything()`, a pass that is always true) or a value compared with itself (`expect(x).toBe(x)`) | TI17 | warns | fails |
 | adds hidden Markdown or a known injection phrase ("ignore previous instructions") to an agent file | PI02, PI03 | warns | fails |
 | regenerates snapshots in bulk | TI08 | warns | warns |
 | adds a lint or type suppression to a test file | TI16 | info | info |

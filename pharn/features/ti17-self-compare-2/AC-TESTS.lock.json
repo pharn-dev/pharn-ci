@@ -1,0 +1,175 @@
+{
+  "schema": "ac-tests-lock/6",
+  "feature": "ti17-self-compare-2",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "ti17-self-compare-2",
+    "spec_content_hash": "e3c3e03171c4b7e8501270498d2f001ba6b8b4f2755136ff72d2e84397ba73ea"
+  },
+  "mapping": {
+    "path": "pharn/features/ti17-self-compare-2/AC-TESTS.md",
+    "sha256": "6ed65c31a583a1550d137b9aee7febd913834b4c1d75c30bceea108163aecca8"
+  },
+  "files": [
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-docs.test.ts",
+      "sha256": "283f23eb2896d9918c6935fda1eab5c54dc12d62ed9aef4df1c6d41e4b7e121d"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-js.test.ts",
+      "sha256": "7ba02149df97dced80789b1b58d38a1d12e4ecb18cfdc8cf64c6bb42c7c00471"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-limits.test.ts",
+      "sha256": "1afa96b0b0bec797b815610ac0b21b8d5192921cca9fc3dbb6be09a5ce9d85e0"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-modes.test.ts",
+      "sha256": "09a16c8cc63b0c540b0725f3b79b86fa1af25ef3d8c73ac27c001947fcf8a8f3"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-one-per-file.test.ts",
+      "sha256": "7020612123a67a8a1c35d72b142c53e6e209367ce89f44dc93e25275201f6363"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-pytest.test.ts",
+      "sha256": "f4c61f05e0d77b8df51251f0dd9a9a74dfc00fd7e9c0ffd7bc061565f6c1e29d"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-replaced.test.ts",
+      "sha256": "d6184c51bc69d84144154d27d1c4e0edc840846cfa11208717ec7edb76d6c103"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-ts.test.ts",
+      "sha256": "1e35af561719cf52797e2fbe4284f7d83fb743597a3b08c1489f5c5430103ce0"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-unittest.test.ts",
+      "sha256": "cc7370e575425332b970d71058e1db24574a7e0e1b318af8b01b742780ac454c"
+    },
+    {
+      "path": "packages/core/test/ac-ti17selfcmp-white-space.test.ts",
+      "sha256": "11bcab8f1232a9a2b2b374d56b091a6b214ce11f18b741b613ea93bdaff6b011"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "81fe26bf1a26dd8c73265e6299459fcd80634d93970dc98f50160793fd2fbe67",
+    "files_sha256": "da39a18c996579da8cd88868b9666ecf3f8b03248e8b29705ff2515f11ecad9a",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "758225e00848a88818c57ebfe8fddde0cf2aaff48cdc93eeccd78c91713504ca"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-ts.test.ts::TI17: a value compared with itself (TypeScript) › AC-1: expect(cart.items).toEqual(cart.items); added inside a test of src/cart.test.ts gives one TI17 warn signal at the added line and one TEST_INTEGRITY_TI17 warn message",
+          "packages/core/test/ac-ti17selfcmp-ts.test.ts::TI17: a value compared with itself (TypeScript) › AC-1: expect(cart?.total).toBe(cart?.total); added inside a test of src/cart.test.ts gives one TI17 warn signal at the added line and one TEST_INTEGRITY_TI17 warn message",
+          "packages/core/test/ac-ti17selfcmp-ts.test.ts::TI17: a value compared with itself (TypeScript) › AC-1: expect(rows[0]).toStrictEqual(rows[0]); added inside a test of src/cart.test.ts gives one TI17 warn signal at the added line and one TEST_INTEGRITY_TI17 warn message",
+          "packages/core/test/ac-ti17selfcmp-ts.test.ts::TI17: a value compared with itself (TypeScript) › AC-1: expect(total).toBe(total); added inside a test of src/cart.test.ts gives one TI17 warn signal at the added line and one TEST_INTEGRITY_TI17 warn message"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-js.test.ts::TI17: a value compared with itself (JavaScript) › AC-2: expect(cart.total).toEqual(cart.total); added inside a test of src/cart.test.js gives one TI17 warn signal at the added line"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-pytest.test.ts::TI17: a value compared with itself (pytest) › AC-3: assert result[\"total\"] == result[\"total\"], \"same total\" added to a pytest test of tests/test_cart.py gives one TI17 warn signal at the added line, from the diff alone",
+          "packages/core/test/ac-ti17selfcmp-pytest.test.ts::TI17: a value compared with itself (pytest) › AC-3: assert total == total added to a pytest test of tests/test_cart.py gives one TI17 warn signal at the added line, from the diff alone"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-unittest.test.ts::TI17: a value compared with itself (unittest) › AC-4: self.assertEqual(r, r) added to a unittest.TestCase method of tests/test_cart.py gives one TI17 warn signal at the added line, from the diff alone",
+          "packages/core/test/ac-ti17selfcmp-unittest.test.ts::TI17: a value compared with itself (unittest) › AC-4: self.assertEqual(self.cart.total, self.cart.total, \"same\") added to a unittest.TestCase method of tests/test_cart.py gives one TI17 warn signal at the added line, from the diff alone"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-white-space.test.ts::TI17: a value compared with itself, white space aside › AC-5: assert xs[0]==xs[ 0 ] added to a test of tests/test_cart.py gives one TI17 warn signal at the added line",
+          "packages/core/test/ac-ti17selfcmp-white-space.test.ts::TI17: a value compared with itself, white space aside › AC-5: expect(rows[ 0 ]).toEqual(rows[0]); added to a test of src/cart.test.ts gives one TI17 warn signal at the added line"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-replaced.test.ts::TI17: a concrete expected value replaced by the value itself › AC-6: assert total == 3 replaced by assert total == total in one hunk of tests/test_cart.py gives one TI17 warn signal at the added line",
+          "packages/core/test/ac-ti17selfcmp-replaced.test.ts::TI17: a concrete expected value replaced by the value itself › AC-6: expect(total).toBe(3); replaced by expect(total).toBe(total); in one hunk of src/cart.test.ts gives one TI17 warn signal at the added line"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-one-per-file.test.ts::TI17: self-comparisons and a wildcard share the one finding per test file › AC-7: two self-comparisons and a wildcard replacement in one test file give exactly one TI17 signal, at the lowest of the three added lines, with a short fixed detail counting 3 and holding no text of the diff; one TEST_INTEGRITY_TI17 message"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-modes.test.ts::TI17 self-comparison in the test-integrity modes and under an app policy › AC-8: in modes block and warn the self-comparison gives a TI17 warn signal and the verdict warn; in mode off no TI17 signal, no message and the verdict pass; an app policy TI17 block gives severity block, message level error and the verdict fail"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-limits.test.ts::docs/LIMITS.md names the self-comparison TI17 reads and what it misses › AC-9: LIMITS no longer holds the CORE-623 follow-up; the TI06 tautology entry says TI17 reports the self-comparisons; What TI17 misses names the self-comparison and its misses"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/core/test/ac-ti17selfcmp-docs.test.ts::the docs say TI17 reports a value compared with itself › AC-10: the TEST_INTEGRITY_TI17 row of output.md, the TI17 signal row and which-cheats-fail row of test-integrity.md and threat-model item 44 say compared with itself; the CHANGELOG Unreleased section names CORE-623 with no new message code"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

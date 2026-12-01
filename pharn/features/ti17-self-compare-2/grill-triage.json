@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "462607785c997c2f9b475b8d0899e90b5cdf10fc85f260d6de68d40bd2433a7b",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "proceed",
+      "reason": "The scanner takes only a DiffFile (plan Design, purity enforced by tsconfig, the Biome ban and purity.test.ts), so the Python index cannot reach it; the with-testSources rerun of a TS warn fixture is an extra guard and a Python-index rerun is a minor improvement the build does not need."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "proceed",
+      "reason": "Minor docs completeness: the step 8 list is introduced as examples of shapes not read, no SPEC criterion needs the extra shapes (non-ASCII names, `assert x == x;`, a blank before `.toBe(`, a matcher type argument), and the build may add them to the LIMITS bullet without a plan change."
+    }
+  ]
+}

@@ -644,7 +644,7 @@ reads the normalized text of the test body, never the type of a value.
   that side unknown, and no guard reason is given. Python tests carry no guard.
 - **Tautologies are literal.** Only a number, a string of at most 200 characters, `true`, `false`, `null` or
   `undefined` (`True`, `False`, `None` in Python) compared with the same text counts; `expect(x).toBe(x)` and
-  `assert x == x` do not, and TI17 does not read them either (follow-up CORE-623).
+  `assert x == x` are not TI06's: TI17 reports them (see "What TI17 misses").
 - **Go test files** and every other language are not read.
 - **Caps.** At most 20 findings per file.
 - **An assertion moved under a condition that is always false.** A sixth reason: the head test has more assertions
@@ -1195,13 +1195,14 @@ stop an author who sets out to get a green check.
 
 ### What TI17 misses
 
-TI17 reads the added and removed lines of JS/TS and Python test files, from the diff alone for its first three forms (no
-test source, no Python index; the fourth, below, also reads the parsed test index), and finds three things: an `expect.extend` matcher added in the diff whose every `pass` is the constant true,
+TI17 reads the added and removed lines of JS/TS and Python test files, from the diff alone for its first four forms (no
+test source, no Python index; the fifth, below, also reads the parsed test index), and finds four things: an `expect.extend` matcher added in the diff whose every `pass` is the constant true,
 and an added assertion that calls it; a Python helper added in the diff whose every `return` is `True`, and an added
-`assert` or `self.assertTrue` that is exactly a call to it; and `expect.anything()` (`toBe`, `toEqual`, `toStrictEqual`)
+`assert` or `self.assertTrue` that is exactly a call to it; `expect.anything()` (`toBe`, `toEqual`, `toStrictEqual`)
 or `ANY`, `mock.ANY` and `unittest.mock.ANY` (`assert … ==`, `assertEqual`) in place of an expected value the same hunk
-removes. It gives one finding per test file for these three together, at the lowest such line, and a count in a fixed
-detail. A fourth form, a local binding that shadows the runner's name, is a finding of its own. It warns and never
+removes; and a value compared with itself on one added line (`expect(E).toBe(E)`, `toEqual`, `toStrictEqual`,
+`assert E == E`, `assertEqual(E, E)`, where `E` is the same call-free expression twice). It gives one finding per test file for these four together, at the lowest such line, and a count in a fixed
+detail. A fifth form, a local binding that shadows the runner's name, is a finding of its own. It warns and never
 blocks by default, because each of these can be deliberate: a team that wants it to block sets `TI17` to `block` in an
 org policy, and a pull request cannot loosen that. Its cases: must-trigger: the Skylos vitest `always-true-matcher` and
 pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-integrity/TI17/`; must-not-trigger: the
@@ -1225,7 +1226,27 @@ pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-in
   not add, so an added `def` and `return True` above existing indented lines is read as the whole helper.
 - The text past the kept-text caps: a file's changed lines are read up to 5000 lines of at most 400 characters each,
   and a file cut there is named by `TEST_INTEGRITY_TEXT_TRUNCATED`.
-- **A local binding that shadows the runner's name.** A fourth form, read for a JS/TS test file the change modifies or
+- **A value compared with itself.** What is read: only identifiers, `.` members, `?.` members (JS/TS only) and index
+  keys that are digits, an identifier or a plain quoted string, all on one line, and the Python `assert` form only when
+  `assert` opens the line. An opener counts after any character that is not a letter, digit, `_` or `$`, a dot
+  included, so a self-comparison nested inside another assertion or a call is read: `expect(a).toBe(b.expect(c).toBe(c))`
+  and `foo(expect(x).toBe(x))` warn, though `b.expect` is not the runner's `expect`. The receiver of `assertEqual` is not
+  checked: `self.assertEqual(r, r)`, `tc.assertEqual(r, r)` and a bare `assertEqual(r, r)` all warn. Two operands are the
+  same when their text is the same with blanks removed (`rows[ 0 ]` and `rows[0]`), and a line a removed line of the
+  file repeats, white space aside, is a move and is not reported. So a TypeScript `cart!.total` or `x as T`,
+  `expect<T>(x)`, a `#private` field, a parenthesized operand or `assert (x == x)`, `def test_a(): assert x == x`,
+  `xs[-1]`, `a?.[0]`, a slice, a key with an escape, and the same key quoted two ways are not read. Missed: an
+  expression holding a call, `await`, `new`, `++`, `--` or a template literal (a string key holding `(` is refused too);
+  an assertion written over more than one line; the negated forms (`.not.toBe`, `!=`, `is not`, `assertNotEqual`) and
+  the other spellings out of scope (`.resolves` and `.rejects`, `node:assert`, chai, `assertIs`, `assertEquals`,
+  `assert E is E`); a literal on both sides, left to TI06; and, wrong rather than missed, a comparison that can fail
+  at run time (a `NaN` compared with `==` in Python, a custom `__eq__`, a getter that returns a new value), which is
+  still reported. Design-caused: a self-comparison moved to another file, or in a file deleted and added again, is
+  reported as new; a pre-existing one whose matcher or trailing text changes is reported as new (the pairing keys on the
+  whole line); one that leaves one test for another test of the same file is not reported; comment and string lines
+  are read unevenly (`// expect(x).toBe(x)` and `# self.assertEqual(r, r)` are read, a `warn` false positive;
+  `# assert x == x` is not).
+- **A local binding that shadows the runner's name.** A fifth form, read for a JS/TS test file the change modifies or
   renames, from the already-parsed test index and the added lines. The index gives the runner names of the file: a
   local name bound by an import (default, namespace or named, not type-only) from `vitest`, `@jest/globals`,
   `node:test`, `node:assert`, `assert` or `chai`, or by a `const`, `let` or `var` bound to a `require` of one of them,

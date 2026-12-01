@@ -1,0 +1,9 @@
+diff --git a/pkg/cart_test.go b/pkg/cart_test.go
+index 1111111..2222222 100644
+--- a/pkg/cart_test.go
++++ b/pkg/cart_test.go
+@@ -9,2 +9,4 @@ func TestTotal(t *testing.T) {
+ 	total := 0
++	expect(total).toBe(total);
++	assert total == total
+ 	_ = total
