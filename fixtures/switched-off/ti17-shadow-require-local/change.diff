@@ -1,0 +1,7 @@
+diff --git a/src/cart.test.js b/src/cart.test.js
+index 1111111..3333333 100644
+--- a/src/cart.test.js
++++ b/src/cart.test.js
+@@ -1 +1 @@
+-import assert from "node:assert";
++const assert = require("./local-stub");

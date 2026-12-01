@@ -12,10 +12,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 - Docs: `docs/PRECISION.md` measures TI06, TI07, TI12 and TI17 each forced to `block` (CORE-618), on both frozen corpora
   (600 TypeScript and 600 Python PRs). Every finding is reviewed in `docs/precision/core-618/`. False-block rates, as
   PRs with a false block over all 1,200 PRs scanned: TI06 0.1 % (1 PR; its only finding), TI07 0.2 % (2 PRs, of the 11
-  PRs it blocks), TI12 0.3 % (4 PRs; all 4 of its findings), TI17 0.0 % (no finding). All four are under 1 %. No
-  default level changes.
+  PRs it blocks), TI12 0.3 % (4 PRs; all 4 of its findings), TI17 0.0 % (no finding). All four are under 1 %. The
+  defaults of TI07 and TI17 change; see Changed.
 - TI17 reports a value compared with itself (`expect(x).toBe(x)`, `assert x == x`, `self.assertEqual(r, r)`) (CORE-623),
-  `warn` by default and with no new message code. It reads one added line of call-free operands; `docs/LIMITS.md` names
+  at TI17's level and with no new message code. It reads one added line of call-free operands; `docs/LIMITS.md` names
   what it misses.
 - TI03 and TI04 read a skip or focus called through a same-file top-level `const` alias whose name is bound once
   (CORE-620), and the tests inside a call through an alias of the plain runner keep their names. No new message code, and
@@ -33,8 +33,8 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 - The README quick start sets `test-integrity: block` and says what `warn` would mean (CORE-410), and
   `docs/checks/test-integrity.md` gains a table of which cheats fail the check in that configuration and which only
   warn there (TI06, TI07, TI12, TI17, PI02, PI03). `examples/policy-strict.json` is a policy that raises those six to
-  `block`; a test validates it against `schema/policy.v1.json` and applies it through the policy parser. No default
-  level changes.
+  `block`; a test validates it against `schema/policy.v1.json` and applies it through the policy parser. TI06, TI12,
+  PI02 and PI03 are the ones that only warn there now; TI07 and TI17 block since the Changed entry on CORE-618.
 - TI09 judges the coverage scope (CORE-405), at the level of its other coverage rules: a narrowed vitest
   `test.coverage.include` or jest `collectCoverageFrom` (a gained negated entry included), a widened coverage.py
   `[run] omit`, a narrowed `[run] source`, and a lowered or removed `[report] fail_under`. TI09 now reads
@@ -67,13 +67,15 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 - `TEST_INTEGRITY_VENDORED_SKIPPED` no longer names a vendored root coverage.py file whose text TI09's effective
   comparison read (CORE-614), so its "No test-integrity signal read" stays true; when that was the only vendored file,
   the message is gone. A vendored root file the comparison did not reach is still named. The text is unchanged.
-- Four more ways an agent switches off a test in place are reported, each a `warn` (CORE-409). TI06 reports an
+- Four more ways an agent switches off a test in place are reported (CORE-409). TI06 reports an
   assertion moved under a condition that is always false (`if (false)`, `if (0)`, `if (!true)`, Python `if False:`).
   TI03 reports an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added
   `process.exit`, `os._exit` or `sys.exit` in a test file, a test setup file (`vitest.setup`, `jest.setup`,
   `setupTests`) or a `conftest.py`. TI17 reports a local binding that shadows the runner's name (`expect`, `assert`,
-  `it`, `test` or `describe`) in a modified JS/TS test file. `docs/LIMITS.md` lists what each misses and the known
-  false positives. No schema, message code or message text changes.
+  `it`, `test` or `describe`) in a modified JS/TS test file; a binding to a `require` of a runner module
+  (`const assert = require("node:assert")`) is the runner itself and is not reported. The TI06 and TI03 forms warn; the
+  TI17 one takes TI17's level, `block` in mode `block` since CORE-618 and `warn` in mode `warn`. `docs/LIMITS.md` lists
+  what each misses and the known false positives. No schema, message code or message text changes.
 - A refused upload is explained (CORE-443). For a `403` from pharn.dev the Action reads the answer's `code` and names it
   in the job log (`failed: runs:repo_not_enabled`, `runs:repo_over_plan_limit`, `upload-url:installation_suspended`,
   `runs:run_mismatch`, `runs:object_key_mismatch`), where every 403 used to read as `repo_not_in_installation`. For the
@@ -90,6 +92,19 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- TI07 (an expected value edited to match a source change) and TI17 (an assertion that always passes) block by default
+  in `test-integrity: block` (CORE-618); before, they warned in every mode unless an org policy raised them. Measured on
+  1,200 frozen PRs (`docs/PRECISION.md`): TI07 falsely blocks 0.2 % (2 PRs, both a literal re-spelled to an equal value)
+  and stops 11 PRs (0.9 %), 8 of its 9 true blocks being deliberate behaviour changes that now need the accept label;
+  TI17 0.0 % (no finding). TI06 (0.1 %) and TI12 (0.3 %) stay `warn` because every finding they produced was false: the
+  under-1 % rule is necessary, not sufficient. Mode `warn` is unchanged. To get the old level back, an org policy on
+  pharn.dev sets `test_integrity.signals.TI07` or `TI17` to `warn`; a `file:` policy can only raise a level and
+  `.pharn/ci.yml` can only tighten the mode, so without an account the only way back is `test-integrity: warn`, which
+  also turns every other block into a warning. In mode `block`, a committed policy file that sets TI07 or TI17 to `warn`
+  was silent before and now gives `POLICY_OVERRIDE_IGNORED` naming the key as looser on a pull request with such a
+  finding (`info` and `off` already did); in mode `warn` nothing changes, because the finding is `warn` there. A
+  blocking finding is signed off with the accept label by a reviewer who is not the author. No new message code, input
+  or report field.
 - A changed file that the root `.gitattributes` at the merge base marks `linguist-vendored` (for example the committed
   Action bundle) is read by no test-integrity signal and is no longer named in `TEST_INTEGRITY_TEXT_TRUNCATED`; the new
   `info` message `TEST_INTEGRITY_VENDORED_SKIPPED` names it. A long line only on the removed side no longer counts for

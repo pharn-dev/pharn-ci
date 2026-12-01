@@ -52,8 +52,8 @@ describe("the docs say TI17 reports a value compared with itself", () => {
     expect(fold(signalRow), "test-integrity.md TI17 signal row").toContain(PHRASE);
     const cheatsRow = oneLine(
       checks,
-      "which-cheats-fail row `| TI17 | warns | fails |`",
-      (l) => !l.startsWith("| TI17 |") && l.includes("| TI17 | warns | fails |"),
+      "which-cheats-fail row `| TI17 | fails | fails |`",
+      (l) => !l.startsWith("| TI17 |") && l.includes("| TI17 | fails | fails |"),
     );
     expect(fold(cheatsRow), "test-integrity.md which-cheats-fail TI17 row").toContain(PHRASE);
 

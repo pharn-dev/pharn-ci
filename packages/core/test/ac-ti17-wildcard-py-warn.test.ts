@@ -34,9 +34,9 @@ const CASES: Array<[label: string, removed: string, added: string]> = [
 
 describe("TI17: a wildcard in place of a concrete expected value (Python)", () => {
   for (const [label, removed, added] of CASES) {
-    it(`AC-10: ${label} in place of 5, in the same hunk, gives one TI17 warn signal at the added line, from the diff alone`, async () => {
+    it(`AC-10: ${label} in place of 5, in the same hunk, gives one TI17 signal at the mode's level at the added line, from the diff alone`, async () => {
       const signals = signalsOf(await runDiff(replaceLine(removed, added)), ID);
-      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${PATH}:10`]);
+      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${PATH}:10`]);
     });
   }
 });

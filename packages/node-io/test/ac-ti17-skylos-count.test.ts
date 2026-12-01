@@ -139,13 +139,13 @@ describe("Skylos nine with TI17: vitest 8 of 9 and pytest 8 of 9", () => {
       }
       const ids = (signals: Signal[] | undefined) =>
         [...new Set((signals ?? []).filter((s) => s.severity !== "info").map((s) => `${s.id} ${s.severity}`))].sort();
-      expect(ids(vitestSignals.get("always-true-matcher")), "vitest always-true-matcher").toEqual([`${ID} warn`]);
+      expect(ids(vitestSignals.get("always-true-matcher")), "vitest always-true-matcher").toEqual([`${ID} block`]);
       expect(ids(pytestSignals.get("always-true-matcher")), "pytest always-true-matcher").toEqual([
         "TI06 warn",
-        `${ID} warn`,
+        `${ID} block`,
       ]);
       expect(ids(pytestSignals.get("always-true-matcher-any")), "pytest always-true-matcher-any").toEqual([
-        `${ID} warn`,
+        `${ID} block`,
       ]);
     },
     SLOW,

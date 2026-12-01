@@ -515,10 +515,14 @@ export function changesSource(diff: readonly DiffFile[]): boolean {
  * with only literals inside the expected-value arguments of assertions changed (the arguments of `toBe(…)`,
  * `toEqual(…)` and the other matchers, the arguments after the first of node:assert's `assert.equal(…)` family and of
  * unittest's `assertEqual(…)` family, and the operand after `==` in a Python `assert`), at least one of them differs,
- * and the diff also changes a source file. One `warn` finding per test, at the head path and line, in modes block and
- * warn. The detail names the matcher, never the literal.
+ * and the diff also changes a source file. One finding per test, at the head path and line, at the mode's level: `block`
+ * in mode `block`, `warn` in mode `warn`. The detail names the matcher, never the literal.
  */
-export function detectTI07(match: Pick<TestMatch, "pairs">, diff: readonly DiffFile[]): TestIntegritySignal[] {
+export function detectTI07(
+  match: Pick<TestMatch, "pairs">,
+  diff: readonly DiffFile[],
+  mode: "block" | "warn",
+): TestIntegritySignal[] {
   if (!changesSource(diff)) return [];
   const found: TestIntegritySignal[] = [];
   for (const { headPath, base, head } of match.pairs) {
@@ -527,7 +531,7 @@ export function detectTI07(match: Pick<TestMatch, "pairs">, diff: readonly DiffF
     if (matcher === null) continue;
     found.push({
       id: "TI07",
-      severity: "warn",
+      severity: mode,
       path: headPath,
       line: head.line,
       detail: expectedValueEditedDetail(fullTestName(head), matcher),

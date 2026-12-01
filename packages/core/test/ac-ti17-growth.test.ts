@@ -53,7 +53,7 @@ describe("TI17: a bounded scan of hostile test-file lines", () => {
     expect(
       control.map((s) => `${s.severity} ${s.path}:${s.line}`),
       "control: TI17 is live",
-    ).toEqual(["warn src/cart.test.ts:9"]);
+    ).toEqual(["block src/cart.test.ts:9"]);
 
     const diff = added("src/big.test.ts", JS_FRAGMENTS) + added("tests/test_big.py", PY_FRAGMENTS);
     const started = performance.now();

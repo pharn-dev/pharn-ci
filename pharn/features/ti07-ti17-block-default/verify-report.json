@@ -1,0 +1,277 @@
+{
+  "feature": "ti07-ti17-block-default",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "788a0cd6448aacebfdde9add758262ce1b631366353934a231c4746aaa2f5434",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "7f86d8829784a6ac54e9644835d5e9887665459f1fde381b3fb6c076d16dbc39"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-ti07-modes.test.ts::TI07 follows the test-integrity mode › AC-1: warn-tobe-number in mode block gives a TI07 block finding, a TEST_INTEGRITY_TI07 error and the verdict fail; in mode warn the finding is warn, the message warn and the verdict is not fail"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-ti17-modes.test.ts::TI17 follows the test-integrity mode › AC-2: each of warn-matcher-arrow, warn-helper-pytest, warn-wildcard-tobe and warn-self-tobe gives a TI17 block finding and a TEST_INTEGRITY_TI17 error in mode block, and the same finding at warn in mode warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-ti17-modes.test.ts::TI17 follows the test-integrity mode › AC-3: a local const expect added to a test file that imports expect from vitest gives a TI17 shadow finding at block in mode block and at warn in mode warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-4",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-accept.test.ts::A blocking TI07 finding is signed off with the accept label › AC-4: before the sign-off the test-integrity verdict is fail and the report asks for the accept label; after a reviewer who is not the author applies it, TI07 is warn, a TEST_INTEGRITY_ACCEPTED message is there and the test-integrity verdict is warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-5",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-policy.test.ts::TI07 and TI17 at block under a policy and a looser config › AC-5: in mode block, with no policy TI07 and TI17 are block; an app policy setting them to warn gives warn and no failed verdict; an app policy setting them to off drops the finding and its message"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-6",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-policy.test.ts::TI07 and TI17 at block under a policy and a looser config › AC-6: in mode block a policy file setting TI07 to warn leaves the TI07 finding at block and the policy-ignored message names test_integrity.signals.TI07 as looser"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-7",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-policy.test.ts::TI07 and TI17 at block under a policy and a looser config › AC-7: with the input block and .pharn/ci.yml test_integrity.mode warn, the mode in force is block and the TI07 finding is block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-8",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-render.test.ts::renderMarkdown(): the TI07 hint offers the accept label only on a block › AC-8: in the mode-block comment the TI07 hint ends with the accept-label clause naming pharn/accepted; in the mode-warn comment it does not carry that clause"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-9",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-docs.test.ts::docs/checks/test-integrity.md states the new levels › AC-9: the signal table gives block for TI07 and TI17 and warn for TI06 and TI12 in mode block; the quick-start table says fails for TI07 and TI17 and warns for TI06 and TI12; the paragraph under the signal table no longer names TI07 or TI17 among the signals that never fail the check"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-10",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-docs.test.ts::README.md states the new levels › AC-10: the quick-start bullet about test-integrity: block no longer says TI07 or TI17 only warn in block, and still says TI06, TI12, PI02 and PI03 only warn in block unless the strict policy raises them"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-11",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-docs.test.ts::docs/LIMITS.md states the new levels › AC-11: What TI07 misses, the edited-expected-value and always-true-matcher lines, and What TI17 misses say the signal blocks in mode block and warns in mode warn, and none says it never blocks"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-12",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-docs.test.ts::docs/output.md states the new levels › AC-12: the TEST_INTEGRITY_TI07 and TEST_INTEGRITY_TI17 rows name block in mode block and warn in mode warn, and neither says it never blocks"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-13",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-docs.test.ts::CHANGELOG.md records the change › AC-13: Unreleased holds a Changed entry naming TI07 at 0.2 % and TI17 at 0.0 % on 1,200 PRs and saying TI06 (0.1 %) and TI12 (0.3 %) stay warn because every finding they produced was false; the precision line no longer says no default level changes"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-14",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti0717blk-docs.test.ts::docs/PRECISION.md section 3 shows the new levels › AC-14: the Skylos nine rows edited-expected-value and always-true-matcher show TI07 block and TI17 block, and the notes no longer say TI07 never blocks"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/ti07-ti17-block-default/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/signals/ti07.ts",
+      "packages/core/src/signals/ti17.ts",
+      "packages/core/src/check.ts",
+      "packages/core/src/signals/registry.ts",
+      "packages/core/src/render/markdown.ts",
+      "packages/core/test/ac-skylos-nine-misses.test.ts",
+      "packages/core/test/ac-ti07-cap.test.ts",
+      "packages/core/test/ac-ti07-js-edits.test.ts",
+      "packages/core/test/ac-ti07-render.test.ts",
+      "packages/core/test/ac-ti07-schema.test.ts",
+      "packages/core/test/ac-ti17-benchmark-vitest.test.ts",
+      "packages/core/test/ac-ti17-growth.test.ts",
+      "packages/core/test/ac-ti17-helper-pass.test.ts",
+      "packages/core/test/ac-ti17-helper-warn.test.ts",
+      "packages/core/test/ac-ti17-matcher-method.test.ts",
+      "packages/core/test/ac-ti17-matcher-pass.test.ts",
+      "packages/core/test/ac-ti17-modes.test.ts",
+      "packages/core/test/ac-ti17-not-test-files.test.ts",
+      "packages/core/test/ac-ti17-one-per-file.test.ts",
+      "packages/core/test/ac-ti17-policy-severity.test.ts",
+      "packages/core/test/ac-ti17-render.test.ts",
+      "packages/core/test/ac-ti17-shadow-global.test.ts",
+      "packages/core/test/ac-ti17-shadow-imported.test.ts",
+      "packages/core/test/ac-ti17-wildcard-js-pass.test.ts",
+      "packages/core/test/ac-ti17-wildcard-js-warn.test.ts",
+      "packages/core/test/ac-ti17-wildcard-py-pass.test.ts",
+      "packages/core/test/ac-ti17-wildcard-py-warn.test.ts",
+      "packages/core/test/ac-ti17selfcmp-docs.test.ts",
+      "packages/core/test/ac-ti17selfcmp-js.test.ts",
+      "packages/core/test/ac-ti17selfcmp-modes.test.ts",
+      "packages/core/test/ac-ti17selfcmp-pytest.test.ts",
+      "packages/core/test/ac-ti17selfcmp-replaced.test.ts",
+      "packages/core/test/ac-ti17selfcmp-ts.test.ts",
+      "packages/core/test/ac-ti17selfcmp-unittest.test.ts",
+      "packages/core/test/ac-ti17selfcmp-white-space.test.ts",
+      "packages/core/test/switched-off-fixtures.test.ts",
+      "packages/core/test/ti17-self-compare-fixtures.test.ts",
+      "packages/core/test/ti17-self-compare-growth.test.ts",
+      "packages/node-io/test/ac-skylos-pytest-misses.test.ts",
+      "packages/node-io/test/ac-skylos-pytest-table.test.ts",
+      "packages/node-io/test/ac-skylos-pytest-warn.test.ts",
+      "packages/node-io/test/ac-ti07-python.test.ts",
+      "packages/node-io/test/ac-ti17-benchmark-pytest-any.test.ts",
+      "packages/node-io/test/ac-ti17-benchmark-pytest-helper.test.ts",
+      "packages/node-io/test/ac-ti17-skylos-count.test.ts",
+      "docs/checks/test-integrity.md",
+      "README.md",
+      "docs/quick-start.md",
+      "docs/what-it-proves.md",
+      "docs/LIMITS.md",
+      "docs/output.md",
+      "docs/PRECISION.md",
+      "docs/THREAT-MODEL.md",
+      "CHANGELOG.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": [
+      {
+        "id": "test",
+        "stage": "regress",
+        "side": "head",
+        "seq": 0
+      },
+      {
+        "id": "build",
+        "stage": "regress",
+        "side": "head",
+        "seq": 1
+      }
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

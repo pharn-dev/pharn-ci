@@ -27,9 +27,9 @@ const CASES = ["assert total == total", 'assert result["total"] == result["total
 
 describe("TI17: a value compared with itself (pytest)", () => {
   for (const added of CASES) {
-    it(`AC-3: ${added} added to a pytest test of ${PATH} gives one TI17 warn signal at the added line, from the diff alone`, async () => {
+    it(`AC-3: ${added} added to a pytest test of ${PATH} gives one TI17 signal at the mode's level at the added line, from the diff alone`, async () => {
       const signals = signalsOf(await runDiff(addInTest(added), "block"), ID);
-      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${PATH}:12`]);
+      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${PATH}:12`]);
     });
   }
 });

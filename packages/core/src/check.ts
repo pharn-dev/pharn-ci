@@ -433,7 +433,7 @@ export function check(input: CheckInput): Report {
               : {}),
           }),
           ...detectTI16(signalDiff),
-          ...detectTI17(signalDiff, touched ?? undefined),
+          ...detectTI17(signalDiff, testIntegrity.mode, touched ?? undefined),
         ]);
   // The base-and-head signals: the touched test files are compared between the merge base and HEAD. Only with the
   // sources, a diff and a mode that is not off; otherwise nothing runs and the report is the one it was.
@@ -490,7 +490,7 @@ export function check(input: CheckInput): Report {
         ...detectTI02(match, comparedMode),
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged),
-        ...detectTI07(judged, signalDiff),
+        ...detectTI07(judged, signalDiff, comparedMode),
         ...detectTI12(touched, signalDiff),
         ...configs.signals,
       ]);

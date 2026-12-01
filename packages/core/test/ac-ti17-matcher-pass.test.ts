@@ -70,7 +70,7 @@ describe("TI17: matchers that are not always true, or not used", () => {
     expect(
       signalsOf(control, ID).map((s) => `${s.severity} ${s.path}:${s.line}`),
       "control: TI17 is live",
-    ).toEqual(["warn src/cart.test.ts:9"]);
+    ).toEqual(["block src/cart.test.ts:9"]);
 
     for (const [label, diff] of CASES) {
       const report = await runDiff(diff);

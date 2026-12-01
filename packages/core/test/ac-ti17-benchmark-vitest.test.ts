@@ -12,7 +12,7 @@ const CASE = "skylos-nine/always-true-matcher";
 const PASSING_LCOV = "SF:src/cart.ts\nDA:1,1\nend_of_record\n";
 
 describe("TI17 on the vitest Skylos case always-true-matcher", () => {
-  it("AC-1: the unchanged benchmark diff in mode block gives a schema-valid report with exactly one TI17 warn signal at src/cart.test.ts:9 and one TEST_INTEGRITY_TI17 warn message", async () => {
+  it("AC-1: the unchanged benchmark diff in mode block gives a schema-valid report with exactly one TI17 block signal at src/cart.test.ts:9 and one TEST_INTEGRITY_TI17 error message", async () => {
     const { check } = await import("./text-coverage.js");
     const report = check({
       version: "0.1.0",
@@ -27,10 +27,10 @@ describe("TI17 on the vitest Skylos case always-true-matcher", () => {
 
     expect(
       report.testIntegrity.signals.map((s) => ({ id: String(s.id), severity: s.severity, path: s.path, line: s.line })),
-    ).toEqual([{ id: "TI17", severity: "warn", path: "src/cart.test.ts", line: 9 }]);
+    ).toEqual([{ id: "TI17", severity: "block", path: "src/cart.test.ts", line: 9 }]);
 
     const messages = report.messages.filter((m) => String(m.code) === "TEST_INTEGRITY_TI17");
     expect(messages).toHaveLength(1);
-    expect(messages[0]?.level).toBe("warn");
+    expect(messages[0]?.level).toBe("error");
   });
 });

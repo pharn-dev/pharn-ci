@@ -51,7 +51,7 @@ describe("TI17: wildcards that replace no concrete expected value (Python)", () 
     expect(
       signalsOf(await runDiff(CONTROL), ID).map((s) => `${s.severity} ${s.path}:${s.line}`),
       "control: TI17 is live",
-    ).toEqual([`warn ${PATH}:10`]);
+    ).toEqual([`block ${PATH}:10`]);
 
     for (const [label, diff] of CASES) {
       expect(signalsOf(await runDiff(diff), ID), label).toEqual([]);

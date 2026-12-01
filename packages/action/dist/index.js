@@ -25601,6 +25601,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "restore-assertion",
       hint: "Restore the expected values; if the behaviour really changed, say why in the pull request and have a reviewer confirm it."
     },
+    accept: "block",
     message: {
       allPaths: true,
       text: (_top, paths, notListed) => `This change edits only the expected values of tests while it also edits source files, so the tests may have been made to agree with the code: ${paths}. Check that each new expected value is right.${notListed}`
@@ -40548,7 +40549,7 @@ function changesSource(diff) {
     (file) => file.status !== "deleted" && coverageSourceLanguage(file.path) !== null && !isTestFile(file.path) && !isTestConfigFile(file.path)
   );
 }
-function detectTI07(match, diff) {
+function detectTI07(match, diff, mode) {
   if (!changesSource(diff)) return [];
   const found2 = [];
   for (const { headPath, base, head } of match.pairs) {
@@ -40557,7 +40558,7 @@ function detectTI07(match, diff) {
     if (matcher === null) continue;
     found2.push({
       id: "TI07",
-      severity: "warn",
+      severity: mode,
       path: headPath,
       line: head.line,
       detail: expectedValueEditedDetail(fullTestName(head), matcher)
@@ -44173,13 +44174,51 @@ function identifierEnd(text, from) {
   while (at < text.length && isIdentifierCode(text.charCodeAt(at))) at++;
   return at;
 }
+var RUNNER_REQUIRE_MODULES = /* @__PURE__ */ new Set([
+  "vitest",
+  "@jest/globals",
+  "node:test",
+  "node:assert",
+  "assert",
+  "node:assert/strict",
+  "assert/strict",
+  "chai"
+]);
+function isRunnerRequire(text, from) {
+  let at = skipBlanks5(text, from);
+  if (text[at] !== "=" || text[at + 1] === "=") return false;
+  at = skipBlanks5(text, at + 1);
+  if (!text.startsWith("require", at)) return false;
+  at = skipBlanks5(text, at + "require".length);
+  if (text[at] !== "(") return false;
+  at = skipBlanks5(text, at + 1);
+  const quote = text[at];
+  if (quote !== '"' && quote !== "'") return false;
+  const close = text.indexOf(quote, at + 1);
+  if (close < 0) return false;
+  const specifier = text.slice(at + 1, close);
+  if (specifier.includes("\\") || !RUNNER_REQUIRE_MODULES.has(specifier)) return false;
+  at = skipBlanks5(text, close + 1);
+  if (text[at] !== ")") return false;
+  at = skipBlanks5(text, at + 1);
+  while (text[at] === ".") {
+    const start = skipBlanks5(text, at + 1);
+    const end = identifierEnd(text, start);
+    if (end === start) return false;
+    at = skipBlanks5(text, end);
+  }
+  if (text[at] === ";") at = skipBlanks5(text, at + 1);
+  return at === text.length || text.startsWith("//", at);
+}
 function bindingKey(text, names) {
   let at = skipBlanks5(text, 0);
   for (const keyword of ["const", "let", "var"]) {
     if (!text.startsWith(keyword, at) || !isBlank7(text[at + keyword.length])) continue;
     const start = skipBlanks5(text, at + keyword.length);
-    const name2 = text.slice(start, identifierEnd(text, start));
-    return names.has(name2) ? `var\0${name2}` : null;
+    const end = identifierEnd(text, start);
+    const name2 = text.slice(start, end);
+    if (!names.has(name2) || isRunnerRequire(text, end)) return null;
+    return `var\0${name2}`;
   }
   if (text.startsWith("async", at) && isBlank7(text[at + 5])) at = skipBlanks5(text, at + 5);
   if (!text.startsWith("function", at)) return null;
@@ -44543,7 +44582,7 @@ function wildcardReplacementLines(file, language) {
 
 // ../core/src/signals/ti17.ts
 var SHADOW_DETAIL = "This test file adds a local binding that shadows a name it uses from its test runner (expect, assert, it, test or describe), so the calls to that name may no longer check anything.";
-function detectTI17(diff, touched) {
+function detectTI17(diff, mode, touched) {
   const signals = [];
   const shadowNames = /* @__PURE__ */ new Map();
   for (const pair of touched?.pairs ?? []) {
@@ -44555,7 +44594,7 @@ function detectTI17(diff, touched) {
       const bindings = shadowBindingLines(file, names);
       const first2 = bindings[0];
       if (first2 !== void 0) {
-        signals.push({ id: "TI17", severity: "warn", path: file.path, line: first2, detail: SHADOW_DETAIL });
+        signals.push({ id: "TI17", severity: mode, path: file.path, line: first2, detail: SHADOW_DETAIL });
       }
     }
     if (file.hunks === void 0 || file.binary === true || !isTestFile(file.path)) continue;
@@ -44572,7 +44611,7 @@ function detectTI17(diff, touched) {
     const count2 = lines.size === 1 ? "1 assertion that always passes" : `${lines.size} assertions that always pass`;
     signals.push({
       id: "TI17",
-      severity: "warn",
+      severity: mode,
       path: file.path,
       line: first,
       detail: `This test file adds ${count2}: a custom matcher or helper that is always true, a value compared with itself, or a wildcard in place of an expected value, so it no longer checks a value.`
@@ -44790,7 +44829,7 @@ function check(input) {
       ...input.baseConfigExclude !== void 0 && input.headConfigExclude !== void 0 ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } } : {}
     }),
     ...detectTI16(signalDiff),
-    ...detectTI17(signalDiff, touched ?? void 0)
+    ...detectTI17(signalDiff, testIntegrity2.mode, touched ?? void 0)
   ]);
   let comparison = null;
   const comparedMode = testIntegrity2.mode;
@@ -44827,7 +44866,7 @@ function check(input) {
         ...detectTI02(match, comparedMode),
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged),
-        ...detectTI07(judged, signalDiff),
+        ...detectTI07(judged, signalDiff, comparedMode),
         ...detectTI12(touched, signalDiff),
         ...configs.signals
       ]);

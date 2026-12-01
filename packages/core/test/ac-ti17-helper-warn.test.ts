@@ -34,11 +34,11 @@ const UNITTEST = edit(
 );
 
 describe("TI17: a Python helper that always returns True, asserted on", () => {
-  it("AC-6: a pytest assert and a unittest assertTrue on a helper whose every return is True give one TI17 warn signal per file at the line of the first such added assertion, from the diff alone", async () => {
+  it("AC-6: a pytest assert and a unittest assertTrue on a helper whose every return is True give one TI17 signal at the mode's level per file at the line of the first such added assertion, from the diff alone", async () => {
     const signals = signalsOf(await runDiff(PYTEST + UNITTEST), ID);
     expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([
-      "warn tests/test_cart.py:13",
-      "warn tests/test_cart_unittest.py:16",
+      "block tests/test_cart.py:13",
+      "block tests/test_cart_unittest.py:16",
     ]);
   });
 });

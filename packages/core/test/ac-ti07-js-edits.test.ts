@@ -177,10 +177,10 @@ async function editedTest(c: Case, call: string): Promise<{ now: Block; pieces: 
 describe("TI07: an expected value edited to match, in JS/TS test files", () => {
   for (const { name, matcher, call } of CASES) {
     for (const [mode, level] of [
-      ["block", "warn"],
+      ["block", "error"],
       ["warn", "warn"],
     ] as const) {
-      it(`AC-1: ${name} in mode ${mode} gives one warn TI07 at the edited test's head line naming its full name and the ${matcher} matcher, one ${level} TEST_INTEGRITY_TI07 message, and no literal text`, async () => {
+      it(`AC-1: ${name} in mode ${mode} gives one ${mode} TI07 at the edited test's head line naming its full name and the ${matcher} matcher, one ${level} TEST_INTEGRITY_TI07 message, and no literal text`, async () => {
         const c = loadCase(name);
         const { now, pieces } = await editedTest(c, call);
         const report = await runCase(c, mode);
@@ -188,7 +188,7 @@ describe("TI07: an expected value edited to match, in JS/TS test files", () => {
         const ti07 = report.testIntegrity.signals.filter((s) => String(s.id) === "TI07");
         expect(ti07).toHaveLength(1);
         const signal = ti07[0] as Signal;
-        expect(signal.severity).toBe("warn");
+        expect(signal.severity).toBe(mode);
         expect(signal.path).toBe(PATH);
         expect(signal.line).toBe(now.line);
         expect(signal.detail).toBe(

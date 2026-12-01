@@ -116,6 +116,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "restore-assertion",
       hint: "Restore the expected values; if the behaviour really changed, say why in the pull request and have a reviewer confirm it.",
     },
+    accept: "block",
     message: {
       allPaths: true,
       text: (_top, paths, notListed) =>

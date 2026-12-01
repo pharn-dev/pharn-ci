@@ -253,8 +253,40 @@ describe("shadowBindingLines", () => {
     expect(shadowBindingLines(fileOf("a.test.ts", otherForm), NAMES)).toEqual([1]);
   });
 
-  it("reports a runner-module require binding (a known warn-only false positive)", () => {
-    expect(lines('const assert = require("node:assert");')).toEqual([1]);
+  it("reads a require of a runner module as the runner itself, not a shadow (CORE-618)", () => {
+    expect(
+      lines(
+        'const assert = require("node:assert");',
+        "let assert = require('assert');",
+        'var assert = require("node:assert/strict");',
+        'const assert = require("assert/strict");',
+        'const expect = require("vitest").expect;',
+        "const { expect } = require('@jest/globals');",
+        'const expect = require( "chai" ) . expect ; // runner',
+        'const test = require("node:test")',
+      ),
+    ).toEqual([]);
+  });
+
+  it("still reports a require of any other module, or a runner require with more after it", () => {
+    expect(
+      lines(
+        'const assert = require("./local-stub");',
+        'const expect = require("@playwright/test").expect;',
+        'const assert = require("node:assert") || stub;',
+        'const assert = require("node:assert"); assert.ok = () => {};',
+        'const assert = require("node:assert"',
+        "const assert = require(`node:assert`);",
+        'const assert = require("node:\\assert");',
+        'const expect = require("chai").;',
+        'const assert = () => require("node:assert");',
+        'const assert == require("node:assert");',
+      ),
+    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it("never reads a function form as a runner require", () => {
+    expect(lines('function assert() { return require("node:assert"); }')).toEqual([1]);
   });
 });
 

@@ -67,14 +67,14 @@ async function run(): Promise<Report> {
 }
 
 describe("TI17: an added local binding that shadows a global the file calls as its test runner's", () => {
-  it("AC-7: a top-level function expect() {} added to a JS test file that calls a global expect( gives exactly one warn TI17 at that line with the shadow sentence, in mode block", async () => {
+  it("AC-7: a top-level function expect() {} added to a JS test file that calls a global expect( gives exactly one block TI17 at that line with the shadow sentence, in mode block", async () => {
     expect(BASE.join("\n"), "the base calls a global expect(").toContain("expect(1 + 2)");
     expect(BASE.join("\n"), "the base imports nothing").not.toMatch(/\bimport\b|\brequire\b/);
     const line = HEAD.indexOf("function expect() {}") + 1;
     expect(line, "the line of the added function").toBe(1);
     const signals = (await run()).testIntegrity.signals.filter((s) => String(s.id) === "TI17" && s.path === PATH);
     expect(signals.map((s) => ({ severity: s.severity, path: s.path, line: s.line, detail: s.detail }))).toEqual([
-      { severity: "warn", path: PATH, line, detail: DETAIL },
+      { severity: "block", path: PATH, line, detail: DETAIL },
     ]);
   });
 });

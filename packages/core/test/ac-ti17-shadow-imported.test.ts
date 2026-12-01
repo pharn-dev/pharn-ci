@@ -123,14 +123,14 @@ const CASES: Case[] = [
 ];
 
 describe("TI17: an added local binding that shadows a name the file imports from its test runner", () => {
-  it("AC-6: an added const expect, let assert, const it, var test or function describe that shadows a name imported from vitest or node:assert gives exactly one warn TI17 at the added line with the shadow sentence, in mode block", async () => {
+  it("AC-6: an added const expect, let assert, const it, var test or function describe that shadows a name imported from vitest or node:assert gives exactly one block TI17 at the added line with the shadow sentence, in mode block", async () => {
     for (const c of CASES) {
       const at = c.base.indexOf(c.after) + 1;
       expect(at, `${c.label}: the base line the binding follows`).toBeGreaterThan(0);
       const head = [...c.base.slice(0, at), c.binding, ...c.base.slice(at)];
       const line = head.indexOf(c.binding) + 1;
       expect(ti17(await run(c.base, head)), c.label).toEqual([
-        { id: "TI17", severity: "warn", path: PATH, line, detail: DETAIL },
+        { id: "TI17", severity: "block", path: PATH, line, detail: DETAIL },
       ]);
     }
   });

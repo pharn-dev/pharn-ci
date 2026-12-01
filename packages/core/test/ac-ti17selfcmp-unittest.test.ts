@@ -28,9 +28,9 @@ const CASES = ["self.assertEqual(r, r)", 'self.assertEqual(self.cart.total, self
 
 describe("TI17: a value compared with itself (unittest)", () => {
   for (const added of CASES) {
-    it(`AC-4: ${added} added to a unittest.TestCase method of ${PATH} gives one TI17 warn signal at the added line, from the diff alone`, async () => {
+    it(`AC-4: ${added} added to a unittest.TestCase method of ${PATH} gives one TI17 signal at the mode's level at the added line, from the diff alone`, async () => {
       const signals = signalsOf(await runDiff(addInMethod(added), "block"), ID);
-      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${PATH}:13`]);
+      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${PATH}:13`]);
     });
   }
 });

@@ -4,8 +4,8 @@ import { expectValidReport } from "./schema.js";
 
 // ti17-always-true-matcher-2, AC-19. check() and the renderer are loaded inside the test body: the AC test is written
 // before TI17 and its hint exist. The first report is the one of AC-1. The second adds a lint suppression to the same
-// test file (so path order cannot decide), and the report also holds a TI16 finding; its severity is set to warn, the
-// TI17 severity, so the order of the two lines in the comment is the report order and not the severity order. The
+// test file (so path order cannot decide), and the report also holds a TI16 finding; its severity is set to block, the
+// TI17 severity in mode block (the finding blocks, so its hint ends with the accept-label clause), so the order of the two lines in the comment is the report order and not the severity order. The
 // suppression marker is built from parts, so this file holds none as written.
 
 const REPO_ROOT = "/home/runner/work/demo/demo";
@@ -64,6 +64,9 @@ describe("renderMarkdown(): TI17 in the Test integrity section", () => {
     expect(hint).toMatch(/assertion that can fail/);
     expect(hint).toMatch(/\b(PR|pull request)\b/);
     expect(hint).toMatch(/why the test checks less/);
+    expect(hint, "a blocking TI17 finding: the hint ends with the accept-label clause").toMatch(
+      /; a reviewer who is not the PR author can record that sign-off by applying the accept label `pharn\/accepted`\.$/,
+    );
 
     // A TI16 finding beside it, at the same severity: the TI17 line comes after the TI16 line.
     const LINE = ["/", "/"].join("");
@@ -74,7 +77,7 @@ describe("renderMarkdown(): TI17 in the Test integrity section", () => {
       ...both,
       testIntegrity: {
         ...both.testIntegrity,
-        signals: both.testIntegrity.signals.map((s) => (String(s.id) === "TI16" ? { ...s, severity: "warn" } : s)),
+        signals: both.testIntegrity.signals.map((s) => (String(s.id) === "TI16" ? { ...s, severity: "block" } : s)),
       },
     } as typeof both;
     expectValidReport(same);

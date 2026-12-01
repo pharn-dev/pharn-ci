@@ -28,20 +28,23 @@ async function run(mode: "block" | "warn" | "off") {
 }
 
 describe("TI17 in the test-integrity modes", () => {
-  it("AC-14: in modes block and warn the TI17 signal and its message are warn and the verdict is warn; in mode off there is no TI17 signal, no TEST_INTEGRITY_TI17 message and the verdict is pass", async () => {
-    for (const mode of ["block", "warn"] as const) {
+  it("AC-14: in mode block the TI17 signal is block, its message error and the verdict fail; in mode warn they are warn, warn and warn; in mode off there is no TI17 signal, no TEST_INTEGRITY_TI17 message and the verdict is pass", async () => {
+    for (const [mode, severity, level, verdict] of [
+      ["block", "block", "error", "fail"],
+      ["warn", "warn", "warn", "warn"],
+    ] as const) {
       const report = await run(mode);
       const signals = report.testIntegrity.signals.filter((s) => String(s.id) === ID);
       expect(
         signals.map((s) => s.severity),
         `${mode}: TI17 severity`,
-      ).toEqual(["warn"]);
+      ).toEqual([severity]);
       const messages = report.messages.filter((m) => String(m.code) === CODE);
       expect(
         messages.map((m) => m.level),
         `${mode}: TEST_INTEGRITY_TI17 level`,
-      ).toEqual(["warn"]);
-      expect(report.verdict, `${mode}: verdict`).toBe("warn");
+      ).toEqual([level]);
+      expect(report.verdict, `${mode}: verdict`).toBe(verdict);
     }
 
     const off = await run("off");

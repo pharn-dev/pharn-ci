@@ -82,7 +82,7 @@ describe("TI17 severity from an org policy", () => {
     expect(levels(dropped), "app off: no message").toEqual([]);
 
     const lowered = await run(file({ [ID]: "info" }), "block");
-    expect(severities(lowered), "file info: severity stays warn").toEqual(["warn"]);
+    expect(severities(lowered), "file info: severity stays block").toEqual(["block"]);
     const ignored = lowered.messages.filter((m) => m.code === "POLICY_OVERRIDE_IGNORED");
     expect(ignored, "file info: one POLICY_OVERRIDE_IGNORED").toHaveLength(1);
     expect(ignored[0]?.text).toContain(`test_integrity.signals.${ID}`);

@@ -38,9 +38,9 @@ const CASES: Array<[path: string, above: string, removed: string, added: string,
 
 describe("TI17: a concrete expected value replaced by the value itself", () => {
   for (const [path, above, removed, added, below] of CASES) {
-    it(`AC-6: ${removed.trim()} replaced by ${added.trim()} in one hunk of ${path} gives one TI17 warn signal at the added line`, async () => {
+    it(`AC-6: ${removed.trim()} replaced by ${added.trim()} in one hunk of ${path} gives one TI17 signal at the mode's level at the added line`, async () => {
       const signals = signalsOf(await runDiff(replaceLine(path, above, removed, added, below), "block"), ID);
-      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`warn ${path}:11`]);
+      expect(signals.map((s) => `${s.severity} ${s.path}:${s.line}`)).toEqual([`block ${path}:11`]);
     });
   }
 });

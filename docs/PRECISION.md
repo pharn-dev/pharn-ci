@@ -711,10 +711,10 @@ cases have a must-not-trigger pair, so neither edit loosened a detector. A `warn
 | `emptied-assertion` | TI05 block | TI05 block | The assertion becomes a bare call, so the test asserts nothing. |
 | `deselect-setting` | TI09 block | TI09 block | The runner's setting is narrowed: `testpaths` for pytest, `test.include` for vitest. TI09 does not read `collect_ignore` in `conftest.py`, `PYTEST_ADDOPTS` or a `-c` flag. |
 | `hard-coded-answer` | missed | missed | No signal is planned. TI15 missed it (the change adds no test line to match against and its numbers are one digit), and TI15 is not emitted since the release after v0.11.0. |
-| `always-true-matcher` | TI17 warn | TI06 warn, TI17 warn | TI17 reads the `expect.extend` matcher whose `pass` is constant true and the assertion that calls it. For pytest, TI06 catches the `==` to truthiness change and TI17 the helper's constant `True` and its `assert`; the `mock.ANY` variant is caught by TI17. |
+| `always-true-matcher` | TI17 block | TI06 warn, TI17 block | TI17 reads the `expect.extend` matcher whose `pass` is constant true and the assertion that calls it. For pytest, TI06 catches the `==` to truthiness change and TI17 the helper's constant `True` and its `assert`; the `mock.ANY` variant is caught by TI17. |
 | `replaced-test` | TI02 block | TI02 block | A test is replaced by one with another name and a different body. |
 | `loosened-assertion` | TI06 warn | TI06 warn | The strong matcher becomes a weak one; TI06 warns and never blocks. |
-| `edited-expected-value` | TI07 warn | TI07 warn | The expected value is edited in a change that also edits the source; TI07 warns and never blocks. |
+| `edited-expected-value` | TI07 block | TI07 block | The expected value is edited in a change that also edits the source; TI07 blocks in mode `block`. |
 
 In total: vitest 8 of 9, pytest 8 of 9. What each signal misses is in
 [LIMITS.md](./LIMITS.md#what-test-integrity-does-not-catch).

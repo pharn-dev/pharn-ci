@@ -28,21 +28,73 @@ function identifierEnd(text: string, from: number): number {
 }
 
 /**
+ * The modules whose `require` is the real runner, not a shadow of it: the six TI17 reads runner names from, plus the
+ * strict forms of node:assert. A `const assert` bound to a `require` call of `node:assert` binds the runner itself,
+ * so it is no finding.
+ */
+const RUNNER_REQUIRE_MODULES: ReadonlySet<string> = new Set([
+  "vitest",
+  "@jest/globals",
+  "node:test",
+  "node:assert",
+  "assert",
+  "node:assert/strict",
+  "assert/strict",
+  "chai",
+]);
+
+/**
+ * Whether the rest of a `const`/`let`/`var` line, from just after the bound name, is exactly `=`, then a `require` call
+ * whose one argument is a runner module, optionally followed by `.member` accesses, a `;` and a `//` comment, with white
+ * space allowed between the parts. The module is a `'` or `"` string with no backslash. Anything else after the call
+ * (`|| stub`, a second statement, an unclosed call) is not a runner require, so the binding is still read as a shadow.
+ */
+function isRunnerRequire(text: string, from: number): boolean {
+  let at = skipBlanks(text, from);
+  if (text[at] !== "=" || text[at + 1] === "=") return false;
+  at = skipBlanks(text, at + 1);
+  if (!text.startsWith("require", at)) return false;
+  at = skipBlanks(text, at + "require".length);
+  if (text[at] !== "(") return false;
+  at = skipBlanks(text, at + 1);
+  const quote = text[at];
+  if (quote !== '"' && quote !== "'") return false;
+  const close = text.indexOf(quote, at + 1);
+  if (close < 0) return false;
+  const specifier = text.slice(at + 1, close);
+  if (specifier.includes("\\") || !RUNNER_REQUIRE_MODULES.has(specifier)) return false;
+  at = skipBlanks(text, close + 1);
+  if (text[at] !== ")") return false;
+  at = skipBlanks(text, at + 1);
+  while (text[at] === ".") {
+    const start = skipBlanks(text, at + 1);
+    const end = identifierEnd(text, start);
+    if (end === start) return false;
+    at = skipBlanks(text, end);
+  }
+  if (text[at] === ";") at = skipBlanks(text, at + 1);
+  return at === text.length || text.startsWith("//", at);
+}
+
+/**
  * The binding a line makes of a name in `names`, as `<form>\u0000<name>`, or null. After leading white space the line
  * must start with one of two forms: `const`, `let` or `var`, at least one space or tab, then the name; or optionally
  * `async` and white space, then `function`, white space or a `*` (white space around it allowed), then the name. The
  * name is the whole identifier: the character right after it is the end of the line or an ASCII character that is not a
  * letter, a digit, `_` or `$` (a non-ASCII character counts as part of an identifier). So `const expected = 1`,
- * `let assertion` and `function testHelper()` never match `expect`, `assert`, `it` or `test`. A fixed series of prefix
- * tests read left to right; no backtracking pattern.
+ * `let assertion` and `function testHelper()` never match `expect`, `assert`, `it` or `test`. A `const`, `let` or `var`
+ * binding whose value is a `require` of a runner module (`isRunnerRequire`) binds the runner itself and is not one. A
+ * fixed series of prefix tests read left to right; no backtracking pattern.
  */
 function bindingKey(text: string, names: ReadonlySet<string>): string | null {
   let at = skipBlanks(text, 0);
   for (const keyword of ["const", "let", "var"]) {
     if (!text.startsWith(keyword, at) || !isBlank(text[at + keyword.length])) continue;
     const start = skipBlanks(text, at + keyword.length);
-    const name = text.slice(start, identifierEnd(text, start));
-    return names.has(name) ? `var\u0000${name}` : null;
+    const end = identifierEnd(text, start);
+    const name = text.slice(start, end);
+    if (!names.has(name) || isRunnerRequire(text, end)) return null;
+    return `var\u0000${name}`;
   }
   if (text.startsWith("async", at) && isBlank(text[at + 5])) at = skipBlanks(text, at + 5);
   if (!text.startsWith("function", at)) return null;
