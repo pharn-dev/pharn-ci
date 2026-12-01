@@ -1,0 +1,24 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti03-const-alias/PLAN.md:394",
+      "problem": "Step 13 asserts that every `block-*` case gives its signal \"at its stated line\", but Step 12 states no line for `TI03/block-const-name-runner-flipped`, `TI03/block-const-name-skip-member` or `TI04/block-const-name-only-member`; the runner-flipped case in particular lands on the test's line 3, not the changed line, which only Approach AC-4 says, so the builder must infer each expected line rather than copy it from the fixture list.",
+      "evidence": "TI03 `block-const-name-runner-flipped`: the AC-4 base and head."
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/ti03-const-alias/PLAN.md:100",
+      "problem": "In an object destructuring assignment `({ d } = o)` the target `d` is the `name` of a ShorthandPropertyAssignment, so the exception \"except a property name\" can be read as excluding it, and the SPEC counts every assignment to the name as a binding; the plan should say the shorthand target counts (only the key of a `key: target` pair is excluded) and Step 14 should name it as a case. The practical effect is SPEC conformance only, since an uncounted assignment to a top-level `const` with no other declaration throws at run time.",
+      "evidence": "every identifier of a candidate name inside the left side of a destructuring assignment (an array or object literal on the left of `=`), except a property name."
+    }
+  ]
+}

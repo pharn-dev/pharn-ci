@@ -1,0 +1,3 @@
+import { f } from "./helpers";
+const f = it.only;
+f("a", () => {});

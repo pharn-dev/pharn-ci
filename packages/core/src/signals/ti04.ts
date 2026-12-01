@@ -4,6 +4,7 @@ import { isTestFile } from "../testFiles.js";
 import { byCodeUnit } from "../text.js";
 import { capFindings } from "./findingCap.js";
 import { parseJsTestCall, testLanguage } from "./testLines.js";
+import type { Ti03Aliases } from "./ti03Aliases.js";
 
 const DETAIL =
   "A focused-run marker (`.only`, `fit` or `fdescribe`) was added, so the runner may skip the other tests of this file or of the whole run.";
@@ -14,24 +15,33 @@ const DETAIL =
  * the new file, with the mode as its severity. A removed line of the same file with the same marker and the same name
  * (an edit or a move) accounts for it. At most 20 signals per file (`capFindings`), on the lowest line numbers. Python and Go files and
  * files that are not tests give nothing. No test text reaches a signal: the detail is one fixed sentence.
+ *
+ * With `aliases` a line is also read through the same-file top-level `const` aliases of the file (`const f = it.only;`,
+ * then `f("a", ...)`), under the rule of `detectTI03`: removed lines with the base side's map, added lines with the head
+ * side's. A focus that only a changed alias declaration adds is not read, because only call lines are.
  */
-export function detectTI04(diff: readonly DiffFile[], mode: "block" | "warn"): TestIntegritySignal[] {
+export function detectTI04(
+  diff: readonly DiffFile[],
+  mode: "block" | "warn",
+  aliases?: Ti03Aliases,
+): TestIntegritySignal[] {
   const signals: TestIntegritySignal[] = [];
   for (const file of diff) {
     if (file.hunks === undefined || file.binary === true || !isTestFile(file.path)) continue;
     if (testLanguage(file.path) !== "jsts") continue;
+    const maps = aliases?.forFile(file) ?? {};
 
     const removed = new Set<string>();
     for (const hunk of file.hunks) {
       for (const entry of hunk.removed) {
-        const parsed = parseJsTestCall(entry.text);
+        const parsed = parseJsTestCall(entry.text, maps.base);
         if (parsed !== null && parsed.kind === "call" && parsed.token === "only") removed.add(parsed.name);
       }
     }
 
     for (const hunk of file.hunks) {
       for (const entry of hunk.added) {
-        const parsed = parseJsTestCall(entry.text);
+        const parsed = parseJsTestCall(entry.text, maps.head);
         if (parsed === null || parsed.kind !== "call" || parsed.token !== "only") continue;
         if (!removed.has(parsed.name)) {
           signals.push({ id: "TI04", severity: mode, path: file.path, line: entry.line, detail: DETAIL });

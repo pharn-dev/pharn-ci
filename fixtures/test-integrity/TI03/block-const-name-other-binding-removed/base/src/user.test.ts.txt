@@ -1,0 +1,5 @@
+const d = describe.skip;
+d("all", () => {
+  it("a", () => {});
+});
+function helper(d) { return d; }

@@ -1,0 +1,9 @@
+diff --git a/src/user.test.ts b/src/user.test.ts
+index 1111111..2222222 100644
+--- a/src/user.test.ts
++++ b/src/user.test.ts
+@@ -1 +1,3 @@
+-it("a", () => {});
++import { f } from "./helpers";
++const f = it.only;
++f("a", () => {});

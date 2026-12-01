@@ -1,0 +1,4 @@
+const d = it.skipIf;
+d(true)("a", () => {
+  expect(1).toBe(1);
+});

@@ -1,0 +1,6 @@
+const d = describe;
+d("all", () => {
+  it("a", () => {
+    expect(1).toBe(1);
+  });
+});

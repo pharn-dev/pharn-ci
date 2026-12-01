@@ -1,0 +1,252 @@
+{
+  "feature": "ti03-const-alias",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "bc91a165a1167d4225712dbc6c123559826ebcf8a987818452d34081a1847424",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "64958b87add802e06b3cd7f010061c0b3196941163cc93083689d062405e2b44"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-describe-skip.test.ts::CORE-620: a call through a top-level const alias of describe.skip reads as the literal skip › AC-1: d(...) under const d = describe.skip gives a TI03 unconditional-skip signal at line 2, block in mode block and warn in mode warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-it-only.test.ts::CORE-620: a call through a top-level const alias of it.only reads as the literal focus › AC-2: f(...) under const f = it.only gives exactly one TI04 signal at line 2 with severity block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-spellings.test.ts::CORE-620: every skip and focus spelling reads the same through a top-level const alias › AC-3: for each spelling, the aliased file gives the same TI03 and TI04 signals as the literal file, and at least one"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-4",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-runner-flipped.test.ts::CORE-620: an alias of the plain runner flipped to the skip spelling is a skip the tests gained › AC-4: changing only const d = describe to const d = describe.skip gives a block TI03 signal for the file"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-5",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-plain-runner.test.ts::CORE-620: an alias of the plain runner keeps the names of the tests inside its call › AC-5: d(...) under const d = describe in place of describe(...) gives no TI02, TI03 or TI04 signal and lists no test of the file as removed or renamed"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-6",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-bound-once.test.ts::CORE-620: an alias is read only when its name is bound exactly once in the file › AC-6: the file whose d is bound once gives a TI03 signal at line 2, and none of the five files with another binding of d gives a TI03 or TI04 signal"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-7",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-name-grammar.test.ts::CORE-620: the alias name follows the line reader's name grammar › AC-7: an alias named s gives a TI03 signal at line 2, and an alias named with a non-ASCII letter gives no TI03 or TI04 signal"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-8",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-unused.test.ts::CORE-620: an alias declared but never called gives nothing; a call through it gives the signal › AC-8: an unused alias gives no TI03 or TI04 signal, no file has a signal at its const line, and the called alias gives TI03 at the e(...) line"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-9",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti03const-base-side.test.ts::CORE-620: removed lines are read through the base side's aliases › AC-9: a skip respelled from d(...) under const d = describe.skip to the literal describe.skip gives no TI03 signal"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-10",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti03const-docs.test.ts::CORE-620: LIMITS.md describes the const alias reading and its misses › AC-10: the Forms at the start of a line bullet of What TI03 misses no longer calls the alias a CORE-620 follow-up and names the rule and every miss"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/ti03-const-alias/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/jsTestNames.ts",
+      "packages/core/src/signals/testLines.ts",
+      "packages/core/src/testIndex/constAliases.ts",
+      "packages/core/src/testIndex/blocks.ts",
+      "packages/core/src/testIndex/walk.ts",
+      "packages/core/src/testIndex/indexTestFile.ts",
+      "packages/core/src/signals/testPairs.ts",
+      "packages/core/src/signals/ti01.ts",
+      "packages/core/src/signals/ti03Aliases.ts",
+      "packages/core/src/signals/ti03.ts",
+      "packages/core/src/signals/ti04.ts",
+      "packages/core/src/signals/ti03Pairs.ts",
+      "packages/core/src/check.ts",
+      "fixtures/test-integrity/TI03/block-const-name-describe-skip/change.diff",
+      "fixtures/test-integrity/TI03/block-const-name-describe-skip/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-describe-skip/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-runner-flipped/change.diff",
+      "fixtures/test-integrity/TI03/block-const-name-runner-flipped/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-runner-flipped/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-skip-member/change.diff",
+      "fixtures/test-integrity/TI03/block-const-name-skip-member/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-skip-member/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-suite-kept/change.diff",
+      "fixtures/test-integrity/TI03/block-const-name-suite-kept/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-suite-kept/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-skipif-flipped/change.diff",
+      "fixtures/test-integrity/TI03/block-const-name-skipif-flipped/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-skipif-flipped/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-other-binding-removed/change.diff",
+      "fixtures/test-integrity/TI03/block-const-name-other-binding-removed/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/block-const-name-other-binding-removed/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-plain-runner/change.diff",
+      "fixtures/test-integrity/TI03/pass-const-name-plain-runner/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-plain-runner/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-bound-twice/change.diff",
+      "fixtures/test-integrity/TI03/pass-const-name-bound-twice/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-bound-twice/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-unused/change.diff",
+      "fixtures/test-integrity/TI03/pass-const-name-unused/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-unused/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-same-skip/change.diff",
+      "fixtures/test-integrity/TI03/pass-const-name-same-skip/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-same-skip/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-skipif-respelled/change.diff",
+      "fixtures/test-integrity/TI03/pass-const-name-skipif-respelled/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-skipif-respelled/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-other-binding-added/change.diff",
+      "fixtures/test-integrity/TI03/pass-const-name-other-binding-added/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/pass-const-name-other-binding-added/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI03/warn-const-name-moved-skipif/change.diff",
+      "fixtures/test-integrity/TI03/warn-const-name-moved-skipif/base/src/old.test.ts.txt",
+      "fixtures/test-integrity/TI03/warn-const-name-moved-skipif/head/src/new.test.ts.txt",
+      "fixtures/test-integrity/TI04/block-const-name-it-only/change.diff",
+      "fixtures/test-integrity/TI04/block-const-name-it-only/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI04/block-const-name-it-only/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI04/block-const-name-only-member/change.diff",
+      "fixtures/test-integrity/TI04/block-const-name-only-member/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI04/block-const-name-only-member/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI04/pass-const-name-only-kept/change.diff",
+      "fixtures/test-integrity/TI04/pass-const-name-only-kept/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI04/pass-const-name-only-kept/head/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI04/pass-const-name-import-bound/change.diff",
+      "fixtures/test-integrity/TI04/pass-const-name-import-bound/base/src/user.test.ts.txt",
+      "fixtures/test-integrity/TI04/pass-const-name-import-bound/head/src/user.test.ts.txt",
+      "packages/core/test/ti03-const-name-fixtures.test.ts",
+      "packages/core/test/const-aliases.test.ts",
+      "docs/LIMITS.md",
+      "docs/checks/test-integrity.md",
+      "CHANGELOG.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": [
+      {
+        "id": "test",
+        "stage": "regress",
+        "side": "head",
+        "seq": 0
+      },
+      {
+        "id": "build",
+        "stage": "regress",
+        "side": "head",
+        "seq": 1
+      }
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

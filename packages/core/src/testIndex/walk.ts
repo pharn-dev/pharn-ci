@@ -2,6 +2,7 @@ import ts from "typescript5";
 import { assertionChain, guardCall } from "./assertions.js";
 import { blockCall } from "./blocks.js";
 import { bodySkipLine } from "./bodySkip.js";
+import type { ConstAlias } from "./constAliases.js";
 import { isLiteralFalse } from "./falseCondition.js";
 import { importSpecifier, MAX_TEST_IMPORTS } from "./imports.js";
 import { mockCall } from "./mocks.js";
@@ -121,7 +122,10 @@ function isChainTop(node: ts.Node): boolean {
  * module mocks, the module specifiers the file loads, and the literal ranges the body normalizer needs. Returns `"too-deep"` as soon as a node is deeper
  * than the cap.
  */
-export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep" {
+export function walkTestFile(
+  sourceFile: ts.SourceFile,
+  aliases?: ReadonlyMap<string, ConstAlias>,
+): WalkResult | "too-deep" {
   const drafts: BlockDraft[] = [];
   const mocks: TestModuleMock[] = [];
   const ranges: LiteralRange[] = [];
@@ -194,7 +198,9 @@ export function walkTestFile(sourceFile: ts.SourceFile): WalkResult | "too-deep"
     if (ts.isCallExpression(node)) {
       const parent = node.parent;
       const calleeOfCall = parent !== undefined && ts.isCallExpression(parent) && parent.expression === node;
-      const found = calleeOfCall ? null : blockCall(node, sourceFile, owner?.kind === "test" ? owner.param : null);
+      const found = calleeOfCall
+        ? null
+        : blockCall(node, sourceFile, owner?.kind === "test" ? owner.param : null, aliases);
       if (found !== null) {
         const callbackFunction = found.callback;
         const first = callbackFunction?.parameters[0]?.name;

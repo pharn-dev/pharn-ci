@@ -109,6 +109,15 @@ export interface TouchedTests {
   notRun: string | null;
   /** The sorted languages of every file a parser accepted on either side. */
   languages: TestLanguage[];
+  /**
+   * The same-file top-level `const` aliases (name to spelling, `const d = describe.skip`) of each JS/TS side the test index
+   * parsed, by the side's own path (the old path on the base side). Only TI03 and TI04 read it. Absent when no side had
+   * one, and never in the report.
+   */
+  jsAliases?: {
+    base: ReadonlyMap<string, ReadonlyMap<string, string>>;
+    head: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  };
 }
 
 type SideIndex =
@@ -120,6 +129,8 @@ type SideIndex =
       imports: string[] | undefined;
       /** The runner names of a parsed JS/TS file; undefined for Python and for a refused side. */
       runner: RunnerNames | undefined;
+      /** The alias map of a parsed JS/TS file that has one; undefined for Python, a refused side and no alias. */
+      aliases: ReadonlyMap<string, string> | undefined;
     }
   | { ok: false; reason: string; hadText: boolean; fromPythonIndex: boolean };
 
@@ -138,7 +149,12 @@ function lookupOf(side: TestSourceSide): SideLookup {
   return { texts, dropped };
 }
 
-function testsOf(result: TestIndexResult, imports: string[] | undefined, runner: RunnerNames | undefined): SideIndex {
+function testsOf(
+  result: TestIndexResult,
+  imports: string[] | undefined,
+  runner: RunnerNames | undefined,
+  aliases: ReadonlyMap<string, string> | undefined,
+): SideIndex {
   return result.parsed
     ? {
         ok: true,
@@ -147,6 +163,7 @@ function testsOf(result: TestIndexResult, imports: string[] | undefined, runner:
         mocks: result.mocks,
         imports,
         runner,
+        aliases,
       }
     : { ok: false, reason: result.reason, hadText: true, fromPythonIndex: false };
 }
@@ -341,6 +358,10 @@ export function indexTouchedTestFiles(
   const headSide = lookupOf(sources.head);
   const pythonSide = pythonLookupOf(python);
   const languages = new Set<TestLanguage>();
+  const jsAliases = {
+    base: new Map<string, ReadonlyMap<string, string>>(),
+    head: new Map<string, ReadonlyMap<string, string>>(),
+  };
 
   const indexSide = (side: "base" | "head", path: string, language: TestLanguage): SideIndex => {
     const lookup = side === "base" ? baseSide : headSide;
@@ -351,6 +372,7 @@ export function indexTouchedTestFiles(
     let result: TestIndexResult;
     let imports: string[] | undefined;
     let runner: RunnerNames | undefined;
+    let aliases: ReadonlyMap<string, string> | undefined;
     let fromPython = false;
     if (language === "py") {
       if (pythonSide.unavailable !== null) {
@@ -366,9 +388,11 @@ export function indexTouchedTestFiles(
       result = indexed.result;
       imports = indexed.imports;
       runner = indexed.runner;
+      if (indexed.aliases !== undefined && indexed.aliases.length > 0) aliases = new Map(indexed.aliases);
     }
-    const indexed = testsOf(result, imports, runner);
+    const indexed = testsOf(result, imports, runner, aliases);
     if (indexed.ok) languages.add(language);
+    if (indexed.ok && aliases !== undefined) jsAliases[side].set(path, aliases);
     return indexed.ok ? indexed : { ...indexed, fromPythonIndex: fromPython };
   };
 
@@ -456,5 +480,6 @@ export function indexTouchedTestFiles(
     unreadAdded,
     notRun: null,
     languages: [...languages].sort(byCodeUnit),
+    ...(jsAliases.base.size > 0 || jsAliases.head.size > 0 ? { jsAliases } : {}),
   };
 }

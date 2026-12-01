@@ -1,0 +1,4 @@
+const d = describe;
+d.skip("all", () => {
+  it("a", () => {});
+});
