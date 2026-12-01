@@ -504,6 +504,52 @@ What this means:
 Limits of this run: one reviewer; 600 PRs per language, so one more false-block PR moves a rate by 0.17 points; and the
 windows and repositories of the two frozen corpora (see "Limits" below and "Limits of the Python corpus").
 
+### TI10 and TI11 positional test files (2026-12-01)
+
+TI10 now reads a positional test file or directory after a listed runner as a path filter (`block` in block mode), and
+TI11 warns on an added workflow step that runs only named test files (CORE-621). This run measures the new findings on
+both frozen corpora, with no shim: pharn-ci commit `b3bdf03` (the CORE-621 branch on main `f955494`, squash-merged as `44c7bc5`), Python 3.13 as
+`python3`. 1,200 PRs ran, with 0 errors:
+
+```
+node scripts/corpus-run.mjs --jobs 2 --out head-ts.csv
+node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 2 --out head-py.csv
+```
+
+Seven PRs have a TI10 or TI11 row at head. The CLI of main at `f955494` ran on those seven, through a copy of the corpus
+files that keeps only them (`--cli <main>/packages/cli/dist/index.js --corpus <filtered copy>`). A row main also gives
+is old; the others are new. Two rows are new, one per signal. Each was reviewed against the real diff with the verdict
+rule of "Per-signal precision at block": **TP** means the run really is narrowed to named test files, or the step
+really runs only named files; **FP** means the finding misreads the change. One file per signal lists every new
+finding with its PR link and reason: [TI10](./precision/core-621/TI10.md), [TI11](./precision/core-621/TI11.md). The
+CSV is `docs/precision/core-621/review.csv`: the two new rows and one `none` row for each other PR, so the rate counts
+all 1,200 PRs. To reproduce the rate: `node scripts/corpus-rate.mjs docs/precision/core-621/review.csv`.
+
+| Signal | Corpus | PRs scanned | New findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
+|---|---|---:|---:|---:|---:|---:|
+| TI10 | TypeScript (vitest) | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI10 | Python (pytest) | 600 | 0 | 0 | 0 | 0.0 % |
+| TI10 | both | 1,200 | 1 (1) | 0 | 1 (1) | 0.1 % |
+
+The false block:
+
+- `honojs/hono#5433`: `bun test ... runtime-tests/bun/*` became `bun test ... runtime-tests/bun`. Both select the same
+  two test files, but a word with `*` is not read, so the base counts as a full run and the head directory as a filter.
+  [LIMITS.md](./LIMITS.md) names this false block.
+
+A follow-up commit makes a positional match every tracked test file that ends with it (a review finding:
+`vitest run one.test.ts` runs every `one.test.ts`). That can only remove findings, and the one above still fires, so
+the table stands.
+
+TI11's new case warns and has no rate rule. It gave 1 new warn in 1,200 PRs (`langchain-ai/langchain#41487`, Python),
+a true one: an added line runs `python -m unittest discover` on one named test file, a self-test of a CI script that
+stands in for no full run. The TypeScript corpus gave none.
+
+What this means: TI10's new case is under 1 % in both languages and stays `block`. It fired once and was wrong, so, as
+for TI06 and TI12 above, the low rate shows it rarely fires, not that it is right; what it catches comes from its
+fixtures. Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; 600 PRs per language, so
+one more false-block PR moves a rate by 0.17 points.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

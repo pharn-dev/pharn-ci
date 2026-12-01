@@ -1,0 +1,3 @@
+package.json
+src/one.test.ts
+other/one.test.ts
