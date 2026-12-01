@@ -508,7 +508,7 @@ windows and repositories of the two frozen corpora (see "Limits" below and "Limi
 
 TI10 now reads a positional test file or directory after a listed runner as a path filter (`block` in block mode), and
 TI11 warns on an added workflow step that runs only named test files (CORE-621). This run measures the new findings on
-both frozen corpora, with no shim: pharn-ci commit `b3bdf03` (the CORE-621 branch on main `f955494`), Python 3.13 as
+both frozen corpora, with no shim: pharn-ci commit `b3bdf03` (the CORE-621 branch on main `f955494`, squash-merged as `44c7bc5`), Python 3.13 as
 `python3`. 1,200 PRs ran, with 0 errors:
 
 ```
@@ -537,7 +537,7 @@ The false block:
   two test files, but a word with `*` is not read, so the base counts as a full run and the head directory as a filter.
   [LIMITS.md](./LIMITS.md) names this false block.
 
-A later commit of the same PR makes a positional match every tracked test file that ends with it (a review finding:
+A follow-up commit makes a positional match every tracked test file that ends with it (a review finding:
 `vitest run one.test.ts` runs every `one.test.ts`). That can only remove findings, and the one above still fires, so
 the table stands.
 
