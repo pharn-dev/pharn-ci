@@ -1,0 +1,47 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "5a1be5fcf5ba28285075eb8826711dd4101e7534dd0e2405bf0078a0abb8781e",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Plan routes workflow reads through the one shared 200-file and 16 MiB budget, which changes test-file outcomes on large PRs; re-plan a separate read or first tier for workflow paths (as gatherSources does for P13 and dependency safety) merged into the same TestSources sides."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "Padding modified test files can drop the workflow from both sides and hide a removal-only change; the plan names this but does not close it. Re-plan workflow paths in a first tier or own budget, or state why the bound is accepted against the SPEC intent."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "Fallback hit (c) gives no hit when a walk over added items ends on an unseen line; the plan must decide whether that also fails closed (and adjust the pass-filter-fallback-empty-key-items fixture) or name it in docs/LIMITS.md. The SPEC fixes only the before-any-item case, so the plan can choose."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "The planned LIMITS bullet lists the fallback's causes and false blocks but not its misses (removed filter lines unseen when the base is not read in full or is refused); add them to the bullet text."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "replan",
+      "reason": "Live docs/LIMITS.md still says other filters including paths and paths-ignore are not judged, which becomes false; the docs step must also narrow that sentence."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "proceed",
+      "reason": "SPEC When-a-trigger-counts states this rule exactly (absent or unreadable merge-base: HEAD total and a filter line added), so it is an accepted bound; the removal-only miss on a refused base is to be named in LIMITS through the G1-4 replan."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "replan",
+      "reason": "Plan must say the CR of a CRLF line is dropped before keys and values are read, and add a CRLF workflow case to the reader tests so CRLF files stay on the readable path."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "replan",
+      "reason": "Move filterIsTotal into its own declared file so the totality rule and the YAML shape reader change for separate reasons; the Files list and steps need the extra file."
+    }
+  ]
+}

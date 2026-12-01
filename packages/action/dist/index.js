@@ -27638,9 +27638,9 @@ function parseYamlSubset(text) {
       }
       top.map[key] = parseFlowList(value, lineNo);
     } else {
-      const scalar2 = parseScalar(value, lineNo);
-      top.map[key] = scalar2;
-      if (typeof scalar2 === "number") recordNumberText(top.map, key, value.trim());
+      const scalar3 = parseScalar(value, lineNo);
+      top.map[key] = scalar3;
+      if (typeof scalar3 === "number") recordNumberText(top.map, key, value.trim());
     }
   }
   if (pendingKey) pendingKey.map[pendingKey.key] = null;
@@ -29601,11 +29601,11 @@ function parseTomlDocument(text, origins) {
   };
   const value = (depth) => {
     const start = pos;
-    const parsed = parseValue(depth);
+    const parsed = parseValue2(depth);
     origins?.set(parsed, { kind: "value", start, end: pos });
     return parsed;
   };
-  const parseValue = (depth) => {
+  const parseValue2 = (depth) => {
     if (depth > MAX_DEPTH2) fail2();
     const line = lineAt(pos);
     const ch = src[pos];
@@ -37624,7 +37624,7 @@ function indexTouchedTestFiles(diff, sources, python) {
     base: /* @__PURE__ */ new Map(),
     head: /* @__PURE__ */ new Map()
   };
-  const indexSide2 = (side, path, language) => {
+  const indexSide3 = (side, path, language) => {
     const lookup2 = side === "base" ? baseSide : headSide;
     const text = lookup2.texts.get(path);
     if (text === void 0) {
@@ -37663,8 +37663,8 @@ function indexTouchedTestFiles(diff, sources, python) {
     (a, b) => byCodeUnit(a.basePath, b.basePath) || byCodeUnit(a.headPath, b.headPath)
   );
   for (const file of compared2) {
-    const base = indexSide2("base", file.basePath, file.language);
-    const head = indexSide2("head", file.headPath, file.language);
+    const base = indexSide3("base", file.basePath, file.language);
+    const head = indexSide3("head", file.headPath, file.language);
     if (base.ok && head.ok) {
       const runnerNames = [
         .../* @__PURE__ */ new Set([
@@ -37714,7 +37714,7 @@ function indexTouchedTestFiles(diff, sources, python) {
   const added = [];
   const unreadAdded = [];
   for (const [headPath, language] of [...addedPaths].sort((a, b) => byCodeUnit(a[0], b[0]))) {
-    const head = indexSide2("head", headPath, language);
+    const head = indexSide3("head", headPath, language);
     if (head.ok) {
       added.push({
         headPath,
@@ -43392,6 +43392,648 @@ function detectTI11(diff, mode) {
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
   );
 }
+function runsTestCommand(line) {
+  return testKeysOf(line).length > 0;
+}
+
+// ../core/src/signals/filterTotality.ts
+var TOTAL_GLOBS = /* @__PURE__ */ new Set(["**", "**/*", "**/**"]);
+var isTotalGlob = (entry) => TOTAL_GLOBS.has(entry);
+var isNegatedTotalGlob = (entry) => entry.startsWith("!") && TOTAL_GLOBS.has(entry.slice(1));
+function filterIsTotal(kind, entries) {
+  const list = entries.map((entry) => entry.trim()).filter((entry) => entry !== "");
+  if (kind === "paths-ignore") {
+    let lastTotal = -1;
+    for (let i = 0; i < list.length; i++) if (isTotalGlob(list[i])) lastTotal = i;
+    if (lastTotal === -1) return false;
+    return !list.slice(lastTotal + 1).some((entry) => entry.startsWith("!"));
+  }
+  if (list.length === 0) return true;
+  if (list.every((entry) => entry.startsWith("!"))) return true;
+  let lastNegatedTotal = -1;
+  for (let i = 0; i < list.length; i++) if (isNegatedTotalGlob(list[i])) lastNegatedTotal = i;
+  if (lastNegatedTotal === -1) return false;
+  return !list.slice(lastNegatedTotal + 1).some((entry) => !entry.startsWith("!"));
+}
+
+// ../core/src/signals/workflowFilters.ts
+var isWs = (ch) => ch === " " || ch === "	";
+function isBlank5(line) {
+  for (let i = 0; i < line.length; i++) if (!isWs(line[i])) return false;
+  return true;
+}
+function tailOk(line, from) {
+  let i = from;
+  while (isWs(line[i])) i++;
+  if (i >= line.length) return true;
+  return line[i] === "#" && i > from;
+}
+function trimWs(text) {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isWs(text[start])) start++;
+  while (end > start && isWs(text[end - 1])) end--;
+  return text.slice(start, end);
+}
+function newFlow() {
+  return {
+    depth: 0,
+    quote: null,
+    buf: "",
+    lastQuoted: "",
+    afterQuote: false,
+    atStart: false,
+    content: false,
+    opener: null,
+    items: [],
+    item: "",
+    nested: false,
+    pair: false
+  };
+}
+function pushItem(st) {
+  st.items.push(st.item.trim());
+  st.item = "";
+}
+function scanFlow2(line, pos, st) {
+  const n = line.length;
+  let i = pos;
+  while (i < n) {
+    const ch = line[i];
+    if (st.quote !== null) {
+      if (st.quote === "'") {
+        if (ch !== "'") {
+          st.buf += ch;
+          i++;
+          continue;
+        }
+        if (line[i + 1] === "'") {
+          st.buf += "'";
+          i += 2;
+          continue;
+        }
+      } else if (ch === "\\") {
+        const next = line[i + 1];
+        if (next !== void 0) st.buf += next === '"' ? '"' : ch + next;
+        i += next === void 0 ? 1 : 2;
+        continue;
+      } else if (ch !== '"') {
+        st.buf += ch;
+        i++;
+        continue;
+      }
+      i++;
+      st.lastQuoted = st.buf;
+      st.buf = "";
+      st.quote = null;
+      if (st.depth === 0) return i;
+      st.afterQuote = true;
+      st.item = st.lastQuoted;
+      continue;
+    }
+    let afterQuote = false;
+    if (st.afterQuote) {
+      if (isWs(ch)) {
+        i++;
+        continue;
+      }
+      if (ch === "#") return i === 0 || isWs(line[i - 1]) ? n : null;
+      if (ch !== "," && ch !== "]" && ch !== "}" && ch !== ":") return null;
+      st.afterQuote = false;
+      afterQuote = true;
+    }
+    if (isWs(ch)) {
+      if (st.depth === 1 && st.item !== "") st.item += ch;
+      i++;
+      continue;
+    }
+    if (ch === "#" && (i === 0 || isWs(line[i - 1]))) return n;
+    if (ch === "[" || ch === "{") {
+      if (st.depth === 0) st.opener = ch;
+      else {
+        st.nested = true;
+        st.content = true;
+      }
+      st.depth++;
+      st.atStart = true;
+      i++;
+      continue;
+    }
+    if (ch === "]" || ch === "}") {
+      if (st.depth === 1 && st.content) pushItem(st);
+      st.depth--;
+      st.atStart = false;
+      i++;
+      if (st.depth === 0) return i;
+      continue;
+    }
+    if (ch === ",") {
+      if (st.depth === 1) {
+        st.content = true;
+        pushItem(st);
+      }
+      st.atStart = true;
+      i++;
+      continue;
+    }
+    if (ch === ":") {
+      const next = line[i + 1];
+      if (afterQuote || next === void 0 || isWs(next)) {
+        st.pair = true;
+        st.content = true;
+        st.item = "";
+        st.atStart = true;
+        i++;
+        continue;
+      }
+    }
+    if ((ch === "'" || ch === '"') && st.atStart) {
+      st.quote = ch;
+      st.buf = "";
+      st.atStart = false;
+      st.content = true;
+      st.item = "";
+      i++;
+      continue;
+    }
+    if (st.atStart) {
+      if (ch === "&" || ch === "*" || ch === "!") return null;
+      st.atStart = false;
+    }
+    st.content = true;
+    if (st.depth === 1) st.item += ch;
+    i++;
+  }
+  return n;
+}
+function isBlockHeader(rest) {
+  let i = 0;
+  while (i < rest.length && "+-0123456789".includes(rest[i])) i++;
+  return i >= rest.length || isWs(rest[i]) && tailOk(rest, i);
+}
+function scalar2(text, quoted, multi = false) {
+  return { t: "scalar", text, quoted, multi };
+}
+function parseValue(line, from) {
+  let p = from;
+  while (isWs(line[p])) p++;
+  if (p >= line.length || line[p] === "#") return { val: { t: "empty" }, pending: null };
+  const c = line[p];
+  if (c === "&" || c === "*" || c === "!") return null;
+  if ((c === "|" || c === ">") && isBlockHeader(line.slice(p + 1))) return { val: { t: "block" }, pending: null };
+  if (c === "[" || c === "{") {
+    const st = newFlow();
+    const k = scanFlow2(line, p, st);
+    if (k === null) return null;
+    if (st.depth > 0 || st.quote !== null) return { val: { t: "flow", st, closed: false }, pending: st };
+    return tailOk(line, k) ? { val: { t: "flow", st, closed: true }, pending: null } : null;
+  }
+  if (c === "'" || c === '"') {
+    const st = newFlow();
+    st.quote = c;
+    const k = scanFlow2(line, p + 1, st);
+    if (k === null) return null;
+    if (st.quote !== null) return { val: scalar2("", true, true), pending: st };
+    return tailOk(line, k) ? { val: scalar2(st.lastQuoted, true), pending: null } : null;
+  }
+  let end = line.length;
+  for (let k = p + 1; k < line.length; k++) {
+    if (line[k] === "#" && isWs(line[k - 1])) {
+      end = k;
+      break;
+    }
+  }
+  return { val: scalar2(trimWs(line.slice(p, end)), false), pending: null };
+}
+function parseContent(line, from) {
+  const n = line.length;
+  const dashes = [];
+  let pos = from;
+  while (line[pos] === "-" && (pos + 1 >= n || isWs(line[pos + 1]))) {
+    dashes.push(pos);
+    pos++;
+    while (isWs(line[pos])) pos++;
+  }
+  const base = { dashes, col: pos, pending: null };
+  if (pos >= n || line[pos] === "#") return { ...base, isKey: false, key: "", val: { t: "empty" } };
+  const c = line[pos];
+  if (c === "&" || c === "*" || c === "!") return null;
+  if ((c === "|" || c === ">") && isBlockHeader(line.slice(pos + 1))) {
+    return { ...base, isKey: false, key: "", val: { t: "block" } };
+  }
+  if (c === "[" || c === "{") {
+    const st = newFlow();
+    const k = scanFlow2(line, pos, st);
+    if (k === null) return null;
+    if (st.depth > 0 || st.quote !== null) {
+      return { ...base, isKey: false, key: "", val: { t: "flow", st, closed: false }, pending: st };
+    }
+    if (!tailOk(line, k)) return null;
+    return { ...base, isKey: false, key: "", val: { t: "flow", st, closed: true } };
+  }
+  if (c === "'" || c === '"') {
+    const st = newFlow();
+    st.quote = c;
+    const k = scanFlow2(line, pos + 1, st);
+    if (k === null) return null;
+    if (st.quote !== null) return { ...base, isKey: false, key: "", val: scalar2("", true, true), pending: st };
+    let j = k;
+    while (isWs(line[j])) j++;
+    if (line[j] === ":" && (j + 1 >= n || isWs(line[j + 1]))) {
+      if (c === '"' && line.slice(pos + 1, k - 1).includes("\\")) return null;
+      const value = parseValue(line, j + 1);
+      if (value === null) return null;
+      return { ...base, isKey: true, key: st.lastQuoted, val: value.val, pending: value.pending };
+    }
+    if (!tailOk(line, k)) return null;
+    return { ...base, isKey: false, key: "", val: scalar2(st.lastQuoted, true) };
+  }
+  let end = n;
+  for (let k = pos; k < n; k++) {
+    const ch = line[k];
+    if (ch === "#" && k > pos && isWs(line[k - 1])) {
+      end = k;
+      break;
+    }
+    if (ch === ":" && k > pos && (k + 1 >= n || isWs(line[k + 1]))) {
+      const key = trimWs(line.slice(pos, k));
+      if (key === "<<") return null;
+      const value = parseValue(line, k + 1);
+      if (value === null) return null;
+      return { ...base, isKey: true, key, val: value.val, pending: value.pending };
+    }
+  }
+  return { ...base, isKey: false, key: "", val: scalar2(trimWs(line.slice(pos, end)), false) };
+}
+function pushFrames(stack, parsed) {
+  for (const column of parsed.dashes) {
+    for (; ; ) {
+      const top = stack[stack.length - 1];
+      if (top === void 0 || !(top.indent > column || top.indent === column && top.kind === "dash")) break;
+      stack.pop();
+    }
+    stack.push({ indent: column, kind: "dash", name: "-" });
+  }
+  if (!parsed.isKey) return null;
+  for (; ; ) {
+    const top = stack[stack.length - 1];
+    if (top === void 0 || top.indent < parsed.col) break;
+    stack.pop();
+  }
+  const frame = { indent: parsed.col, kind: "key", name: parsed.key };
+  stack.push(frame);
+  return frame;
+}
+var isTrigger = (name) => name === "pull_request" || name === "pull_request_target";
+var isFilterKey = (name) => name === "paths" || name === "paths-ignore";
+function isNullScalar(text) {
+  return text === "~" || text === "null" || text === "Null" || text === "NULL";
+}
+function readOnLine(stack, parsed, lineNo, frame, records) {
+  const { val } = parsed;
+  if (val.t === "flow" && !val.closed) return false;
+  if (!parsed.isKey && parsed.dashes.length === 0) return false;
+  const depth = stack.length;
+  const triggerFrame = stack[1];
+  const trigger = triggerFrame?.kind === "key" && isTrigger(triggerFrame.name) ? triggerFrame.name : null;
+  const filterFrame = stack[2];
+  const filterKind = trigger !== null && filterFrame?.kind === "key" && isFilterKey(filterFrame.name) ? filterFrame.name : null;
+  if (parsed.isKey && depth <= 2 && val.t === "flow" && val.st.opener === "{" && val.st.content) return false;
+  if (trigger !== null && filterKind !== null && depth >= 4) {
+    const item = depth === 4 && stack[3]?.kind === "dash" && parsed.dashes.length === 1 && !parsed.isKey;
+    if (!item || val.t !== "scalar" || val.multi) return false;
+    const record = filterFrame?.filter;
+    if (record !== void 0) {
+      record.itemLines.push(lineNo);
+      record.entries.push(val.text);
+    }
+    return true;
+  }
+  if (trigger !== null && filterKind !== null && depth === 3 && parsed.isKey && frame !== null) {
+    let record;
+    if (val.t === "flow") {
+      if (val.st.opener !== "[" || val.st.nested || val.st.pair) return false;
+      record = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: val.st.items, inline: true };
+    } else if (val.t === "block") {
+      return false;
+    } else if (val.t === "scalar") {
+      if (val.multi) return false;
+      if (!val.quoted && isNullScalar(val.text)) return true;
+      record = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [val.text], inline: true };
+    } else {
+      record = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [], inline: false };
+    }
+    frame.filter = record;
+    records.push(record);
+  }
+  return true;
+}
+function readWorkflowFilters(text) {
+  const src = text.charCodeAt(0) === 65279 ? text.slice(1) : text;
+  for (let i = 0; i < src.length; i++) {
+    const code2 = src.charCodeAt(i);
+    if (code2 === 133 || code2 === 8232 || code2 === 8233) return null;
+    if (code2 === 13 && src.charCodeAt(i + 1) !== 10) return null;
+  }
+  const lines = src.split("\n");
+  const stack = [];
+  const records = [];
+  let pending = null;
+  let block = null;
+  let seen = false;
+  for (let index = 0; index < lines.length; index++) {
+    const lineNo = index + 1;
+    let line = lines[index];
+    if (line.endsWith("\r")) line = line.slice(0, -1);
+    if (pending !== null) {
+      if (isBlank5(line)) continue;
+      if (!isWs(line[0])) return null;
+      const k = scanFlow2(line, 0, pending);
+      if (k === null) return null;
+      if (pending.depth === 0 && pending.quote === null) {
+        if (!tailOk(line, k)) return null;
+        pending = null;
+      }
+      continue;
+    }
+    if (block !== null) {
+      if (isBlank5(line)) continue;
+      let spaces = 0;
+      while (line[spaces] === " ") spaces++;
+      if (block.content === null && spaces > block.parent) {
+        block.content = spaces;
+        continue;
+      }
+      if (block.content !== null && spaces >= block.content) continue;
+      block = null;
+    }
+    let indent = 0;
+    while (isWs(line[indent])) indent++;
+    if (indent >= line.length || line[indent] === "#") continue;
+    for (let k = 0; k < indent; k++) if (line[k] === "	") return null;
+    if (indent === 0 && (line.startsWith("---") || line.startsWith("...")) && (line.length === 3 || isWs(line[3]))) {
+      if (seen || line.startsWith("...") || !tailOk(line, 3)) return null;
+      continue;
+    }
+    if (!seen) {
+      if (indent !== 0) return null;
+      seen = true;
+    }
+    const parsed = parseContent(line, indent);
+    if (parsed === null) return null;
+    if (indent === 0 && (parsed.dashes.length > 0 || !parsed.isKey)) return null;
+    const frame = pushFrames(stack, parsed);
+    const root = stack[0];
+    if (root?.kind === "key" && root.name === "on" && !readOnLine(stack, parsed, lineNo, frame, records)) return null;
+    if (parsed.pending !== null) pending = parsed.pending;
+    if (parsed.val.t === "block") {
+      const parent = parsed.isKey || parsed.dashes.length === 0 ? parsed.col : parsed.dashes[parsed.dashes.length - 1];
+      block = { parent, content: null };
+    }
+  }
+  if (pending !== null) return null;
+  const out = { pull_request: [], pull_request_target: [] };
+  for (const record of records) {
+    if (!record.inline && record.itemLines.length === 0) continue;
+    out[record.trigger].push({
+      kind: record.kind,
+      keyLine: record.keyLine,
+      itemLines: record.itemLines,
+      entries: record.entries
+    });
+  }
+  return out;
+}
+
+// ../core/src/signals/workflowFilterTokens.ts
+var isWs2 = (ch) => ch === " " || ch === "	";
+var isDelimiter = (ch) => ch === "," || ch === "[" || ch === "]" || ch === "{" || ch === "}";
+function readQuoted(line, open3) {
+  const quote = line[open3];
+  let text = "";
+  let i = open3 + 1;
+  while (i < line.length) {
+    const ch = line[i];
+    if (quote === "'") {
+      if (ch === "'") {
+        if (line[i + 1] === "'") {
+          text += "'";
+          i += 2;
+          continue;
+        }
+        return { text, end: i + 1, closed: true };
+      }
+    } else if (ch === "\\") {
+      const next = line[i + 1];
+      if (next === void 0) {
+        i++;
+        continue;
+      }
+      text += next === '"' ? '"' : ch + next;
+      i += 2;
+      continue;
+    } else if (ch === '"') {
+      return { text, end: i + 1, closed: true };
+    }
+    text += ch;
+    i++;
+  }
+  return { text, end: line.length, closed: false };
+}
+function fallbackTokens(raw) {
+  const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+  const n = line.length;
+  const tokens2 = [];
+  let i = 0;
+  for (; ; ) {
+    while (isWs2(line[i])) i++;
+    for (; ; ) {
+      if (line[i] === "-" && (i + 1 >= n || isWs2(line[i + 1]))) i++;
+      else if (line[i] === ":") i++;
+      else break;
+      while (isWs2(line[i])) i++;
+    }
+    let key = null;
+    let value = "";
+    let next = null;
+    let stop = false;
+    const start = i;
+    let valueStart = i;
+    if (line[i] === "'" || line[i] === '"') {
+      const quoted = readQuoted(line, i);
+      let j = quoted.end;
+      while (isWs2(line[j])) j++;
+      if (quoted.closed && line[j] === ":" && (j + 1 >= n || isWs2(line[j + 1]) || isDelimiter(line[j + 1]))) {
+        key = quoted.text;
+        i = j + 1;
+        while (isWs2(line[i])) i++;
+        valueStart = i;
+      } else {
+        value = quoted.text;
+        i = quoted.end;
+        valueStart = -1;
+      }
+    }
+    if (valueStart === i && (line[i] === "'" || line[i] === '"') && key !== null) {
+      const quoted = readQuoted(line, i);
+      value = quoted.text;
+      i = quoted.end;
+      valueStart = -1;
+    }
+    let k = i;
+    for (; k < n; k++) {
+      const ch = line[k];
+      if (isDelimiter(ch)) {
+        next = ch;
+        break;
+      }
+      if (ch === "#" && (k === 0 || isWs2(line[k - 1]))) {
+        stop = true;
+        break;
+      }
+      if (key === null && valueStart !== -1 && ch === ":" && k > start && (k + 1 >= n || isWs2(line[k + 1]) || isDelimiter(line[k + 1]))) {
+        key = line.slice(start, k).trim();
+        valueStart = k + 1;
+        while (isWs2(line[valueStart])) valueStart++;
+        if (line[valueStart] === "'" || line[valueStart] === '"') {
+          const quoted = readQuoted(line, valueStart);
+          value = quoted.text;
+          valueStart = -1;
+          k = quoted.end - 1;
+        }
+      }
+    }
+    if (valueStart !== -1) value = line.slice(Math.min(valueStart, k), k).trim();
+    const empty = key === null && value === "";
+    if (next !== null || !empty || tokens2.length === 0) tokens2.push({ key, value, next });
+    if (next === null || stop) break;
+    i = k + 1;
+  }
+  return tokens2;
+}
+
+// ../core/src/signals/ti11Filters.ts
+var READABLE = "A pull_request or pull_request_target path filter in a workflow that runs tests now matches every path, so the workflow no longer runs on pull requests.";
+var FALLBACK = "A workflow that could not be read in full gains a path filter or glob that may match every path, or loses a line of a pull request path filter, so it may no longer run on pull requests.";
+var TRIGGERS = ["pull_request", "pull_request_target"];
+var TOTAL_GLOBS2 = /* @__PURE__ */ new Set(["**", "**/*", "**/**"]);
+function detectTI11Filters(diff, mode, sources) {
+  const signals = [];
+  const head = indexSide2(sources?.head);
+  const base = indexSide2(sources?.base);
+  for (const file of diff) {
+    if (file.binary === true || file.status === "deleted" || !isWorkflowFile(file.path)) continue;
+    const headText = head?.get(file.path);
+    const baseText = file.status === "added" ? void 0 : base?.get(file.oldPath);
+    const headFilters = headText === void 0 ? null : readWorkflowFilters(headText);
+    const baseFilters = baseText === void 0 ? null : readWorkflowFilters(baseText);
+    const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
+    const emit = (line, detail) => signals.push({ id: "TI11", severity: mode, path: file.path, line, detail });
+    if (headText !== void 0 && headFilters !== null) {
+      const line = readableLine(headFilters, baseFilters, added);
+      if (line !== null && (runsTests2(headText) || baseText !== void 0 && runsTests2(baseText))) {
+        emit(line, READABLE);
+      }
+      continue;
+    }
+    const hit = fallbackHit(added);
+    if (hit !== null) {
+      emit(hit, FALLBACK);
+      continue;
+    }
+    if (baseFilters !== null) {
+      const filterLines = /* @__PURE__ */ new Set();
+      for (const trigger of TRIGGERS) {
+        for (const filter of baseFilters[trigger]) {
+          filterLines.add(filter.keyLine);
+          for (const line of filter.itemLines) filterLines.add(line);
+        }
+      }
+      const removed = (file.hunks ?? []).flatMap((hunk) => hunk.removed).sort((a, b) => a.line - b.line);
+      const lost = removed.find((entry) => filterLines.has(entry.line));
+      if (lost !== void 0) emit(lost.line, FALLBACK);
+    }
+  }
+  return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
+}
+function indexSide2(side) {
+  if (side === void 0 || "unavailable" in side) return null;
+  return new Map(side.files.map((file) => [file.path, file.text]));
+}
+function runsTests2(text) {
+  let start = 0;
+  while (start <= text.length) {
+    let end = text.indexOf("\n", start);
+    if (end === -1) end = text.length;
+    if (runsTestCommand(text.slice(start, end))) return true;
+    start = end + 1;
+  }
+  return false;
+}
+var anyTotal = (filters) => filters.some((filter) => filterIsTotal(filter.kind, filter.entries));
+function readableLine(head, base, added) {
+  const addedLines = new Set(added.map((entry) => entry.line));
+  let lowest = null;
+  for (const trigger of TRIGGERS) {
+    const filters = head[trigger];
+    if (!anyTotal(filters)) continue;
+    const counts2 = base !== null ? !anyTotal(base[trigger]) : filters.some((filter) => addedLines.has(filter.keyLine) || filter.itemLines.some((n) => addedLines.has(n)));
+    if (!counts2) continue;
+    for (const filter of filters) {
+      if (!filterIsTotal(filter.kind, filter.entries)) continue;
+      if (lowest === null || filter.keyLine < lowest) lowest = filter.keyLine;
+    }
+  }
+  return lowest;
+}
+var isTotalValue = (value) => TOTAL_GLOBS2.has(value) || value.startsWith("!") && TOTAL_GLOBS2.has(value.slice(1));
+function isFilterKey2(key) {
+  return key === "paths" || key === "paths-ignore";
+}
+function fallbackHit(added) {
+  const byLine2 = new Map(added.map((entry) => [entry.line, entry.text]));
+  for (const entry of [...added].sort((a, b) => a.line - b.line)) {
+    const tokens2 = fallbackTokens(entry.text);
+    for (let t = 0; t < tokens2.length; t++) {
+      const token = tokens2[t];
+      if (token === void 0) continue;
+      if (isTotalValue(token.value)) return entry.line;
+      if (!isFilterKey2(token.key)) continue;
+      if (token.value === "" && token.next === null) {
+        if (emptyKeyHit(token.key, entry.line, byLine2)) return entry.line;
+      } else if (token.value !== "" && token.next === null) {
+        if (filterIsTotal(token.key, [token.value])) return entry.line;
+      } else if (token.value === "" && token.next === "[" && flowListIsTotal(token.key, tokens2, t + 1)) {
+        return entry.line;
+      }
+    }
+  }
+  return null;
+}
+function flowListIsTotal(kind, tokens2, from) {
+  const entries = [];
+  for (let u = from; u < tokens2.length; u++) {
+    const token = tokens2[u];
+    if (token === void 0 || token.key !== null) return false;
+    entries.push(token.value);
+    if (token.next === "]") return filterIsTotal(kind, entries);
+    if (token.next !== ",") return false;
+  }
+  return false;
+}
+function emptyKeyHit(kind, keyLine, byLine2) {
+  const items = [];
+  for (let n = keyLine + 1; ; n++) {
+    const text = byLine2.get(n);
+    if (text === void 0) return true;
+    const trimmed = text.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
+    const token = fallbackTokens(text)[0];
+    const isItem = trimmed === "-" || trimmed.startsWith("- ") || trimmed.startsWith("-	");
+    if (!isItem || token === void 0 || token.key !== null) return items.length > 0 && filterIsTotal(kind, items);
+    items.push(token.value);
+  }
+}
 
 // ../core/src/signals/ti12.ts
 var MAX_SPECIFIER = 120;
@@ -43698,14 +44340,14 @@ var PYLINT_WORD = ["py", "lint:"].join("");
 var DISABLE_WORD = ["dis", "able"].join("");
 var PYRIGHT_WORD = ["py", "right:"].join("");
 var MAX_LINE2 = 400;
-var isBlank5 = (c) => c === " " || c === "	";
+var isBlank6 = (c) => c === " " || c === "	";
 var isWordChar = (c) => c >= "0" && c <= "9" || c >= "A" && c <= "Z" || c >= "a" && c <= "z" || c === "_";
 var isTokenChar = (c) => isWordChar(c) || c === "@" || c === "-";
 var endsWord = (text, at) => at >= text.length || !isWordChar(text.charAt(at));
 var normalize2 = (text) => text.replace(/\s+/g, " ").trim();
 function skipBlanks3(text, from) {
   let i = from;
-  while (i < text.length && isBlank5(text.charAt(i))) i++;
+  while (i < text.length && isBlank6(text.charAt(i))) i++;
   return i;
 }
 function jsMarker(text) {
@@ -43803,12 +44445,12 @@ function detectTI16(diff) {
 
 // ../core/src/signals/alwaysTrue.ts
 var MAX_ALWAYS_TRUE_NAMES = 50;
-var isBlank6 = (c) => c === " " || c === "	";
+var isBlank7 = (c) => c === " " || c === "	";
 var isWordChar2 = (c) => c >= "0" && c <= "9" || c >= "A" && c <= "Z" || c >= "a" && c <= "z" || c === "_" || c === "$";
 var isWordStart = (c) => isWordChar2(c) && !(c >= "0" && c <= "9");
 function skipBlanks4(text, from) {
   let i = from;
-  while (i < text.length && isBlank6(text.charAt(i))) i++;
+  while (i < text.length && isBlank7(text.charAt(i))) i++;
   return i;
 }
 function wordEnd2(text, from) {
@@ -43882,7 +44524,7 @@ function readLine(text, from, state, found2) {
       i++;
       continue;
     }
-    if (isBlank6(c)) {
+    if (isBlank7(c)) {
       i++;
       continue;
     }
@@ -44067,7 +44709,7 @@ function afterKeyword(text, word) {
 }
 function defName(text) {
   const end = afterKeyword(text, "def");
-  if (end === -1 || end >= text.length || !isBlank6(text.charAt(end))) return null;
+  if (end === -1 || end >= text.length || !isBlank7(text.charAt(end))) return null;
   const start = skipBlanks4(text, end);
   const nameEnd = wordEnd2(text, start);
   if (nameEnd === start || !isWordStart(text.charAt(start))) return null;
@@ -44142,7 +44784,7 @@ function alwaysTrueHelperLines(file) {
   for (const entry of lines) {
     const text = entry.text;
     const assertEnd = afterKeyword(text, "assert");
-    if (assertEnd !== -1 && assertEnd < text.length && isBlank6(text.charAt(assertEnd))) {
+    if (assertEnd !== -1 && assertEnd < text.length && isBlank7(text.charAt(assertEnd))) {
       const closed2 = helperCall(text, assertEnd, helpers);
       if (closed2 !== -1 && endsCondition(text.slice(closed2))) out.push(entry.line);
       continue;
@@ -44160,13 +44802,13 @@ function alwaysTrueHelperLines(file) {
 }
 
 // ../core/src/signals/runnerShadow.ts
-var isBlank7 = (c) => c === " " || c === "	";
+var isBlank8 = (c) => c === " " || c === "	";
 function isIdentifierCode(code2) {
   return code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 === 95 || code2 === 36 || code2 > 127;
 }
 function skipBlanks5(text, from) {
   let at = from;
-  while (at < text.length && isBlank7(text[at])) at++;
+  while (at < text.length && isBlank8(text[at])) at++;
   return at;
 }
 function identifierEnd(text, from) {
@@ -44213,14 +44855,14 @@ function isRunnerRequire(text, from) {
 function bindingKey(text, names) {
   let at = skipBlanks5(text, 0);
   for (const keyword of ["const", "let", "var"]) {
-    if (!text.startsWith(keyword, at) || !isBlank7(text[at + keyword.length])) continue;
+    if (!text.startsWith(keyword, at) || !isBlank8(text[at + keyword.length])) continue;
     const start = skipBlanks5(text, at + keyword.length);
     const end = identifierEnd(text, start);
     const name2 = text.slice(start, end);
     if (!names.has(name2) || isRunnerRequire(text, end)) return null;
     return `var\0${name2}`;
   }
-  if (text.startsWith("async", at) && isBlank7(text[at + 5])) at = skipBlanks5(text, at + 5);
+  if (text.startsWith("async", at) && isBlank8(text[at + 5])) at = skipBlanks5(text, at + 5);
   if (!text.startsWith("function", at)) return null;
   at += "function".length;
   const afterKeyword2 = at;
@@ -44374,7 +45016,7 @@ function openerHit(text, opener, attempt2) {
 }
 function pythonAssertHit(text) {
   const at = skipBlanks4(text, 0);
-  if (!text.startsWith("assert", at) || !isBlank6(text.charAt(at + 6))) return false;
+  if (!text.startsWith("assert", at) || !isBlank7(text.charAt(at + 6))) return false;
   const first = readOperand(text, at + 6, "python");
   if (first.key === null) return false;
   const k = skipBlanks4(text, first.end);
@@ -44530,7 +45172,7 @@ function secondArgument(text, open3) {
 }
 function pyEquality(text) {
   const start = skipBlanks4(text, 0);
-  if (text.startsWith("assert", start) && isBlank6(text.charAt(start + 6))) {
+  if (text.startsWith("assert", start) && isBlank7(text.charAt(start + 6))) {
     const equals = topLevelEquals(text, start + 6);
     if (equals === -1) return null;
     return { wildcard: PY_WILDCARDS.has(operandFrom(text, equals + 2, false)) };
@@ -44661,21 +45303,21 @@ function patternMatcher(pattern) {
   if (segments.length === 1) return (path) => basenameOf(path) === pattern;
   return (path) => path === pattern;
 }
-function isBlank8(ch) {
+function isBlank9(ch) {
   return ch === " " || ch === "	" || ch === "\r";
 }
 function trimBlanks(text) {
   let start = 0;
   let end = text.length;
-  while (start < end && isBlank8(text[start])) start++;
-  while (end > start && isBlank8(text[end - 1])) end--;
+  while (start < end && isBlank9(text[start])) start++;
+  while (end > start && isBlank9(text[end - 1])) end--;
   return text.slice(start, end);
 }
 function splitBlanks(line) {
   const tokens2 = [];
   let start = -1;
   for (let i = 0; i <= line.length; i++) {
-    if (i === line.length || isBlank8(line[i])) {
+    if (i === line.length || isBlank9(line[i])) {
       if (start >= 0) tokens2.push(line.slice(start, i));
       start = -1;
     } else if (start < 0) {
@@ -44820,6 +45462,7 @@ function check(input) {
       ...input.testSources === void 0 ? {} : { sources: input.testSources }
     }),
     ...detectTI11(signalDiff, testIntegrity2.mode),
+    ...detectTI11Filters(signalDiff, testIntegrity2.mode, input.testSources),
     ...detectTI13(signalDiff, testIntegrity2.mode),
     ...detectTI14(signalDiff, {
       configPath: input.configPath,
@@ -48397,6 +49040,31 @@ function buildUploadTar(entries) {
 // ../core/src/version.ts
 var VERSION7 = "0.12.0";
 
+// ../core/src/workflowSources.ts
+function selectWorkflowSourcePaths(diff) {
+  const base = /* @__PURE__ */ new Set();
+  const head = /* @__PURE__ */ new Set();
+  for (const file of diff) {
+    if (file.binary === true || file.status === "deleted" || !isWorkflowFile(file.path)) continue;
+    head.add(file.path);
+    if (file.status !== "added") base.add(file.oldPath);
+  }
+  return { base: [...base].sort(byCodeUnit), head: [...head].sort(byCodeUnit) };
+}
+function mergeSide(tests, workflows) {
+  if ("unavailable" in tests || "unavailable" in workflows) return tests;
+  const held = /* @__PURE__ */ new Set([...tests.files.map((file) => file.path), ...tests.dropped.map((drop) => drop.path)]);
+  const files = [...tests.files, ...workflows.files.filter((file) => !held.has(file.path))];
+  const dropped = [...tests.dropped, ...workflows.dropped.filter((drop) => !held.has(drop.path))];
+  return {
+    files: files.sort((a, b) => byCodeUnit(a.path, b.path)),
+    dropped: dropped.sort((a, b) => byCodeUnit(a.path, b.path))
+  };
+}
+function mergeWorkflowSources(tests, workflows) {
+  return { base: mergeSide(tests.base, workflows.base), head: mergeSide(tests.head, workflows.head) };
+}
+
 // ../node-io/src/gitBlobs.ts
 var OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 var OBJECT_LINE = /^([0-9a-f]{40}(?:[0-9a-f]{24})?) (\S+) (\d+)$/;
@@ -49991,8 +50659,14 @@ async function gatherTestSources(deps, options) {
     options.log(
       `pharn-ci: could not read the test and test-config files from git, so they are not compared: ${sources.base.unavailable}`
     );
+    return sources;
   }
-  return sources;
+  const workflows = await readChangedSources(deps, options, {
+    select: selectWorkflowSourcePaths,
+    what: "the changed workflow files",
+    effect: "TI11 judged their path filters from the diff alone"
+  });
+  return mergeWorkflowSources(sources, workflows);
 }
 async function gatherAgentConfigSources(deps, options) {
   const paths = agentConfigSecretPaths(scanAgentSetup(options.repoFiles));

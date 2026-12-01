@@ -1,0 +1,11 @@
+name: CI
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'lib/**'
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pnpm test

@@ -9,6 +9,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- TI11 blocks a pull request path filter that matches every path (CORE-622): a `pull_request` or `pull_request_target`
+  trigger whose `paths-ignore` holds `**` (or `**/*`, `**/**`), or whose `paths` is empty or only negations, stops the
+  workflow on every pull request, so its tests never run. It reads both copies of each changed workflow in a read of
+  its own, with the same caps, and a workflow that could not be read in full fails closed on the diff's added and
+  removed lines. There is no new message code (`TEST_INTEGRITY_TI11`), field or input; the severity follows the
+  test-integrity mode like the other TI11 rules.
 - Docs: `docs/PRECISION.md` measures TI06, TI07, TI12 and TI17 each forced to `block` (CORE-618), on both frozen corpora
   (600 TypeScript and 600 Python PRs). Every finding is reviewed in `docs/precision/core-618/`. False-block rates, as
   PRs with a false block over all 1,200 PRs scanned: TI06 0.1 % (1 PR; its only finding), TI07 0.2 % (2 PRs, of the 11

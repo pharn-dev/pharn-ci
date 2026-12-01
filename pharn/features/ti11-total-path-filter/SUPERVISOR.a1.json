@@ -1,0 +1,21 @@
+{
+  "schema": "pharn-supervisor/1",
+  "round": 3,
+  "triage_sha256": "a1e579aba3cf6f0d3ccdb97e9207b8d5ff29d91cad438189ae0c6995fa16eb4c",
+  "decision": "amend-spec",
+  "reason": "All three escalated findings are gaps a new acceptance criterion closes without touching the SPEC's intent, scope or an existing criterion: how comments are read, how spaces before a key's colon are read, and the wording of one size-docs sentence; two of them could let a total filter pass silently, so a person should not be left to catch them at merge, and the amend has not run yet.",
+  "risks": [
+    {
+      "id": "G3-1",
+      "reason": "A trailing comment kept in a value could read a total filter as not total and pass it; a criterion stating that comments are stripped outside quotes and that a column-0 comment line stays readable answers it with no change to scope."
+    },
+    {
+      "id": "G3-2",
+      "reason": "A key kept with a space before its colon matches no filter name and gives no signal; a criterion that such a spelling of on, pull_request, pull_request_target, paths and paths-ignore is judged like the plain key answers it with no change to scope."
+    },
+    {
+      "id": "G3-3",
+      "reason": "The section 8 intro of the size docs would keep a false Only; a documentation criterion that the intro no longer says Only and names the other capped reads answers it within the docs already in scope."
+    }
+  ]
+}

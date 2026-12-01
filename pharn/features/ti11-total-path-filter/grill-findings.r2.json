@@ -1,0 +1,24 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "important",
+      "file": "pharn/features/ti11-total-path-filter/PLAN.md:421",
+      "problem": "The planned bullet says moving the tests into a reusable workflow 'blocks once and the accept label clears it', but detectTI11 collects added test keys across every workflow file of the diff (packages/core/src/signals/ti11.ts, the addedKeys loop), and a local reusable workflow must live in .github/workflows/, so a pull request that moves `run: pnpm test` from ci.yml into an added .github/workflows/test.yml (on: workflow_call) gives no test-step signal at all (the SPEC's own AC-8 asserts exactly that shape is not the test-step sentence); the real route is two pull requests that neither block, so the bullet should say so instead of naming an accept-label step that never happens, and the existing 'Moved steps' sentence it leans on ('A test job moved into a reusable workflow ... is a removal of its steps') is itself wrong for a local reusable workflow added in the same diff, which is outside this SPEC's docs scope and a question for the human (fix it here by a SPEC amend, or file a follow-up).",
+      "evidence": "two-pull-request route: moving the tests into a reusable workflow blocks once and the accept label clears it,"
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti11-total-path-filter/PLAN.md:409",
+      "problem": "The bullet qualifies the escaped glob as 'neither total nor blocked' only 'on a workflow read in full', which invites the reading that the fallback catches it, but fallback hit (a) matches only the exact values `**`, `**/*` and `**/**` and the tokenizer decodes no escape other than `\\\"`, so an added `\\x2a\\x2a` entry and an added `**/**/**` entry also pass on a workflow that could not be read in full; the bullet should say they pass on both paths.",
+      "evidence": "escaped glob (a double-quoted entry spelled with `\\x2a` escapes): it is read as written, so on a workflow read"
+    }
+  ]
+}

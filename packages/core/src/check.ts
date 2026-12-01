@@ -75,6 +75,7 @@ import { detectTI08 } from "./signals/ti08.js";
 import { detectTI09 } from "./signals/ti09.js";
 import { detectTI10 } from "./signals/ti10.js";
 import { detectTI11 } from "./signals/ti11.js";
+import { detectTI11Filters } from "./signals/ti11Filters.js";
 import { detectTI12 } from "./signals/ti12.js";
 import { detectTI13 } from "./signals/ti13.js";
 import { detectTI14 } from "./signals/ti14.js";
@@ -203,7 +204,8 @@ export interface CheckInput {
    * an added JS/TS test file stay a warning. A renamed file whose new path is a test file and whose old path is not one
    * counts as an added test file. A modified or added JS/TS or Python test file whose diff entry git shows as binary is
    * named with the reason `binary` even with no sources for it (a modified one is an error in mode `block` whatever the
-   * merge base held, an added one a warning); it is still compared when both its sides index.
+   * merge base held, an added one a warning); it is still compared when both its sides index. It also holds the
+   * copies of the changed workflow files, for TI11's path-filter rule, read with a budget of their own.
    */
   testSources?: TestSources | undefined;
   /**
@@ -422,6 +424,7 @@ export function check(input: CheckInput): Report {
             ...(input.testSources === undefined ? {} : { sources: input.testSources }),
           }),
           ...detectTI11(signalDiff, testIntegrity.mode),
+          ...detectTI11Filters(signalDiff, testIntegrity.mode, input.testSources),
           ...detectTI13(signalDiff, testIntegrity.mode),
           ...detectTI14(signalDiff, {
             configPath: input.configPath,

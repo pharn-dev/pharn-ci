@@ -114,3 +114,4 @@ export {
 } from "./upload/outcome.js";
 export { buildUploadTar } from "./upload/tar.js";
 export { VERSION } from "./version.js";
+export { mergeWorkflowSources, selectWorkflowSourcePaths } from "./workflowSources.js";

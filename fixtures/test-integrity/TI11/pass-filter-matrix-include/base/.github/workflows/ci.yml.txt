@@ -1,0 +1,11 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include: [{ os: ubuntu-latest, node: 22 }]
+    steps:
+      - run: pnpm test

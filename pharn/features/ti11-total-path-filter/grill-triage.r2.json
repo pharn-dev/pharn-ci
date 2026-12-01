@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "075b329c89e65f00843ce145cc12e1ea0081f978b337e13062be279114752270",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "I checked ti11.ts: detectTI11 collects added test keys across every workflow file of the diff, so moving a test step from ci.yml into an added local reusable workflow gives no test-step signal; the planned LIMITS bullet's 'blocks once and the accept label clears it' is wrong. Reword that sentence of step 14 to say the two-pull-request route (move the tests into a local reusable workflow, then add the filter) blocks on neither pull request, and do not lean on the 'Moved steps' sentence for it; the 'Moved steps' text itself is outside this SPEC's docs scope, so name it under Risks as a follow-up question for the human."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "Same bullet as G2-1, so fold it into the same edit: the plan's wording lets a reader think the fallback catches an escaped glob or '**/**/**', but fallback hit (a) matches only the three exact total globs. Step 14 should say these two pass on both paths (read in full and not read in full), keeping every phrase AC-18 lists."
+    }
+  ]
+}
