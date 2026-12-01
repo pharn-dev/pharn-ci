@@ -22,7 +22,7 @@ policy from pharn.dev and uploads the redacted report there (rule 5).
 - `packages/node-io` — private shared Node I/O for cli and action: git, file reads, directory listing, the
   coverage-file reading loop, the `python3` subprocess that indexes Python test files, and the spawn of the command
   `pharn-ci test` wraps (`runCommand`); `gatherSources()` decides once what the checks read from git (the test,
-  config, manifest and agent files at the merge base and `HEAD`); bundled into their dists.
+  config, manifest, agent and changed workflow files at the merge base and `HEAD`); bundled into their dists.
 - `schema/` — JSON Schemas: `report.v2.json` (the report the tools write; `report.v1.json` is the earlier version),
   `policy.v1.json` (the org policy) and `upload-meta.v1.json` (the upload's `meta.json`). **Source of truth for all
   output.**
