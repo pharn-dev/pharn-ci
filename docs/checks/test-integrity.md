@@ -171,6 +171,9 @@ the default `warn`, none of them fails the check.
 | regenerates snapshots in bulk | TI08 | warns | warns |
 | adds a lint or type suppression to a test file | TI16 | info | info |
 
+TI07 and TI17 fail as shown from the next release; on v0.12.0, the version the README quick start pins, they warn
+without failing the check.
+
 The table names each signal's main case; the levels of the other cases (a conditional skip, fewer assertions, a raised
 retry count) are in the signal table above, and a block in any row can be signed off with the accept label.
 
