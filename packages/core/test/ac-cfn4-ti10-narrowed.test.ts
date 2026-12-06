@@ -129,7 +129,6 @@ describe("TI10: a test script whose coverage flags narrow the scope (N1.11)", ()
       ["jest --coverage", "jest --coverage --coveragePathIgnorePatterns=src/cart"],
       ["vitest run --coverage", "vitest run --coverage --coverage.all=false"],
       ["vitest run --coverage", "vitest run --coverage --no-coverage.all"],
-      ["vitest run --coverage --coverage.all=false", "vitest run --coverage --no-coverage.all"],
     ]);
   }, 120_000);
 

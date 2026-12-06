@@ -4,12 +4,12 @@ import type { TestIntegritySignal } from "../report.js";
 import { deletedTestFiles, isTestFile } from "../testFiles.js";
 import type { TestSourceSide, TestSources } from "../testSources.js";
 import { byCodeUnit } from "../text.js";
-import { type CoverageScope, carriesCoverage } from "./coverageScope.js";
+import { carriesCoverage } from "./coverageScope.js";
 import { capFindings, MAX_FINDINGS_PER_FILE } from "./findingCap.js";
 import { type PackageScripts, readPackageScripts } from "./packageScripts.js";
 import { narrowsByPositionals, type TestFiles, testFilesOf } from "./scriptPositionals.js";
 import { isPackageJsonFile } from "./signalFiles.js";
-import { scriptCoverage, scriptCoverageNarrowed } from "./ti10Coverage.js";
+import { type ScriptCoverage, scriptCoverage, scriptCoverageNarrowed } from "./ti10Coverage.js";
 
 /** The ways the value of a test script can be weakened, plus the removal of a script that runs with the tests. */
 type Kind =
@@ -362,7 +362,7 @@ function diffLineFindings(
   tests: TestFiles,
 ): Array<{ line: number | null; kind: Kind }> {
   const removedKinds = new Map<string, Set<Kind>>();
-  const removedCoverage = new Map<string, { scopes: Map<string, CoverageScope>; overflow: boolean }>();
+  const removedCoverage = new Map<string, { scopes: Map<string, ScriptCoverage>; overflow: boolean }>();
   const removedHooks: Array<{ key: string; line: number }> = [];
   const addedKeys = new Set<string>();
   const found: Array<{ line: number; kind: Kind }> = [];
@@ -376,7 +376,7 @@ function diffLineFindings(
         for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
         removedKinds.set(script.key, kinds);
         const scope = scriptCoverage(script.value);
-        if (carriesCoverage(scope)) {
+        if (carriesCoverage(scope.merged)) {
           const readings = removedCoverage.get(script.key) ?? { scopes: new Map(), overflow: false };
           if (!readings.scopes.has(script.value)) {
             if (readings.scopes.size < MAX_COVERAGE_READINGS) readings.scopes.set(script.value, scope);

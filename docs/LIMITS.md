@@ -1031,14 +1031,19 @@ and no JSON parser.
   what coverage measures, or no longer switches coverage on, is one finding with a fixed sentence (the script coverage
   sentence) at TI10's level. A value is the text after `=` or, written alone, the next word that does not start with `-`;
   `--cov` does not take a word that names a test file. Values are compared as text, and a `*` is plain only in the flag's
-  own `--flag=value` word. On the diff-line fallback a removed key is compared with at most 16 distinct removed values,
+  own `--flag=value` word. A coverage word in one pair of matching quotes is read without them. In a script of several
+  commands (`&&`, `;`, `|`), the whole script is compared, and so is each base command that carried coverage with the
+  one head command that has the same words once the coverage words are taken out; a command with no such match, or
+  whose words two commands share, is judged with the whole script only. One all-off spelling replaced by the other is
+  not a finding. On the diff-line fallback a removed key is compared with at most 16 distinct removed values,
   and past that it reports. Misses: a script whose base value carried no coverage flag (a lone `--cov-config` included),
   a script whose key does not start with `test` (a `coverage` script), an environment variable, a shell variable, a
   wrapper script, a Makefile, a config reached through a launcher, the file `--cov-config` points to, `--no-cov`,
   `--coverage=false` or `--coverage.enabled=false` beside a kept switch, a scope flag with an empty value, the second
-  and later words after a flag that a runner reads as several values, and the flags of `c8` and `nyc`. False findings:
-  a script that moves its coverage run to another script or to a config file, a removed `--cov-config`, an include
-  value with `*` written as a separate word (quoted or not), and one all-off spelling replaced by the other.
+  and later words after a flag that a runner reads as several values, a narrowing in one command of a chain whose other
+  words change in the same edit (it is judged with the whole script only), and the flags of `c8` and `nyc`. False
+  findings: a script that moves its coverage run to another script or to a config file (or to another command of the
+  same chain), a removed `--cov-config`, and an include value with `*` written as a separate word (quoted or not).
 - **Positional test files.** A positional test file or directory after a listed runner, in a test script present at
   base, is read as a path filter (the path-pattern sentence, at the mode's level) when the script's runner commands
   together name fewer than all the tracked test files. The listed runners are a package manager's `test` script
