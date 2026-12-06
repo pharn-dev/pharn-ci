@@ -113,8 +113,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   (`--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`, `--coveragePathIgnorePatterns`,
   `--coverage.all=false`, `--no-coverage.all`, `--cov=<value>`, `--cov-config`), with one fixed sentence each and no
   new message code. TI11 no longer reports a widened, reordered or removed coverage scope flag as a removed step on a
-  command that switched coverage on and is read with certainty. Diff coverage still does not count a changed file
-  absent from the head coverage report.
+  command that switched coverage on and is read with certainty. In a chained script TI10 also compares each command
+  with its base command, reads a quoted coverage word without its quotes and treats `--coverage.all=false` and
+  `--no-coverage.all` as one. Diff coverage still does not count a changed file absent from the head coverage report.
 - Docs: the "Moved steps" bullet of `docs/LIMITS.md` said a test job moved into a reusable workflow blocks. A test
   step moved into a local reusable workflow that the same diff adds or changes under `.github/workflows/` counts as
   moved and gives no TI11 finding; the bullet now says so (follow-up 5b then made a caller required). A move into a composite

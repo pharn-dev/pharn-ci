@@ -40970,36 +40970,63 @@ function unquote3(text) {
   const first = text.charAt(0);
   return text.length >= 2 && (first === "'" || first === '"') && text.endsWith(first) ? text.slice(1, -1) : text;
 }
-function addValue(scope, word, raw, ownWord) {
-  const value = unquote3(raw);
-  if (value !== "") addCoverageWord(scope, word, value, isPlainValue(value, ownWord));
-}
+var ALL_OFF = { role: "all-off", word: "--coverage.all=false" };
 function scriptCoverage(value) {
-  const scope = emptyScope();
+  const merged = emptyScope();
+  const commands = /* @__PURE__ */ new Map();
+  const ambiguous = /* @__PURE__ */ new Set();
   for (const words of commandsOf(value)) {
+    const own = emptyScope();
+    const rest = [];
+    const add = (word, value2, plain2) => {
+      addCoverageWord(merged, word, value2, plain2);
+      addCoverageWord(own, word, value2, plain2);
+    };
+    const addRaw = (word, raw, ownWord) => {
+      const value2 = unquote3(raw);
+      if (value2 !== "") add(word, value2, isPlainValue(value2, ownWord));
+    };
     for (let i = 0; i < words.length; i++) {
-      const cw = coverageWordOf(words[i]);
-      if (cw === null) continue;
-      if (cw.role === "switch" || cw.role === "all-off") {
-        addCoverageWord(scope, cw, null, true);
+      const cw = coverageWordOf(unquote3(words[i]));
+      if (cw === null) {
+        rest.push(words[i]);
+      } else if (cw.role === "switch") {
+        add(cw, null, true);
+      } else if (cw.role === "all-off") {
+        add(ALL_OFF, null, true);
       } else if (cw.value !== null) {
-        addValue(scope, cw, cw.value, true);
+        addRaw(cw, cw.value, true);
       } else {
         const next = words[i + 1];
-        const takes = next !== void 0 && !next.startsWith("-") && !(cw.role === "cov" && namesTestFile(next));
+        const bare = next === void 0 ? void 0 : unquote3(next);
+        const takes = bare !== void 0 && !bare.startsWith("-") && !(cw.role === "cov" && namesTestFile(bare));
         if (takes) {
-          addValue(scope, cw, next, false);
+          addRaw(cw, next, false);
           i += 1;
         } else if (cw.role === "cov") {
-          addCoverageWord(scope, cw, null, true);
+          add(cw, null, true);
         }
       }
     }
+    const key = rest.join(" ");
+    if (ambiguous.has(key)) continue;
+    if (commands.has(key)) {
+      commands.delete(key);
+      ambiguous.add(key);
+    } else {
+      commands.set(key, own);
+    }
   }
-  return scope;
+  return { merged, commands, ambiguous };
 }
+var narrowed = (base, head) => carriesCoverage(base) && (switchesOff(base, head) || narrowsScope(base, head));
 function scriptCoverageNarrowed(base, head) {
-  return carriesCoverage(base) && (switchesOff(base, head) || narrowsScope(base, head));
+  if (narrowed(base.merged, head.merged)) return true;
+  for (const [key, scope] of base.commands) {
+    const match = head.commands.get(key);
+    if (match !== void 0 && narrowed(scope, match)) return true;
+  }
+  return false;
 }
 
 // ../core/src/signals/ti10.ts
@@ -41223,7 +41250,7 @@ function diffLineFindings(hunks, noTestFiles, tests) {
         for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
         removedKinds.set(script.key, kinds);
         const scope = scriptCoverage(script.value);
-        if (carriesCoverage(scope)) {
+        if (carriesCoverage(scope.merged)) {
           const readings = removedCoverage.get(script.key) ?? { scopes: /* @__PURE__ */ new Map(), overflow: false };
           if (!readings.scopes.has(script.value)) {
             if (readings.scopes.size < MAX_COVERAGE_READINGS) readings.scopes.set(script.value, scope);
@@ -43198,12 +43225,12 @@ function coverageFromFindings(ctx, key, b, h, keyName) {
   const before = split2(baseValue);
   const after = split2(headValue);
   const mode = key.list ?? "glob";
-  const narrowed = narrowedList(before.positive, after.positive, mode);
+  const narrowed2 = narrowedList(before.positive, after.positive, mode);
   const widened2 = widenedList(before.negated, after.negated, mode);
-  if (narrowed === "narrowed" || widened2 === "widened") {
+  if (narrowed2 === "narrowed" || widened2 === "widened") {
     return [compared(ctx, key, `${keyName} narrowed: ${shown(baseValue)} \u2192 ${shown(headValue)}.`, b, h)];
   }
-  return narrowed === "cannot" || widened2 === "cannot" ? cannot() : [];
+  return narrowed2 === "cannot" || widened2 === "cannot" ? cannot() : [];
 }
 function keyFindings(ctx, key) {
   const full = key.path;
