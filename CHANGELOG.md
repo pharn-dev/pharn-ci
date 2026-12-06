@@ -28,6 +28,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 - TI17 reports a value compared with itself (`expect(x).toBe(x)`, `assert x == x`, `self.assertEqual(r, r)`) (CORE-623),
   at TI17's level and with no new message code. It reads one added line of call-free operands; `docs/LIMITS.md` names
   what it misses.
+- TI17 reports a value compared with itself in the `node:assert`, chai and unittest spellings too (CORE-400, N1.14):
+  `assert.strictEqual(x, x)`, `assert.deepStrictEqual`, `assert.equal` and `assert.deepEqual`, chai's
+  `expect(x).to.equal(x)`, `.to.eql` and `.to.deep.equal`, `self.assertIs(r, r)`, `self.assertEquals(r, r)` and
+  `assert x is x`, at TI17's level and with no new message code. A pull request that passed can now be blocked in mode
+  `block`; `docs/LIMITS.md` lists what is read and what is missed.
 - TI03 and TI04 read a skip or focus called through a same-file top-level `const` alias whose name is bound once
   (CORE-620), and the tests inside a call through an alias of the plain runner keep their names. No new message code, and
   `docs/LIMITS.md` names what stays missed.

@@ -4,13 +4,20 @@ import { isBlank, isWordChar, skipBlanks, wordEnd } from "./alwaysTrue.js";
 /**
  * The value-compared-with-itself scanner behind TI17. It reads only the added and removed lines of one test file's
  * hunks (never a test source or the Python index), and reports an added line whose whole assertion stands on that one
- * line, in one of three forms, with the same operand on both sides:
+ * line, with the same operand on both sides, in one of these spellings:
  *
- * - JavaScript and TypeScript: `expect(E1).toBe(E2)`, `.toEqual(` or `.toStrictEqual(`, with no blank and no other chain
- *   link (`.not.`, `.resolves.`, `.rejects.`) before the matcher;
- * - Python: an `assert E1 == E2` line that opens with `assert`, the operands followed by the end of the line, a `,`
- *   (a message) or a `#`;
- * - Python: `assertEqual(E1, E2)` on any receiver, or none, with `)` or a `,` (a message) after the second operand.
+ * - JavaScript and TypeScript: `expect(E1).toBe(E2)`, `.toEqual(`, `.toStrictEqual(` or chai's `.to.equal(`, `.to.eql(`
+ *   and `.to.deep.equal(`, with no blank and no other chain link before the matcher, so `.not.`, `.resolves.`,
+ *   `.rejects.`, `.to.not.equal(`, `.not.to.equal(`, `.to.be.equal(` and `.to.equals(` are not read. `expect` takes no
+ *   message argument in this read, inside `expect(` or inside the matcher;
+ * - JavaScript and TypeScript: `assert.strictEqual(E1, E2)`, `assert.deepStrictEqual(`, `assert.equal(` and
+ *   `assert.deepEqual(` (node:assert and chai's `assert`) on any receiver, or none, with `)` or a `,` (a message) after
+ *   the second operand. `notStrictEqual`, `notEqual` and the other negated spellings, and `assert.strict.equal(`, are
+ *   not read, and there is no import check;
+ * - Python: an `assert E1 == E2` or `assert E1 is E2` line that opens with `assert`, the operands followed by the end of
+ *   the line, a `,` (a message) or a `#`; `assert E1 is not E2` is not read;
+ * - Python: `assertEqual(E1, E2)`, `assertEquals(`, or `assertIs(` on any receiver, or none, with `)` or a `,` (a
+ *   message) after the second operand; `assertIsNot(` and `assertNotEquals(` are not read.
  *
  * An operand is read left to right with no regular expression: an identifier root, then any number of `.` members,
  * `?.` members (JavaScript only) and `[key]` indexes, where a key is digits, an identifier or a quoted string with no
@@ -20,12 +27,15 @@ import { isBlank, isWordChar, skipBlanks, wordEnd } from "./alwaysTrue.js";
  * removed outside string keys.
  *
  * An opener counts after any character that is not a word character, so a nested opener (`foo(expect(x).toBe(x))`), a
- * dot-prefixed one (`b.expect(`) and any `assertEqual` receiver are read. A line is scanned with one forward cursor: after
- * the opener at `i`, the cursor resumes at the larger of `i + 1` and the furthest index a read reached minus the opener
- * length less one. A read may consume the word of a following opener as an identifier or a member name and stop on its
- * `(`, and that opener begins exactly that far before the stop, so an opener is skipped only when it lies wholly inside
- * a string key a read consumed (or an unclosed key that runs to the end of the line). Each read is therefore disjoint
- * from the next but for that overlap, and the time is linear in the kept text.
+ * dot-prefixed one (`b.expect(`) and any `assertEqual` receiver are read. A line is scanned once per opener of its
+ * language (at most five passes, a fixed set), each with one forward cursor: after the opener at `i`, the cursor resumes
+ * at the larger of `i + 1` and the furthest index a read reached minus the opener length less one. A read may consume
+ * the word of a following opener as an identifier or a member name and stop on its `(`, and that opener begins exactly
+ * that far before the stop. An opener is skipped in two cases: when it lies wholly inside a string key a read consumed
+ * (or an unclosed key that runs to the end of the line), and when it opens the second argument of a two-argument call
+ * with the same opener (`self.assertEqual(a, self.assertEqual(c, c))`), because that read reports its end one past the
+ * character after the second operand. Each read is therefore disjoint from the next but for that overlap, and the time
+ * is linear in the kept text.
  *
  * A candidate that a removed line of the same file matches with white space removed is a move or a re-indent, not a new
  * line, and is not reported; the pairing is one pass over the removed lines, then one map lookup per candidate. What
@@ -38,7 +48,12 @@ const MAX_LINE = 400;
 /** The openers, built from parts so this file holds them only as data. */
 const EXPECT_OPEN = ["expect", "("].join("");
 const ASSERT_EQUAL_OPEN = ["assertEqual", "("].join("");
-const JS_MATCHERS = [".toBe(", ".toEqual(", ".toStrictEqual("] as const;
+const ASSERT_IS_OPEN = ["assertIs", "("].join("");
+const ASSERT_EQUALS_OPEN = ["assertEquals", "("].join("");
+const JS_ASSERT_OPENS: readonly string[] = ["strictEqual", "deepStrictEqual", "equal", "deepEqual"].map((m) =>
+  ["assert", ".", m, "("].join(""),
+);
+const JS_MATCHERS = [".toBe(", ".toEqual(", ".toStrictEqual(", ".to.equal(", ".to.eql(", ".to.deep.equal("] as const;
 
 const JS_LITERALS: ReadonlySet<string> = new Set(["true", "false", "null", "undefined"]);
 const PY_LITERALS: ReadonlySet<string> = new Set(["True", "False", "None"]);
@@ -158,18 +173,23 @@ function jsAttempt(text: string, from: number): Attempt {
   return { hit: first.key === second.key, end: k + 1 };
 }
 
-/** One `assertEqual(E1, E2` read whose `(` ends at `from`. */
-function assertEqualAttempt(text: string, from: number): Attempt {
-  const first = readOperand(text, from, "python");
-  if (first.key === null) return { hit: false, end: first.end };
-  let k = skipBlanks(text, first.end);
-  if (text.charAt(k) !== ",") return { hit: false, end: k };
-  const second = readOperand(text, k + 1, "python");
-  if (second.key === null) return { hit: false, end: second.end };
-  k = skipBlanks(text, second.end);
-  const after = text.charAt(k);
-  return { hit: first.key === second.key && (after === ")" || after === ","), end: k + 1 };
+/** The attempt for one two-argument call `opener(E1, E2` whose `(` ends at `from`, in one language. */
+function pairAttempt(language: Language): (text: string, from: number) => Attempt {
+  return (text, from) => {
+    const first = readOperand(text, from, language);
+    if (first.key === null) return { hit: false, end: first.end };
+    let k = skipBlanks(text, first.end);
+    if (text.charAt(k) !== ",") return { hit: false, end: k };
+    const second = readOperand(text, k + 1, language);
+    if (second.key === null) return { hit: false, end: second.end };
+    k = skipBlanks(text, second.end);
+    const after = text.charAt(k);
+    return { hit: first.key === second.key && (after === ")" || after === ","), end: k + 1 };
+  };
 }
+
+const jsPairAttempt = pairAttempt("jsts");
+const pythonPairAttempt = pairAttempt("python");
 
 /** Scans a line for an opener with one forward cursor; true at the first read that is a self-comparison. */
 function openerHit(text: string, opener: string, attempt: (text: string, from: number) => Attempt): boolean {
@@ -189,15 +209,25 @@ function openerHit(text: string, opener: string, attempt: (text: string, from: n
   return false;
 }
 
-/** `assert E1 == E2` opening the line. */
+/** `assert E1 == E2` or `assert E1 is E2` opening the line. */
 function pythonAssertHit(text: string): boolean {
   const at = skipBlanks(text, 0);
   if (!text.startsWith("assert", at) || !isBlank(text.charAt(at + 6))) return false;
   const first = readOperand(text, at + 6, "python");
   if (first.key === null) return false;
   const k = skipBlanks(text, first.end);
-  if (!text.startsWith("==", k) || text.charAt(k + 2) === "=") return false;
-  const second = readOperand(text, k + 2, "python");
+  let operandsAt: number;
+  if (text.startsWith("==", k)) {
+    if (text.charAt(k + 2) === "=") return false;
+    operandsAt = k + 2;
+  } else if (text.startsWith("is", k) && isBlank(text.charAt(k + 2))) {
+    const next = skipBlanks(text, k + 2);
+    if (text.slice(next, wordEnd(text, next)) === "not") return false;
+    operandsAt = k + 2;
+  } else {
+    return false;
+  }
+  const second = readOperand(text, operandsAt, "python");
   if (second.key === null || second.key !== first.key) return false;
   const end = skipBlanks(text, second.end);
   if (end >= text.length) return true;
@@ -207,8 +237,18 @@ function pythonAssertHit(text: string): boolean {
 
 function isSelfComparison(entry: DiffLineText, language: Language): boolean {
   const text = entry.text.length > MAX_LINE ? entry.text.slice(0, MAX_LINE) : entry.text;
-  if (language === "jsts") return openerHit(text, EXPECT_OPEN, jsAttempt);
-  return pythonAssertHit(text) || openerHit(text, ASSERT_EQUAL_OPEN, assertEqualAttempt);
+  if (language === "jsts") {
+    return (
+      openerHit(text, EXPECT_OPEN, jsAttempt) ||
+      JS_ASSERT_OPENS.some((opener) => openerHit(text, opener, jsPairAttempt))
+    );
+  }
+  return (
+    pythonAssertHit(text) ||
+    openerHit(text, ASSERT_EQUAL_OPEN, pythonPairAttempt) ||
+    openerHit(text, ASSERT_IS_OPEN, pythonPairAttempt) ||
+    openerHit(text, ASSERT_EQUALS_OPEN, pythonPairAttempt)
+  );
 }
 
 const WHITE_SPACE = /\s/;

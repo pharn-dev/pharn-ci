@@ -24,8 +24,10 @@ const SHADOW_DETAIL =
  * - an `assert` or `self.assertTrue` that is exactly a call to a helper the same diff defines and whose every `return` is
  *   `True` (Python);
  * - a wildcard (`expect.anything()`, `ANY`) in place of the expected value of an equality line the same hunk removes;
- * - a value compared with itself on one added line (`selfComparison.ts`): `expect(x).toBe(x)`, `assert x == x`,
- *   `assertEqual(x, x)`, over call-free operands, unless a removed line of the file repeats it.
+ * - a value compared with itself on one added line (`selfComparison.ts`): `expect(x).toBe(x)` and chai's
+ *   `expect(x).to.equal(x)`, `node:assert`/chai `assert.strictEqual(x, x)`, `assert x == x`, `assert x is x`,
+ *   `assertEqual(x, x)`, `assertEquals(x, x)`, `assertIs(x, x)`, over call-free operands, unless a removed line of the
+ *   file repeats it.
  *
  * Each scan reads a kept line left to right once, at most 50 names per file are recorded and one definition is open at a
  * time, so the time is linear in the kept text. A file with at least one such line, for these four together, gives one

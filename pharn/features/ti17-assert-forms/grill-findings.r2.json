@@ -1,0 +1,24 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:196",
+      "problem": "unittest removed the assertEquals alias in Python 3.12 (this run's python3 3.13.2 has no TestCase.assertEquals), so a reported self.assertEquals(r, r) raises AttributeError and fails there instead of always passing, and the plan's LIMITS text names assertEquals only as read, never under 'wrong rather than missed' (question for the human whether the docs or the CHANGELOG line should say so).",
+      "evidence": "- `assertIs` and `assertEquals`, with any receiver and an optional message;"
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:228",
+      "problem": "chai's assert.equal (==), assert.strictEqual and expect().to.equal (===) fail on NaN, and NaN is not in JS_LITERALS so expect(NaN).to.equal(NaN) is read and reported, yet LIMITS names NaN as 'wrong rather than missed' only for Python ==, and the plan keeps that sentence as is although the SPEC Assumptions say LIMITS already covers the chai case.",
+      "evidence": "Remove the text `` `node:assert`, chai, `assertIs`, `assertEquals` ``. Every other sentence stays where it is still true."
+    }
+  ]
+}

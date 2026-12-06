@@ -501,9 +501,11 @@ and the tests cite them.
     backtracking and no regular expression with a nested quantifier; at most one definition is open at a time, at most 50
     matcher or helper names are kept per file, and a definition that is unclosed at a gap or the end of the file is
     dropped (`ac-ti17-growth.test.ts`: 10000 hostile lines of 400 characters in under 5 seconds). Its form for a value
-    compared with itself reads each added line once, left to right with no regular expression, resumes past the text a
-    read consumed minus the opener's length less one (so it skips an opener only inside a string key a read consumed),
-    and pairs the candidates with the file's removed lines in one pass (`ti17-self-compare-growth.test.ts`). It adds no new input,
+    compared with itself reads each added line once per opener, from a fixed set of at most five, left to right with no
+    regular expression, resumes past the text a read consumed minus the opener's length less one (so it skips an opener
+    inside a string key a read consumed, and when it opens the second argument of a two-argument assertion call with the
+    same opener: `self.assertEqual(a, self.assertEqual(c, c))` is not read), and pairs the candidates with the file's
+    removed lines in one pass (`ti17-self-compare-growth.test.ts` and `ti17-assert-forms-growth.test.ts`). It adds no new input,
     reads no file the diff does not touch and makes no call. A file gives at most one finding, whose detail is fixed
     words and a count and never a matcher name, helper name or line of the diff (`ac-ti17-one-per-file.test.ts`), and
     the signal is at the mode's level (`block` in mode `block`), and a pull request cannot use it to lower its gate: an org policy replaces its severity and a

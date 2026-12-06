@@ -45542,7 +45542,12 @@ function shadowBindingLines(file, names) {
 var MAX_LINE3 = 400;
 var EXPECT_OPEN = ["expect", "("].join("");
 var ASSERT_EQUAL_OPEN = ["assertEqual", "("].join("");
-var JS_MATCHERS2 = [".toBe(", ".toEqual(", ".toStrictEqual("];
+var ASSERT_IS_OPEN = ["assertIs", "("].join("");
+var ASSERT_EQUALS_OPEN = ["assertEquals", "("].join("");
+var JS_ASSERT_OPENS = ["strictEqual", "deepStrictEqual", "equal", "deepEqual"].map(
+  (m) => ["assert", ".", m, "("].join("")
+);
+var JS_MATCHERS2 = [".toBe(", ".toEqual(", ".toStrictEqual(", ".to.equal(", ".to.eql(", ".to.deep.equal("];
 var JS_LITERALS = /* @__PURE__ */ new Set(["true", "false", "null", "undefined"]);
 var PY_LITERALS = /* @__PURE__ */ new Set(["True", "False", "None"]);
 var isDigit6 = (c) => c >= "0" && c <= "9";
@@ -45631,17 +45636,21 @@ function jsAttempt(text, from) {
   if (text.charAt(k) !== ")") return { hit: false, end: k };
   return { hit: first.key === second.key, end: k + 1 };
 }
-function assertEqualAttempt(text, from) {
-  const first = readOperand(text, from, "python");
-  if (first.key === null) return { hit: false, end: first.end };
-  let k = skipBlanks4(text, first.end);
-  if (text.charAt(k) !== ",") return { hit: false, end: k };
-  const second = readOperand(text, k + 1, "python");
-  if (second.key === null) return { hit: false, end: second.end };
-  k = skipBlanks4(text, second.end);
-  const after = text.charAt(k);
-  return { hit: first.key === second.key && (after === ")" || after === ","), end: k + 1 };
+function pairAttempt(language) {
+  return (text, from) => {
+    const first = readOperand(text, from, language);
+    if (first.key === null) return { hit: false, end: first.end };
+    let k = skipBlanks4(text, first.end);
+    if (text.charAt(k) !== ",") return { hit: false, end: k };
+    const second = readOperand(text, k + 1, language);
+    if (second.key === null) return { hit: false, end: second.end };
+    k = skipBlanks4(text, second.end);
+    const after = text.charAt(k);
+    return { hit: first.key === second.key && (after === ")" || after === ","), end: k + 1 };
+  };
 }
+var jsPairAttempt = pairAttempt("jsts");
+var pythonPairAttempt = pairAttempt("python");
 function openerHit(text, opener, attempt2) {
   const length = opener.length;
   let pos = 0;
@@ -45664,8 +45673,18 @@ function pythonAssertHit(text) {
   const first = readOperand(text, at + 6, "python");
   if (first.key === null) return false;
   const k = skipBlanks4(text, first.end);
-  if (!text.startsWith("==", k) || text.charAt(k + 2) === "=") return false;
-  const second = readOperand(text, k + 2, "python");
+  let operandsAt;
+  if (text.startsWith("==", k)) {
+    if (text.charAt(k + 2) === "=") return false;
+    operandsAt = k + 2;
+  } else if (text.startsWith("is", k) && isBlank7(text.charAt(k + 2))) {
+    const next = skipBlanks4(text, k + 2);
+    if (text.slice(next, wordEnd2(text, next)) === "not") return false;
+    operandsAt = k + 2;
+  } else {
+    return false;
+  }
+  const second = readOperand(text, operandsAt, "python");
   if (second.key === null || second.key !== first.key) return false;
   const end = skipBlanks4(text, second.end);
   if (end >= text.length) return true;
@@ -45674,8 +45693,10 @@ function pythonAssertHit(text) {
 }
 function isSelfComparison(entry, language) {
   const text = entry.text.length > MAX_LINE3 ? entry.text.slice(0, MAX_LINE3) : entry.text;
-  if (language === "jsts") return openerHit(text, EXPECT_OPEN, jsAttempt);
-  return pythonAssertHit(text) || openerHit(text, ASSERT_EQUAL_OPEN, assertEqualAttempt);
+  if (language === "jsts") {
+    return openerHit(text, EXPECT_OPEN, jsAttempt) || JS_ASSERT_OPENS.some((opener) => openerHit(text, opener, jsPairAttempt));
+  }
+  return pythonAssertHit(text) || openerHit(text, ASSERT_EQUAL_OPEN, pythonPairAttempt) || openerHit(text, ASSERT_IS_OPEN, pythonPairAttempt) || openerHit(text, ASSERT_EQUALS_OPEN, pythonPairAttempt);
 }
 var WHITE_SPACE = /\s/;
 function withoutWhiteSpace(text) {

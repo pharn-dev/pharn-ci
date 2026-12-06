@@ -1359,8 +1359,10 @@ test source, no Python index; the fifth, below, also reads the parsed test index
 and an added assertion that calls it; a Python helper added in the diff whose every `return` is `True`, and an added
 `assert` or `self.assertTrue` that is exactly a call to it; `expect.anything()` (`toBe`, `toEqual`, `toStrictEqual`)
 or `ANY`, `mock.ANY` and `unittest.mock.ANY` (`assert … ==`, `assertEqual`) in place of an expected value the same hunk
-removes; and a value compared with itself on one added line (`expect(E).toBe(E)`, `toEqual`, `toStrictEqual`,
-`assert E == E`, `assertEqual(E, E)`, where `E` is the same call-free expression twice). It gives one finding per test file for these four together, at the lowest such line, and a count in a fixed
+removes; and a value compared with itself on one added line (`expect(E).toBe(E)`, `toEqual`, `toStrictEqual`, chai's
+`.to.equal`, `.to.eql` and `.to.deep.equal`, `assert.strictEqual(E, E)`, `assert.deepStrictEqual`, `assert.equal` and
+`assert.deepEqual`, `assert E == E`, `assert E is E`, `assertEqual(E, E)`, `assertEquals` and `assertIs`, where `E` is
+the same call-free expression twice). It gives one finding per test file for these four together, at the lowest such line, and a count in a fixed
 detail. A fifth form, a local binding that shadows the runner's name, is a finding of its own. It blocks in mode `block`
 and warns in mode `warn`. Each form can be deliberate; a deliberate use is still a true block, because the assertion
 really always passes (a finding is true whether or not the change was deliberate, the verdict rule of
@@ -1389,25 +1391,49 @@ pytest `always-true-matcher-any`, and the `warn-*` fixtures in `fixtures/test-in
   and a file cut there is named by `TEST_INTEGRITY_TEXT_TRUNCATED`.
 - **A value compared with itself.** What is read: only identifiers, `.` members, `?.` members (JS/TS only) and index
   keys that are digits, an identifier or a plain quoted string, all on one line, and the Python `assert` form only when
-  `assert` opens the line. An opener counts after any character that is not a letter, digit, `_` or `$`, a dot
-  included, so a self-comparison nested inside another assertion or a call is read: `expect(a).toBe(b.expect(c).toBe(c))`
-  and `foo(expect(x).toBe(x))` warn, though `b.expect` is not the runner's `expect`. The receiver of `assertEqual` is not
-  checked: `self.assertEqual(r, r)`, `tc.assertEqual(r, r)` and a bare `assertEqual(r, r)` all warn. Two operands are the
+  `assert` opens the line. The spellings read, each with the same operand twice: in JS/TS, `expect(E)` followed
+  directly by `.toBe`, `.toEqual`, `.toStrictEqual`, or chai's `.to.equal`, `.to.eql` or `.to.deep.equal`, and
+  `assert.strictEqual`, `assert.deepStrictEqual`, `assert.equal` and `assert.deepEqual` (`node:assert` and chai's
+  `assert`), on any receiver and with an optional message (`chai.assert.equal(x, x)` and `assert.strictEqual(x, x, "m")`
+  are read); in Python, `assertEqual`, `assertEquals` and `assertIs`, on any receiver or none and with an optional
+  message, and `assert E == E` or `assert E is E`, opening the line, with an optional message. There is no import check,
+  so a project's own `assert` object is read like the runner's. An opener counts after any character that is not a
+  letter, digit, `_` or `$`, a dot included, so a self-comparison nested inside another assertion or a call is read:
+  `expect(a).toBe(b.expect(c).toBe(c))` and `foo(expect(x).toBe(x))` warn, though `b.expect` is not the runner's
+  `expect`. The receiver of `assertEqual` is not checked: `self.assertEqual(r, r)`, `tc.assertEqual(r, r)` and a bare
+  `assertEqual(r, r)` all warn. Two operands are the
   same when their text is the same with blanks removed (`rows[ 0 ]` and `rows[0]`), and a line a removed line of the
   file repeats, white space outside quoted strings aside, is a move and is not reported. So a TypeScript `cart!.total`
   or `x as T`,
   `expect<T>(x)`, a `#private` field, a parenthesized operand or `assert (x == x)`, `def test_a(): assert x == x`,
   `xs[-1]`, `a?.[0]`, a slice, a key with an escape, and the same key quoted two ways are not read. Missed: an
   expression holding a call, `await`, `new`, `++`, `--` or a template literal (a string key holding `(` is refused too);
-  an assertion written over more than one line; the negated forms (`.not.toBe`, `!=`, `is not`, `assertNotEqual`) and
-  the other spellings out of scope (`.resolves` and `.rejects`, `node:assert`, chai, `assertIs`, `assertEquals`,
-  `assert E is E`); a literal on both sides, left to TI06; and, wrong rather than missed, a comparison that can fail
-  at run time (a `NaN` compared with `==` in Python, a custom `__eq__`, a getter that returns a new value), which is
-  still reported. Design-caused: a self-comparison moved to another file, or in a file deleted and added again, is
-  reported as new; a pre-existing one whose matcher or trailing text changes is reported as new (the pairing keys on the
+  an assertion written over more than one line; the negated forms, which are never reported (`.not.toBe`,
+  `.to.not.equal`, `.not.to.equal`, `notStrictEqual`, `notDeepStrictEqual`, `notEqual`, `notDeepEqual`, `assertIsNot`,
+  `assertNotEqual`, `assertNotEquals`, `is not` and `!=`); `.resolves` and `.rejects`; the spellings nobody named
+  (`.to.be.equal`, `.to.equals`, `.to.eq`, `.to.be.eql`, `should`, `assert.strict.equal`, `assert(E === E)`,
+  `assert.ok(E === E)`, `t.equal`, `assertListEqual`, `assertDictEqual`, `assertCountEqual` and `assertAlmostEqual`);
+  chai's two message forms, `expect(E).to.equal(E, "m")` (the same with `.to.eql` and `.to.deep.equal`) and
+  `expect(E, "m").to.equal(E)`, because, unlike the `assert.*` and unittest spellings, the `expect` read takes no
+  message argument; a self-comparison written as the second argument of another call with the same opener
+  (`self.assertEqual(a, self.assertEqual(c, c))`, `assert.equal(a, assert.equal(c, c))` and
+  `self.assertIs(a, self.assertIs(c, c))` are not read), because that read ends one character past its second
+  operand, while a different inner opener (`self.assertEqual(a, self.assertIs(c, c))`) is read; a literal on both
+  sides, left to TI06; and, wrong rather than missed, a comparison that can fail at run time (a `NaN` compared with
+  `==` in Python, or with chai's `assert.equal`, `assert.strictEqual` and `.to.equal`, which fail when both sides are
+  `NaN`, a custom `__eq__`, a getter that returns a new value), which is still reported. `NaN` is read as an
+  identifier, not as a literal, so a variable holding `NaN` counts as well as the bare word. Every `node:assert` method
+  and chai's `deepEqual`, `deepStrictEqual`, `.to.eql` and `.to.deep.equal` pass on `NaN`, so those lines do always
+  pass. Also wrong: on Python 3.12 and later unittest has no `assertEquals` (the alias was removed), so a
+  `self.assertEquals(E, E)` line fails with `AttributeError` instead of always passing, and is still reported at TI17's
+  level; up to Python 3.11 the alias exists and the line passes. Design-caused: a self-comparison moved to another
+  file, or in a file deleted and added again, is reported as new; a pre-existing one whose matcher or trailing text changes is reported as new (the pairing keys on the
   whole line); one that leaves one test for another test of the same file is not reported; comment and string lines
-  are read unevenly (`// expect(x).toBe(x)` and `# self.assertEqual(r, r)` are read, a `warn` false positive;
-  `# assert x == x` is not).
+  are read unevenly: a `//` comment or a JS/TS string literal holding a JS/TS spelling is read (`// expect(x).toBe(x)`,
+  `// assert.strictEqual(x, x)` and `// expect(x).to.equal(x)`), and so is a `#` comment or a Python string literal
+  holding `assertEqual`, `assertIs` or `assertEquals` (`# self.assertEqual(r, r)` and `# self.assertIs(r, r)`), but a
+  `#` comment holding the line-opening `assert` form is not (`# assert x == x` and `# assert x is x`). A false positive
+  there is reported at TI17's level, a block in mode `block` and a warning in mode `warn`.
 - **A local binding that shadows the runner's name.** A fifth form, read for a JS/TS test file the change modifies or
   renames, from the already-parsed test index and the added lines. The index gives the runner names of the file: a
   local name bound by an import (default, namespace or named, not type-only) from `vitest`, `@jest/globals`,

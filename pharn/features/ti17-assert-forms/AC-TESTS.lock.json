@@ -1,0 +1,205 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "ti17-assert-forms",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "ti17-assert-forms",
+    "spec_content_hash": "3aa3264c5985bffb18b80d89bf63db6e051094c860b3c683eff171864b472e9e"
+  },
+  "mapping": {
+    "path": "pharn/features/ti17-assert-forms/AC-TESTS.md",
+    "sha256": "28ce1d44eac475109075da101608d6416cd1687c3f835c03fab367e44b027e38"
+  },
+  "files": [
+    {
+      "path": "packages/core/test/ac-ti17forms-chai-expect.test.ts",
+      "sha256": "66f42df0fc4d1f7528813ec3a2fb67efac186346fd81a90a4f183f104da3a6cf"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-docs.test.ts",
+      "sha256": "fb6b78b89196484951769fcec6cfd9640dca021843b2680ea9e9dcfb96301d6a"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-limits.test.ts",
+      "sha256": "51c2323e4ef75fa3db03fdc98613fc995b3420bc659834ea86376f5e78cfd67f"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-modes.test.ts",
+      "sha256": "23b4563fdee1ed40cc732682595ab3c8f6af1d43f4fa22114e1755764b1b00c8"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-node-assert.test.ts",
+      "sha256": "ed1f47caa469a129a53bd0a2bdda1bf42e5e9c0b55f25d94e1b20f9928882a24"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-one-per-file.test.ts",
+      "sha256": "495797576be9acfb54c70d8ed525745f2e2f5ac374ed83389a8e20e6c79942c3"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-python-is.test.ts",
+      "sha256": "921913c1ff06990f3aaef5c44f0ed46a049fadd6d4d9df3903472c61dc45a06d"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-receiver-message.test.ts",
+      "sha256": "dfe04f0681337ae7a019bf0bda76efc7439c27a1712550788cfb500a965784e5"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-replaced.test.ts",
+      "sha256": "ad647988c483521966065580886c2de452c802009e321d111d82ad7a63fa7824"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-threat-model.test.ts",
+      "sha256": "e44ca34a88976b393c00b00a741da041e6239bfb47b04b14a8d8465f0c372335"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-unittest.test.ts",
+      "sha256": "df89ef3ee56f2c8acad08c6bb3155caa0955f90de0164fd737d95cebc23debf5"
+    },
+    {
+      "path": "packages/core/test/ac-ti17forms-white-space.test.ts",
+      "sha256": "8184c38cd0c04cc32af963f1752859ff6202aa84bd9bb178445b59cdfa413852"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "d658d7ab34617e94f6b6d1f7ca1816a8a212a48a75b56c5a47e2534d257de7cb",
+    "files_sha256": "d09ce2c74cf41161d519bf80c612f078aaed6819b6030732d860b41791f8b488",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "4420dfcb68e5a541a90d0322caa77bc454f613b55f2aab672d8531f0b01393d8"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-ti17forms-node-assert.test.ts::TI17: a value compared with itself (node:assert spellings) › AC-1: assert.deepEqual(cart?.total, cart?.total); added inside a test of src/cart.test.ts gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, in a schema-valid report",
+          "packages/core/test/ac-ti17forms-node-assert.test.ts::TI17: a value compared with itself (node:assert spellings) › AC-1: assert.deepStrictEqual(cart.items, cart.items); added inside a test of src/cart.test.ts gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, in a schema-valid report",
+          "packages/core/test/ac-ti17forms-node-assert.test.ts::TI17: a value compared with itself (node:assert spellings) › AC-1: assert.equal(rows[0], rows[0]); added inside a test of src/cart.test.ts gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, in a schema-valid report",
+          "packages/core/test/ac-ti17forms-node-assert.test.ts::TI17: a value compared with itself (node:assert spellings) › AC-1: assert.strictEqual(total, total); added inside a test of src/cart.test.ts gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, in a schema-valid report"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-ti17forms-chai-expect.test.ts::TI17: a value compared with itself (chai expect spellings) › AC-2: expect(cart.items).to.eql(cart.items); added inside a test of src/cart.test.ts gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message",
+          "packages/core/test/ac-ti17forms-chai-expect.test.ts::TI17: a value compared with itself (chai expect spellings) › AC-2: expect(rows[0]).to.deep.equal(rows[0]); added inside a test of src/cart.test.ts gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message",
+          "packages/core/test/ac-ti17forms-chai-expect.test.ts::TI17: a value compared with itself (chai expect spellings) › AC-2: expect(total).to.equal(total); added inside a test of src/cart.test.ts gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-ti17forms-receiver-message.test.ts::TI17: a value compared with itself after a receiver, with a message, and in a JavaScript test file › AC-3: assert.deepEqual(cart.total, cart.total); added inside a test of src/cart.test.js gives one TI17 block signal for src/cart.test.js at the added line",
+          "packages/core/test/ac-ti17forms-receiver-message.test.ts::TI17: a value compared with itself after a receiver, with a message, and in a JavaScript test file › AC-3: assert.strictEqual(total, total, \"same total\"); added inside a test of src/cart.test.ts gives one TI17 block signal for src/cart.test.ts at the added line",
+          "packages/core/test/ac-ti17forms-receiver-message.test.ts::TI17: a value compared with itself after a receiver, with a message, and in a JavaScript test file › AC-3: chai.assert.equal(total, total); added inside a test of src/cart.test.ts gives one TI17 block signal for src/cart.test.ts at the added line"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-ti17forms-unittest.test.ts::TI17: a value compared with itself (unittest assertIs and assertEquals) › AC-4: assertIs(r, r) added to tests/test_cart.py gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, from the diff alone",
+          "packages/core/test/ac-ti17forms-unittest.test.ts::TI17: a value compared with itself (unittest assertIs and assertEquals) › AC-4: self.assertEquals(r, r) added to tests/test_cart.py gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, from the diff alone",
+          "packages/core/test/ac-ti17forms-unittest.test.ts::TI17: a value compared with itself (unittest assertIs and assertEquals) › AC-4: self.assertEquals(self.cart.total, self.cart.total, \"same\") added to tests/test_cart.py gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, from the diff alone",
+          "packages/core/test/ac-ti17forms-unittest.test.ts::TI17: a value compared with itself (unittest assertIs and assertEquals) › AC-4: self.assertIs(r, r) added to tests/test_cart.py gives one TI17 block signal at the added line and one TEST_INTEGRITY_TI17 error message, from the diff alone"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/core/test/ac-ti17forms-python-is.test.ts::TI17: a value compared with itself (Python assert E is E) › AC-5: assert result[\"total\"] is result[\"total\"], \"same total\" added to a pytest test of tests/test_cart.py gives one TI17 block signal at the added line",
+          "packages/core/test/ac-ti17forms-python-is.test.ts::TI17: a value compared with itself (Python assert E is E) › AC-5: assert total is total added to a pytest test of tests/test_cart.py gives one TI17 block signal at the added line"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/core/test/ac-ti17forms-white-space.test.ts::TI17: operands that differ only by blanks in an index key are the same operand (new spellings) › AC-6: assert xs[0] is xs[ 0 ] added to tests/test_cart.py gives one TI17 block signal at the added line",
+          "packages/core/test/ac-ti17forms-white-space.test.ts::TI17: operands that differ only by blanks in an index key are the same operand (new spellings) › AC-6: assert.strictEqual(rows[ 0 ], rows[0]); added to src/cart.test.ts gives one TI17 block signal at the added line",
+          "packages/core/test/ac-ti17forms-white-space.test.ts::TI17: operands that differ only by blanks in an index key are the same operand (new spellings) › AC-6: expect(rows[ 0 ]).to.equal(rows[0]); added to src/cart.test.ts gives one TI17 block signal at the added line",
+          "packages/core/test/ac-ti17forms-white-space.test.ts::TI17: operands that differ only by blanks in an index key are the same operand (new spellings) › AC-6: self.assertIs(xs[0], xs[ 0 ]) added to tests/test_cart.py gives one TI17 block signal at the added line"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/core/test/ac-ti17forms-replaced.test.ts::TI17: an expected value replaced by the value itself (new spellings) › AC-7: assert.strictEqual(total, 3); replaced by assert.strictEqual(total, total); in one hunk of src/cart.test.ts gives one TI17 block signal at the added line",
+          "packages/core/test/ac-ti17forms-replaced.test.ts::TI17: an expected value replaced by the value itself (new spellings) › AC-7: expect(total).to.equal(3); replaced by expect(total).to.equal(total); in one hunk of src/cart.test.ts gives one TI17 block signal at the added line",
+          "packages/core/test/ac-ti17forms-replaced.test.ts::TI17: an expected value replaced by the value itself (new spellings) › AC-7: self.assertIs(r, expected) replaced by self.assertIs(r, r) in one hunk of tests/test_cart.py gives one TI17 block signal at the added line"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/core/test/ac-ti17forms-one-per-file.test.ts::TI17: old and new self-comparison spellings share the one finding per test file › AC-8: three self-comparisons in old and new spellings added to one test of src/cart.test.ts give exactly one TI17 signal at the lowest added line, with a short fixed detail counting 3 and no diff text; one TEST_INTEGRITY_TI17 message",
+          "packages/core/test/ac-ti17forms-one-per-file.test.ts::TI17: old and new self-comparison spellings share the one finding per test file › AC-8: three self-comparisons in old and new spellings added to one test of tests/test_cart.py give exactly one TI17 signal at the lowest added line, with a short fixed detail counting 3 and no diff text; one TEST_INTEGRITY_TI17 message"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti17forms-modes.test.ts::TI17 node:assert self-comparison in the test-integrity modes › AC-9: with passing diff coverage, in mode block the TI17 signal is block, the message error and the verdict fail; in mode warn the signal is warn, the message warn and the verdict warn; in mode off no TI17 signal, no message and the verdict pass"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/core/test/ac-ti17forms-docs.test.ts::the docs say TI17 reads the node:assert, chai and unittest self-comparison spellings › AC-10: the TI17 signal row of test-integrity.md names node:assert and chai; the CHANGELOG Unreleased section holds a CORE-400 N1.14 line saying TI17 reports a value compared with itself in the node:assert, chai and unittest spellings with no new message code"
+        ]
+      },
+      {
+        "id": "AC-11",
+        "tests": [
+          "packages/core/test/ac-ti17forms-threat-model.test.ts::THREAT-MODEL item 44 says truthfully which openers the self-comparison scan skips › AC-11: item 44 no longer says it skips an opener only inside a string key a read consumed, and says a self-comparison written as the second argument of another assertion call is not read"
+        ]
+      },
+      {
+        "id": "AC-12",
+        "tests": [
+          "packages/core/test/ac-ti17forms-limits.test.ts::docs/LIMITS.md says which self-comparison spellings TI17 reads and which it misses › AC-12: What TI17 misses names the ten spellings read, drops the out-of-scope list, keeps .resolves and .rejects, names the negated spellings as not reported and names the nested second-argument miss"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:238",
+      "problem": "The widened NaN case names only Python == and three chai spellings, but unittest's assertEqual(nan, nan) also fails (probed this run on python3 3.13.2: AssertionError 'nan != nan') and assertEquals is its alias up to 3.11, so the G2-1 line 'Up to Python 3.11, the alias exists and the line passes' is not true for a NaN operand; whether the existing 'a NaN compared with == in Python' wording is meant to cover assertEqual and assertEquals is a question for the human (the assertEqual half predates this change)."
+      ,
+      "evidence": "`NaN`: chai's `assert.equal` and `assert.strictEqual`, and `.to.equal`. Name only those three. Do not name"
+    }
+  ]
+}

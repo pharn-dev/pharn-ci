@@ -1,0 +1,10 @@
+diff --git a/tests/test_cart.py b/tests/test_cart.py
+index 1111111..2222222 100644
+--- a/tests/test_cart.py
++++ b/tests/test_cart.py
+@@ -5,2 +5,1 @@ class CartTest(unittest.TestCase):
+     def test_first(self):
+-        self.assertIs(r, r)
+@@ -20,1 +19,2 @@ class CartTest(unittest.TestCase):
+     def test_second(self):
++        self.assertIs(r, r)

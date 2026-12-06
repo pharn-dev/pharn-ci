@@ -1,0 +1,8 @@
+diff --git a/src/helpers.py b/src/helpers.py
+index 1111111..2222222 100644
+--- a/src/helpers.py
++++ b/src/helpers.py
+@@ -9,2 +9,3 @@ def check():
+     x = 0
++    assert x is x
+     return x
