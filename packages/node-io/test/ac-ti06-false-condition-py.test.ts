@@ -81,8 +81,8 @@ const headWith = (condition: string) => [
   "        assert add(1, 2) == 3",
 ];
 
-/** Index the base and head text with the real Python index, then run check() on them in mode block. */
-async function runPy(head: readonly string[]): Promise<Report> {
+/** Index the base and head text with the real Python index, then run check() on them in the given mode. */
+async function runPy(head: readonly string[], mode: "block" | "warn"): Promise<Report> {
   const sources = {
     base: { files: [{ path: PATH, text: text(BASE) }], dropped: [] },
     head: { files: [{ path: PATH, text: text(head) }], dropped: [] },
@@ -101,7 +101,7 @@ async function runPy(head: readonly string[]): Promise<Report> {
     repoFiles: [PATH],
     testSources: sources,
     pythonTestIndex: pyIndex,
-    testIntegrityMode: { input: "block" },
+    testIntegrityMode: { input: mode },
   });
   expectValidReport(report);
   expect(report.testIntegrity.languages, "the py test file was compared").toEqual(["py"]);
@@ -112,23 +112,25 @@ const ti06Of = (report: Report): Signal[] => report.testIntegrity.signals.filter
 
 describe("TI06: an assertion moved under an if whose condition is a literal falsy value (Python form)", () => {
   it(
-    'AC-2: in a py test file, an assertion moved under if False:, if 0:, if None: or if "": gives one block TI06 at the head line of the def, in mode block',
+    'AC-2: in a py test file, an assertion moved under if False:, if 0:, if None: or if "": gives one TI06 at the head line of the def at the mode level: block in mode block, warn in mode warn',
     async () => {
       requireInterpreter();
       for (const condition of CONDITIONS) {
         const head = headWith(condition);
         const defLine = head.indexOf("def test_adds():") + 1;
         expect(defLine, "the head line of the def").toBe(4);
-        const label = `if ${condition}:`;
-        const ti06 = ti06Of(await runPy(head));
-        expect(ti06, label).toHaveLength(1);
-        const signal = ti06[0] as Signal;
-        expect({ severity: signal.severity, path: signal.path, line: signal.line }, label).toEqual({
-          severity: "block",
-          path: PATH,
-          line: defLine,
-        });
-        expect(signal.detail, label).toContain(REASON);
+        for (const mode of ["block", "warn"] as const) {
+          const label = `if ${condition}:, mode ${mode}`;
+          const ti06 = ti06Of(await runPy(head, mode));
+          expect(ti06, label).toHaveLength(1);
+          const signal = ti06[0] as Signal;
+          expect({ severity: signal.severity, path: signal.path, line: signal.line }, label).toEqual({
+            severity: mode,
+            path: PATH,
+            line: defLine,
+          });
+          expect(signal.detail, label).toContain(REASON);
+        }
       }
     },
     SLOW,
