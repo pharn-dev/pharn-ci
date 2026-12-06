@@ -103,6 +103,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- Docs: the "Moved steps" bullet of `docs/LIMITS.md` said a test job moved into a reusable workflow blocks. A test
+  step moved into a local reusable workflow that the same diff adds or changes under `.github/workflows/` counts as
+  moved and gives no TI11 finding, whether or not a job calls it; the bullet now says so. A move into a composite
+  action, a reusable workflow in another repository or one the diff does not change still blocks (CORE-400). TI11 is
+  unchanged.
 - TI07 (an expected value edited to match a source change) and TI17 (an assertion that always passes) block by default
   in `test-integrity: block` (CORE-618); before, they warned in every mode unless an org policy raised them. Measured on
   1,200 frozen PRs (`docs/PRECISION.md`): TI07 falsely blocks 0.2 % (2 PRs, both a literal re-spelled to an equal value)

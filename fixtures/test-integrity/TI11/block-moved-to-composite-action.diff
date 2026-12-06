@@ -1,0 +1,27 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 5555555..6666666 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -8,6 +8,5 @@ jobs:
+   test:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v4
+-      - run: pnpm install --frozen-lockfile
+-      - run: pnpm test
++      - uses: ./.github/actions/test
+diff --git a/.github/actions/test/action.yml b/.github/actions/test/action.yml
+new file mode 100644
+index 0000000..7777777
+--- /dev/null
++++ b/.github/actions/test/action.yml
+@@ -0,0 +1,9 @@
++name: Test
++description: Install the dependencies and run the tests
++runs:
++  using: composite
++  steps:
++    - run: pnpm install --frozen-lockfile
++      shell: bash
++    - run: pnpm test
++      shell: bash
