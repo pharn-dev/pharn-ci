@@ -90,6 +90,9 @@ const CORE621_ADDED: ReadonlySet<string> = new Set([
   "TI11/block-modified-positional.diff",
   "TI11/pass-added-full-run.diff",
   "TI11/pass-added-with-full-run.diff",
+  // CORE-400 follow-up 5: the moved-step fixtures, asserted by ac-ti11-moved-reusable-composite.
+  "TI11/pass-moved-to-reusable-workflow.diff",
+  "TI11/block-moved-to-composite-action.diff",
 ]);
 const JS_TS_PY = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py)$/;
 const UNAVAILABLE = "TEST_INTEGRITY_INDEX_UNAVAILABLE";

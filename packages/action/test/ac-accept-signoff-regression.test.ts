@@ -224,6 +224,9 @@ const ADDED_AFTER_BASE: ReadonlySet<string> = new Set([
   "TI17/warn-self-tostrictequal-index.diff",
   "TI17/warn-self-white-space-py.diff",
   "TI17/warn-self-white-space-ts.diff",
+  // CORE-400 follow-up 5: the TI11 moved-step fixtures, asserted by ac-ti11-moved-reusable-composite.
+  "TI11/pass-moved-to-reusable-workflow.diff",
+  "TI11/block-moved-to-composite-action.diff",
 ]);
 
 /** The TI01, TI04, TI11 and TI14 hints as renderMarkdown() gave them at the base commit a1089fd. */
