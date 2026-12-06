@@ -24,6 +24,7 @@ const PASS_CASES = [
   "pass-snapshot-from-truthy",
   "pass-snapshot-kept",
   "pass-snapshot-strong-dropped",
+  "pass-snapshot-added-test",
 ] as const;
 
 function sideFiles(dir: string): SourceFile[] {

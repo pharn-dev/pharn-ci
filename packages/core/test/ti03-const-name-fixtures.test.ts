@@ -60,6 +60,12 @@ const CASES: Expectation[] = [
     renamedAt: 3,
     noRemoved: true,
   },
+  // N1.15: the CORE-620 AC-3 spellings xit and xdescribe as fixtures, and the conditional and nested shapes the alias
+  // reader refuses (const-aliases.test.ts), each with the outcome check() gives it.
+  { id: "TI03", name: "block-const-name-xit", kind: "block", line: 2, existing: true },
+  { id: "TI03", name: "block-const-name-xdescribe", kind: "block", line: 2, existing: true },
+  { id: "TI03", name: "pass-const-name-conditional", kind: "pass", renamedAt: 3 },
+  { id: "TI03", name: "pass-const-name-nested", kind: "pass", renamedAt: 4 },
   { id: "TI03", name: "warn-const-name-moved-skipif", kind: "warn" },
   { id: "TI04", name: "block-const-name-it-only", kind: "block", line: 2 },
   { id: "TI04", name: "block-const-name-only-member", kind: "block", line: 2 },

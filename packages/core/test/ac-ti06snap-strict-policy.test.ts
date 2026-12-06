@@ -53,6 +53,14 @@ function loadCase(name: string): Case {
   };
 }
 
+/** N1.15: every `warn-snapshot-*` case directory under TI06, sorted, so a case added later is run here too. */
+function warnSnapshotCases(): string[] {
+  const dir = `${FIXTURES}test-integrity/TI06`;
+  return readdirSync(dir)
+    .filter((name) => name.startsWith("warn-snapshot-") && statSync(join(dir, name)).isDirectory())
+    .sort();
+}
+
 const diffPaths = (diff: string) => [...diff.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1] as string);
 
 async function testsOf(file: SourceFile | undefined): Promise<Block[]> {
@@ -139,4 +147,45 @@ describe("TI06: a value replaced by a snapshot, under the strict example policy"
     expect(report.testIntegrity.verdict).toBe("fail");
     expect(report.verdict).toBe("fail");
   });
+
+  // N1.15: these two run check() and the TypeScript parser several times, so they take a longer timeout.
+  it("N1.15: every warn-snapshot case with the strict policy applied gives one TI06 at block for its changed test, and a failed report", async () => {
+    const names = warnSnapshotCases();
+    expect(names).toContain(CASE);
+    expect(names.length).toBeGreaterThanOrEqual(6);
+    const policy = await strictPolicy();
+    for (const name of names) {
+      const c = loadCase(name);
+      const { path, now } = await changedTest(c);
+      const report = await runStrict(c, policy);
+      const ti06 = report.testIntegrity.signals.filter(
+        (s) => String(s.id) === "TI06" && s.path === path && s.line === now.line,
+      );
+      expect(
+        ti06.map((s) => s.severity),
+        name,
+      ).toEqual(["block"]);
+      expect(report.testIntegrity.verdict, name).toBe("fail");
+      expect(report.verdict, name).toBe("fail");
+    }
+  }, 120_000);
+
+  it("N1.15: pass-snapshot-added-test, a brand-new test that uses toMatchSnapshot(), gives no finding under the strict policy", async () => {
+    const c = loadCase("pass-snapshot-added-test");
+    expect(c.head, "one test file at head").toHaveLength(1);
+    const path = (c.head[0] as SourceFile).path;
+    const base = await testsOf(c.base.find((f) => f.path === path));
+    const head = await testsOf(c.head[0]);
+    // The Given: one test is new at head, it holds the snapshot matcher, and every test of the base is unchanged.
+    const added = head.filter((now) => !base.some((b) => fullName(b) === fullName(now)));
+    expect(added.map(fullName)).toEqual(["cart › snapshots a discounted cart"]);
+    expect(count((added[0] as Block).body, "expect(total(cart)).toMatchSnapshot()")).toBe(1);
+    for (const was of base) {
+      expect(head.find((now) => fullName(now) === fullName(was))?.bodyHash, fullName(was)).toBe(was.bodyHash);
+    }
+
+    const report = await runStrict(c, await strictPolicy());
+    expect(report.testIntegrity.signals).toEqual([]);
+    expect(report.testIntegrity.verdict).toBe("pass");
+  }, 60_000);
 });
