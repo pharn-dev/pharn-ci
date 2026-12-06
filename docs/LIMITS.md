@@ -94,7 +94,10 @@ see [`THREAT-MODEL.md`](./THREAT-MODEL.md).
 - **No coverable changes passes.** When none of the added lines are tracked by the coverage report,
   the verdict is `pass` with `NO_COVERABLE_CHANGES`, even with a threshold of 100. This holds only
   when the coverage report's paths match tracked files; a report whose paths match none is
-  `COVERAGE_PATHS_UNMATCHED` instead (section 7).
+  `COVERAGE_PATHS_UNMATCHED` instead (section 7). TI10 and TI11 report a test command whose coverage flags narrow the
+  scope (a `--coverage.include`, `--collectCoverageFrom` or `--cov=<value>` that leaves the changed file out, for
+  instance). A changed file absent from the head coverage report is still not counted as uncovered: the base coverage
+  report is not available, so whether the base setup would have measured it cannot be decided.
 - **Exclusions apply to changed files only.** Patterns from `coverage.exclude`, `--exclude` and the
   Action's `exclude` input (merged, never overriding each other) remove matching changed files from
   every count and from the table. They are listed in `diffCoverage.excludedFiles` and in the
@@ -207,7 +210,7 @@ path-filter rule (below) also reads both copies of each changed workflow.
   `vitest run src/one.test.ts`) is a removal. An added step that runs only named test files
   (`npx vitest run src/one.test.ts` in a new step or a new workflow file) is a `warn`, in every mode, unless a full run
   of the same command (the key without the test files) is added on another line of the diff, or the same step is
-  removed elsewhere in it; a file that gives the removed-step signal gets no warn. Directories and globs are not judged
+  removed elsewhere in it; a file that gives the removed-step signal or the narrowed-scope signal gets no warn. Directories and globs are not judged
   (`npx jest src/cart`), and a full run in an unchanged workflow is not read, so a new narrow step beside an old full
   run warns. Added lines are read one at a time, so a test command continued with a backslash
   (`npx vitest run \` with the file on the next line) gives no warn. Two false warns: a flag value whose name is a test
@@ -231,20 +234,33 @@ path-filter rule (below) also reads both copies of each changed workflow.
   directly or through an environment wrapper, and `go test`). It is a list, not a prefix match: a flag that narrows
   what coverage measures or turns it off (`--coverage.exclude=...`, `--coverage.include=...`,
   `--coveragePathIgnorePatterns=...`, `--collectCoverageFrom=...`, `--cov-config=...`, a threshold such as
-  `--cov-fail-under=0`, `--coverage=false`, `--coverage.enabled=false`, `--no-cov`) is not on it, so adding one is a
-  removal. So `pytest` to `pytest --cov=src --cov-report=xml`,
+  `--cov-fail-under=0`, `--coverage=false`, `--coverage.enabled=false`, `--no-cov`) is not on it. On a command with no
+  coverage switch, adding one is a removal, as before; on a command with one it is a narrowed scope or a kept form
+  (the next bullet). So `pytest` to `pytest --cov=src --cov-report=xml`,
   `vitest run` to `vitest run --coverage` and `jest` to `jest --ci --coverage` give nothing. The flags may sit anywhere
-  after the runner, every flag the removed command had must still be there (dropping one is a removal), and the other
-  tokens must be the same, in order. A separate value counts only after `--cov-report`, `--junitxml`, `--reporter` or
+  after the runner, every flag the removed command had must still be there (dropping one is a removal, a coverage scope
+  flag of a command read with certainty excepted), and the other tokens must be the same, in order. A separate value counts only after `--cov-report`, `--junitxml`, `--reporter` or
   `--reporters`, which always take one, and only when it does not start with `-`: `pytest --cov src` and
   `vitest run --coverage src/billing` are removals, because `src` may be a test path. A flag or value with a shell
   operator, a quote, a glob or a `$` in it is no flag (`--cov=src||true` is `--cov=src || true` to the shell). For
   vitest, jest, mocha, Playwright, `node --test` and package-manager scripts, `-v` prints the version and runs no test,
   so it is a removal there. Anything else the command gains (a path, `-k`, `|| true`, `--passWithNoTests`,
-  `--exclude`, any other flag) is a removal. `--cov=<value>` names what pytest-cov measures, so a value that leaves
-  the changed source out (`--cov=tests`) passes TI11; the changed lines then have no coverage data for the diff
-  coverage gate to grade. One removed command is compared with at most 16 added commands that
-  differ from it only in such flags; past that it is a removal.
+  `--exclude`, any other flag) is a removal. `--cov=<value>` names what pytest-cov measures, so only a first
+  `--cov=<value>` (`pytest` to `pytest --cov=tests`) still passes TI11 when the value leaves the changed source out;
+  the changed lines then have no coverage data for the diff coverage gate to grade. One removed command is compared with
+  at most 16 added commands that differ from it only in such flags; past that it is a removal.
+- **Coverage scope flags.** A narrowed coverage flag on a command that switched coverage on is reported as a narrowed
+  scope (`vitest run --coverage` to `vitest run --coverage --coverage.include=src/other.ts`, `pytest --cov` to
+  `pytest --cov=pkg`): one finding with its own fixed sentence, at the mode's level, at the removed command's line. The
+  flags are the include, exclude, all-off, `--cov` and `--cov-config` flags of "What TI09 misses". A widened, reordered
+  or removed one written as a single `--flag=value` word is no removal. A scope flag whose value is a separate word, is
+  empty or is quoted, or that stands before a word that does not start with `-` (a `--cov=<value>` excepted), keeps the
+  removed-step finding, and so does a command with a `--` word or one whose two forms switch on different families
+  (a js coverage switch on one, `--cov` on the other). The comparison reads at most 16 added commands of the same
+  command, and past that it reports. A known false `warn`: a step that runs named test files and is kept by this rule
+  (its include widened, say) gives the named-files `warn`, because that warn keeps its own excuses. Still passing: a
+  first `--cov=<value>` that leaves the changed source out, a scope flag on a continuation line, and a removed scope
+  flag or a `--cov` with no value where the coverage config names a narrower scope.
 - **A test job moved to another workflow file still blocks.** Other workflows are not read: a test command that an
   unchanged line of another workflow runs is not seen (the diff holds no such line), so a job whose tests moved to
   another workflow file, and now run there under another script (`test:lambda` replaced by `test:adapters`), is a
@@ -829,7 +845,9 @@ the text and never runs or imports it.
   seen. A key that an open object (a spread, a shorthand property, a `mergeConfig` result) may set is `warn` when it
   was set at base and is absent at head.
 - **CLI flags in CI workflows.** `vitest run --exclude …`, `pytest -k …` and the like in a workflow or a script are not
-  read here; TI10 (the scripts in `package.json`) and TI11 (workflows) cover what they cover.
+  read here; TI10 (the scripts in `package.json`) and TI11 (workflows) cover what they cover. TI10 and TI11 read the
+  coverage scope flags of a test command (`--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`,
+  `--coveragePathIgnorePatterns`, `--coverage.all=false`, `--no-coverage.all`, `--cov=<path>`, `--cov-config`).
 - **Deleted config files and removed sections.** A deleted test-runner config is never read. The five root coverage.py
   files are the exception: a deleted `.coveragerc` and the other root files (`.coveragerc.toml`, `setup.cfg`,
   `tox.ini` and `pyproject.toml`) are read at the merge base, so the settings coverage.py used before the deletion are
@@ -885,9 +903,11 @@ the text and never runs or imports it.
   finding at the mode's level, so padding the config past a cap does not dodge TI09. A coverage.py `omit` or `source`
   entry of more than 1024 characters refuses that file the same way (`too-large`).
 - **Coverage settings set outside the files are not seen.** The files are the only place TI09 looks. A coverage run
-  that is narrowed by CLI flags in a script or a workflow (`--source`, `--include`, `--omit`, `--cov=<path>`,
-  `--cov-config`) or by an environment variable, and any other way a file leaves the coverage report, stays the
-  remaining gap: nothing in the diff shows it.
+  that is narrowed by CLI flags in a script or a workflow is read where TI10 and TI11 read the coverage scope flags of a
+  test command (`--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`, `--coveragePathIgnorePatterns`,
+  `--coverage.all=false`, `--no-coverage.all`, `--cov=<path>`, `--cov-config`). What stays the remaining gap:
+  coverage.py's own command-line flags (`--source`, `--include`, `--omit`), an environment variable, and any other way a
+  file leaves the coverage report: nothing in the diff shows it.
 - **`.coveragerc.toml` is read at the root only.** A root `.coveragerc.toml` is coverage.py's own file, read with the
   section choice coverage.py makes (`[tool.coverage.report]` over `[report]`). It is read only when the change touches
   one of the five root coverage.py files, and a nested one is not read. `COVERAGE_RCFILE` and `--cov-config` name another
@@ -1002,8 +1022,23 @@ and no JSON parser.
 - **No quote model.** TI10 reads a script value as words and operators and never as shell quoting: a `|`, `&`, `;` or
   line feed inside single or double quotes is read as an operator, and a quoted word is read with its quotes
   (`'--exclude'` is not the flag `--exclude`). So a quoted pipe can block an honest script
-  (`vitest run && echo 'ok | done'`), and a flag written in quotes is missed. Only the positional reading (the next
-  bullet) groups quoted words; the kinds above do not.
+  (`vitest run && echo 'ok | done'`), and a flag written in quotes is missed. Only the positional reading (the bullet
+  after next) and the coverage-flag reading (the next bullet) group quoted words; the kinds above do not.
+- **Coverage flags.** The coverage flags of a test script that carried coverage flags at base are read, in the words of
+  the positional reading: `--coverage`, `--coverage=true`, `--coverage.enabled`, `--coverage.enabled=true`,
+  `--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`, `--coveragePathIgnorePatterns`,
+  `--coverage.all=false`, `--no-coverage.all`, `--cov`, `--cov=<value>` and `--cov-config`. A head value that narrows
+  what coverage measures, or no longer switches coverage on, is one finding with a fixed sentence (the script coverage
+  sentence) at TI10's level. A value is the text after `=` or, written alone, the next word that does not start with `-`;
+  `--cov` does not take a word that names a test file. Values are compared as text, and a `*` is plain only in the flag's
+  own `--flag=value` word. On the diff-line fallback a removed key is compared with at most 16 distinct removed values,
+  and past that it reports. Misses: a script whose base value carried no coverage flag (a lone `--cov-config` included),
+  a script whose key does not start with `test` (a `coverage` script), an environment variable, a shell variable, a
+  wrapper script, a Makefile, a config reached through a launcher, the file `--cov-config` points to, `--no-cov`,
+  `--coverage=false` or `--coverage.enabled=false` beside a kept switch, a scope flag with an empty value, the second
+  and later words after a flag that a runner reads as several values, and the flags of `c8` and `nyc`. False findings:
+  a script that moves its coverage run to another script or to a config file, a removed `--cov-config`, an include
+  value with `*` written as a separate word (quoted or not), and one all-off spelling replaced by the other.
 - **Positional test files.** A positional test file or directory after a listed runner, in a test script present at
   base, is read as a path filter (the path-pattern sentence, at the mode's level) when the script's runner commands
   together name fewer than all the tracked test files. The listed runners are a package manager's `test` script

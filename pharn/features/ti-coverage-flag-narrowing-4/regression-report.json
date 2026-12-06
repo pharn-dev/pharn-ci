@@ -1,0 +1,173 @@
+{
+  "base": "6062fe4d02ad18d5273350478d473a7e21404c0e",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/checks/test-integrity.md",
+    "docs/coverage.md",
+    "docs/output.md",
+    "packages/action/dist/index.js",
+    "packages/action/test/ac-accept-signoff-regression.test.ts",
+    "packages/core/src/signals/scriptPositionals.ts",
+    "packages/core/src/signals/ti10.ts",
+    "packages/core/src/signals/ti11.ts",
+    "packages/core/test/ac-ti0205-regression.test.ts",
+    "packages/core/test/ac-ti06-ti12-unchanged.test.ts",
+    "fixtures/test-integrity/TI10/block-collect-coverage-from-added.diff",
+    "fixtures/test-integrity/TI10/block-coverage-include-added.diff",
+    "fixtures/test-integrity/TI10/pass-coverage-first-adoption.diff",
+    "fixtures/test-integrity/TI10/pass-coverage-flags-kept.diff",
+    "fixtures/test-integrity/TI10/pass-coverage-include-widened.diff",
+    "fixtures/test-integrity/TI11/block-cov-source-narrowed.diff",
+    "fixtures/test-integrity/TI11/block-coverage-include-narrowed.diff",
+    "fixtures/test-integrity/TI11/pass-coverage-flags-reordered.diff",
+    "fixtures/test-integrity/TI11/pass-coverage-include-widened.diff",
+    "packages/core/src/signals/coverageFlags.ts",
+    "packages/core/src/signals/coverageScope.ts",
+    "packages/core/src/signals/ti10Coverage.ts",
+    "packages/core/src/signals/ti11Coverage.ts",
+    "packages/core/test/ac-cfn4-docs.test.ts",
+    "packages/core/test/ac-cfn4-growth.test.ts",
+    "packages/core/test/ac-cfn4-ti10-kept.test.ts",
+    "packages/core/test/ac-cfn4-ti10-narrowed.test.ts",
+    "packages/core/test/ac-cfn4-ti11.test.ts",
+    "pharn/features/ti-coverage-flag-narrowing-2/LOOP.md",
+    "pharn/features/ti-coverage-flag-narrowing-2/RUN-REPORT.md",
+    "pharn/features/ti-coverage-flag-narrowing-2/SPEC.md",
+    "pharn/features/ti-coverage-flag-narrowing-2/cost.json",
+    "pharn/features/ti-coverage-flag-narrowing-3/AC-TESTS.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/GRILL.r1.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/GRILL.r2.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/LOOP.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/PLAN.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/PLAN.r1.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/PLAN.r2.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/RUN-REPORT.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/SPEC.md",
+    "pharn/features/ti-coverage-flag-narrowing-3/cost.json",
+    "pharn/features/ti-coverage-flag-narrowing-3/grill-findings.r1.json",
+    "pharn/features/ti-coverage-flag-narrowing-3/grill-findings.r2.json",
+    "pharn/features/ti-coverage-flag-narrowing-3/grill-triage.r1.json",
+    "pharn/features/ti-coverage-flag-narrowing-3/grill-triage.r2.json",
+    "pharn/features/ti-coverage-flag-narrowing-4/AC-TESTS.lock.json",
+    "pharn/features/ti-coverage-flag-narrowing-4/AC-TESTS.md",
+    "pharn/features/ti-coverage-flag-narrowing-4/BUILD.md",
+    "pharn/features/ti-coverage-flag-narrowing-4/GRILL.md",
+    "pharn/features/ti-coverage-flag-narrowing-4/PLAN.md",
+    "pharn/features/ti-coverage-flag-narrowing-4/SPEC.md",
+    "pharn/features/ti-coverage-flag-narrowing-4/grill-findings.json",
+    "pharn/features/ti-coverage-flag-narrowing-4/grill-triage.json",
+    "pharn/features/ti-coverage-flag-narrowing/AC-TESTS.md",
+    "pharn/features/ti-coverage-flag-narrowing/GRILL.md",
+    "pharn/features/ti-coverage-flag-narrowing/LOOP.md",
+    "pharn/features/ti-coverage-flag-narrowing/PLAN.md",
+    "pharn/features/ti-coverage-flag-narrowing/RUN-REPORT.md",
+    "pharn/features/ti-coverage-flag-narrowing/SPEC.md",
+    "pharn/features/ti-coverage-flag-narrowing/SUPERVISOR.json",
+    "pharn/features/ti-coverage-flag-narrowing/cost.json",
+    "pharn/features/ti-coverage-flag-narrowing/grill-findings.json",
+    "pharn/features/ti-coverage-flag-narrowing/grill-triage.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "796f4093e14be8f0282e13500652e652d7c9b4bb387c13bd4798b21f2cad5693",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "031af07970c0a9b7f00f2ebae8d149dc9302ab8818f3c1d1fc585eb9cecd9e55"
+      }
+    },
+    "head": {
+      "stamp_sha256": "305bb8fa14b220fdca965dca8756f8cab8c952bde170e3231910ba775e2b2e1e",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "59cc0faebf01b7fcb97d61fdd25ad2196102b6d0b8603245df1954b4448a26db"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "128c0158ab26466e239722005f8ff4f669f78f4ae4176de25fea12c91702397c",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "start-dirty",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "72f1b73668fd764229c4898174606955a5ecde8adc6fb1c2cdf34737a6cb6fc0"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": [
+      "pharn/features/ti-coverage-flag-narrowing-2/LOOP.md",
+      "pharn/features/ti-coverage-flag-narrowing-2/RUN-REPORT.md",
+      "pharn/features/ti-coverage-flag-narrowing-2/SPEC.md",
+      "pharn/features/ti-coverage-flag-narrowing-2/cost.json",
+      "pharn/features/ti-coverage-flag-narrowing-3/AC-TESTS.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/GRILL.r1.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/GRILL.r2.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/LOOP.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/PLAN.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/PLAN.r1.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/PLAN.r2.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/RUN-REPORT.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/SPEC.md",
+      "pharn/features/ti-coverage-flag-narrowing-3/cost.json",
+      "pharn/features/ti-coverage-flag-narrowing-3/grill-findings.r1.json",
+      "pharn/features/ti-coverage-flag-narrowing-3/grill-findings.r2.json",
+      "pharn/features/ti-coverage-flag-narrowing-3/grill-triage.r1.json",
+      "pharn/features/ti-coverage-flag-narrowing-3/grill-triage.r2.json",
+      "pharn/features/ti-coverage-flag-narrowing/AC-TESTS.md",
+      "pharn/features/ti-coverage-flag-narrowing/GRILL.md",
+      "pharn/features/ti-coverage-flag-narrowing/LOOP.md",
+      "pharn/features/ti-coverage-flag-narrowing/PLAN.md",
+      "pharn/features/ti-coverage-flag-narrowing/RUN-REPORT.md",
+      "pharn/features/ti-coverage-flag-narrowing/SPEC.md",
+      "pharn/features/ti-coverage-flag-narrowing/SUPERVISOR.json",
+      "pharn/features/ti-coverage-flag-narrowing/cost.json",
+      "pharn/features/ti-coverage-flag-narrowing/grill-findings.json",
+      "pharn/features/ti-coverage-flag-narrowing/grill-triage.json"
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

@@ -23,6 +23,11 @@ shrinking what the report counts. For coverage.py it compares the effective conf
 from one root file to another give no finding. See [Test integrity](checks/test-integrity.md) and
 [LIMITS.md](./LIMITS.md) "What TI09 misses".
 
+TI10 and TI11 report a coverage scope narrowed by a command-line flag: a test script in `package.json` or a test
+command in a workflow that gains or changes `--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`,
+`--coveragePathIgnorePatterns`, `--coverage.all=false`, `--no-coverage.all`, `--cov=<value>` or `--cov-config` so that
+coverage measures less. See [LIMITS.md](./LIMITS.md) "What TI10 misses" and "What TI11 misses".
+
 Use the glob or package that holds your source. vitest 3 did this by default (`coverage.all: true`); vitest 4 removed
 `coverage.all`, and only `coverage.include` brings unloaded files into the report. coverage.py finds unimported files
 only in the source directory itself and in directories with an `__init__.py`. cargo-llvm-cov and coverlet need no

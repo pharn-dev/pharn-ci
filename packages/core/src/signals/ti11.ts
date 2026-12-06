@@ -3,9 +3,12 @@ import type { DiffFile, DiffLineText } from "../diff/unified.js";
 import type { TestIntegritySignal } from "../report.js";
 import type { TestSources } from "../testSources.js";
 import { byCodeUnit } from "../text.js";
+import { COV_FLAG, JS_COVERAGE_SWITCHES } from "./coverageFlags.js";
+import { type CoverageScope, narrowsScope, sameFamilies } from "./coverageScope.js";
 import { namesTestFile } from "./scriptPositionals.js";
 import { isWorkflowFile } from "./signalFiles.js";
 import { excusingWorkflows } from "./ti11Callers.js";
+import { workflowCoverage } from "./ti11Coverage.js";
 import { PY_WRAPPER, testKeysOf } from "./ti11Keys.js";
 import { flowItems, keyValue, stripComment, unquote } from "./yamlLines.js";
 
@@ -30,20 +33,12 @@ const PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
  * Report flags spelled exactly: they turn coverage or CI output on and never narrow which tests run or what coverage
  * measures. `--cov=<value>` is read beside them.
  */
-const REPORT_FLAGS: ReadonlySet<string> = new Set([
-  "--coverage",
-  "--coverage=true",
-  "--coverage.enabled",
-  "--coverage.enabled=true",
-  "--cov",
-  "--cov-branch",
-  "--ci",
-]);
+const REPORT_FLAGS: ReadonlySet<string> = new Set([...JS_COVERAGE_SWITCHES, COV_FLAG, "--cov-branch", "--ci"]);
 /**
  * Report flags that carry a value: the name alone or the name, `=` and a value (`--coverage.reporter=xml`,
  * `--cov-report=xml`, `--reporter=junit`, `--junitxml=out.xml`). An allow-list, not a prefix match: a flag that narrows
- * what coverage measures (`--coverage.exclude=...`, `--coveragePathIgnorePatterns=...`, `--collectCoverageFrom=...`,
- * `--cov-config=...`) or turns it off (`--coverage=false`, `--no-cov`) is not on it, so adding one is a lost step.
+ * what coverage measures (the scope flags of `coverageFlags.ts`) or turns it off (`--coverage=false`, `--no-cov`) is not
+ * on it, so adding one is a lost step, unless the coverage reading of `ti11Coverage.ts` judges the command.
  */
 const REPORT_VALUE_NAMES: readonly string[] = [
   "--coverage.reporter",
@@ -61,7 +56,7 @@ const REPORT_VALUE_NAMES: readonly string[] = [
 /** Whether a plain token is a report flag of the allow-list. */
 function isReportFlag(token: string): boolean {
   if (REPORT_FLAGS.has(token)) return true;
-  if (token.startsWith("--cov=") && token.length > "--cov=".length) return true;
+  if (token.startsWith(`${COV_FLAG}=`) && token.length > COV_FLAG.length + 1) return true;
   return REPORT_VALUE_NAMES.some(
     (name) => token === name || (token.startsWith(`${name}=`) && token.length > name.length + 1),
   );
@@ -149,6 +144,54 @@ function keptBy(key: string, addedKeys: ReadonlySet<string>, addedByBase: Readon
   return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
 }
 
+/** An added key read with certainty by `workflowCoverage`: its report flags and its coverage scope. */
+interface CoverageCandidate {
+  flags: string[];
+  scope: CoverageScope;
+}
+
+/**
+ * What a removed test key became: `kept` (today's `keptBy`, or an added command of the same kind with the same coverage
+ * families, the same stripped command and a scope that is no narrower), `narrowed` (such a command exists but every one
+ * narrows the scope) or `lost`. A key not read with certainty, or with no such command, is `lost`, as today. At most
+ * `MAX_FLAG_CANDIDATES` added commands of the base are compared, and past that the result is the reporting one.
+ */
+function classifyKey(
+  key: string,
+  kept: (key: string) => boolean,
+  coverageMaps: readonly ReadonlyMap<string, CoverageCandidate[]>[],
+): "kept" | "narrowed" | "lost" {
+  if (kept(key)) return "kept";
+  const removed = workflowCoverage(key);
+  if (removed === null) return "lost";
+  const { base, flags: removedFlags } = splitFlags(removed.stripped);
+  let ofKind = false;
+  let compared = 0;
+  for (const coverageByBase of coverageMaps) {
+    for (const added of coverageByBase.get(base) ?? []) {
+      if (compared++ >= MAX_FLAG_CANDIDATES) return ofKind ? "narrowed" : "lost";
+      if (!sameFamilies(removed.scope, added.scope) || !carriesFlags(added.flags, removedFlags)) continue;
+      if (!narrowsScope(removed.scope, added.scope)) return "kept";
+      ofKind = true;
+    }
+  }
+  return ofKind ? "narrowed" : "lost";
+}
+
+/** The added keys read with certainty by `workflowCoverage`, grouped by the base of their stripped command. */
+function coverageByBaseOf(keys: Iterable<string>): Map<string, CoverageCandidate[]> {
+  const grouped = new Map<string, CoverageCandidate[]>();
+  for (const key of keys) {
+    const added = workflowCoverage(key);
+    if (added === null) continue;
+    const { base, flags } = splitFlags(added.stripped);
+    const list = grouped.get(base);
+    if (list === undefined) grouped.set(base, [{ flags, scope: added.scope }]);
+    else list.push({ flags, scope: added.scope });
+  }
+  return grouped;
+}
+
 /** The fixed sentence of the added-step rule: a step that runs only named test files (CORE-621). */
 const NAMED_TEST_FILES =
   "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
@@ -188,6 +231,8 @@ const SENTENCES = {
   continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
   condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",
   timeout: "A timeout of 0 or 1 minutes was added in a workflow, so a test run may be cut off.",
+  coverage:
+    "A test command in a workflow now narrows what coverage measures, so changed code can be missing from the coverage report.",
 } as const;
 
 /** A `key: value` pair of a line as one comparable string, or null when the line is not one. */
@@ -212,7 +257,11 @@ function flowOf(line: string): { key: string; items: Set<string> } | null {
  * one command. A removed key is also kept by an added key that equals it plus flags that change only how the run
  * reports (the allow-list of `REPORT_FLAGS` and `REPORT_VALUE_NAMES`, and `-v` or `-q` for pytest, unittest, tox and
  * `go test`); anything else added (a path, `-k`, `|| true`, a flag that narrows coverage, another flag) is still a lost
- * step. A test job removed
+ * step, except that a command read with certainty (`ti11Coverage.ts`: every coverage word has one plain shape, no `--`
+ * word) that switches on a family of coverage is compared with the added commands that switch on the same set of
+ * families and have the same stripped command and report flags: a scope that is no narrower (a widened, reordered or
+ * removed `--flag=value` scope word) is kept, and a narrower one is one `warn` or `block` signal with its own sentence
+ * (a narrowed coverage scope), not the removed-step signal; the comparison reads at most 16 added commands per base. A test job removed
  * from a workflow is a removal even when the change moves its tests elsewhere: the diff cannot show that another
  * workflow runs them, and nothing the pull request carries may loosen this block. The warn rules (a flow-list matrix that shrinks, an added `continue-on-error: true`, an added `if:` that is a literal false or
  * an event-name test leaving pull requests out, an added `timeout-minutes` of 0 or 1) stay `warn` in every mode, because
@@ -220,7 +269,8 @@ function flowOf(line: string): { key: string; items: Set<string> } | null {
  * line; the detail is a fixed sentence.
  *
  * A further warn rule (`warn` in every mode, CORE-621) covers an added step that runs only named test files
- * (`npx vitest run src/one.test.ts`). It applies in a file that gives no removed-step signal, to the first added line
+ * (`npx vitest run src/one.test.ts`). It applies in a file that gives no removed-step signal and no narrowed-scope
+ * signal, to the first added line
  * with a test key that holds a test-file token (a glob or a directory is not one, so it is not judged), and it has two
  * excuses: the key without those tokens is added on another line of the diff (a full run beside it), or the key itself
  * is removed elsewhere in the diff (the step moved); a removed step not kept gives the removed-step signal instead. The
@@ -278,6 +328,7 @@ export function detectTI11(
     for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
   }
   const keptByBase = byBaseOf(keptKeys);
+  const keptCoverage = coverageByBaseOf(keptKeys);
 
   for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
@@ -286,11 +337,26 @@ export function detectTI11(
 
     const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
     const ownByBase = own === null ? new Map<string, string[][]>() : byBaseOf(own);
+    const ownCoverage = own === null ? new Map<string, CoverageCandidate[]>() : coverageByBaseOf(own);
     const kept = (key: string) => keptBy(key, keptKeys, keptByBase) || (own !== null && keptBy(key, own, ownByBase));
-    const lostCommand = removed.find((_, index) => (removedLineKeys[index] as string[]).some((key) => !kept(key)));
+    let lostCommand: DiffLineText | undefined;
+    let narrowedCommand: DiffLineText | undefined;
+    for (
+      let index = 0;
+      index < removed.length && (lostCommand === undefined || narrowedCommand === undefined);
+      index++
+    ) {
+      const line = removed[index] as DiffLineText;
+      for (const key of removedLineKeys[index] as string[]) {
+        const verdict = classifyKey(key, kept, [keptCoverage, ownCoverage]);
+        if (verdict === "lost") lostCommand ??= line;
+        else if (verdict === "narrowed") narrowedCommand ??= line;
+      }
+    }
     if (lostCommand !== undefined) emit(mode, lostCommand.line, SENTENCES.testStep);
+    if (narrowedCommand !== undefined) emit(mode, narrowedCommand.line, SENTENCES.coverage);
 
-    if (lostCommand === undefined) {
+    if (lostCommand === undefined && narrowedCommand === undefined) {
       const named = added.find((_, index) =>
         (addedLineKeys[index] as string[]).some((key) => {
           const full = withoutNamedTestFiles(key);

@@ -1,4 +1,5 @@
 import { hasTestBasename } from "../testFiles.js";
+import { COV_FLAG } from "./coverageFlags.js";
 import { PM_PLAIN_FLAGS, PM_VALUE_FLAG_EQUALS, PM_VALUE_FLAGS } from "./packageManagerFlags.js";
 
 /**
@@ -113,8 +114,8 @@ export function namesTestFile(word: string): boolean {
   return isTestName(normalisePositional(word));
 }
 
-/** The commands of a value as word lists, with the quote grouping described above. */
-function commandsOf(value: string): string[][] {
+/** The commands of a value as word lists, with the quote grouping described above. `ti10Coverage.ts` reads it too. */
+export function commandsOf(value: string): string[][] {
   const commands: string[][] = [];
   let words: string[] = [];
   let word = "";
@@ -212,7 +213,7 @@ export function narrowsByPositionals(value: string, tests: TestFiles): boolean {
     for (let i = start; i < words.length; i++) {
       const word = words[i] as string;
       if (word.startsWith("-")) {
-        if (word === "--cov") {
+        if (word === COV_FLAG) {
           const next = words[i + 1];
           if (next !== undefined && !namesTestFile(next)) i += 1;
         } else if (!word.includes("=") && RUNNER_VALUE_FLAGS.has(word)) {
