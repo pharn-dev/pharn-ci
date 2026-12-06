@@ -30,4 +30,13 @@ describe("signal precision: the documentation records the narrower rules", () =>
       .digest("hex");
     expect(v1, "schema/report.v1.json is byte-identical to the base commit").toBe(V1_DIGEST);
   });
+
+  // N1.10: the full corpus re-run after N1 is recorded, with the cut-line error and the CORE-409 forms.
+  it("N1.10: PRECISION.md records the full re-run after N1", () => {
+    const precision = readFileSync(`${ROOT}docs/PRECISION.md`, "utf8");
+    expect(precision, "the section heading").toContain("### Full re-run after N1 (2026-12-06)");
+    expect(precision, "the CORE-406 rate as history").toContain("0.67 %");
+    expect(precision, "the CORE-407 rate as history").toContain("0.083 %");
+    expect(precision, "the reviewed CSV").toContain("docs/precision/n1-rerun/review-ts.csv");
+  });
 });
