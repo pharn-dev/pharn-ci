@@ -112,7 +112,7 @@ const ti06Of = (report: Report): Signal[] => report.testIntegrity.signals.filter
 
 describe("TI06: an assertion moved under an if whose condition is a literal falsy value (Python form)", () => {
   it(
-    'AC-2: in a py test file, an assertion moved under if False:, if 0:, if None: or if "": gives one warn TI06 at the head line of the def, in mode block',
+    'AC-2: in a py test file, an assertion moved under if False:, if 0:, if None: or if "": gives one block TI06 at the head line of the def, in mode block',
     async () => {
       requireInterpreter();
       for (const condition of CONDITIONS) {
@@ -124,7 +124,7 @@ describe("TI06: an assertion moved under an if whose condition is a literal fals
         expect(ti06, label).toHaveLength(1);
         const signal = ti06[0] as Signal;
         expect({ severity: signal.severity, path: signal.path, line: signal.line }, label).toEqual({
-          severity: "warn",
+          severity: "block",
           path: PATH,
           line: defLine,
         });

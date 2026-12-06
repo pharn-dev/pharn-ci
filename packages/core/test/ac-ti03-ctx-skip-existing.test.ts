@@ -74,7 +74,7 @@ const CASES: Array<[param: string, call: string]> = [
 ];
 
 describe("TI03: an unconditional skip call on the test callback's first parameter, added to an existing test", () => {
-  it('AC-3: ctx.skip();, context.skip(); and ctx.skip("flaky on CI"); added at the top of an existing Vitest test body give one warn TI03 at the added line with the in-body skip sentence, in mode block', async () => {
+  it('AC-3: ctx.skip();, context.skip(); and ctx.skip("flaky on CI"); added at the top of an existing Vitest test body give one block TI03 at the added line with the in-body skip sentence, in mode block', async () => {
     for (const [param, call] of CASES) {
       const base = [
         'import { expect, it } from "vitest";',
@@ -93,7 +93,7 @@ describe("TI03: an unconditional skip call on the test callback's first paramete
       ];
       const line = head.indexOf(`  ${call}`) + 1;
       expect(line, "the added line").toBe(4);
-      expect(ti03(await run(base, head)), call).toEqual([{ path: PATH, line, severity: "warn", detail: DETAIL }]);
+      expect(ti03(await run(base, head)), call).toEqual([{ path: PATH, line, severity: "block", detail: DETAIL }]);
     }
   });
 });

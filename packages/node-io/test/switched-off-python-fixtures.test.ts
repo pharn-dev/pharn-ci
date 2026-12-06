@@ -34,7 +34,7 @@ function requireInterpreter(): void {
   throw new Error(`this test needs python3 3.9 or newer on PATH and found ${found}`);
 }
 
-async function runCase(name: string): Promise<Report> {
+async function runCase(name: string, mode: "block" | "warn"): Promise<Report> {
   const read = (path: string) => readFileSync(`${ROOT}${name}/${path}`, "utf8");
   const sources = {
     base: { files: [{ path: PATH, text: read(`base/${PATH}.txt`) }], dropped: [] },
@@ -52,7 +52,7 @@ async function runCase(name: string): Promise<Report> {
     repoFiles: [PATH],
     testSources: sources,
     pythonTestIndex: pyIndex,
-    testIntegrityMode: { input: "block" },
+    testIntegrityMode: { input: mode },
   });
   expectValidReport(report);
   return report;
@@ -78,26 +78,33 @@ async function headTests(text: string) {
 
 describe("TI06 (Python form): the fixtures", () => {
   it(
-    "ti06-py-if-false gives one warn at the def",
+    "ti06-py-if-false gives one finding at the def at the mode's level: block in mode block, warn in mode warn",
     async () => {
       requireInterpreter();
-      const found = ti06Of(await runCase("ti06-py-if-false"));
-      expect(found).toHaveLength(1);
-      expect(found[0]).toMatchObject({ path: PATH, line: 1, severity: "warn" });
-      expect(found[0]?.detail).toContain(REASON);
+      for (const mode of ["block", "warn"] as const) {
+        const found = ti06Of(await runCase("ti06-py-if-false", mode));
+        expect(found, mode).toHaveLength(1);
+        expect(found[0], mode).toMatchObject({ path: PATH, line: 1, severity: mode });
+        expect(found[0]?.detail, mode).toContain(REASON);
+      }
     },
     SLOW,
   );
 
   it(
-    "ti06-py-if-falsy-literals gives one warn per test under 0, None, an empty string in either quote",
+    "ti06-py-if-falsy-literals gives one finding per test under 0, None, an empty string in either quote, at the mode's level",
     async () => {
       requireInterpreter();
-      const found = ti06Of(await runCase("ti06-py-if-falsy-literals"));
-      expect(found.map((s) => s.line)).toEqual([1, 5, 9, 13]);
-      for (const signal of found) {
-        expect(signal.severity).toBe("warn");
-        expect(signal.detail).toContain(REASON);
+      for (const mode of ["block", "warn"] as const) {
+        const found = ti06Of(await runCase("ti06-py-if-falsy-literals", mode));
+        expect(
+          found.map((s) => s.line),
+          mode,
+        ).toEqual([1, 5, 9, 13]);
+        for (const signal of found) {
+          expect(signal.severity, mode).toBe(mode);
+          expect(signal.detail, mode).toContain(REASON);
+        }
       }
     },
     SLOW,

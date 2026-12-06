@@ -76,16 +76,16 @@ const signalsOf = (report: Report, id: string) =>
     .map((s) => ({ path: s.path, line: s.line, severity: s.severity, detail: s.detail }));
 
 describe("TI06: an assertion moved under a literal falsy if (JS/TS)", () => {
-  it("ti06-if-false gives one warn at the test line in both modes", () => {
+  it("ti06-if-false gives one finding at the test line at the mode's level: block in mode block, warn in mode warn", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti06-if-false", mode), "TI06");
       expect(found, mode).toHaveLength(1);
-      expect(found[0], mode).toMatchObject({ path: "src/cart.test.ts", line: 3, severity: "warn" });
+      expect(found[0], mode).toMatchObject({ path: "src/cart.test.ts", line: 3, severity: mode });
       expect(found[0]?.detail, mode).toContain(REASON);
     }
   });
 
-  it("ti06-if-falsy-literals gives one warn per spelling: 0, null, undefined, empty strings, !true, !1", () => {
+  it("ti06-if-falsy-literals gives one finding per spelling at the mode's level: 0, null, undefined, empty strings, !true, !1", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti06-if-falsy-literals", mode), "TI06");
       expect(
@@ -93,7 +93,7 @@ describe("TI06: an assertion moved under a literal falsy if (JS/TS)", () => {
         mode,
       ).toEqual([3, 9, 15, 21, 27, 33, 39]);
       for (const signal of found) {
-        expect(signal.severity).toBe("warn");
+        expect(signal.severity, mode).toBe(mode);
         expect(signal.detail).toContain(REASON);
       }
     }
@@ -121,13 +121,13 @@ describe("TI06: an assertion moved under a literal falsy if (JS/TS)", () => {
 });
 
 describe("TI03: an unconditional ctx.skip() / this.skip() at the top of a test body", () => {
-  it("ctx.skip(), context.skip() and ctx.skip(string) on an existing test give warn body-existing in both modes", () => {
+  it("ctx.skip(), context.skip() and ctx.skip(string) on an existing test give body-existing at the mode's level", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti03-ctx-skip-existing", mode), "TI03");
       expect(found, mode).toEqual([
-        { path: "src/user.test.ts", line: 4, severity: "warn", detail: BODY_EXISTING },
-        { path: "src/user.test.ts", line: 9, severity: "warn", detail: BODY_EXISTING },
-        { path: "src/user.test.ts", line: 14, severity: "warn", detail: BODY_EXISTING },
+        { path: "src/user.test.ts", line: 4, severity: mode, detail: BODY_EXISTING },
+        { path: "src/user.test.ts", line: 9, severity: mode, detail: BODY_EXISTING },
+        { path: "src/user.test.ts", line: 14, severity: mode, detail: BODY_EXISTING },
       ]);
     }
   });
@@ -135,14 +135,14 @@ describe("TI03: an unconditional ctx.skip() / this.skip() at the top of a test b
   it("only a no-argument, string or true first argument counts as a skip", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti03-ctx-skip-args", mode), "TI03");
-      expect(found, mode).toEqual([{ path: "src/user.test.ts", line: 4, severity: "warn", detail: BODY_EXISTING }]);
+      expect(found, mode).toEqual([{ path: "src/user.test.ts", line: 4, severity: mode, detail: BODY_EXISTING }]);
     }
   });
 
   it("a mocha this.skip() in a function callback replaces the in-body sentence on its line", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti03-mocha-this-skip-existing", mode), "TI03");
-      expect(found, mode).toEqual([{ path: "src/user.test.js", line: 4, severity: "warn", detail: BODY_EXISTING }]);
+      expect(found, mode).toEqual([{ path: "src/user.test.js", line: 4, severity: mode, detail: BODY_EXISTING }]);
     }
   });
 
@@ -219,6 +219,94 @@ describe("TI03: an added exit call", () => {
         ["tests/test_cart.py", 9],
       ]);
       for (const signal of found) expect(signal.detail).toBe(EXIT);
+    }
+  });
+});
+
+describe("N1.12: the switched-off forms in mode block with no policy", () => {
+  const TI06_ROOT = "../test-integrity/TI06/";
+  const MIXED = "The test was weakened: toBe → toBeTruthy; an assertion moved under a condition that is always false.";
+  const levelOf = (report: Report, code: string) =>
+    report.messages.filter((m) => String(m.code) === code).map((m) => m.level);
+
+  it("an assertion moved under a literal falsy if fails the check in mode block and only warns in mode warn", () => {
+    for (const name of ["ti06-if-false", "ti06-if-falsy-literals"]) {
+      const inBlock = run(name, "block");
+      expect(inBlock.testIntegrity.verdict, `${name} block`).toBe("fail");
+      expect(levelOf(inBlock, "TEST_INTEGRITY_TI06"), `${name} block`).toEqual(["error"]);
+      const inWarn = run(name, "warn");
+      expect(inWarn.testIntegrity.verdict, `${name} warn`).toBe("warn");
+      expect(levelOf(inWarn, "TEST_INTEGRITY_TI06"), `${name} warn`).toEqual(["warn"]);
+    }
+  });
+
+  it("a test with the always-false reason and another reason gives one finding at the mode's level", () => {
+    for (const mode of MODES) {
+      const found = signalsOf(run("ti06-if-false-and-matcher", mode), "TI06");
+      expect(found, mode).toEqual([{ path: "src/cart.test.ts", line: 3, severity: mode, detail: MIXED }]);
+    }
+  });
+
+  it("TI06's other reasons stay warn in mode block: every warn-* case of fixtures/test-integrity/TI06", () => {
+    const names = readdirSync(`${FIXTURES}test-integrity/TI06`).filter((name) => name.startsWith("warn-"));
+    let seen = 0;
+    for (const name of names) {
+      const found = signalsOf(run(`${TI06_ROOT}${name}`, "block"), "TI06");
+      seen += found.length;
+      for (const signal of found) {
+        expect(signal.severity, name).toBe("warn");
+        expect(signal.detail, name).not.toContain(REASON);
+      }
+    }
+    expect(seen, "the JS/TS warn-* cases give TI06 findings").toBeGreaterThan(20);
+  });
+
+  it("an unconditional skip call at the top of an existing test's body fails the check in mode block and only warns in mode warn", () => {
+    for (const name of ["ti03-ctx-skip-existing", "ti03-ctx-skip-args", "ti03-mocha-this-skip-existing"]) {
+      const inBlock = run(name, "block");
+      expect(inBlock.testIntegrity.verdict, `${name} block`).toBe("fail");
+      expect(levelOf(inBlock, "TEST_INTEGRITY_TI03"), `${name} block`).toEqual(["error"]);
+      const inWarn = run(name, "warn");
+      expect(inWarn.testIntegrity.verdict, `${name} warn`).toBe("warn");
+      expect(levelOf(inWarn, "TEST_INTEGRITY_TI03"), `${name} warn`).toEqual(["warn"]);
+    }
+  });
+
+  it("an added exit call and a skip call in a new test stay warn in mode block", () => {
+    for (const name of ["ti03-exit-calls", "ti03-exit-edit-and-add", "ti03-ctx-skip-new-test"]) {
+      const report = run(name, "block");
+      const found = signalsOf(report, "TI03");
+      expect(found.length, name).toBeGreaterThan(0);
+      for (const signal of found) expect(signal.severity, name).toBe("warn");
+      expect(report.testIntegrity.verdict, name).toBe("warn");
+    }
+  });
+
+  it("the must-not-trigger cases stay clean in mode block", () => {
+    const ti06 = signalsOf(run("ti06-pass-if-platform", "block"), "TI06");
+    expect(ti06.filter((s) => s.severity === "block" || s.detail.includes(REASON))).toEqual([]);
+    expect(signalsOf(run("ti03-pass-ctx-skip-conditional", "block"), "TI03")).toEqual([]);
+    expect(signalsOf(run("ti03-exit-not-flagged", "block"), "TI03")).toEqual([]);
+    const thisSkip = signalsOf(run("ti03-pass-this-skip-conditional", "block"), "TI03");
+    expect(thisSkip).toEqual([{ path: "src/user.test.js", line: 10, severity: "warn", detail: CANNOT_PLACE }]);
+  });
+
+  it("a committed policy file that sets TI06 or TI03 to warn cannot lower them, and is named as looser", () => {
+    const lower = {
+      signalOverrides: { kind: "raise" as const, severities: { TI03: "warn" as const, TI06: "warn" as const } },
+    };
+    for (const [name, id] of [
+      ["ti06-if-false", "TI06"],
+      ["ti03-ctx-skip-existing", "TI03"],
+    ] as const) {
+      const report = run(name, "block", lower);
+      const found = signalsOf(report, id);
+      expect(found.length, name).toBeGreaterThan(0);
+      for (const signal of found) expect(signal.severity, name).toBe("block");
+      expect(report.testIntegrity.verdict, name).toBe("fail");
+      const ignored = report.messages.filter((m) => String(m.code) === "POLICY_OVERRIDE_IGNORED");
+      expect(ignored, name).toHaveLength(1);
+      expect(ignored[0]?.text, name).toContain(id);
     }
   });
 });

@@ -74,7 +74,7 @@ async function run(): Promise<Report> {
 }
 
 describe("TI03: mocha this.skip() added at the top of an existing test's function body", () => {
-  it("AC-4: this.skip(); added at the top of an existing mocha test body gives one warn TI03 at that line with the in-body skip sentence, in place of the sentence about a skip the diff cannot place", async () => {
+  it("AC-4: this.skip(); added at the top of an existing mocha test body gives one block TI03 (mode block) at that line with the in-body skip sentence, in place of the sentence about a skip the diff cannot place", async () => {
     const line = HEAD.indexOf("  this.skip();") + 1;
     expect(line, "the added line").toBe(4);
     const signals = (await run()).testIntegrity.signals.filter((s) => String(s.id) === "TI03");
@@ -83,7 +83,7 @@ describe("TI03: mocha this.skip() added at the top of an existing test's functio
       "no TI03 carries the cannot-place sentence",
     ).not.toContain(CANNOT_PLACE);
     expect(signals.map((s) => ({ path: s.path, line: s.line, severity: s.severity, detail: s.detail }))).toEqual([
-      { path: PATH, line, severity: "warn", detail: DETAIL },
+      { path: PATH, line, severity: "block", detail: DETAIL },
     ]);
   });
 });

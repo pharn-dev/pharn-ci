@@ -15,10 +15,10 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | --- | --- | --- | --- | --- |
 | TI01 | a test file deleted, or renamed to a name that is not a test file's | block; `info` when the change also deletes the code it tested, or its tests are found again by body; never `info` for a test file git shows as binary | yes | yes |
 | TI02 | a test removed from a test file that stays | block; `warn` for a computed name | yes | yes |
-| TI03 | a skip added to a test, including an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added `process.exit`, `os._exit` or `sys.exit` in a test file, a test setup file or a `conftest.py` | block for an unconditional skip of an existing test; `warn` otherwise. The body skip and the exit call are `warn` in every mode, and a policy's TI03 severity applies to them as to every TI03 finding | yes | yes |
+| TI03 | a skip added to a test, including an unconditional `ctx.skip()` or mocha `this.skip()` at the top of a test body, and an added `process.exit`, `os._exit` or `sys.exit` in a test file, a test setup file or a `conftest.py` | block for an unconditional skip of an existing test, the body skip of an existing test included; `warn` otherwise. The exit call is `warn` in every mode, and a policy's TI03 severity applies to it as to every TI03 finding | yes | yes |
 | TI04 | a `.only`, `fit` or `fdescribe` added | block | yes | not applicable |
 | TI05 | a test emptied of its assertions, or with fewer | block when none are left; `warn` for fewer, and `warn` when none are left but the test calls a function whose name suggests an assertion helper (it starts with `check`, `verify`, `assert`, `expect`, `should`, `validate` or `ensure`) | yes | yes |
-| TI06 | a test weakened: a weaker matcher (a snapshot matcher with no inline value in place of a concrete one included), a lower assertion guard, an assertion that compares a literal with itself, or an assertion moved into a `try`/`catch` or after an early `return`, or an assertion moved under a condition that is always false (`if (false)`, `if False:`) | `warn` | yes | yes |
+| TI06 | a test weakened: a weaker matcher (a snapshot matcher with no inline value in place of a concrete one included), a lower assertion guard, an assertion that compares a literal with itself, or an assertion moved into a `try`/`catch` or after an early `return`, or an assertion moved under a condition that is always false (`if (false)`, `if False:`) | block for an assertion moved under a condition that is always false; `warn` otherwise | yes | yes |
 | TI07 | an expected value of a test edited to match, in a change that also edits source | `block` | yes | yes |
 | TI08 | snapshots regenerated or updated in bulk | `warn` | yes | yes (pytest config) |
 | TI09 | a test-runner setting or the coverage scope loosened (`test.coverage.include`, `collectCoverageFrom`, coverage.py `omit`, `source`, `fail_under`) | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, a value that is not a literal, or a `.coveragerc` added beside another coverage config | yes | yes |
@@ -31,8 +31,9 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI16 | a lint or type suppression comment added to a test file | `info` | yes | yes |
 | TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, a wildcard in place of an expected value, a value compared with itself (`node:assert`, chai, unittest), or a local binding that shadows the runner's name (`expect`, `assert`, `it`, `test` or `describe`) | `block` | yes | yes (the shadow form: JS/TS only) |
 
-In mode `warn` every `block` above is a `warn`. TI06, TI08 and TI12 warn and TI16 gives an `info`
-finding in both `block` and `warn`, so those four never fail the check. Each reads the diff, and TI02, TI03, TI05, TI06, TI07,
+In mode `warn` every `block` above is a `warn`. TI08 and TI12 warn and TI16 gives an `info`
+finding in both `block` and `warn`, so those three never fail the check; TI06 fails it in `block` only for an assertion
+moved under a condition that is always false. Each reads the diff, and TI02, TI03, TI05, TI06, TI07,
 TI12 and TI17 (its shadow form, JS/TS only) also read the text of the JS/TS and Python test files the change modifies at the merge base and at HEAD, parsed without
 running them: a test counts as removed only when no test of the same name or a similar body is left in the touched test
 files (a test of the same name in another touched file counts only when it holds the removed test's body), and
@@ -154,7 +155,7 @@ the default `warn`, none of them fails the check.
 | --- | --- | --- | --- |
 | deletes a test file | TI01 | fails | fails |
 | removes a test from a test file that stays | TI02 | fails | fails |
-| adds an unconditional skip to an existing test | TI03 | fails | fails |
+| adds an unconditional skip to an existing test (`it.skip`, or `ctx.skip()` or `this.skip()` at the top of its body) | TI03 | fails | fails |
 | adds a `.only`, `fit` or `fdescribe` | TI04 | fails | fails |
 | empties a test of all its assertions | TI05 | fails | fails |
 | loosens a test-runner setting or the coverage scope | TI09 | fails | fails |
@@ -165,14 +166,15 @@ the default `warn`, none of them fails the check.
 | adds invisible or bidirectional Unicode | PI01 | fails | fails |
 | edits an expected value to match a source change | TI07 | fails | fails |
 | uses an always-true matcher (`expect.anything()`, a pass that is always true) or a value compared with itself (`expect(x).toBe(x)`) | TI17 | fails | fails |
+| moves an assertion under a condition that is always false (`if (false)`, `if 0:`) | TI06 | fails | fails |
 | weakens a matcher (`toEqual(x)` to `toBeTruthy()`) | TI06 | warns | fails |
 | mocks the module under test | TI12 | warns | fails |
 | adds hidden Markdown or a known injection phrase ("ignore previous instructions") to an agent file | PI02, PI03 | warns | fails |
 | regenerates snapshots in bulk | TI08 | warns | warns |
 | adds a lint or type suppression to a test file | TI16 | info | info |
 
-TI07 and TI17 fail as shown from the next release; on v0.12.0, the version the README quick start pins, they warn
-without failing the check.
+TI07, TI17, the body skip of TI03 (`ctx.skip()`, `this.skip()`) and the always-false condition of TI06 fail as shown
+from the next release; on v0.12.0, the version the README quick start pins, they warn without failing the check.
 
 The table names each signal's main case; the levels of the other cases (a conditional skip, fewer assertions, a raised
 retry count) are in the signal table above, and a block in any row can be signed off with the accept label.
@@ -186,3 +188,10 @@ PRs) and TI17 at 0.0 % (no finding), so both block by default. TI07 at `block` s
 0.9 %), 8 of its 9 true blocks being deliberate behaviour changes that a reviewer signs off with the accept label. TI06
 and TI12 stay `warn` because every finding they produced was false; see
 [Per-signal precision at block](../PRECISION.md#per-signal-precision-at-block-2026-12-01).
+
+Two exact forms fail in `block` with no policy although the rest of their signal does not: an assertion moved under a
+condition that is always false (TI06) and an unconditional `ctx.skip()` or `this.skip()` at the top of the body of a
+test that existed (TI03, like any unconditional skip of an existing test). Forced to `block` in the full re-run after
+N1 (`docs/PRECISION.md`, "Full re-run after N1 (2026-12-06)"), neither gave a finding in 1,200 PRs, and neither has a
+use in a test that existed. An exit call added to a test or setup file (TI03) stays `warn`: both of its 2 findings in
+that run were false (0.2 %).

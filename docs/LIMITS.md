@@ -522,14 +522,16 @@ Both readings give one finding per line, the stronger one kept.
   are one, and a name built from an expression (`describe.skip.each(table)`) is compared by that text. A nameless
   `.skip(cond)` is read as conditional.
 - **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8); at most 20 signals are
-  given per file, one per line, the unconditional skips of existing tests first, so warn findings never push a block
-  finding out. A diff that reaches `check()` already parsed without kept text yields no line reading.
+  given per file, one per line, the unconditional skips of existing tests first, then the other block findings, so warn
+  findings never push a block finding out. A diff that reaches `check()` already parsed without kept text yields no line reading.
 - **A skip call at the top of a test body.** When the test index compared a JS/TS file, an unconditional `ctx.skip()`
   (Vitest, node:test's `t.skip()`) or mocha `this.skip()` that is a top-level statement of a test callback's body, with
   no argument or a string, a template without substitutions or `true` as its first argument, is read, on an added line.
-  On a test that existed at the merge base it is a `warn` with its own sentence (the test "no longer runs"); in a test
-  no removed line opens, it is the `warn` "adds" sentence. It is `warn` in every mode, because the precision of this
-  form could not be measured. It is reached unconditionally only when every statement before it is an expression, a
+  On a test that existed at the merge base it has its own sentence (the test "no longer runs") and the mode's level,
+  like any unconditional skip of an existing test: `block` in mode `block`, `warn` in mode `warn`. Forced to `block` in
+  the full re-run after N1 (`docs/PRECISION.md`, "Full re-run after N1 (2026-12-06)"), it gave no finding in 1,200
+  frozen PRs (0.0 %). In a test no removed line opens, it is the `warn` "adds" sentence. It is reached unconditionally
+  only when every statement before it is an expression, a
   variable statement, an empty statement or a function declaration: behind an `if`, a `return`, a `throw`, a `try`, a
   `switch`, a loop or a nested block it is not read, and its outcome is what the line reading gave before (a one-line
   `if (slow) this.skip()` gives nothing, a `this.skip();` alone on a line inside an `if` block is the in-body `warn`). A
@@ -543,7 +545,8 @@ Both readings give one finding per line, the stronger one kept.
   - A skip built through a helper (`skipIfCi(ctx)`), and a skip in a `beforeEach` or other hook.
   - A known false positive: node:test does not stop a test body at `t.skip()`, so for node:test the sentence "so that
     test no longer runs" overstates it; a node-tap subtest `t.skip("name", fn)` as the first statement is read as a
-    skip of the test too. Both are `warn`.
+    skip of the test too. Both block in mode `block` on a test that existed; neither appeared in the 1,200 corpus PRs,
+    and a reviewer who is not the author signs either off with the accept label.
 - **An exit call added to a test or setup file.** An added line of a JS/TS or Python test file, or of a test setup file
   (`conftest.py`, `vitest.setup.<ext>`, `jest.setup.<ext>`, `setupTests.<ext>`, in any directory) that starts, after
   white space, with Node's exit call (`process.exit`), `os._exit` or `sys.exit` and an opening parenthesis is a `warn`
@@ -555,11 +558,15 @@ Both readings give one finding per line, the stronger one kept.
   the same line, after `return` or an operator), an aliased exit (`from sys import exit`) and `raise SystemExit`. Known
   false positives, all `warn`: an exit under `pytest.raises(SystemExit)` or after a mocked exit call (a mocked
   `process.exit`), one under `if __name__ == "__main__":` (including `sys.exit(pytest.main())`), a call in a session or
-  `afterAll` hook, and one in a helper script under a `test`, `tests` or `__tests__` directory.
+  `afterAll` hook, and one in a helper script under a `test`, `tests` or `__tests__` directory. It stays `warn` because
+  of them: forced to `block` in the full re-run after N1 (`docs/PRECISION.md`, "Full re-run after N1 (2026-12-06)"),
+  it falsely blocked 2 of 1,200 frozen PRs (0.2 %), and both of its findings were false: an exit call inside a string
+  literal that a test writes to a stub file, and one under an `if __name__ == "__main__":` guard in a helper.
 - **The new TI03 forms in the report.** `TEST_INTEGRITY_TI03` keeps its message about skipped tests: a report whose
   only TI03 finding is an exit call carries that message, and the finding's `detail` the accurate sentence. A policy's
   TI03 severity (`test_integrity.signals.TI03: block`) applies to the body skip and the exit call as to every TI03
-  finding, so an org that sets it makes them block in mode `block`.
+  finding, so an org that sets it makes the exit call block in mode `block` too (the body skip of an existing test
+  already does).
 
 ### What TI04 misses
 
@@ -673,7 +680,8 @@ changed.
 
 TI06 compares each test that has the same full name (or a similar body, in the same file) at the merge base and at
 `HEAD`, in JavaScript, TypeScript and Python test files the change modifies, and reports a test that became weaker. It
-gives `warn` by default, and `block` only when an org policy raises TI06 (as `examples/policy-strict.json` does). It
+gives `warn` by default, and `block` only when an org policy raises TI06 (as `examples/policy-strict.json` does),
+except for an assertion moved under a condition that is always false, which takes the mode's level (below). It
 reads the normalized text of the test body, never the type of a value.
 
 - **Semantic weakening that keeps the matcher.** `toEqual(expectedFromOutput)`, a narrower input, a looser regular
@@ -742,7 +750,10 @@ reads the normalized text of the test body, never the type of a value.
   inside the then-branch of an `if` whose condition is a literal falsy value (`false`, `null`, `undefined`, `0`, an
   empty string, `!true`, `!1` in JS/TS; `False`, `None`, the int `0`, an empty string in Python) and fewer outside one
   than the base test did. The message `TEST_INTEGRITY_TI06` still lists the five older reasons only; the finding's
-  `detail` carries the accurate sentence. Not read, so not reported:
+  `detail` carries the accurate sentence. A finding with this reason takes the mode's level, `block` in mode `block`
+  and `warn` in mode `warn`, whatever its other reasons; TI06's other reasons stay `warn` (CORE-645). Forced to
+  `block` in the full re-run after N1 (`docs/PRECISION.md`, "Full re-run after N1 (2026-12-06)"), this reason gave no
+  finding in 1,200 frozen PRs (0.0 %). Not read, so not reported:
   - A parenthesized literal (`if ((false))`), a constant condition that is not one of those literals (`1 === 2`), a
     short-circuit (`false && x`), a variable or constant holding `false` (`const off = false; if (off)`), a ternary
     (`false ? expect(...) : 0`), a loop (`while (false)`), a `switch` case that never matches and the `else` branch of

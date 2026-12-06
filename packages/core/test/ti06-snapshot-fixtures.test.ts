@@ -120,11 +120,14 @@ describe("labelledAssertions: the snapshot label", () => {
   it("gives one TI06 for a strong matcher replaced by toMatchSnapshot('hint')", () => {
     const [base] = blocks('it("t", () => {\n  expect(a).toEqual(1);\n});\n');
     const [head] = blocks('it("t", () => {\n  expect(a).toMatchSnapshot("hint");\n});\n');
-    const found = detectTI06({
-      pairs: [
-        { basePath: "src/a.test.ts", headPath: "src/a.test.ts", base: base as TestBlock, head: head as TestBlock },
-      ],
-    });
+    const found = detectTI06(
+      {
+        pairs: [
+          { basePath: "src/a.test.ts", headPath: "src/a.test.ts", base: base as TestBlock, head: head as TestBlock },
+        ],
+      },
+      "block",
+    );
     expect(found).toHaveLength(1);
     expect((found[0] as (typeof found)[number]).detail).toBe("The test was weakened: toEqual → toMatchSnapshot.");
   });

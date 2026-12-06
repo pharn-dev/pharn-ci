@@ -64,7 +64,7 @@ function rowBy(rows: readonly string[][], column: number, value: string): string
 }
 
 describe("docs/checks/test-integrity.md states the new levels", () => {
-  it("AC-9: the signal table gives block for TI07 and TI17 and warn for TI06 and TI12 in mode block; the quick-start table says fails for TI07 and TI17 and warns for TI06 and TI12; the paragraph under the signal table no longer names TI07 or TI17 among the signals that never fail the check", () => {
+  it("AC-9: the signal table gives block for TI07 and TI17 and warn for TI12 in mode block, and TI06 blocks only for an always-false condition; the quick-start table says fails for TI07, TI17 and that TI06 row and warns for TI12 and the TI06 matcher row; the paragraph under the signal table no longer names TI07 or TI17 among the signals that never fail the check", () => {
     const text = read("docs/checks/test-integrity.md");
 
     const signals = table(text, (line) => line.startsWith("| Signal |") && line.includes("Severity in mode `block`"));
@@ -73,7 +73,7 @@ describe("docs/checks/test-integrity.md states the new levels", () => {
     for (const [id, level] of [
       ["TI07", "`block`"],
       ["TI17", "`block`"],
-      ["TI06", "`warn`"],
+      ["TI06", "block for an assertion moved under a condition that is always false; `warn` otherwise"],
       ["TI12", "`warn`"],
     ] as const) {
       expect(rowBy(signals.rows, 0, id)[severity], `signal table ${id}`).toBe(level);
@@ -94,11 +94,19 @@ describe("docs/checks/test-integrity.md states the new levels", () => {
     for (const [id, outcome] of [
       ["TI07", "fails"],
       ["TI17", "fails"],
-      ["TI06", "warns"],
       ["TI12", "warns"],
     ] as const) {
       expect(rowBy(quick.rows, signalColumn, id)[quickColumn], `quick-start table ${id}`).toBe(outcome);
     }
+    // N1.12: TI06 has two rows, told apart by the change: a weakened matcher warns, and an assertion moved under a
+    // condition that is always false fails.
+    const changeColumn = quick.header.indexOf("The change");
+    const ti06Rows = quick.rows.filter((r) => r[signalColumn] === "TI06");
+    expect(ti06Rows, "two TI06 rows").toHaveLength(2);
+    const ti06Outcome = (start: string) =>
+      ti06Rows.find((r) => (r[changeColumn] ?? "").startsWith(start))?.[quickColumn];
+    expect(ti06Outcome("weakens a matcher"), "quick-start table TI06 matcher").toBe("warns");
+    expect(ti06Outcome("moves an assertion under a condition that is always false"), "TI06 always false").toBe("fails");
 
     // The paragraph right after the signal table.
     const lines = text.split("\n");
