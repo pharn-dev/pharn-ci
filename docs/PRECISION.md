@@ -683,6 +683,16 @@ repository, PR, signal and severity, as in the run above. As for the other N1 ru
 fires on these PRs, not that it is right; the fixtures in `fixtures/test-integrity/TI10` and `TI11` cover the must-fire
 and must-not-fire forms.
 
+**TI17 assert forms (N1.14, 2026-12-06).** Both corpora ran again with the new TI17 spellings (`node:assert` and chai
+`assert.*`, chai `expect(x).to.equal`, `.eql` and `.deep.equal`, unittest `assertIs` and `assertEquals`, and Python
+`assert x is x`) at pharn-ci `444cf6e`, on main `9eaf9cf`: 1,200 PRs, 0 errors, no policy shim, Python 3.13 as
+`python3`. The TypeScript corpus has no TI17 row. The Python corpus has one: `python-poetry/poetry#10905`,
+`tests/utils/test_wheel.py` line 36, an added `assert env.supported_tags_set is env.supported_tags_set`. It is a
+**false** block: `supported_tags_set` is a cached property, and the line checks that two reads return the same object,
+which fails if the cache is removed. That is the getter case `docs/LIMITS.md` names as wrong rather than missed. The
+rate is 1 PR in 1,200, 0.083 %, 1 in 600 on the Python corpus (0.17 %), under the 1 % bar, so TI17 stays at `block`.
+No earlier TI17 row existed, so the row is new, and the verdict was set from the PR's diff, not carried over.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

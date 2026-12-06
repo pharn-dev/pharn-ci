@@ -1,0 +1,69 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:183",
+      "problem": "The one-line `| TI17 |` row of docs/checks/test-integrity.md is 355 characters today, so naming node:assert, chai, the unittest and the `is` spellings while keeping its pinned phrases leaves about 44 characters before the SPEC's under-400 line limit, and the plan neither notes this nor says what it shortens.",
+      "evidence": "`docs/checks/test-integrity.md`: the one `| TI17 |` row names `node:assert` and chai (and the unittest and `is` spellings) among the spellings of a value compared with itself. Keep \"compared with itself\" and \"a local binding that shadows the runner's name\" in the row"
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:53",
+      "problem": "The plan deliberately carries the `end: k + 1` second-argument miss into six new openers, although the SPEC leaves that open and a jsts or new-opener `end: k` would read them linearly; the reason for spreading a known miss beyond assertEqual is not written down (question for the human).",
+      "evidence": "The new two-argument openers (`assert.*`, `assertIs`, `assertEquals`) go through the same attempt. They therefore share the same, documented miss: a self-comparison that opens the **second argument** of another call with the **same** opener is not read"
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "important",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:160",
+      "problem": "Step 6(c) asserts that the same-opener second-argument examples give no TI17, which pins a documented miss as tested behaviour that a later fix would have to edit, while the SPEC says the miss is not a must-not-trigger case.",
+      "evidence": "(c) the `docs/LIMITS.md` nested-opener example lines, run through `runDiff` and asserted to behave as the built docs say (the second-argument same-opener examples give no TI17;"
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:181",
+      "problem": "LIMITS says comment and string lines are read unevenly with only old-spelling examples; the new JS openers and chai matchers are also read in `//` comments and string literals (a block in mode block), yet step 7 keeps that sentence as it is instead of extending it.",
+      "evidence": "Remove the text `` `node:assert`, chai, `assertIs`, `assertEquals` ``. Every other sentence stays where it is still true."
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:175",
+      "problem": "jsAttempt requires `)` right after each operand, so chai's message forms `expect(E).to.equal(E, \"m\")` and `expect(E, \"m\").to.equal(E)` are not read, while the assert.* and unittest forms accept a message; the plan's list of spellings not read omits them.",
+      "evidence": "List the unnamed spellings as not read: `.to.be.equal`, `.to.equals`, `.to.eq`, `.to.be.eql`, `should`,"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:198",
+      "problem": "The SPEC constraint that pharn-ci's own run on this change reports no TI17 for the files it adds or edits has no verification step; step 8 runs tests, build and lint but never the built CLI over the change's diff.",
+      "evidence": "8. **Verify locally**:"
+    },
+    {
+      "id": "G1-7",
+      "type": "FINDING",
+      "rule_id": "P3",
+      "severity": "minor",
+      "file": "pharn/features/ti17-assert-forms/PLAN.md:153",
+      "problem": "The new growth test file holds two reasons to change, the linearity bound and the truth of the LIMITS nested-opener examples, where the existing ti17-self-compare-growth.test.ts holds only the bound.",
+      "evidence": "6. **Non-AC test for the constraints** (new, `packages/core/test/ti17-assert-forms-growth.test.ts`), modelled on"
+    }
+  ]
+}

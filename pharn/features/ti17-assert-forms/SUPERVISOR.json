@@ -1,0 +1,13 @@
+{
+  "schema": "pharn-supervisor/1",
+  "round": 3,
+  "triage_sha256": "45d7f4f20b2c0d7e5bb335812999151ed55665b1840fe2ade74201f1fee342fd",
+  "decision": "proceed-at-risk",
+  "reason": "The one escalated finding is a minor point about how complete one clause of docs/LIMITS.md is; it touches no scanner behaviour, no fixture and none of the texts AC-12 pins, so the build can meet every criterion with it open, and nothing about it is unsafe. Three rounds went from seven findings to two to this one, each later one a smaller wording point on the same sentence, so another front run is not worth it. An amend was available (status none) but not chosen: a criterion that widens the older assertEqual wording would be a scope call on text this change did not write, which is for the person reviewing the pull request.",
+  "risks": [
+    {
+      "id": "G3-1",
+      "reason": "Can stay open: it concerns only how exact the planned sentence on Python 3.11 and the NaN case is. I re-ran the probe on python3 3.13.2 and unittest's equality assertion does fail on a NaN operand, so the planned words that the alias line passes up to 3.11 hold only apart from the run-time cases the same clause already lists (NaN, a custom __eq__, a changing getter); the older phrase about NaN compared with == in Python can be read as covering unittest's equality methods, since they compare with ==. The reviewer should read that clause in the built docs/LIMITS.md and decide whether to name assertEqual and the pre-3.12 alias beside Python ==; the fix is one docs sentence and can be made at merge with no criterion or code affected."
+    }
+  ]
+}

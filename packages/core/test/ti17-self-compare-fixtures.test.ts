@@ -25,7 +25,7 @@ const WARN_PATH: Record<string, string> = {
 };
 const pathOf = (name: string): string => {
   if (WARN_PATH[name] !== undefined) return WARN_PATH[name];
-  if (/-(pytest|white-space-py|python-replaced-expected|assertequal)/.test(name)) return "tests/test_cart.py";
+  if (/-(pytest|white-space-py|python-replaced-expected|assertequal|assertis)/.test(name)) return "tests/test_cart.py";
   return "src/cart.test.ts";
 };
 

@@ -1,0 +1,8 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index 1111111..2222222 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -9,2 +9,3 @@ export function check() {
+   const total = 0;
++  assert.strictEqual(total, total);
+   return total;
