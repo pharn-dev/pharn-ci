@@ -23,6 +23,16 @@ const GO_SKIP = ["t.Sk", 'ip("later")'].join("");
 const SNAPSHOT = ["--snapshot", "-update", '"'].join("");
 const UPDATE = ["-", 'u",'].join("");
 
+/** N1.15: a marker TI16 or TI17 reads, built from parts, and a test file for it (TI17 in both languages). */
+const LINT_OFF = ["/", "/ es", "lint-dis", "able-next-line no-console"].join("");
+const SELF_TS = ["exp", "ect(total).toBe(total);"].join("");
+const SELF_PY = ["ass", "ert total == total"].join("");
+const SIGNAL_FILES: [string, string, string][] = [
+  ["TI16", "src/lint.test.ts", LINT_OFF],
+  ["TI17", "src/self.test.ts", SELF_TS],
+  ["TI17", "tests/test_self.py", SELF_PY],
+];
+
 /** The six file and line pairs of AC-1: one added line each, padded with 420 spaces before or after its start. */
 const AC1_FILES: [string, string][] = [
   ["src/focus.test.ts", `${PAD}${FOCUS}`],
@@ -130,4 +140,29 @@ describe("CORE-406: a changed line cut at 400 characters marks the file as cut",
     expect(messages).toHaveLength(1);
     expect(messages[0]?.text).toContain("400 characters");
   });
+
+  it.each(SIGNAL_FILES)(
+    "N1.15: a %s marker padded past 400 characters in %s gives no finding but one error naming the file, and the verdict is fail",
+    async (id, path, marker) => {
+      const of = (report: Report) => report.testIntegrity.signals.filter((s) => String(s.id) === id);
+      // Control: the same marker inside the first 400 characters is read, and nothing is cut.
+      const plain = await run(modified(path, [marker]), [path], "block");
+      expect(of(plain), `${id} control for ${path}`).not.toEqual([]);
+      expect(truncated(plain)).toEqual([]);
+
+      const line = `${PAD}${marker}`;
+      expect(line.slice(400).trim().length, `${path}: non-whitespace past 400`).toBeGreaterThan(0);
+      const report = await run(modified(path, [line]), [path], "block");
+      expect(of(report), `no ${id} past the cut in ${path}`).toEqual([]);
+      const messages = truncated(report);
+      expect(messages, `one ${CODE} for ${path}`).toHaveLength(1);
+      expect(messages[0]?.level).toBe("error");
+      expect(messages[0]?.text).toContain(`\`${path}\``);
+      expect(report.verdict).toBe("fail");
+
+      const warned = await run(modified(path, [line]), [path], "warn");
+      expect(truncated(warned).map((m) => m.level)).toEqual(["warn"]);
+      expect(warned.verdict).not.toBe("fail");
+    },
+  );
 });

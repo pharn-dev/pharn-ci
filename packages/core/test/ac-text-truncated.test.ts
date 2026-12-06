@@ -83,6 +83,22 @@ describe("TEST_INTEGRITY_TEXT_TRUNCATED", () => {
     expect(messages[0]?.text).toContain(`\`${path}\``);
   });
 
+  it("a workflow cut past the bound in mode warn gives the message at warn and the verdict warn; in mode block an error and fail", async () => {
+    // N1.15: the end-to-end case of CORE-407 for a file that is not a test file (textTruncatedLevel is unit tested).
+    const path = ".github/workflows/ci.yml";
+    const diff = bigDiff(path, { added: pad(CUT + 1, (i) => `# ${i}`) });
+    const warned = await runDiff(diff, "warn");
+    const messages = messagesOf(warned, CODE);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.level).toBe("warn");
+    expect(messages[0]?.text).toContain(`\`${path}\``);
+    expect(warned.verdict).toBe("warn");
+
+    const blocked = await runDiff(diff, "block");
+    expect(messagesOf(blocked, CODE).map((m) => m.level)).toEqual(["error"]);
+    expect(blocked.verdict).toBe("fail");
+  });
+
   it("is given in mode warn too, and not in mode off", async () => {
     expect(messagesOf(await runDiff(ONLY_PAST_CUT, "warn"), CODE)).toHaveLength(1);
     expect(messagesOf(await runDiff(ONLY_PAST_CUT, "off"), CODE)).toEqual([]);

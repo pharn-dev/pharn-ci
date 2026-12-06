@@ -319,8 +319,9 @@ function sideFiles(dir: string): SourceFile[] {
 }
 
 /**
- * The cases added after the pin was taken (CORE-619: a strong matcher replaced by a snapshot matcher). They are not part
- * of what cd16f787 gave, so EXPECTED and DIGEST do not cover them; their own tests do (ac-ti06snap-*, ti06-snapshot-fixtures).
+ * The cases added after the pin was taken (CORE-619: a strong matcher replaced by a snapshot matcher; N1.15: a new test
+ * that uses one). They are not part of what cd16f787 gave, so EXPECTED and DIGEST do not cover them; their own tests do
+ * (ac-ti06snap-*, ti06-snapshot-fixtures).
  */
 const ADDED_AFTER_PIN: ReadonlySet<string> = new Set([
   "TI06/warn-snapshot-to-equal",
@@ -335,6 +336,7 @@ const ADDED_AFTER_PIN: ReadonlySet<string> = new Set([
   "TI06/pass-snapshot-from-truthy",
   "TI06/pass-snapshot-kept",
   "TI06/pass-snapshot-strong-dropped",
+  "TI06/pass-snapshot-added-test",
 ]);
 
 type CaseInput = Pick<TextCheckInput, "diff" | "repoFiles"> & Partial<TextCheckInput>;

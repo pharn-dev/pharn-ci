@@ -1,0 +1,10 @@
+diff --git a/src/cart.test.ts b/src/cart.test.ts
+index 1111111..2222222 100644
+--- a/src/cart.test.ts
++++ b/src/cart.test.ts
+@@ -12,0 +13,5 @@ describe("cart", () => {
++
++  it("snapshots a discounted cart", () => {
++    const cart = build([10, 20]);
++    expect(total(cart)).toMatchSnapshot();
++  });
