@@ -4,10 +4,12 @@ import type { TestIntegritySignal } from "../report.js";
 import { deletedTestFiles, isTestFile } from "../testFiles.js";
 import type { TestSourceSide, TestSources } from "../testSources.js";
 import { byCodeUnit } from "../text.js";
+import { type CoverageScope, carriesCoverage } from "./coverageScope.js";
 import { capFindings, MAX_FINDINGS_PER_FILE } from "./findingCap.js";
 import { type PackageScripts, readPackageScripts } from "./packageScripts.js";
 import { narrowsByPositionals, type TestFiles, testFilesOf } from "./scriptPositionals.js";
 import { isPackageJsonFile } from "./signalFiles.js";
+import { scriptCoverage, scriptCoverageNarrowed } from "./ti10Coverage.js";
 
 /** The ways the value of a test script can be weakened, plus the removal of a script that runs with the tests. */
 type Kind =
@@ -19,7 +21,8 @@ type Kind =
   | "name-filter"
   | "status-lost"
   | "ignore-filter"
-  | "hook-removed";
+  | "hook-removed"
+  | "coverage-narrowed";
 
 /** One fixed sentence per kind. No script key, value or flag from the diff reaches a detail. */
 const DETAILS: Readonly<Record<Kind, string>> = {
@@ -35,6 +38,8 @@ const DETAILS: Readonly<Record<Kind, string>> = {
     "A test script now pipes a command's output or runs a command in the background, so its exit status is no longer the test run's.",
   "ignore-filter": "A test script now makes the run skip the test files matching a pattern, so those tests do not run.",
   "hook-removed": "A script that ran before or after the tests was removed, so its checks no longer run with them.",
+  "coverage-narrowed":
+    "A test script now narrows what coverage measures or no longer measures it, so changed code can be missing from the coverage report.",
 };
 
 export interface TI10Options {
@@ -246,7 +251,9 @@ function kindsOf(value: string, tests: TestFiles, positional: boolean): Set<Kind
  * `jest src/cart`) is a `path-filter` when the script's runner commands together name fewer than all the tracked test
  * files and the script was present at base (or had a removed line, in the diff-line reading); a kept full run, a glob
  * and a pattern that names no tracked test excuse or give nothing (`scriptPositionals.ts`). A `pretest` or `posttest`
- * script removed is a signal at its old line.
+ * script removed is a signal at its old line. A test script that carried coverage flags at base and now narrows what
+ * coverage measures or no longer switches coverage on is a `coverage-narrowed` signal (`ti10Coverage.ts`); in the
+ * diff-line reading a removed key is compared with at most 16 distinct removed values, and past that it reports.
  *
  * When `options.sources` holds both the base text and the head text of the file and both parse as JSON, the `scripts`
  * objects are compared, so the layout of the file does not matter. Otherwise (no sources, a side unavailable, a text
@@ -335,12 +342,18 @@ function scriptsObjectFindings(
       if (kind === "pass-with-no-tests" && noTestFiles) continue;
       add(head.lines.get(key) ?? null, kind);
     }
+    if (baseValue !== undefined && scriptCoverageNarrowed(scriptCoverage(baseValue), scriptCoverage(value))) {
+      add(head.lines.get(key) ?? null, "coverage-narrowed");
+    }
   }
   for (const key of ["pretest", "posttest"]) {
     if (base.values.has(key) && !head.lines.has(key)) add(base.lines.get(key) ?? null, "hook-removed");
   }
   return [...found.values()];
 }
+
+/** How many distinct removed values of one script key the diff-line reading compares coverage with; past it, it reports. */
+const MAX_COVERAGE_READINGS = 16;
 
 /** The signals of the added and removed lines of a diff entry: the script lines that are one `"key": "value"` pair. */
 function diffLineFindings(
@@ -349,6 +362,7 @@ function diffLineFindings(
   tests: TestFiles,
 ): Array<{ line: number | null; kind: Kind }> {
   const removedKinds = new Map<string, Set<Kind>>();
+  const removedCoverage = new Map<string, { scopes: Map<string, CoverageScope>; overflow: boolean }>();
   const removedHooks: Array<{ key: string; line: number }> = [];
   const addedKeys = new Set<string>();
   const found: Array<{ line: number; kind: Kind }> = [];
@@ -361,6 +375,15 @@ function diffLineFindings(
         const kinds = removedKinds.get(script.key) ?? new Set<Kind>();
         for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
         removedKinds.set(script.key, kinds);
+        const scope = scriptCoverage(script.value);
+        if (carriesCoverage(scope)) {
+          const readings = removedCoverage.get(script.key) ?? { scopes: new Map(), overflow: false };
+          if (!readings.scopes.has(script.value)) {
+            if (readings.scopes.size < MAX_COVERAGE_READINGS) readings.scopes.set(script.value, scope);
+            else readings.overflow = true;
+          }
+          removedCoverage.set(script.key, readings);
+        }
       } else if (script.key === "pretest" || script.key === "posttest") {
         removedHooks.push({ key: script.key, line: entry.line });
       }
@@ -377,6 +400,13 @@ function diffLineFindings(
         if (before?.has(kind)) continue;
         if (kind === "pass-with-no-tests" && noTestFiles) continue;
         found.push({ line: entry.line, kind });
+      }
+      const reading = removedCoverage.get(script.key);
+      if (reading !== undefined) {
+        const head = scriptCoverage(script.value);
+        if (reading.overflow || [...reading.scopes.values()].some((base) => scriptCoverageNarrowed(base, head))) {
+          found.push({ line: entry.line, kind: "coverage-narrowed" });
+        }
       }
     }
   }

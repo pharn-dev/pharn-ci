@@ -96,6 +96,16 @@ const CORE621_ADDED: ReadonlySet<string> = new Set([
   // CORE-400 follow-up 5b: a step moved into a reusable workflow that no job calls, and one called from another file.
   "TI11/block-moved-to-uncalled-reusable.diff",
   "TI11/pass-moved-to-reusable-called-elsewhere.diff",
+  // N1.11 (CORE-400): the coverage-flag fixtures, asserted by the ac-cfn4-* tests.
+  "TI10/block-coverage-include-added.diff",
+  "TI10/block-collect-coverage-from-added.diff",
+  "TI10/pass-coverage-include-widened.diff",
+  "TI10/pass-coverage-flags-kept.diff",
+  "TI10/pass-coverage-first-adoption.diff",
+  "TI11/block-cov-source-narrowed.diff",
+  "TI11/block-coverage-include-narrowed.diff",
+  "TI11/pass-coverage-include-widened.diff",
+  "TI11/pass-coverage-flags-reordered.diff",
 ]);
 const JS_TS_PY = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py)$/;
 const UNAVAILABLE = "TEST_INTEGRITY_INDEX_UNAVAILABLE";

@@ -676,6 +676,13 @@ What this means:
 Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; carried-over verdicts were not
 re-read row by row; 600 PRs per language, so one more false-block PR moves a rate by 0.17 points.
 
+**TI10 and TI11 coverage flags (N1.11, 2026-12-06).** Both corpora ran again with the coverage-flag rule at pharn-ci
+main `41b7753` plus N1.11: 1,200 PRs, 0 errors. The rule gave no row at all, in either corpus, so
+it has no block row to rate and a measured false-block rate of 0 of 1,200 PRs. Every TI10 and TI11 row is the same, by
+repository, PR, signal and severity, as in the run above. As for the other N1 rules, the zero shows the rule rarely
+fires on these PRs, not that it is right; the fixtures in `fixtures/test-integrity/TI10` and `TI11` cover the must-fire
+and must-not-fire forms.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

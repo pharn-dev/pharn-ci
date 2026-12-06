@@ -109,6 +109,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   of a changed workflow (CORE-400 follow-up 5b). Before, a step moved into a reusable workflow that nothing calls gave
   no finding. A move whose only caller is a workflow the diff does not change now blocks; the accept label clears it.
   No new message code, field or input.
+- CORE-400 (N1.11): TI10 and TI11 report a test command whose coverage scope a command-line flag narrows
+  (`--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`, `--coveragePathIgnorePatterns`,
+  `--coverage.all=false`, `--no-coverage.all`, `--cov=<value>`, `--cov-config`), with one fixed sentence each and no
+  new message code. TI11 no longer reports a widened, reordered or removed coverage scope flag as a removed step on a
+  command that switched coverage on and is read with certainty. Diff coverage still does not count a changed file
+  absent from the head coverage report.
 - Docs: the "Moved steps" bullet of `docs/LIMITS.md` said a test job moved into a reusable workflow blocks. A test
   step moved into a local reusable workflow that the same diff adds or changes under `.github/workflows/` counts as
   moved and gives no TI11 finding; the bullet now says so (follow-up 5b then made a caller required). A move into a composite

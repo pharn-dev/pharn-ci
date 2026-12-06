@@ -1,0 +1,287 @@
+{
+  "feature": "ti-coverage-flag-narrowing-4",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "387878f1c29f7a673d35c55820174ac90e033efe9c09db46d7c6d4f07b59247a",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "59cc0faebf01b7fcb97d61fdd25ad2196102b6d0b8603245df1954b4448a26db"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-narrowed.test.ts::TI10: a test script whose coverage flags narrow the scope (N1.11) › AC-1: an include flag added to a script that carried --coverage gives one TI10 at the mode's level, and a changed file the report does not track still passes as NO_COVERABLE_CHANGES"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-narrowed.test.ts::TI10: a test script whose coverage flags narrow the scope (N1.11) › AC-2: a --collectCoverageFrom flag added to a script that carried jest --coverage gives one block TI10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-narrowed.test.ts::TI10: a test script whose coverage flags narrow the scope (N1.11) › AC-3: an include value replaced, dropped from a set or added where the base had none gives one block TI10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-4",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-narrowed.test.ts::TI10: a test script whose coverage flags narrow the scope (N1.11) › AC-4: an exclude value or an all-off word the base lacked gives one block TI10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-5",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-narrowed.test.ts::TI10: a test script whose coverage flags narrow the scope (N1.11) › AC-5: a narrowed --cov source and a --cov-config added, changed, removed or reordered give one block TI10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-6",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-narrowed.test.ts::TI10: a test script whose coverage flags narrow the scope (N1.11) › AC-6: a script that no longer switches coverage on gives one block TI10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-7",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-kept.test.ts::TI10: a widened, kept or first-adopted coverage scope is not a narrowed one (N1.11) › AC-7: the widened, flags-kept and first-adoption fixtures give no TI10, and the widened change the other way round gives one"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-8",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-kept.test.ts::TI10: a widened, kept or first-adopted coverage scope is not a narrowed one (N1.11) › AC-8: a removed exclude, include or all-off word, a reordered set, an added --cov value, a bare --cov, a first adoption, an empty value and a new key give no TI10; a bare --cov narrowed to a value gives one"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-9",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-kept.test.ts::TI10: a widened, kept or first-adopted coverage scope is not a narrowed one (N1.11) › AC-9: an include value that is not plain gives one TI10; a * in the flag's own word, quoted or not, and an unchanged unknown value give none"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-10",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti10-kept.test.ts::TI10: a widened, kept or first-adopted coverage scope is not a narrowed one (N1.11) › AC-10: with both package.json texts in the test sources, a reflowed scripts object gives one TI10 at the head line of the narrowed test script and none at test:cov"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-11",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti11.test.ts::TI11: a narrowed coverage scope on a workflow test command (N1.11) › AC-11: the two narrowed fixtures give one TI11 with the workflow coverage sentence at the removed step's line, at the mode's level, and none in mode off"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-12",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti11.test.ts::TI11: a narrowed coverage scope on a workflow test command (N1.11) › AC-12: a narrowed include, exclude, all-off word, --cov source or --cov-config on a command read with certainty gives one block TI11 with the workflow coverage sentence"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-13",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti11.test.ts::TI11: a narrowed coverage scope on a workflow test command (N1.11) › AC-13: a widened, reordered or removed scope flag, a bare --cov and the report flags today's rule keeps give no TI11 in either mode"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-14",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-ti11.test.ts::TI11: a narrowed coverage scope on a workflow test command (N1.11) › AC-14: a command not read with certainty, a switch dropped or a first adoption keeps the removed-step signal at the mode's level; a * in the include flag's own word is a widening"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-15",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-growth.test.ts::the coverage-flag readers stay linear (N1.11) › AC-15: n narrowed pytest --cov steps give one block TI11 at line 10 with the workflow coverage sentence, no truncation, and grow linearly"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-16",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfn4-growth.test.ts::the coverage-flag readers stay linear (N1.11) › AC-16: n narrowed test script lines on the diff-line fallback give 20 block TI10 signals with the script coverage sentence, no truncation, and grow linearly"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-17",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-cfn4-docs.test.ts::the docs name the coverage flags TI10 and TI11 read (N1.11) › AC-17: docs/LIMITS.md says what TI10 and TI11 read of the coverage flags, what they miss, and that diff coverage still does not count an absent file"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-18",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-cfn4-docs.test.ts::the docs name the coverage flags TI10 and TI11 read (N1.11) › AC-18: docs/coverage.md, the TI10 and TI11 code rows, the TI11 signal row and the CHANGELOG name a narrowed coverage scope flag"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/ti-coverage-flag-narrowing-4/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/signals/coverageFlags.ts",
+      "packages/core/src/signals/coverageScope.ts",
+      "packages/core/src/signals/ti10Coverage.ts",
+      "packages/core/src/signals/ti11Coverage.ts",
+      "packages/core/src/signals/ti10.ts",
+      "packages/core/src/signals/ti11.ts",
+      "packages/core/src/signals/scriptPositionals.ts",
+      "fixtures/test-integrity/TI10/block-coverage-include-added.diff",
+      "fixtures/test-integrity/TI10/block-collect-coverage-from-added.diff",
+      "fixtures/test-integrity/TI10/pass-coverage-include-widened.diff",
+      "fixtures/test-integrity/TI10/pass-coverage-flags-kept.diff",
+      "fixtures/test-integrity/TI10/pass-coverage-first-adoption.diff",
+      "fixtures/test-integrity/TI11/block-cov-source-narrowed.diff",
+      "fixtures/test-integrity/TI11/block-coverage-include-narrowed.diff",
+      "fixtures/test-integrity/TI11/pass-coverage-include-widened.diff",
+      "fixtures/test-integrity/TI11/pass-coverage-flags-reordered.diff",
+      "packages/core/test/ac-ti0205-regression.test.ts",
+      "packages/core/test/ac-ti06-ti12-unchanged.test.ts",
+      "packages/action/test/ac-accept-signoff-regression.test.ts",
+      "docs/LIMITS.md",
+      "docs/coverage.md",
+      "docs/output.md",
+      "docs/checks/test-integrity.md",
+      "CHANGELOG.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": [
+      {
+        "id": "test",
+        "stage": "regress",
+        "side": "head",
+        "seq": 0
+      },
+      {
+        "id": "build",
+        "stage": "regress",
+        "side": "head",
+        "seq": 1
+      }
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

@@ -40582,6 +40582,117 @@ function escapeDetailText(text) {
   return out;
 }
 
+// ../core/src/signals/coverageFlags.ts
+var JS_COVERAGE_SWITCHES = [
+  "--coverage",
+  "--coverage=true",
+  "--coverage.enabled",
+  "--coverage.enabled=true"
+];
+var JS_INCLUDE_FLAGS = ["--coverage.include", "--collectCoverageFrom"];
+var JS_EXCLUDE_FLAGS = ["--coverage.exclude", "--coveragePathIgnorePatterns"];
+var JS_ALL_OFF_WORDS = ["--coverage.all=false", "--no-coverage.all"];
+var COV_FLAG = "--cov";
+var COV_CONFIG_FLAG = "--cov-config";
+function flagWord(word, names, role) {
+  for (const name of names) {
+    if (word === name) return { role, name, value: null };
+    if (word.startsWith(`${name}=`)) return { role, name, value: word.slice(name.length + 1) };
+  }
+  return null;
+}
+function coverageWordOf(word) {
+  if (JS_COVERAGE_SWITCHES.includes(word)) return { role: "switch" };
+  if (JS_ALL_OFF_WORDS.includes(word)) return { role: "all-off", word };
+  return flagWord(word, [COV_FLAG], "cov") ?? flagWord(word, JS_INCLUDE_FLAGS, "include") ?? flagWord(word, JS_EXCLUDE_FLAGS, "exclude") ?? flagWord(word, [COV_CONFIG_FLAG], "config");
+}
+var PLAIN_VALUE = /^[A-Za-z0-9_.,:=/@+*-]+$/;
+function isPlainValue(value, ownWord) {
+  return PLAIN_VALUE.test(value) && (ownWord || !value.includes("*"));
+}
+
+// ../core/src/signals/coverageScope.ts
+function emptyScope() {
+  return {
+    jsOn: false,
+    pyOn: false,
+    jsCarried: false,
+    include: /* @__PURE__ */ new Map(),
+    notPlain: /* @__PURE__ */ new Set(),
+    covBare: false,
+    cov: /* @__PURE__ */ new Set(),
+    exclude: /* @__PURE__ */ new Set(),
+    allOff: /* @__PURE__ */ new Set(),
+    config: []
+  };
+}
+function addCoverageWord(scope, word, value, plain2) {
+  if (word.role === "switch") {
+    scope.jsOn = true;
+    scope.jsCarried = true;
+  } else if (word.role === "all-off") {
+    scope.allOff.add(word.word);
+    scope.jsCarried = true;
+  } else if (word.role === "cov") {
+    scope.pyOn = true;
+    if (value === null) {
+      scope.covBare = true;
+    } else {
+      scope.cov.add(value);
+      if (!plain2) scope.notPlain.add(`${COV_FLAG}\0${value}`);
+    }
+  } else if (value !== null) {
+    if (word.role === "include") {
+      const values = scope.include.get(word.name) ?? /* @__PURE__ */ new Set();
+      values.add(value);
+      scope.include.set(word.name, values);
+      scope.jsCarried = true;
+      if (!plain2) scope.notPlain.add(`${word.name}\0${value}`);
+    } else if (word.role === "exclude") {
+      scope.exclude.add(`${word.name}\0${value}`);
+      scope.jsCarried = true;
+    } else {
+      scope.config.push(value);
+    }
+  }
+}
+var carriesCoverage = (scope) => scope.jsCarried || scope.pyOn;
+var switchesOff = (base, head) => base.jsOn && !head.jsOn || base.pyOn && !head.pyOn;
+var sameFamilies = (a, b) => a.jsOn === b.jsOn && a.pyOn === b.pyOn;
+function splitEntry(entry) {
+  const at = entry.indexOf("\0");
+  return { name: entry.slice(0, at), value: entry.slice(at + 1) };
+}
+function narrowsJs(base, head) {
+  for (const [name, values] of head.include) {
+    const had = base.include.get(name);
+    if (values.size === 0) continue;
+    if (had === void 0 || had.size === 0) return true;
+    for (const value of had) if (!values.has(value)) return true;
+  }
+  for (const entry of head.notPlain) {
+    const { name, value } = splitEntry(entry);
+    if (name !== COV_FLAG && base.include.get(name)?.has(value) !== true) return true;
+  }
+  for (const entry of head.exclude) if (!base.exclude.has(entry)) return true;
+  for (const word of head.allOff) if (!base.allOff.has(word)) return true;
+  return false;
+}
+function narrowsPy(base, head) {
+  if (!head.covBare && head.cov.size > 0) {
+    if (base.covBare) return true;
+    for (const value of base.cov) if (!head.cov.has(value)) return true;
+    for (const entry of head.notPlain) {
+      const { name, value } = splitEntry(entry);
+      if (name === COV_FLAG && !base.cov.has(value)) return true;
+    }
+  }
+  return head.config.length !== base.config.length || head.config.some((value, i) => value !== base.config[i]);
+}
+function narrowsScope(base, head) {
+  return base.jsCarried && narrowsJs(base, head) || base.pyOn && narrowsPy(base, head);
+}
+
 // ../core/src/signals/packageScripts.ts
 var isJsonSpace = (ch) => ch === " " || ch === "	" || ch === "\n" || ch === "\r";
 function scriptKeyLines(text) {
@@ -40825,7 +40936,7 @@ function narrowsByPositionals(value, tests) {
     for (let i = start; i < words.length; i++) {
       const word = words[i];
       if (word.startsWith("-")) {
-        if (word === "--cov") {
+        if (word === COV_FLAG) {
           const next = words[i + 1];
           if (next !== void 0 && !namesTestFile(next)) i += 1;
         } else if (!word.includes("=") && RUNNER_VALUE_FLAGS.has(word)) {
@@ -40854,6 +40965,43 @@ function narrowsByPositionals(value, tests) {
   return matched < tests.size;
 }
 
+// ../core/src/signals/ti10Coverage.ts
+function unquote3(text) {
+  const first = text.charAt(0);
+  return text.length >= 2 && (first === "'" || first === '"') && text.endsWith(first) ? text.slice(1, -1) : text;
+}
+function addValue(scope, word, raw, ownWord) {
+  const value = unquote3(raw);
+  if (value !== "") addCoverageWord(scope, word, value, isPlainValue(value, ownWord));
+}
+function scriptCoverage(value) {
+  const scope = emptyScope();
+  for (const words of commandsOf(value)) {
+    for (let i = 0; i < words.length; i++) {
+      const cw = coverageWordOf(words[i]);
+      if (cw === null) continue;
+      if (cw.role === "switch" || cw.role === "all-off") {
+        addCoverageWord(scope, cw, null, true);
+      } else if (cw.value !== null) {
+        addValue(scope, cw, cw.value, true);
+      } else {
+        const next = words[i + 1];
+        const takes = next !== void 0 && !next.startsWith("-") && !(cw.role === "cov" && namesTestFile(next));
+        if (takes) {
+          addValue(scope, cw, next, false);
+          i += 1;
+        } else if (cw.role === "cov") {
+          addCoverageWord(scope, cw, null, true);
+        }
+      }
+    }
+  }
+  return scope;
+}
+function scriptCoverageNarrowed(base, head) {
+  return carriesCoverage(base) && (switchesOff(base, head) || narrowsScope(base, head));
+}
+
 // ../core/src/signals/ti10.ts
 var DETAILS2 = {
   "or-true": "A test script now ignores the exit status of a command, so it passes even when the tests fail.",
@@ -40864,7 +41012,8 @@ var DETAILS2 = {
   "name-filter": "A test script now limits the run to the tests whose names match a pattern, so the other tests do not run.",
   "status-lost": "A test script now pipes a command's output or runs a command in the background, so its exit status is no longer the test run's.",
   "ignore-filter": "A test script now makes the run skip the test files matching a pattern, so those tests do not run.",
-  "hook-removed": "A script that ran before or after the tests was removed, so its checks no longer run with them."
+  "hook-removed": "A script that ran before or after the tests was removed, so its checks no longer run with them.",
+  "coverage-narrowed": "A test script now narrows what coverage measures or no longer measures it, so changed code can be missing from the coverage report."
 };
 var isBlank4 = (c) => c === " " || c === "	";
 function readString(text, start) {
@@ -41049,14 +41198,19 @@ function scriptsObjectFindings(base, head, noTestFiles, tests) {
       if (kind === "pass-with-no-tests" && noTestFiles) continue;
       add(head.lines.get(key) ?? null, kind);
     }
+    if (baseValue !== void 0 && scriptCoverageNarrowed(scriptCoverage(baseValue), scriptCoverage(value))) {
+      add(head.lines.get(key) ?? null, "coverage-narrowed");
+    }
   }
   for (const key of ["pretest", "posttest"]) {
     if (base.values.has(key) && !head.lines.has(key)) add(base.lines.get(key) ?? null, "hook-removed");
   }
   return [...found2.values()];
 }
+var MAX_COVERAGE_READINGS = 16;
 function diffLineFindings(hunks, noTestFiles, tests) {
   const removedKinds = /* @__PURE__ */ new Map();
+  const removedCoverage = /* @__PURE__ */ new Map();
   const removedHooks = [];
   const addedKeys = /* @__PURE__ */ new Set();
   const found2 = [];
@@ -41068,6 +41222,15 @@ function diffLineFindings(hunks, noTestFiles, tests) {
         const kinds = removedKinds.get(script.key) ?? /* @__PURE__ */ new Set();
         for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
         removedKinds.set(script.key, kinds);
+        const scope = scriptCoverage(script.value);
+        if (carriesCoverage(scope)) {
+          const readings = removedCoverage.get(script.key) ?? { scopes: /* @__PURE__ */ new Map(), overflow: false };
+          if (!readings.scopes.has(script.value)) {
+            if (readings.scopes.size < MAX_COVERAGE_READINGS) readings.scopes.set(script.value, scope);
+            else readings.overflow = true;
+          }
+          removedCoverage.set(script.key, readings);
+        }
       } else if (script.key === "pretest" || script.key === "posttest") {
         removedHooks.push({ key: script.key, line: entry.line });
       }
@@ -41084,6 +41247,13 @@ function diffLineFindings(hunks, noTestFiles, tests) {
         if (before?.has(kind)) continue;
         if (kind === "pass-with-no-tests" && noTestFiles) continue;
         found2.push({ line: entry.line, kind });
+      }
+      const reading = removedCoverage.get(script.key);
+      if (reading !== void 0) {
+        const head = scriptCoverage(script.value);
+        if (reading.overflow || [...reading.scopes.values()].some((base) => scriptCoverageNarrowed(base, head))) {
+          found2.push({ line: entry.line, kind: "coverage-narrowed" });
+        }
       }
     }
   }
@@ -43468,6 +43638,41 @@ function excusingWorkflows(files, sources) {
   return excusing;
 }
 
+// ../core/src/signals/ti11Coverage.ts
+function workflowCoverage(key) {
+  const words = key.split(" ");
+  if (words.includes("--")) return null;
+  const scope = emptyScope();
+  const kept = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const next = words[i + 1];
+    const free = next === void 0 || next.startsWith("-");
+    const cw = coverageWordOf(word);
+    if (cw === null) {
+      kept.push(word);
+    } else if (cw.role === "switch") {
+      kept.push(word);
+      addCoverageWord(scope, cw, null, true);
+    } else if (cw.role === "all-off") {
+      if (!free) return null;
+      addCoverageWord(scope, cw, null, true);
+    } else if (cw.value === null) {
+      if (cw.role !== "cov" || !free) return null;
+      addCoverageWord(scope, cw, null, true);
+    } else {
+      if (cw.value === "" || !isPlainValue(cw.value, true)) return null;
+      if (cw.role !== "cov" && !free) return null;
+      addCoverageWord(scope, cw, cw.value, true);
+    }
+  }
+  const jsScope = scope.include.size > 0 || scope.exclude.size > 0 || scope.allOff.size > 0;
+  if (!scope.jsOn && !scope.pyOn) return null;
+  if (jsScope && !scope.jsOn) return null;
+  if (scope.config.length > 0 && !scope.pyOn) return null;
+  return { stripped: kept.join(" "), scope };
+}
+
 // ../core/src/signals/ti11Keys.ts
 var JS_LAUNCHER = String.raw`(?:(?:npx|bunx|yarn|pnpm${PM_FLAGS}(?:\s+(?:exec|dlx))?|bun\s+x|npm\s+exec)\s+)?`;
 var PY_WRAPPER = String.raw`(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?`;
@@ -43561,15 +43766,7 @@ var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
   "labels"
 ]);
 var PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
-var REPORT_FLAGS = /* @__PURE__ */ new Set([
-  "--coverage",
-  "--coverage=true",
-  "--coverage.enabled",
-  "--coverage.enabled=true",
-  "--cov",
-  "--cov-branch",
-  "--ci"
-]);
+var REPORT_FLAGS = /* @__PURE__ */ new Set([...JS_COVERAGE_SWITCHES, COV_FLAG, "--cov-branch", "--ci"]);
 var REPORT_VALUE_NAMES = [
   "--coverage.reporter",
   "--coverage.provider",
@@ -43584,7 +43781,7 @@ var REPORT_VALUE_NAMES = [
 ];
 function isReportFlag(token) {
   if (REPORT_FLAGS.has(token)) return true;
-  if (token.startsWith("--cov=") && token.length > "--cov=".length) return true;
+  if (token.startsWith(`${COV_FLAG}=`) && token.length > COV_FLAG.length + 1) return true;
   return REPORT_VALUE_NAMES.some(
     (name) => token === name || token.startsWith(`${name}=`) && token.length > name.length + 1
   );
@@ -43644,6 +43841,35 @@ function keptBy(key, addedKeys, addedByBase) {
   const candidates = addedByBase.get(base) ?? [];
   return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
 }
+function classifyKey(key, kept, coverageMaps) {
+  if (kept(key)) return "kept";
+  const removed = workflowCoverage(key);
+  if (removed === null) return "lost";
+  const { base, flags: removedFlags } = splitFlags(removed.stripped);
+  let ofKind = false;
+  let compared2 = 0;
+  for (const coverageByBase of coverageMaps) {
+    for (const added of coverageByBase.get(base) ?? []) {
+      if (compared2++ >= MAX_FLAG_CANDIDATES) return ofKind ? "narrowed" : "lost";
+      if (!sameFamilies(removed.scope, added.scope) || !carriesFlags(added.flags, removedFlags)) continue;
+      if (!narrowsScope(removed.scope, added.scope)) return "kept";
+      ofKind = true;
+    }
+  }
+  return ofKind ? "narrowed" : "lost";
+}
+function coverageByBaseOf(keys) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const key of keys) {
+    const added = workflowCoverage(key);
+    if (added === null) continue;
+    const { base, flags } = splitFlags(added.stripped);
+    const list = grouped.get(base);
+    if (list === void 0) grouped.set(base, [{ flags, scope: added.scope }]);
+    else list.push({ flags, scope: added.scope });
+  }
+  return grouped;
+}
 var NAMED_TEST_FILES = "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
 function withoutNamedTestFiles(key) {
   const [first, ...rest] = key.split(" ");
@@ -43668,7 +43894,8 @@ var SENTENCES2 = {
   matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
   continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
   condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",
-  timeout: "A timeout of 0 or 1 minutes was added in a workflow, so a test run may be cut off."
+  timeout: "A timeout of 0 or 1 minutes was added in a workflow, so a test run may be cut off.",
+  coverage: "A test command in a workflow now narrows what coverage measures, so changed code can be missing from the coverage report."
 };
 function pairOf2(line) {
   const kv = keyValue(line);
@@ -43714,15 +43941,27 @@ function detectTI11(diff, mode, sources) {
     for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
   }
   const keptByBase = byBaseOf(keptKeys);
+  const keptCoverage = coverageByBaseOf(keptKeys);
   for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
     const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
     const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
     const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
+    const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
     const kept = (key) => keptBy(key, keptKeys, keptByBase) || own !== null && keptBy(key, own, ownByBase);
-    const lostCommand = removed.find((_, index) => removedLineKeys[index].some((key) => !kept(key)));
+    let lostCommand;
+    let narrowedCommand;
+    for (let index = 0; index < removed.length && (lostCommand === void 0 || narrowedCommand === void 0); index++) {
+      const line = removed[index];
+      for (const key of removedLineKeys[index]) {
+        const verdict = classifyKey(key, kept, [keptCoverage, ownCoverage]);
+        if (verdict === "lost") lostCommand ??= line;
+        else if (verdict === "narrowed") narrowedCommand ??= line;
+      }
+    }
     if (lostCommand !== void 0) emit(mode, lostCommand.line, SENTENCES2.testStep);
-    if (lostCommand === void 0) {
+    if (narrowedCommand !== void 0) emit(mode, narrowedCommand.line, SENTENCES2.coverage);
+    if (lostCommand === void 0 && narrowedCommand === void 0) {
       const named = added.find(
         (_, index) => addedLineKeys[index].some((key) => {
           const full = withoutNamedTestFiles(key);

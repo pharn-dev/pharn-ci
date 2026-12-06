@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "a1fa244424bad69ff069ecd55f0b69f38a8f047b269ca09c85ef8aeed825a64a",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "proceed",
+      "reason": "Accepted bound that the SPEC states and the plan repeats: the SPEC lists docs/THREAT-MODEL.md as a non-goal (Out of scope, last-but-one bullet), the plan lists it under Explicitly not touched and names the open question in Risks, and no plan could add the file without leaving the SPEC's scope. The question the finding asks is already answered in the decisions file the SPEC names (/tmp/pharn-n1b/N1-11.md line 46, read in this run as data): THREAT-MODEL only when a new parser of untrusted input is added, and reuse of the existing command readers does not count. Read in this run: residual 14 already says a PR can add a line to excuse a removed step and points to docs/LIMITS.md for what TI11 misses, and nothing in residuals 14 or 16 becomes false; the plan's LIMITS bullet Coverage scope flags names the still-passing forms (a removed scope flag or a bare --cov where the config names a narrower scope), as AC-17 asks. Same handling as the report-flag allow-list of CORE-71, which LIMITS documents and THREAT-MODEL does not mention. Left for the human after the run: whether residual 14 should gain one sentence on the kept forms, as a follow-up."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "proceed",
+      "reason": "Outside the SPEC's scope, and not a file this repository owns: the SPEC's Docs entry names LIMITS.md, coverage.md, output.md, checks/test-integrity.md and CHANGELOG.md only. Read in this run: .agents/skills/pharn-ci-explain is an installed copy from pharn-dev/skills, bound by a hash in skills-lock.json, so an edit here would break the lock; its TI10 and TI11 entries become incomplete (they do not name the narrowed-scope block), not false. The fix belongs in pharn-dev/skills followed by a re-pin here, as a follow-up after this change is released. The build needs nothing from it."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "proceed",
+      "reason": "A minor improvement the build does not need a new plan for: plan step 5 already tells the build to add a sentence on the bound to the detectTI10 docblock, and the reason can go in that sentence (16 is the value of MAX_FLAG_CANDIDATES in ti11.ts and MAX_POSITIONALS in scriptPositionals.ts, both read in this run, and several removed lines of one key are an unusual diff). No rule, criterion or file of the plan changes, and past the bound the result is the reporting one, as the SPEC's Constraints ask."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "The plan stands: step 4 defines the helper by its behaviour (it removes one pair of matching single or double quotes around the value and does nothing else), which matches the SPEC's value rule and already rules out the trimming unquote of yamlLines.ts (read in this run: it trims inside the quotes). The build can carry the step out as written with a small function local to ti10Coverage.ts, the same quote step normalisePositional has; normalisePositional cannot be reused whole because it also strips a leading ./, an id and a line number. No criterion has a value with white space at its edge. Naming the helper would be tidier but is not needed before the build; the review can check that the trimming helper was not reused."
+    }
+  ]
+}
