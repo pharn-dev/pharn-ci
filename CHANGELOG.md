@@ -134,6 +134,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   past character 400, is now named in `TEST_INTEGRITY_TEXT_TRUNCATED` (an error in mode `block`, lowered by the accept
   label), so a marker padded past the line cap no longer goes unseen. TI14 also compares the `coverage.exclude` lists of
   the config at the merge base and the copy the change leaves, so a padded one-line exclusion list is caught (CORE-406).
+- The fix hint of `TEST_INTEGRITY_TEXT_TRUNCATED` no longer says to split the pull request, which shortens neither a
+  long line nor a file with over 5000 changed lines. It says to check the named files past the cut by hand, and that a
+  generated or bundled file can be marked `linguist-vendored` in `.gitattributes` in an earlier pull request; in mode
+  `block` the comment still adds that a reviewer who is not the author can apply the accept label (N1.16).
 
 ### Security
 

@@ -25909,7 +25909,7 @@ var MESSAGE_FIXES = {
   },
   TEST_INTEGRITY_TEXT_TRUNCATED: {
     kind: "none",
-    hint: "Check the changed test lines past the cut by hand, or split the change into smaller pull requests."
+    hint: "Check the named files past the cut by hand; a generated or bundled file can be marked `linguist-vendored` in `.gitattributes` in an earlier pull request."
   },
   TEST_INTEGRITY_VENDORED_SKIPPED: {
     kind: "none",

@@ -61,8 +61,15 @@ describe("TEST_INTEGRITY_TEXT_TRUNCATED", () => {
 
     const markdown = renderMarkdown(report);
     expect(markdown).toContain(`\`${CODE}\``);
-    // CORE-140: the hint is the code's fix.hint.
-    expect(markdown).toContain("Check the changed test lines past the cut by hand");
+    // CORE-140: the hint is the code's fix.hint. N1.16: it names the files and the linguist-vendored marker, not a
+    // split of the pull request (which shortens neither a long line nor a file past the cut), and in mode block the
+    // comment adds the accept-label sentence.
+    expect(markdown).toContain("Check the named files past the cut by hand");
+    expect(messages[0]?.fix?.hint).toContain("`linguist-vendored` in `.gitattributes` in an earlier pull request");
+    expect(messages[0]?.fix?.hint).not.toContain("split the change");
+    expect(markdown).toContain(
+      "a reviewer who is not the PR author can record that sign-off by applying the accept label",
+    );
   });
 
   it.each([
