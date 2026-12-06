@@ -40998,7 +40998,8 @@ function scriptCoverage(value) {
         addRaw(cw, cw.value, true);
       } else {
         const next = words[i + 1];
-        const takes = next !== void 0 && !next.startsWith("-") && !(cw.role === "cov" && namesTestFile(next));
+        const bare = next === void 0 ? void 0 : unquote3(next);
+        const takes = bare !== void 0 && !bare.startsWith("-") && !(cw.role === "cov" && namesTestFile(bare));
         if (takes) {
           addRaw(cw, next, false);
           i += 1;

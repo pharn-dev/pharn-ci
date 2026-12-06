@@ -68,7 +68,7 @@ export function scriptCoverage(value: string): ScriptCoverage {
         const bare = next === undefined ? undefined : unquote(next);
         const takes = bare !== undefined && !bare.startsWith("-") && !(cw.role === "cov" && namesTestFile(bare));
         if (takes) {
-          addRaw(cw, next, false);
+          addRaw(cw, next as string, false);
           i += 1;
         } else if (cw.role === "cov") {
           add(cw, null, true);
