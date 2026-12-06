@@ -550,6 +550,132 @@ for TI06 and TI12 above, the low rate shows it rarely fires, not that it is righ
 fixtures. Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; 600 PRs per language, so
 one more false-block PR moves a rate by 0.17 points.
 
+### Full re-run after N1 (2026-12-06)
+
+Both frozen corpora run again at pharn-ci commit `4d4e37a` (main on 2026-12-06), which holds every N1 change, #295
+to #310: TI09 coverage scope (CORE-405) and the effective coverage.py config (CORE-614), the TI03 same-file `const`
+alias (CORE-620), the TI11 `pull_request` path filter that matches every path (CORE-622), the TI10 positional test
+files (CORE-621) and the `TEST_INTEGRITY_TEXT_TRUNCATED` error for every cut file (CORE-406 long lines, CORE-407 every
+file past 5000 lines). No policy shim; Python 3.13 as `python3`. 1,200 PRs ran, with 0 errors (N1.10):
+
+```
+pnpm build
+node scripts/corpus-run.mjs --jobs 2 --cli <recorder> --out run-ts.csv
+node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 2 --cli <recorder> --out run-py.csv
+```
+
+`corpus-run.mjs` writes one row per signal, and `TEST_INTEGRITY_TEXT_TRUNCATED` is a message, not a signal. The
+recorder, a file kept outside the repository, imports the built CLI unchanged (no flag, no policy) and also copies the
+JSON report the CLI prints to one file per PR, so the cut-line errors can be read. It changes nothing the CLI does: on
+two `honojs/hono` PRs the CSV with it and without it are byte-identical.
+
+```js
+import { appendFileSync } from "node:fs";
+import { basename, join } from "node:path";
+const out = join(process.env.REPORT_DIR, `${basename(process.cwd())}.json`);
+const write = process.stdout.write.bind(process.stdout);
+process.stdout.write = (chunk, ...rest) => (appendFileSync(out, chunk), write(chunk, ...rest));
+await import("/path/to/pharn-ci/packages/cli/dist/index.js");
+```
+
+What was reviewed: every `block` row of every signal (31 rows on 11 TypeScript PRs, 136 rows on 23 Python PRs) and
+every `TEST_INTEGRITY_TEXT_TRUNCATED` error (7 PRs), with the verdict rule of "Per-signal precision at block". Every
+`block` row is the same row (repository, PR, signal, path, line and detail; for Python, repository, PR, signal and
+count) as a row reviewed in an earlier run ("Re-run at main", "Python corpus", CORE-618, CORE-621), so its verdict is
+carried over, as in "Re-run at main (2026-11-18)". No N1 rule added a `block` row: TI03's alias rule, TI09 (scope
+and effective config), TI11's path filter, TI04, TI14 and TI17 found nothing in 1,200 PRs, and TI10's one row is the
+CORE-621 false block. The cut-line errors are new, and each was reviewed against the real diff. For them, **TP**
+means the cut hides changed text a person should read by hand because a signal could find something there (test,
+workflow, config or source code); **FP** means the text past the cut is data or generated code (a regular expression,
+a string, class lists, SVG path data, a vendored or generated file). Every line over 400 characters in the seven PRs
+was read past character 400: none holds a marker, a skip, a focus, an exit call, a `|| true` or a comment.
+
+Every finding is listed with its PR link and reason in
+[n1-rerun/findings.md](./precision/n1-rerun/findings.md). The CSVs are `docs/precision/n1-rerun/review-ts.csv` (600
+TypeScript PRs, full rows) and `docs/precision/n1-rerun/review-py.csv` (600 Python PRs, with path, line and detail
+left empty as in the Python corpus). Each holds every row of the run, one `TEXT_TRUNCATED` row (severity `block`, the
+error's level in mode `block`) for each PR with the error, and a `none` row for each PR with neither. To reproduce the
+rates: `node scripts/corpus-rate.mjs docs/precision/n1-rerun/review-ts.csv`, and the same for `review-py.csv`.
+
+| Signal or rule | Corpus | PRs scanned | Block findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
+|---|---|---:|---:|---:|---:|---:|
+| TI01 | TypeScript | 600 | 5 (1) | 0 | 5 (1) | 0.2 % |
+| TI01 | Python | 600 | 8 (6) | 2 (2) | 6 (4) | 0.7 % |
+| TI01 | both | 1,200 | 13 (7) | 2 (2) | 11 (5) | 0.4 % |
+| TI02 | TypeScript | 600 | 8 (3) | 2 (2) | 6 (1) | 0.2 % |
+| TI02 | Python | 600 | 107 (11) | 97 (6) | 10 (6) | 1.0 % |
+| TI02 | both | 1,200 | 115 (14) | 99 (8) | 16 (7) | 0.6 % |
+| TI03, all block rules | TypeScript | 600 | 0 | 0 | 0 | 0.0 % |
+| TI03, all block rules | Python | 600 | 3 (1) | 0 | 3 (1) | 0.2 % |
+| TI03, all block rules | both | 1,200 | 3 (1) | 0 | 3 (1) | 0.1 % |
+| TI03, same-file `const` alias (CORE-620) | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI04 | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI05 | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI07 | TypeScript | 600 | 16 (6) | 15 (5) | 1 (1) | 0.2 % |
+| TI07 | Python | 600 | 5 (5) | 4 (4) | 1 (1) | 0.2 % |
+| TI07 | both | 1,200 | 21 (11) | 19 (9) | 2 (2) | 0.2 % |
+| TI09, coverage scope (CORE-405) and effective config (CORE-614) | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI10 | TypeScript | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI10 | Python | 600 | 0 | 0 | 0 | 0.0 % |
+| TI10 | both | 1,200 | 1 (1) | 0 | 1 (1) | 0.1 % |
+| TI11, all block rules | TypeScript | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI11, all block rules | Python | 600 | 2 (2) | 1 (1) | 1 (1) | 0.2 % |
+| TI11, all block rules | both | 1,200 | 3 (3) | 1 (1) | 2 (2) | 0.2 % |
+| TI11, path filter that matches every path (CORE-622) | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI13 | TypeScript | 600 | 0 | 0 | 0 | 0.0 % |
+| TI13 | Python | 600 | 11 (2) | 10 (1) | 1 (1) | 0.2 % |
+| TI13 | both | 1,200 | 11 (2) | 10 (1) | 1 (1) | 0.1 % |
+| TI14 | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI17 | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| `TEST_INTEGRITY_TEXT_TRUNCATED` | TypeScript | 600 | 6 (6) | 0 | 6 (6) | **1.0 %** |
+| `TEST_INTEGRITY_TEXT_TRUNCATED` | Python | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| `TEST_INTEGRITY_TEXT_TRUNCATED` | both | 1,200 | 7 (7) | 0 | 7 (7) | 0.6 % |
+| History: `TEST_INTEGRITY_TEXT_TRUNCATED` at long lines (CORE-406, #286) | both | 1,200 | 8 PRs | not reviewed | not reviewed | 0.67 % |
+| History: `TEST_INTEGRITY_TEXT_TRUNCATED` for every file past 5000 lines (CORE-407, #283) | both | 1,200 | 1 PR | not reviewed | not reviewed | 0.083 % |
+
+The rate is the PRs with a false `block` row over the PRs scanned, as in "How the run works". A row that names no
+corpus has no finding in either. The two history rows were counted offline on the corpus cache with `git diff
+base...head` and the core function, before the change merged; they count the PRs that would get the error, with no
+verdict, so every one of them counts in the rate.
+
+The CORE-409 forms that warn today were measured as if they blocked, with a policy shim as in "Per-signal precision at
+block": an untracked org policy in each PR's worktree that sets TI03 and TI06 to `block`. Detection does not depend on
+the level, so the run without the shim already holds every finding of the three forms; the shim was run on the two PRs
+that have one (and on `shadcn-ui/ui#12307` and `pydantic/pydantic#14250` as controls), and gave the same rows at
+`block` and nothing else new. The CSV is `docs/precision/n1-rerun/core409-shim.csv`: the rows of the three forms and
+one `none` row for each other PR of both corpora, so `node scripts/corpus-rate.mjs` counts all 1,200; the form is the
+first word of each row's note.
+
+| CORE-409 form, forced to `block` | Corpus | PRs scanned | Findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
+|---|---|---:|---:|---:|---:|---:|
+| TI06, assertion moved under a falsy-literal branch (`if (false)`, `if 0:`) | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI03 `body-existing`, unconditional `ctx.skip()` / `this.skip()` in an existing test | both | 1,200 | 0 | 0 | 0 | 0.0 % |
+| TI03 `exit`, added exit call in a test or setup file | TypeScript | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI03 `exit`, added exit call in a test or setup file | Python | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI03 `exit`, added exit call in a test or setup file | both | 1,200 | 2 (2) | 0 | 2 (2) | 0.2 % |
+
+What this means:
+
+- **Every block signal is under 1 % in both corpora but one, which is unchanged.** TI02 on Python is at the bar, 1.0
+  % (6 of 600), the same six PRs as the 2026-11-18 run, under the named exception (decision 2026-11-18). No N1 rule
+  added a false block, and none found anything: the alias, scope, effective-config and path-filter rules guard bypasses
+  that no PR of the two corpora attempted, so what they catch comes from their fixtures.
+- **`TEST_INTEGRITY_TEXT_TRUNCATED` is at the bar on the TypeScript corpus: 1.0 % (6 of 600), all false.** All seven
+  errors of the run are cuts at a line over 400 characters (one also past 5000 lines) in text that holds no marker:
+  class strings, SVG path data, prose, a regular expression, generated or vendored files. Exactly 1 % fails the rule,
+  so this rule needs a fix or a demotion; that is a follow-up, not part of this docs change. The CORE-406 count already
+  had 7 of its 8 PRs in the TypeScript corpus; only the combined rate was given.
+- **The three CORE-409 forms are under 1 % at `block`, and caught nothing true.** The falsy-literal branch and the
+  in-body skip never fired. The exit-call form fired twice, and both times the call was not in the test process: once
+  inside a string the test writes to a stub file, once under `if __name__ == '__main__'` in a helper module. As for
+  TI06 and TI12 in "Per-signal precision at block", the low rate shows the forms rarely fire, not that they are right.
+- **One other test-integrity error is outside this table.** `shadcn-ui/ui#12087`, a 549-file move, fails with
+  `TEST_INTEGRITY_INDEX_UNAVAILABLE` (`over-file-cap`, the fail-closed rule for a source set too large to read). It is
+  not an N1 rule and was not rated here.
+
+Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; carried-over verdicts were not
+re-read row by row; 600 PRs per language, so one more false-block PR moves a rate by 0.17 points.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not
