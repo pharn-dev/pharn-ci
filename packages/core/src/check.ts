@@ -423,7 +423,7 @@ export function check(input: CheckInput): Report {
             mode: testIntegrity.mode,
             ...(input.testSources === undefined ? {} : { sources: input.testSources }),
           }),
-          ...detectTI11(signalDiff, testIntegrity.mode),
+          ...detectTI11(signalDiff, testIntegrity.mode, input.testSources),
           ...detectTI11Filters(signalDiff, testIntegrity.mode, input.testSources),
           ...detectTI13(signalDiff, testIntegrity.mode),
           ...detectTI14(signalDiff, {

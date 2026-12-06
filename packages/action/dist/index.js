@@ -43325,6 +43325,65 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
   };
 }
 
+// ../core/src/signals/ti11Callers.ts
+var OWN_EVENTS = ["pull_request", "pull_request_target", "push"];
+function eventsOf(lines) {
+  const events = /* @__PURE__ */ new Set();
+  let inOn = false;
+  let childIndent = -1;
+  for (const line of lines) {
+    if (stripComment(line) === "") continue;
+    const indent = indentOf(line);
+    const kv = keyValue(line);
+    if (indent === 0) {
+      inOn = kv !== null && kv.key === "on";
+      childIndent = -1;
+      if (inOn && kv !== null && kv.value !== "") {
+        for (const name2 of flowItems(kv.value) ?? [unquote2(kv.value)]) events.add(name2);
+      }
+      continue;
+    }
+    if (!inOn) continue;
+    if (childIndent === -1) childIndent = indent;
+    if (indent !== childIndent) continue;
+    const name = kv?.key ?? listItem(line);
+    if (name !== null) events.add(name);
+  }
+  return events;
+}
+function calledWorkflow(line) {
+  const kv = keyValue(line);
+  if (kv === null || kv.key !== "uses") return null;
+  const value = unquote2(kv.value);
+  if (!value.startsWith("./")) return null;
+  const path = value.slice(2);
+  return isWorkflowFile(path) ? path : null;
+}
+var addedTexts = (file) => (file.hunks ?? []).flatMap((hunk) => hunk.added.map((entry) => entry.text));
+function excusingWorkflows(files, sources) {
+  const heads = /* @__PURE__ */ new Map();
+  const head = sources?.head;
+  if (head !== void 0 && !("unavailable" in head)) {
+    for (const file of head.files) if (isWorkflowFile(file.path)) heads.set(file.path, file.text.split("\n"));
+  }
+  const called = /* @__PURE__ */ new Set();
+  const readCalls = (caller, lines) => {
+    for (const line of lines) {
+      const callee = calledWorkflow(line);
+      if (callee !== null && callee !== caller) called.add(callee);
+    }
+  };
+  for (const [path, lines] of heads) readCalls(path, lines);
+  for (const file of files) readCalls(file.path, addedTexts(file));
+  const excusing = /* @__PURE__ */ new Set();
+  for (const file of files) {
+    const events = eventsOf(heads.get(file.path) ?? addedTexts(file));
+    const reusable = events.has("workflow_call") && !OWN_EVENTS.some((event) => events.has(event));
+    if (!reusable || called.has(file.path)) excusing.add(file.path);
+  }
+  return excusing;
+}
+
 // ../core/src/signals/ti11Keys.ts
 var JS_LAUNCHER = String.raw`(?:(?:npx|bunx|yarn|pnpm${PM_FLAGS}(?:\s+(?:exec|dlx))?|bun\s+x|npm\s+exec)\s+)?`;
 var PY_WRAPPER = String.raw`(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?`;
@@ -43475,6 +43534,16 @@ function splitFlags(key) {
   }
   return { base: base.join(" "), flags };
 }
+function byBaseOf(keys) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const key of keys) {
+    const { base, flags } = splitFlags(key);
+    const list = grouped.get(base);
+    if (list === void 0) grouped.set(base, [flags]);
+    else list.push(flags);
+  }
+  return grouped;
+}
 function carriesFlags(added, removed) {
   const left = /* @__PURE__ */ new Map();
   for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
@@ -43527,7 +43596,7 @@ function flowOf(line) {
   const items = flowItems(kv.value);
   return items === null ? null : { key: kv.key, items: new Set(items) };
 }
-function detectTI11(diff, mode) {
+function detectTI11(diff, mode, sources) {
   const signals = [];
   for (const file of diff) {
     if (file.binary === true && (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath))) {
@@ -43554,19 +43623,20 @@ function detectTI11(diff, mode) {
     for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
     for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
   }
-  const addedByBase = /* @__PURE__ */ new Map();
-  for (const key of addedKeys) {
-    const { base, flags } = splitFlags(key);
-    const list = addedByBase.get(base);
-    if (list === void 0) addedByBase.set(base, [flags]);
-    else list.push(flags);
+  const excusing = excusingWorkflows(files, sources);
+  const keptKeys = /* @__PURE__ */ new Set();
+  for (const { file, addedLineKeys } of keyed) {
+    if (!excusing.has(file.path)) continue;
+    for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
   }
+  const keptByBase = byBaseOf(keptKeys);
   for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
     const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
-    const lostCommand = removed.find(
-      (_, index) => removedLineKeys[index].some((key) => !keptBy(key, addedKeys, addedByBase))
-    );
+    const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
+    const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
+    const kept = (key) => keptBy(key, keptKeys, keptByBase) || own !== null && keptBy(key, own, ownByBase);
+    const lostCommand = removed.find((_, index) => removedLineKeys[index].some((key) => !kept(key)));
     if (lostCommand !== void 0) emit(mode, lostCommand.line, SENTENCES2.testStep);
     if (lostCommand === void 0) {
       const named = added.find(
@@ -45685,7 +45755,7 @@ function check(input) {
       mode: testIntegrity2.mode,
       ...input.testSources === void 0 ? {} : { sources: input.testSources }
     }),
-    ...detectTI11(signalDiff, testIntegrity2.mode),
+    ...detectTI11(signalDiff, testIntegrity2.mode, input.testSources),
     ...detectTI11Filters(signalDiff, testIntegrity2.mode, input.testSources),
     ...detectTI13(signalDiff, testIntegrity2.mode),
     ...detectTI14(signalDiff, {

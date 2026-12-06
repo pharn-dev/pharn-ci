@@ -1,9 +1,11 @@
 import { BINARY_CHANGES_DETAIL } from "../binaryDetails.js";
 import type { DiffFile, DiffLineText } from "../diff/unified.js";
 import type { TestIntegritySignal } from "../report.js";
+import type { TestSources } from "../testSources.js";
 import { byCodeUnit } from "../text.js";
 import { namesTestFile } from "./scriptPositionals.js";
 import { isWorkflowFile } from "./signalFiles.js";
+import { excusingWorkflows } from "./ti11Callers.js";
 import { PY_WRAPPER, testKeysOf } from "./ti11Keys.js";
 import { flowItems, keyValue, stripComment, unquote } from "./yamlLines.js";
 
@@ -112,6 +114,18 @@ function splitFlags(key: string): { base: string; flags: string[] } {
   return { base: base.join(" "), flags };
 }
 
+/** The flags of each key grouped by the key's base, in the keys' order. */
+function byBaseOf(keys: Iterable<string>): Map<string, string[][]> {
+  const grouped = new Map<string, string[][]>();
+  for (const key of keys) {
+    const { base, flags } = splitFlags(key);
+    const list = grouped.get(base);
+    if (list === undefined) grouped.set(base, [flags]);
+    else list.push(flags);
+  }
+  return grouped;
+}
+
 /** Whether every flag of `removed` is among `added`, counted (a flag the removed command had twice needs two). */
 function carriesFlags(added: readonly string[], removed: readonly string[]): boolean {
   const left = new Map<string, number>();
@@ -215,11 +229,20 @@ function flowOf(line: string): { key: string; items: Set<string> } | null {
  * The test keys of every added and removed workflow line are computed once per call, one `testKeysOf` per line, and
  * the added and the removed key sets are built from them; the rules above read those.
  *
+ * A removed step is kept by the added keys of every workflow file but one (CORE-400 follow-up 5b): a local reusable
+ * workflow (`on: workflow_call` and no event of its own) that no job of a readable workflow calls keeps only its own
+ * removed steps (`excusingWorkflows`, which reads the head copies of the changed workflows in `sources`). Its steps run
+ * only when a job calls it, so a step moved into it with no caller the diff or a head copy shows is a removal.
+ *
  * A workflow file that git shows as binary (a `-diff` or `binary` attribute, or non-text content; CORE-50) has no line
  * to read: whatever its status (added, modified, renamed or deleted) it is one signal at the mode's severity, with line
  * null and a fixed sentence. That pass runs before and outside the text rules below, which skip binary entries.
  */
-export function detectTI11(diff: readonly DiffFile[], mode: "block" | "warn"): TestIntegritySignal[] {
+export function detectTI11(
+  diff: readonly DiffFile[],
+  mode: "block" | "warn",
+  sources?: TestSources,
+): TestIntegritySignal[] {
   const signals: TestIntegritySignal[] = [];
   for (const file of diff) {
     if (file.binary === true && (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath))) {
@@ -247,22 +270,24 @@ export function detectTI11(diff: readonly DiffFile[], mode: "block" | "warn"): T
     for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
     for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
   }
-  const addedByBase = new Map<string, string[][]>();
-  for (const key of addedKeys) {
-    const { base, flags } = splitFlags(key);
-    const list = addedByBase.get(base);
-    if (list === undefined) addedByBase.set(base, [flags]);
-    else list.push(flags);
+  // The added keys that may keep a removed step in any file: those of every file but an uncalled reusable workflow.
+  const excusing = excusingWorkflows(files, sources);
+  const keptKeys = new Set<string>();
+  for (const { file, addedLineKeys } of keyed) {
+    if (!excusing.has(file.path)) continue;
+    for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
   }
+  const keptByBase = byBaseOf(keptKeys);
 
   for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
     const emit = (severity: "block" | "warn" | "info", line: number, detail: string) =>
       signals.push({ id: "TI11", severity, path, line, detail });
 
-    const lostCommand = removed.find((_, index) =>
-      (removedLineKeys[index] as string[]).some((key) => !keptBy(key, addedKeys, addedByBase)),
-    );
+    const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
+    const ownByBase = own === null ? new Map<string, string[][]>() : byBaseOf(own);
+    const kept = (key: string) => keptBy(key, keptKeys, keptByBase) || (own !== null && keptBy(key, own, ownByBase));
+    const lostCommand = removed.find((_, index) => (removedLineKeys[index] as string[]).some((key) => !kept(key)));
     if (lostCommand !== undefined) emit(mode, lostCommand.line, SENTENCES.testStep);
 
     if (lostCommand === undefined) {

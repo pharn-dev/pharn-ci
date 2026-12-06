@@ -194,7 +194,10 @@ and the tests cite them.
     `package.json` script and renames test files: those are what a change that stops CI from running its tests would
     do, so no such combination turns the block into a warn. For a real move the accept label is the way through.
     TI11 also reads both copies of a changed workflow with a hand-written single-pass reader, and a copy that could not
-    be read in full fails closed on the added and removed lines.
+    be read in full fails closed on the added and removed lines. A test step moved into a local reusable workflow counts
+    as moved only when a job calls that workflow: the head copies of the changed workflows and the added lines are
+    scanned line by line for a `uses: ./.github/workflows/<file>` key and for the events of the top-level `on:`, and a
+    call that no readable line shows does not count (fail closed). Nothing from those lines reaches the report.
 15. **TI03 and TI04 read the kept text of test files.** They use the text the diff parser already keeps for test
     files (13), and match each kept line, cut to 400 characters, by a hand-written left-to-right scan with no
     backtracking, so the time is linear in the line; a form counts only at the start of a line, and at most 20 signals

@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { parseUnifiedDiff } from "../src/diff/unified.js";
 import type { Report } from "../src/report.js";
+import { keepSignalFileText } from "../src/signals/signalFiles.js";
+import { detectTI11 } from "../src/signals/ti11.js";
+import type { TestSources } from "../src/testSources.js";
 import { messagesOf, runDiff, signalsOf } from "./ac-e1-fix-shared.js";
 import { fixture } from "./helpers.js";
 
@@ -82,5 +86,200 @@ describe("TI11: a test step moved into a local reusable workflow or a local comp
     expect(bullet).toContain("a local reusable workflow under `.github/workflows/` that the same diff adds or changes");
     expect(bullet).toContain("a composite action");
     expect(bullet).not.toContain("the called workflow is not read");
+  });
+
+  // CORE-400 follow-up 5b: a step moved into a local reusable workflow counts only when a readable job calls it.
+  const UNCALLED = "test-integrity/TI11/block-moved-to-uncalled-reusable.diff";
+  const CALLED_ELSEWHERE = "test-integrity/TI11/pass-moved-to-reusable-called-elsewhere.diff";
+  const TEST_YML = ".github/workflows/test.yml";
+  const REUSABLE_HEAD = [
+    "name: Test",
+    "on:",
+    "  workflow_call:",
+    "jobs:",
+    "  unit:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: actions/checkout@v4",
+    "      - run: pnpm install --frozen-lockfile",
+    "      - run: pnpm test",
+  ];
+  /** The added-file section of `path` with `lines`. */
+  const addedFile = (path: string, lines: readonly string[]) =>
+    [
+      `diff --git a/${path} b/${path}`,
+      "new file mode 100644",
+      "--- /dev/null",
+      `+++ b/${path}`,
+      `@@ -0,0 +1,${lines.length} @@`,
+      ...lines.map((line) => `+${line}`),
+      "",
+    ].join("\n");
+  /** ci.yml loses `- run: pnpm test` at old line 13, with no line added. */
+  const CI_REMOVES = [
+    `diff --git a/${CI} b/${CI}`,
+    `--- a/${CI}`,
+    `+++ b/${CI}`,
+    "@@ -12,2 +12,1 @@ jobs:",
+    "       - run: pnpm install --frozen-lockfile",
+    "-      - run: pnpm test",
+    "",
+  ].join("\n");
+  const BLOCKED = [{ id: "TI11", severity: "block", path: CI, line: LOST_LINE, detail: TEST_STEP }];
+  const direct = (text: string, sources?: TestSources) =>
+    detectTI11(parseUnifiedDiff(text, { keepText: keepSignalFileText() }), "block", sources);
+  const headSources = (files: Record<string, readonly string[]>): TestSources => ({
+    base: { files: [], dropped: [] },
+    head: { files: Object.entries(files).map(([path, lines]) => ({ path, text: lines.join("\n") })), dropped: [] },
+  });
+
+  it("5b: moved into a local reusable workflow that no job calls: one TI11 test-step finding, block in mode block, warn in mode warn, none in mode off", async () => {
+    const text = fixture(UNCALLED);
+    expect(text, "ci.yml removes the test step").toMatch(/^-\s+- run: pnpm test$/m);
+    expect(text, "nothing calls the reusable workflow").not.toMatch(/uses: \.\/\.github\/workflows\//);
+    expect(text, "it runs on workflow_call").toMatch(/^\+\s+workflow_call:$/m);
+    expect(text, "it adds the same test step").toMatch(/^\+\s+- run: pnpm test$/m);
+    for (const mode of ["block", "warn"] as const) {
+      const report = await runDiff(text, mode);
+      expect(ti11(report), `mode ${mode}`).toEqual([{ severity: mode, path: CI, line: LOST_LINE, detail: TEST_STEP }]);
+      expect(messagesOf(report, "TEST_INTEGRITY_TI11")[0]?.level, `mode ${mode}: the message level`).toBe(
+        mode === "block" ? "error" : "warn",
+      );
+    }
+    expect(ti11(await runDiff(text, "off")), "mode off").toEqual([]);
+  });
+
+  it("5b: moved into a local reusable workflow that another changed workflow calls on an added line: no TI11 finding", async () => {
+    const text = fixture(CALLED_ELSEWHERE);
+    expect(text, "pr.yml adds the call").toMatch(/^\+\s+uses: \.\/\.github\/workflows\/test\.yml$/m);
+    const ciSection = text.split(/(?=^diff --git )/m)[0] ?? "";
+    expect(ciSection, "ci.yml calls nothing").not.toMatch(/uses: \.\/\.github\/workflows\//);
+    for (const mode of ["block", "warn", "off"] as const) {
+      const report = await runDiff(text, mode);
+      expect(ti11(report), `mode ${mode}`).toEqual([]);
+      expect(messagesOf(report, "TEST_INTEGRITY_TI11"), `mode ${mode}: no TI11 message`).toEqual([]);
+    }
+  });
+
+  it("5b: a caller in the head copy of a changed workflow counts; with no copy, or a call from the reusable workflow itself, the move blocks", () => {
+    const prEdit = [
+      "diff --git a/.github/workflows/pr.yml b/.github/workflows/pr.yml",
+      "--- a/.github/workflows/pr.yml",
+      "+++ b/.github/workflows/pr.yml",
+      "@@ -1 +1 @@",
+      "-name: PR",
+      "+name: Pull request",
+      "",
+    ].join("\n");
+    const text = CI_REMOVES + prEdit + addedFile(TEST_YML, REUSABLE_HEAD);
+    const prHead = [
+      "name: Pull request",
+      "on: pull_request",
+      "jobs:",
+      "  tests:",
+      "    uses: './.github/workflows/test.yml'",
+    ];
+    expect(direct(text, headSources({ ".github/workflows/pr.yml": prHead })), "caller in a head copy").toEqual([]);
+    expect(direct(text), "no sources").toEqual(BLOCKED);
+    expect(direct(text, headSources({})), "pr.yml not held").toEqual(BLOCKED);
+    const selfCall = [...REUSABLE_HEAD, "  again:", `    uses: ./${TEST_YML}`];
+    expect(direct(CI_REMOVES + addedFile(TEST_YML, selfCall)), "a call from itself").toEqual(BLOCKED);
+  });
+
+  /** A workflow file with the given `on:` lines and one test step. */
+  const reusableWith = (on: readonly string[]) => [
+    "name: Test",
+    ...on,
+    "jobs:",
+    "  unit:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - run: pnpm test",
+  ];
+
+  it("5b: a workflow that runs on its own events keeps today's behaviour; the trigger is read from the top-level on: only", () => {
+    for (const on of [
+      ["on: pull_request"],
+      ["on: [push, workflow_call]"],
+      ["on:", "  workflow_call:", "  pull_request:"],
+    ]) {
+      const lines = reusableWith(on);
+      expect(direct(CI_REMOVES + addedFile(TEST_YML, lines)), on.join(" / ")).toEqual([]);
+    }
+    for (const on of [["on: workflow_call"], ["on: [workflow_call]"], ["'on':", "  - workflow_call"]]) {
+      const lines = reusableWith(on);
+      expect(direct(CI_REMOVES + addedFile(TEST_YML, lines)), on.join(" / ")).toEqual(BLOCKED);
+    }
+    const pushInput = [
+      "on:",
+      "  workflow_call:",
+      "    inputs:",
+      "      push:",
+      "        type: boolean",
+      "jobs:",
+      "  unit:",
+      "    runs-on: ubuntu-latest",
+      "    steps:",
+      "      - run: pnpm test",
+      "      - uses: docker/build-push-action@v6",
+      "        with:",
+      "          push: true",
+    ];
+    expect(direct(CI_REMOVES + addedFile(TEST_YML, pushInput)), "push as an input and a step input").toEqual(BLOCKED);
+  });
+
+  it("5b: a .yaml reusable workflow called as .yaml counts, and a step moved within an uncalled reusable workflow is nothing", () => {
+    const yaml = ".github/workflows/test.yaml";
+    const caller = [
+      "diff --git a/.github/workflows/pr.yml b/.github/workflows/pr.yml",
+      "--- a/.github/workflows/pr.yml",
+      "+++ b/.github/workflows/pr.yml",
+      "@@ -5,0 +6,2 @@ jobs:",
+      "+  tests:",
+      `+    uses: "./${yaml}"`,
+      "",
+    ].join("\n");
+    expect(direct(CI_REMOVES + caller + addedFile(yaml, REUSABLE_HEAD)), ".yaml called").toEqual([]);
+    expect(direct(CI_REMOVES + addedFile(yaml, REUSABLE_HEAD)), ".yaml uncalled").toEqual(BLOCKED);
+    const within = [
+      `diff --git a/${TEST_YML} b/${TEST_YML}`,
+      `--- a/${TEST_YML}`,
+      `+++ b/${TEST_YML}`,
+      "@@ -9,2 +9,2 @@",
+      "-      - run: pnpm install --frozen-lockfile",
+      "-      - run: pnpm test",
+      "+      - run: pnpm test",
+      "+      - run: pnpm install --frozen-lockfile",
+      "",
+    ].join("\n");
+    expect(direct(within, headSources({ [TEST_YML]: REUSABLE_HEAD })), "reordered within itself").toEqual([]);
+  });
+
+  it("5b: the head copy decides whether a modified workflow is reusable; with no copy its added lines decide", () => {
+    const modified = [
+      `diff --git a/${TEST_YML} b/${TEST_YML}`,
+      `--- a/${TEST_YML}`,
+      `+++ b/${TEST_YML}`,
+      "@@ -9,0 +10 @@",
+      "+      - run: pnpm test",
+      "",
+    ].join("\n");
+    const held = headSources({ [TEST_YML]: REUSABLE_HEAD });
+    expect(direct(CI_REMOVES + modified, held), "head copy held").toEqual(BLOCKED);
+    expect(direct(CI_REMOVES + modified), "no head copy").toEqual([]);
+  });
+
+  it("5b: docs/LIMITS.md, Moved steps: a reusable workflow counts only when a readable job calls it", () => {
+    const limits = readFileSync(new URL("../../../docs/LIMITS.md", import.meta.url), "utf8");
+    const start = limits.indexOf("- **Moved steps.**");
+    const bullet = limits.slice(start, limits.indexOf("\n- **", start + 1)).replace(/\s+/g, " ");
+    expect(bullet).toContain("counts only when a job calls it (`uses: ./.github/workflows/test.yml`)");
+    expect(bullet).toContain(
+      "in a workflow TI11 can read: an added line of the diff, or the head copy of a changed workflow",
+    );
+    expect(bullet).toContain("that no readable job calls, the step is a removal and blocks");
+    expect(bullet).toContain("known false block, which the accept label clears");
+    expect(bullet).toContain("its added lines decide whether it is one");
+    expect(bullet).not.toContain("whether a job calls it");
   });
 });
