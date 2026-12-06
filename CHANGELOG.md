@@ -103,9 +103,15 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- TI11: a test step removed from a workflow and added to a local reusable workflow (one whose `on:` names
+  `workflow_call` and not `pull_request`, `pull_request_target` or `push`) counts as moved only when a job calls that
+  workflow (`uses: ./.github/workflows/<file>`) in a workflow TI11 can read: an added line of the diff or the head copy
+  of a changed workflow (CORE-400 follow-up 5b). Before, a step moved into a reusable workflow that nothing calls gave
+  no finding. A move whose only caller is a workflow the diff does not change now blocks; the accept label clears it.
+  No new message code, field or input.
 - Docs: the "Moved steps" bullet of `docs/LIMITS.md` said a test job moved into a reusable workflow blocks. A test
   step moved into a local reusable workflow that the same diff adds or changes under `.github/workflows/` counts as
-  moved and gives no TI11 finding, whether or not a job calls it; the bullet now says so. A move into a composite
+  moved and gives no TI11 finding; the bullet now says so (follow-up 5b then made a caller required). A move into a composite
   action, a reusable workflow in another repository or one the diff does not change still blocks (CORE-400). TI11 is
   unchanged.
 - TI07 (an expected value edited to match a source change) and TI17 (an assertion that always passes) block by default

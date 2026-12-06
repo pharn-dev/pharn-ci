@@ -188,13 +188,21 @@ path-filter rule (below) also reads both copies of each changed workflow.
   `uv`, `poetry`, `pipenv`, `pdm`, `hatch` or `rye run`) or `go test`, alone or in a `&&`/`;` chain. A script run
   another way (`make check`, a shell script, a task runner such as `turbo run test` or `nx test`) is not seen.
 - **Moved steps.** A test command removed from one place and added anywhere in the workflow files of the same diff
-  counts as moved, even into a job that never runs on pull requests. That includes a local reusable workflow under
-  `.github/workflows/` that the same diff adds or changes: its added lines are read like those of any workflow, and
-  whether a job calls it (`uses: ./.github/workflows/test.yml`) is not checked. A test job moved into a reusable
-  workflow the diff does not change, a reusable workflow in another repository or a composite action (a local
-  `.github/actions/<name>/action.yml` added in the same diff included) is a removal of its steps and blocks: neither a
-  called workflow outside the diff nor an action file is read. That is a known false block for a real move, which the
-  accept label clears.
+  counts as moved, even into a job that never runs on pull requests. A step added to a local reusable workflow under
+  `.github/workflows/` that the same diff adds or changes (one whose top-level `on:` names `workflow_call` and none of
+  `pull_request`, `pull_request_target` or `push`) counts only when a job calls it (`uses: ./.github/workflows/test.yml`)
+  in a workflow TI11 can read: an added line of the diff, or the head copy of a changed workflow. Moved into a reusable
+  workflow that no readable job calls, the step is a removal and blocks; when the only caller is a workflow the diff
+  does not change, that is a known false block, which the accept label clears. When the head copy of the reusable
+  workflow cannot be read, its added lines decide whether it is one, so a modified reusable workflow whose `on:` the
+  diff does not show counts as moved. A call is a job's own `uses:` key or its flow mapping, read from the `jobs:` of a
+  copy TI11 holds whole (a head copy, or an added file); for a modified caller with no head copy only a `uses:` key
+  indented four spaces counts, so a call laid out another way there is a false block. A `uses:` under `env:`, `with:`,
+  a step or a `run:` block is no call. Whether the calling workflow itself runs on pull requests is not checked. A test
+  job moved into a reusable workflow the diff does not change, a reusable workflow in another repository or a
+  composite action (a local `.github/actions/<name>/action.yml` added in the same diff included) is a removal of its
+  steps and blocks: neither a called workflow outside the diff nor an action file is read. That is a known false block
+  for a real move, which the accept label clears.
 - **A narrowed command with nothing removed.** A modified test command that gains a positional path (`vitest run` to
   `vitest run src/one.test.ts`) is a removal. An added step that runs only named test files
   (`npx vitest run src/one.test.ts` in a new step or a new workflow file) is a `warn`, in every mode, unless a full run

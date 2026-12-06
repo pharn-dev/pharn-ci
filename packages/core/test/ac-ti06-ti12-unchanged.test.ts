@@ -86,6 +86,9 @@ const CORE621_ADDED: ReadonlySet<string> = new Set([
   // CORE-400 follow-up 5: the moved-step fixtures, asserted by ac-ti11-moved-reusable-composite.
   "TI11/pass-moved-to-reusable-workflow.diff",
   "TI11/block-moved-to-composite-action.diff",
+  // CORE-400 follow-up 5b: a step moved into a reusable workflow that no job calls, and one called from another file.
+  "TI11/block-moved-to-uncalled-reusable.diff",
+  "TI11/pass-moved-to-reusable-called-elsewhere.diff",
 ]);
 /**
  * The TI02 and TI05 case directories added after the base commit (the Python alias cases of py-parity-2). They need the
