@@ -69,6 +69,8 @@ describe("TI10 coverage flags: chained commands, quoted words, all-off spellings
         ["vitest run --coverage", 'vitest run "--coverage"'],
         ["pytest --cov=src", "pytest '--cov=src'"],
         ["vitest run --coverage --coverage.include=src", "vitest run --coverage '--coverage.include=src'"],
+        ["pytest '--cov=src' '--cov'", "pytest '--cov' '--cov=src'"],
+        ["pytest --cov=src --cov", "pytest '--cov' '--cov=src'"],
       ],
       [],
     );
@@ -76,6 +78,7 @@ describe("TI10 coverage flags: chained commands, quoted words, all-off spellings
       [
         ["vitest run '--coverage'", "vitest run"],
         ["pytest '--cov=src'", "pytest '--cov=src/billing'"],
+        ["pytest --cov 'src'", "pytest --cov 'src/billing'"],
       ],
       ["block"],
     );

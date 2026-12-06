@@ -65,7 +65,8 @@ export function scriptCoverage(value: string): ScriptCoverage {
         addRaw(cw, cw.value, true);
       } else {
         const next = words[i + 1];
-        const takes = next !== undefined && !next.startsWith("-") && !(cw.role === "cov" && namesTestFile(next));
+        const bare = next === undefined ? undefined : unquote(next);
+        const takes = bare !== undefined && !bare.startsWith("-") && !(cw.role === "cov" && namesTestFile(bare));
         if (takes) {
           addRaw(cw, next, false);
           i += 1;
