@@ -1,4 +1,5 @@
 import { hasTestBasename } from "../testFiles.js";
+import { PM_PLAIN_FLAGS, PM_VALUE_FLAG_EQUALS, PM_VALUE_FLAGS } from "./packageManagerFlags.js";
 
 /**
  * The positional arguments of the test runners in a script value (CORE-621): which test files or directories a
@@ -13,31 +14,6 @@ import { hasTestBasename } from "../testFiles.js";
 /** Past this many positionals in one value the value counts as narrowing, whatever else it holds. */
 export const MAX_POSITIONALS = 16;
 
-/**
- * Workspace flags a package manager takes before the script name, with no value. The reader's own copy of the list in
- * `ti11.ts`, exported so a test can compare the two as sets.
- */
-export const PM_PLAIN_FLAGS: ReadonlySet<string> = new Set([
-  "-r",
-  "--recursive",
-  "-w",
-  "--workspace-root",
-  "-ws",
-  "--workspaces",
-  "--if-present",
-]);
-
-/** Workspace flags a package manager takes before the script name, each followed by a value (or written `--flag=value`). */
-export const PM_VALUE_FLAGS: ReadonlySet<string> = new Set([
-  "--filter",
-  "-F",
-  "-C",
-  "--dir",
-  "--prefix",
-  "--workspace",
-  "--cwd",
-]);
-
 const PACKAGE_MANAGERS: ReadonlySet<string> = new Set(["npm", "pnpm", "yarn", "bun"]);
 const RUNNERS: ReadonlySet<string> = new Set(["vitest", "jest", "mocha", "pytest"]);
 /** The word after `vitest` that picks a mode and is not a file argument. */
@@ -50,7 +26,6 @@ const VITEST_SUBCOMMANDS: ReadonlySet<string> = new Set([
   "list",
   "typecheck",
 ]);
-const PM_VALUE_FLAG_EQUALS = /^(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)=\S+$/;
 const TEST_SCRIPT = /^test(?::\S+)?$/;
 
 /** Runner flags whose next word is their value, never a positional. A closed list. */
@@ -175,7 +150,10 @@ function commandsOf(value: string): string[][] {
 
 const lastSegment = (word: string): string => word.slice(word.lastIndexOf("/") + 1);
 
-/** The index of the first word after a package manager's `test` script word, or -1 when the command has none. */
+/**
+ * The index of the first word after a package manager's `test` script word, or -1 when the command has none. The
+ * workspace flags before the script word are the list TI11 reads (`packageManagerFlags.ts`).
+ */
 function scriptStart(words: readonly string[]): number {
   if (!PACKAGE_MANAGERS.has(words[0] as string)) return -1;
   let i = 1;

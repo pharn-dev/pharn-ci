@@ -3,32 +3,25 @@ import { describe, expect, it } from "vitest";
 import { fixture } from "./helpers.js";
 import { expectValidReport } from "./schema.js";
 
-// CORE-621: before a package manager's script word, the positional reading skips the workspace flags TI11 knows. The
-// flags are read from the text of packages/core/src/signals/ti11.ts, so the reader's copy is held equal to TI11's
-// lists. check() and the reader's module are loaded inside the test body, so nothing the build adds runs while the
-// file loads.
+// CORE-621: before a package manager's script word, the positional reading skips the workspace flags TI11 knows. Since
+// CORE-400 follow-up 2 the reader and TI11 read one list, packages/core/src/signals/packageManagerFlags.ts: the test
+// holds that list's regex form equal to its sets, checks that ti11.ts, ti11Keys.ts and scriptPositionals.ts keep no
+// copy of their own, and runs every flag of the list through TI10. check() and the shared module are loaded inside the
+// test body, so nothing the build adds runs while the file loads.
 
 const REPO_ROOT = "/home/runner/work/demo/demo";
 const PATH_PATTERN =
   "A test script now limits the run to the test files matching a path pattern, so the other test files do not run.";
 const REPO_FILES = ["package.json", "src/one.test.ts", "src/two.test.ts"];
-const TI11_SOURCE = new URL("../src/signals/ti11.ts", import.meta.url);
-/** The reader's module, named through a variable: it does not exist before the build, so its type is declared here. */
-const POSITIONALS: string = "../src/signals/scriptPositionals.js";
-type ReaderFlags = { PM_PLAIN_FLAGS: ReadonlySet<string>; PM_VALUE_FLAGS: ReadonlySet<string> };
+const SIGNALS = new URL("../src/signals/", import.meta.url);
+/** The files that read the workspace flags: none of them may hold a copy of the list. */
+const READERS = ["ti11.ts", "ti11Keys.ts", "scriptPositionals.ts"] as const;
+/** The shared list's module, named through a variable, so its type is declared here. */
+const SHARED: string = "../src/signals/packageManagerFlags.js";
+type SharedFlags = { PM_FLAGS: string; PM_PLAIN_FLAGS: ReadonlySet<string>; PM_VALUE_FLAGS: ReadonlySet<string> };
 
-/** The quoted members of the `new Set([...])` a `const <name>` declaration of the source builds. */
-function setMembers(source: string, name: string): string[] {
-  const declaration = new RegExp(`const ${name}\\b[^=]*=\\s*new Set\\(\\[([^\\]]*)\\]`).exec(source);
-  expect(declaration, `ti11.ts declares ${name} as a Set`).not.toBeNull();
-  return [...(declaration?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1] as string);
-}
-
-/** The plain and the value flags of the `PM_FLAGS` regex string of the source. */
-function pmFlagsRegex(source: string): { plain: string[]; value: string[] } {
-  const declaration = /const PM_FLAGS\b[^=]*=\s*String\.raw`([^`]*)`/.exec(source);
-  expect(declaration, "ti11.ts declares PM_FLAGS as a String.raw regex").not.toBeNull();
-  const body = declaration?.[1] ?? "";
+/** The plain and the value flags of the `PM_FLAGS` regex string. */
+function pmFlagsRegex(body: string): { plain: string[]; value: string[] } {
   const plainPart = /\(\?:\\s\+\(\?:((?:-{1,2}[A-Za-z-]+\|)+)\(\?:/.exec(body);
   const valuePart = /\(\?:((?:-{1,2}[A-Za-z-]+\|)*-{1,2}[A-Za-z-]+)\)\(\?:=\|/.exec(body);
   expect(plainPart, "PM_FLAGS holds a list of plain flags").not.toBeNull();
@@ -42,7 +35,7 @@ function pmFlagsRegex(source: string): { plain: string[]; value: string[] } {
 function expectSameSet(actual: ReadonlySet<string>, expected: readonly string[], label: string): void {
   expect(actual.size, `${label}: size`).toBe(new Set(expected).size);
   for (const flag of expected) expect(actual.has(flag), `${label}: holds ${flag}`).toBe(true);
-  for (const flag of actual) expect(expected.includes(flag), `${label}: ${flag} is in ti11.ts`).toBe(true);
+  for (const flag of actual) expect(expected.includes(flag), `${label}: ${flag} is in the shared list`).toBe(true);
 }
 
 /** A modified package.json whose `test` script changes from `before` to `after`, at line 7. */
@@ -75,22 +68,28 @@ async function ti10(diff: string) {
 }
 
 describe("CORE-621: package-manager workspace flags before the script word", () => {
-  it("AC-4: every workspace flag of ti11.ts before `test` still reads a positional test file, and the reader's flag lists equal ti11.ts's", async () => {
-    const source = readFileSync(TI11_SOURCE, "utf8");
-    const plain = setMembers(source, "PM_PLAIN_FLAGS");
-    const regex = pmFlagsRegex(source);
-    const value = regex.value;
+  it("AC-4: every workspace flag of the shared list before `test` still reads a positional test file, and TI11 and the reader keep no copy of the list", async () => {
+    const { PM_FLAGS, PM_PLAIN_FLAGS, PM_VALUE_FLAGS } = (await import(SHARED)) as SharedFlags;
+    expect(PM_PLAIN_FLAGS, "packageManagerFlags.ts exports PM_PLAIN_FLAGS").toBeInstanceOf(Set);
+    expect(PM_VALUE_FLAGS, "packageManagerFlags.ts exports PM_VALUE_FLAGS").toBeInstanceOf(Set);
+    const plain = [...PM_PLAIN_FLAGS];
+    const value = [...PM_VALUE_FLAGS];
+    const regex = pmFlagsRegex(PM_FLAGS);
     expect(plain, "plain flags").toEqual(expect.arrayContaining(["-ws", "--workspaces", "--if-present"]));
-    expect(new Set(regex.plain), "PM_FLAGS plain flags equal PM_PLAIN_FLAGS").toEqual(new Set(plain));
-    expect(new Set(setMembers(source, "PM_VALUE_FLAGS")), "PM_FLAGS value flags equal PM_VALUE_FLAGS").toEqual(
-      new Set(value),
-    );
+    expectSameSet(new Set(regex.plain), plain, "PM_FLAGS plain flags");
+    expectSameSet(new Set(regex.value), value, "PM_FLAGS value flags");
 
-    const { PM_PLAIN_FLAGS, PM_VALUE_FLAGS } = (await import(POSITIONALS)) as ReaderFlags;
-    expect(PM_PLAIN_FLAGS, "scriptPositionals.ts exports PM_PLAIN_FLAGS").toBeInstanceOf(Set);
-    expect(PM_VALUE_FLAGS, "scriptPositionals.ts exports PM_VALUE_FLAGS").toBeInstanceOf(Set);
-    expectSameSet(PM_PLAIN_FLAGS, plain, "PM_PLAIN_FLAGS of scriptPositionals.ts");
-    expectSameSet(PM_VALUE_FLAGS, value, "PM_VALUE_FLAGS of scriptPositionals.ts");
+    for (const file of READERS) {
+      const source = readFileSync(new URL(file, SIGNALS), "utf8");
+      for (const flag of ["--workspace-root", "--if-present", "--workspaces", "--prefix", "--filter", "--workspace"]) {
+        expect(source, `${file} quotes no ${flag} of its own`).not.toContain(`"${flag}"`);
+        expect(source, `${file} holds no regex alternation with ${flag}`).not.toContain(`${flag}|`);
+      }
+    }
+    for (const file of ["ti11Keys.ts", "scriptPositionals.ts"]) {
+      const source = readFileSync(new URL(file, SIGNALS), "utf8");
+      expect(source, `${file} imports the shared list`).toContain('from "./packageManagerFlags.js"');
+    }
 
     const cases = [...plain.map((flag) => `npm ${flag} test`), ...value.map((flag) => `npm ${flag} core test`)];
     for (const before of cases) {

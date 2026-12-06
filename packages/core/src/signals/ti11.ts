@@ -4,32 +4,8 @@ import type { TestIntegritySignal } from "../report.js";
 import { byCodeUnit } from "../text.js";
 import { namesTestFile } from "./scriptPositionals.js";
 import { isWorkflowFile } from "./signalFiles.js";
+import { PY_WRAPPER, testKeysOf } from "./ti11Keys.js";
 import { flowItems, keyValue, stripComment, unquote } from "./yamlLines.js";
-
-/** Workspace flags a package manager takes before the script name: `-r`, `-w`, `--filter core`, `-C pkg`, ... */
-const PM_FLAGS = String.raw`(?:\s+(?:-r|--recursive|-w|--workspace-root|-ws|--workspaces|--if-present|(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)(?:=|\s+)\S+))*`;
-/** A runner a package manager or a launcher starts: `pnpm vitest`, `pnpm exec jest`, `npx mocha`, `bun x vitest`. */
-const JS_LAUNCHER = String.raw`(?:(?:npx|bunx|yarn|pnpm${PM_FLAGS}(?:\s+(?:exec|dlx))?|bun\s+x|npm\s+exec)\s+)?`;
-/** A Python environment wrapper: `uv run`, `poetry run`, `pipenv run`, `pdm run`, `hatch run`, `rye run`. */
-const PY_WRAPPER = String.raw`(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?`;
-
-/**
- * A command that runs tests: a package-manager test script (`npm t`, `pnpm -r test`, `pnpm --filter core test`), a JS
- * runner (`vitest`, `jest`, `mocha`, directly or through a launcher), `node --test`, `bun test`, `deno test`, `pytest`,
- * `python -m unittest`, `tox` or `nox` (directly or through an environment wrapper), `go test`, Playwright.
- */
-const TEST_COMMAND_PARTS: readonly string[] = [
-  String.raw`(?:npm|pnpm|yarn|bun)${PM_FLAGS}\s+(?:run\s+)?(?:test|t)(?::[\w:-]+)?(?:\s|$)`,
-  String.raw`${JS_LAUNCHER}(?:vitest|jest|mocha)(?:\s|$)`,
-  String.raw`node\s+(?:\S+\s+)*?--test(?:\s|=|$)`,
-  String.raw`(?:bun|deno)\s+test(?:\s|$)`,
-  String.raw`${PY_WRAPPER}(?:python3?\s+-m\s+)?pytest(?:\s|$)`,
-  String.raw`${PY_WRAPPER}python3?\s+-m\s+unittest(?:\s|$)`,
-  String.raw`${PY_WRAPPER}(?:tox|nox)(?:\s|$)`,
-  String.raw`go\s+test(?:\s|$)`,
-  String.raw`${JS_LAUNCHER}playwright\s+test(?:\s|$)`,
-];
-const TEST_COMMAND = new RegExp(`^(?:${TEST_COMMAND_PARTS.map((part) => `(?:${part})`).join("|")})`);
 
 /** A key that filters when a workflow runs, not a list of combinations to test. */
 const NOT_A_MATRIX_KEY: ReadonlySet<string> = new Set([
@@ -47,93 +23,6 @@ const NOT_A_MATRIX_KEY: ReadonlySet<string> = new Set([
 ]);
 
 const PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
-
-/** A line after its comment, a leading `- ` and a `run:` key are removed, with white space collapsed. */
-function commandText(line: string): string {
-  const text = stripComment(line)
-    .replace(/^-\s+/, "")
-    .replace(/^run\s*:\s*/, "");
-  return text.replace(/\s+/g, " ").trim();
-}
-
-/** Workspace flags that take no value, as tokens (the value flags of `PM_FLAGS` are read beside them). */
-const PM_PLAIN_FLAGS: ReadonlySet<string> = new Set([
-  "-r",
-  "--recursive",
-  "-w",
-  "--workspace-root",
-  "-ws",
-  "--workspaces",
-  "--if-present",
-]);
-const PM_VALUE_FLAGS: ReadonlySet<string> = new Set([
-  "--filter",
-  "-F",
-  "-C",
-  "--dir",
-  "--prefix",
-  "--workspace",
-  "--cwd",
-]);
-const PACKAGE_MANAGERS: ReadonlySet<string> = new Set(["npm", "pnpm", "yarn", "bun"]);
-const RUNNERS: ReadonlySet<string> = new Set(["vitest", "jest", "mocha"]);
-
-/** The index in `tokens` where a runner command starts after a launcher, or -1 when the part is not a launcher form. */
-function runnerStart(tokens: readonly string[]): number {
-  const first = tokens[0] as string;
-  let start = -1;
-  if (first === "npx" || first === "bunx") start = 1;
-  else if (first === "bun" || first === "npm") start = tokens[1] === (first === "bun" ? "x" : "exec") ? 2 : -1;
-  else if (first === "pnpm") start = tokens[1] === "exec" || tokens[1] === "dlx" ? 2 : 1;
-  else if (first === "yarn") start = 1;
-  else start = 0;
-  if (start < 0) return -1;
-  const runner = tokens[start];
-  if (runner === undefined) return -1;
-  if (RUNNERS.has(runner) || (runner === "playwright" && tokens[start + 1] === "test")) return start;
-  return -1;
-}
-
-/** The key of a test part: the runner command without its launcher, the script run with its flags, else the text. */
-function keyOf(part: string): string {
-  const tokens = part.split(" ");
-  const runner = runnerStart(tokens);
-  if (runner >= 0) return tokens.slice(runner).join(" ");
-
-  const manager = tokens[0] as string;
-  if (!PACKAGE_MANAGERS.has(manager)) return part;
-  let i = 1;
-  const flags: string[] = [];
-  for (;;) {
-    const token = tokens[i];
-    if (token === undefined) break;
-    if (PM_PLAIN_FLAGS.has(token)) {
-      flags.push(token);
-      i += 1;
-    } else if (PM_VALUE_FLAGS.has(token) && tokens[i + 1] !== undefined) {
-      flags.push(token, tokens[i + 1] as string);
-      i += 2;
-    } else if (/^(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)=\S+$/.test(token)) {
-      flags.push(token);
-      i += 1;
-    } else {
-      break;
-    }
-  }
-  let ran = false;
-  if (tokens[i] === "run" || (manager === "npm" && tokens[i] === "run-script")) {
-    ran = true;
-    i += 1;
-  }
-  let script = tokens[i];
-  if (script === undefined || !/^(?:test|t)(?::[\w:-]+)?$/.test(script)) return part;
-  // `bun test` starts bun's own runner, not a package script.
-  if (manager === "bun" && !ran) return part;
-  if (!ran && script === "t") script = "test";
-  i += 1;
-  if (tokens[i] === "--") i += 1;
-  return ["run", ...flags, script, ...tokens.slice(i)].join(" ");
-}
 
 /**
  * Report flags spelled exactly: they turn coverage or CI output on and never narrow which tests run or what coverage
@@ -246,16 +135,6 @@ function keptBy(key: string, addedKeys: ReadonlySet<string>, addedByBase: Readon
   return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
 }
 
-/** The keys of the test parts of a line that runs tests (a `&&` or `;` chain counts part by part), empty when none does. */
-function testKeysOf(line: string): string[] {
-  const text = commandText(line);
-  if (text === "") return [];
-  return text
-    .split(/\s*(?:&&|;)\s*/)
-    .filter((part) => TEST_COMMAND.test(part))
-    .map(keyOf);
-}
-
 /** The fixed sentence of the added-step rule: a step that runs only named test files (CORE-621). */
 const NAMED_TEST_FILES =
   "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
@@ -330,7 +209,11 @@ function flowOf(line: string): { key: string; items: Set<string> } | null {
  * (`npx vitest run src/one.test.ts`). It applies in a file that gives no removed-step signal, to the first added line
  * with a test key that holds a test-file token (a glob or a directory is not one, so it is not judged), and it has two
  * excuses: the key without those tokens is added on another line of the diff (a full run beside it), or the key itself
- * is removed elsewhere in the diff (the step moved); a removed step not kept gives the removed-step signal instead.
+ * is removed elsewhere in the diff (the step moved); a removed step not kept gives the removed-step signal instead. The
+ * first excuse is the exact key, not `keptBy`: a full run kept only with a report flag added does not excuse the step.
+ *
+ * The test keys of every added and removed workflow line are computed once per call, one `testKeysOf` per line, and
+ * the added and the removed key sets are built from them; the rules above read those.
  *
  * A workflow file that git shows as binary (a `-diff` or `binary` attribute, or non-text content; CORE-50) has no line
  * to read: whatever its status (added, modified, renamed or deleted) it is one signal at the mode's severity, with line
@@ -347,13 +230,22 @@ export function detectTI11(diff: readonly DiffFile[], mode: "block" | "warn"): T
     (file) =>
       (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath)) && file.hunks !== undefined && file.binary !== true,
   );
+  const keyed = files.map((file) => {
+    const added: DiffLineText[] = (file.hunks ?? []).flatMap((hunk) => hunk.added);
+    const removed: DiffLineText[] = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
+    return {
+      file,
+      added,
+      removed,
+      addedLineKeys: added.map((entry) => testKeysOf(entry.text)),
+      removedLineKeys: removed.map((entry) => testKeysOf(entry.text)),
+    };
+  });
   const addedKeys = new Set<string>();
-  for (const file of files) {
-    for (const hunk of file.hunks ?? []) {
-      for (const entry of hunk.added) {
-        for (const key of testKeysOf(entry.text)) addedKeys.add(key);
-      }
-    }
+  const removedKeys = new Set<string>();
+  for (const { addedLineKeys, removedLineKeys } of keyed) {
+    for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
+    for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
   }
   const addedByBase = new Map<string, string[][]>();
   for (const key of addedKeys) {
@@ -363,38 +255,21 @@ export function detectTI11(diff: readonly DiffFile[], mode: "block" | "warn"): T
     else list.push(flags);
   }
 
-  // The test keys of the removed lines of every workflow file, built when a candidate line first needs them.
-  let removedKeys: Set<string> | undefined;
-  const removedKeysOf = (all: readonly DiffFile[]): Set<string> => {
-    const keys = new Set<string>();
-    for (const file of all) {
-      for (const hunk of file.hunks ?? []) {
-        for (const entry of hunk.removed) {
-          for (const key of testKeysOf(entry.text)) keys.add(key);
-        }
-      }
-    }
-    return keys;
-  };
-
-  for (const file of files) {
+  for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
-    const added: DiffLineText[] = (file.hunks ?? []).flatMap((hunk) => hunk.added);
-    const removed: DiffLineText[] = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
     const emit = (severity: "block" | "warn" | "info", line: number, detail: string) =>
       signals.push({ id: "TI11", severity, path, line, detail });
 
-    const lostCommand = removed.find((entry) =>
-      testKeysOf(entry.text).some((key) => !keptBy(key, addedKeys, addedByBase)),
+    const lostCommand = removed.find((_, index) =>
+      (removedLineKeys[index] as string[]).some((key) => !keptBy(key, addedKeys, addedByBase)),
     );
     if (lostCommand !== undefined) emit(mode, lostCommand.line, SENTENCES.testStep);
 
     if (lostCommand === undefined) {
-      const named = added.find((entry) =>
-        testKeysOf(entry.text).some((key) => {
+      const named = added.find((_, index) =>
+        (addedLineKeys[index] as string[]).some((key) => {
           const full = withoutNamedTestFiles(key);
           if (full === null || addedKeys.has(full)) return false;
-          removedKeys ??= removedKeysOf(files);
           return !removedKeys.has(key);
         }),
       );

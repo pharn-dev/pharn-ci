@@ -40646,8 +40646,7 @@ function readPackageScripts(text) {
   return { values, lines };
 }
 
-// ../core/src/signals/scriptPositionals.ts
-var MAX_POSITIONALS = 16;
+// ../core/src/signals/packageManagerFlags.ts
 var PM_PLAIN_FLAGS = /* @__PURE__ */ new Set([
   "-r",
   "--recursive",
@@ -40666,6 +40665,13 @@ var PM_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--workspace",
   "--cwd"
 ]);
+var PLAIN = [...PM_PLAIN_FLAGS].join("|");
+var VALUE = [...PM_VALUE_FLAGS].join("|");
+var PM_FLAGS = String.raw`(?:\s+(?:${PLAIN}|(?:${VALUE})(?:=|\s+)\S+))*`;
+var PM_VALUE_FLAG_EQUALS = new RegExp(String.raw`^(?:${VALUE})=\S+$`);
+
+// ../core/src/signals/scriptPositionals.ts
+var MAX_POSITIONALS = 16;
 var PACKAGE_MANAGERS2 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
 var RUNNERS = /* @__PURE__ */ new Set(["vitest", "jest", "mocha", "pytest"]);
 var VITEST_SUBCOMMANDS = /* @__PURE__ */ new Set([
@@ -40677,7 +40683,6 @@ var VITEST_SUBCOMMANDS = /* @__PURE__ */ new Set([
   "list",
   "typecheck"
 ]);
-var PM_VALUE_FLAG_EQUALS = /^(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)=\S+$/;
 var TEST_SCRIPT = /^test(?::\S+)?$/;
 var RUNNER_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "-c",
@@ -43320,8 +43325,7 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
   };
 }
 
-// ../core/src/signals/ti11.ts
-var PM_FLAGS = String.raw`(?:\s+(?:-r|--recursive|-w|--workspace-root|-ws|--workspaces|--if-present|(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)(?:=|\s+)\S+))*`;
+// ../core/src/signals/ti11Keys.ts
 var JS_LAUNCHER = String.raw`(?:(?:npx|bunx|yarn|pnpm${PM_FLAGS}(?:\s+(?:exec|dlx))?|bun\s+x|npm\s+exec)\s+)?`;
 var PY_WRAPPER = String.raw`(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?`;
 var TEST_COMMAND_PARTS = [
@@ -43336,42 +43340,10 @@ var TEST_COMMAND_PARTS = [
   String.raw`${JS_LAUNCHER}playwright\s+test(?:\s|$)`
 ];
 var TEST_COMMAND = new RegExp(`^(?:${TEST_COMMAND_PARTS.map((part) => `(?:${part})`).join("|")})`);
-var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
-  "on",
-  "branches",
-  "branches-ignore",
-  "tags",
-  "tags-ignore",
-  "paths",
-  "paths-ignore",
-  "types",
-  "runs-on",
-  "needs",
-  "labels"
-]);
-var PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
 function commandText(line) {
   const text = stripComment(line).replace(/^-\s+/, "").replace(/^run\s*:\s*/, "");
   return text.replace(/\s+/g, " ").trim();
 }
-var PM_PLAIN_FLAGS2 = /* @__PURE__ */ new Set([
-  "-r",
-  "--recursive",
-  "-w",
-  "--workspace-root",
-  "-ws",
-  "--workspaces",
-  "--if-present"
-]);
-var PM_VALUE_FLAGS2 = /* @__PURE__ */ new Set([
-  "--filter",
-  "-F",
-  "-C",
-  "--dir",
-  "--prefix",
-  "--workspace",
-  "--cwd"
-]);
 var PACKAGE_MANAGERS4 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
 var RUNNERS2 = /* @__PURE__ */ new Set(["vitest", "jest", "mocha"]);
 function runnerStart2(tokens2) {
@@ -43399,13 +43371,13 @@ function keyOf2(part) {
   for (; ; ) {
     const token = tokens2[i];
     if (token === void 0) break;
-    if (PM_PLAIN_FLAGS2.has(token)) {
+    if (PM_PLAIN_FLAGS.has(token)) {
       flags.push(token);
       i += 1;
-    } else if (PM_VALUE_FLAGS2.has(token) && tokens2[i + 1] !== void 0) {
+    } else if (PM_VALUE_FLAGS.has(token) && tokens2[i + 1] !== void 0) {
       flags.push(token, tokens2[i + 1]);
       i += 2;
-    } else if (/^(?:--filter|-F|-C|--dir|--prefix|--workspace|--cwd)=\S+$/.test(token)) {
+    } else if (PM_VALUE_FLAG_EQUALS.test(token)) {
       flags.push(token);
       i += 1;
     } else {
@@ -43425,6 +43397,27 @@ function keyOf2(part) {
   if (tokens2[i] === "--") i += 1;
   return ["run", ...flags, script, ...tokens2.slice(i)].join(" ");
 }
+function testKeysOf(line) {
+  const text = commandText(line);
+  if (text === "") return [];
+  return text.split(/\s*(?:&&|;)\s*/).filter((part) => TEST_COMMAND.test(part)).map(keyOf2);
+}
+
+// ../core/src/signals/ti11.ts
+var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
+  "on",
+  "branches",
+  "branches-ignore",
+  "tags",
+  "tags-ignore",
+  "paths",
+  "paths-ignore",
+  "types",
+  "runs-on",
+  "needs",
+  "labels"
+]);
+var PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
 var REPORT_FLAGS = /* @__PURE__ */ new Set([
   "--coverage",
   "--coverage=true",
@@ -43498,11 +43491,6 @@ function keptBy(key, addedKeys, addedByBase) {
   const candidates = addedByBase.get(base) ?? [];
   return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
 }
-function testKeysOf(line) {
-  const text = commandText(line);
-  if (text === "") return [];
-  return text.split(/\s*(?:&&|;)\s*/).filter((part) => TEST_COMMAND.test(part)).map(keyOf2);
-}
 var NAMED_TEST_FILES = "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
 function withoutNamedTestFiles(key) {
   const [first, ...rest] = key.split(" ");
@@ -43549,13 +43537,22 @@ function detectTI11(diff, mode) {
   const files = diff.filter(
     (file) => (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath)) && file.hunks !== void 0 && file.binary !== true
   );
+  const keyed = files.map((file) => {
+    const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
+    const removed = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
+    return {
+      file,
+      added,
+      removed,
+      addedLineKeys: added.map((entry) => testKeysOf(entry.text)),
+      removedLineKeys: removed.map((entry) => testKeysOf(entry.text))
+    };
+  });
   const addedKeys = /* @__PURE__ */ new Set();
-  for (const file of files) {
-    for (const hunk of file.hunks ?? []) {
-      for (const entry of hunk.added) {
-        for (const key of testKeysOf(entry.text)) addedKeys.add(key);
-      }
-    }
+  const removedKeys = /* @__PURE__ */ new Set();
+  for (const { addedLineKeys, removedLineKeys } of keyed) {
+    for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
+    for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
   }
   const addedByBase = /* @__PURE__ */ new Map();
   for (const key of addedKeys) {
@@ -43564,33 +43561,18 @@ function detectTI11(diff, mode) {
     if (list === void 0) addedByBase.set(base, [flags]);
     else list.push(flags);
   }
-  let removedKeys;
-  const removedKeysOf = (all) => {
-    const keys = /* @__PURE__ */ new Set();
-    for (const file of all) {
-      for (const hunk of file.hunks ?? []) {
-        for (const entry of hunk.removed) {
-          for (const key of testKeysOf(entry.text)) keys.add(key);
-        }
-      }
-    }
-    return keys;
-  };
-  for (const file of files) {
+  for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
-    const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
-    const removed = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
     const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
     const lostCommand = removed.find(
-      (entry) => testKeysOf(entry.text).some((key) => !keptBy(key, addedKeys, addedByBase))
+      (_, index) => removedLineKeys[index].some((key) => !keptBy(key, addedKeys, addedByBase))
     );
     if (lostCommand !== void 0) emit(mode, lostCommand.line, SENTENCES2.testStep);
     if (lostCommand === void 0) {
       const named = added.find(
-        (entry) => testKeysOf(entry.text).some((key) => {
+        (_, index) => addedLineKeys[index].some((key) => {
           const full = withoutNamedTestFiles(key);
           if (full === null || addedKeys.has(full)) return false;
-          removedKeys ??= removedKeysOf(files);
           return !removedKeys.has(key);
         })
       );
@@ -46755,7 +46737,7 @@ var POLICY_PATTERNS = {
   /** A registry host name: ASCII letters, digits, `.` and `-`. */
   HOST: "^[A-Za-z0-9.-]+$"
 };
-var PLAIN = new RegExp(POLICY_PATTERNS.PLAIN, "u");
+var PLAIN2 = new RegExp(POLICY_PATTERNS.PLAIN, "u");
 var GLOB = new RegExp(POLICY_PATTERNS.GLOB, "u");
 var ROOT = new RegExp(POLICY_PATTERNS.ROOT, "u");
 var PERM = new RegExp(POLICY_PATTERNS.PERM, "u");
@@ -46766,12 +46748,12 @@ var GRAMMARS = {
   glob: { max: POLICY_MAX_GLOB, regex: GLOB, message: MESSAGES.glob },
   root: { max: POLICY_MAX_ROOT, regex: ROOT, message: MESSAGES.root },
   perm: { max: POLICY_MAX_PERM, regex: PERM, message: MESSAGES.perm },
-  name: { max: POLICY_MAX_NAME, regex: PLAIN, message: MESSAGES.plain },
-  nameOrGlob: { max: POLICY_MAX_NAME_OR_GLOB, regex: PLAIN, message: MESSAGES.plain },
-  label: { max: POLICY_MAX_LABEL, regex: PLAIN, message: MESSAGES.plain },
+  name: { max: POLICY_MAX_NAME, regex: PLAIN2, message: MESSAGES.plain },
+  nameOrGlob: { max: POLICY_MAX_NAME_OR_GLOB, regex: PLAIN2, message: MESSAGES.plain },
+  label: { max: POLICY_MAX_LABEL, regex: PLAIN2, message: MESSAGES.plain },
   login: { max: POLICY_MAX_LOGIN, regex: LOGIN, message: MESSAGES.login },
   event: { max: POLICY_MAX_EVENT, regex: EVENT, message: MESSAGES.event },
-  matcher: { max: POLICY_MAX_MATCHER, regex: PLAIN, message: MESSAGES.plain },
+  matcher: { max: POLICY_MAX_MATCHER, regex: PLAIN2, message: MESSAGES.plain },
   host: { max: POLICY_MAX_HOST, regex: HOST2, message: MESSAGES.host }
 };
 function codePointLength(s, max) {
