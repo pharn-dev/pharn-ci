@@ -43327,6 +43327,42 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
 
 // ../core/src/signals/ti11Callers.ts
 var OWN_EVENTS = ["pull_request", "pull_request_target", "push"];
+var BLOCK_SCALAR = /^[|>][+-]?[0-9]?[+-]?$/;
+function flowMapping(value) {
+  const text = value.trim();
+  if (!text.startsWith("{")) return null;
+  const entries = /* @__PURE__ */ new Map();
+  let start = 1;
+  const take = (end) => {
+    const part = text.slice(start, end);
+    const colon = part.indexOf(":");
+    const key = unquote2(colon === -1 ? part : part.slice(0, colon));
+    if (key !== "") entries.set(key, colon === -1 ? "" : part.slice(colon + 1).trim());
+  };
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (quote !== "") {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === "{" || c === "[") {
+      depth += 1;
+    } else if (c === "}" || c === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        take(i);
+        return entries;
+      }
+    } else if (c === "," && depth === 1) {
+      take(i);
+      start = i + 1;
+    }
+  }
+  take(text.length);
+  return entries;
+}
 function eventsOf(lines) {
   const events = /* @__PURE__ */ new Set();
   let inOn = false;
@@ -43339,7 +43375,9 @@ function eventsOf(lines) {
       inOn = kv !== null && kv.key === "on";
       childIndent = -1;
       if (inOn && kv !== null && kv.value !== "") {
-        for (const name2 of flowItems(kv.value) ?? [unquote2(kv.value)]) events.add(name2);
+        const mapping = flowMapping(kv.value);
+        const names = mapping !== null ? [...mapping.keys()] : flowItems(kv.value) ?? [unquote2(kv.value)];
+        for (const name2 of names) events.add(name2);
       }
       continue;
     }
@@ -43351,13 +43389,58 @@ function eventsOf(lines) {
   }
   return events;
 }
-function calledWorkflow(line) {
-  const kv = keyValue(line);
-  if (kv === null || kv.key !== "uses") return null;
-  const value = unquote2(kv.value);
-  if (!value.startsWith("./")) return null;
-  const path = value.slice(2);
+function localWorkflow(value) {
+  const text = unquote2(value);
+  if (!text.startsWith("./")) return null;
+  const path = text.slice(2);
   return isWorkflowFile(path) ? path : null;
+}
+function usesValue(value, next) {
+  return BLOCK_SCALAR.test(value) ? stripComment(next ?? "") : value;
+}
+function jobCalls(lines) {
+  const calls = [];
+  let inJobs = false;
+  let jobIndent = -1;
+  let keyIndent = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const text = stripComment(line);
+    if (text === "") continue;
+    const indent = indentOf(line);
+    const kv = keyValue(line);
+    if (indent === 0) {
+      inJobs = kv !== null && kv.key === "jobs";
+      jobIndent = -1;
+      keyIndent = -1;
+      continue;
+    }
+    if (!inJobs) continue;
+    if (jobIndent === -1) jobIndent = indent;
+    if (indent <= jobIndent) {
+      keyIndent = -1;
+      const uses = kv === null || indent < jobIndent ? void 0 : flowMapping(kv.value)?.get("uses");
+      const called2 = uses === void 0 ? null : localWorkflow(uses);
+      if (called2 !== null) calls.push(called2);
+      continue;
+    }
+    if (keyIndent === -1) keyIndent = indent;
+    if (indent !== keyIndent || kv === null || kv.key !== "uses" || text.startsWith("-")) continue;
+    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
+    if (called !== null) calls.push(called);
+  }
+  return calls;
+}
+function addedCalls(lines) {
+  const calls = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const kv = keyValue(line);
+    if (kv === null || kv.key !== "uses" || indentOf(line) !== 4 || stripComment(line).startsWith("-")) continue;
+    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
+    if (called !== null) calls.push(called);
+  }
+  return calls;
 }
 var addedTexts = (file) => (file.hunks ?? []).flatMap((hunk) => hunk.added.map((entry) => entry.text));
 function excusingWorkflows(files, sources) {
@@ -43367,14 +43450,15 @@ function excusingWorkflows(files, sources) {
     for (const file of head.files) if (isWorkflowFile(file.path)) heads.set(file.path, file.text.split("\n"));
   }
   const called = /* @__PURE__ */ new Set();
-  const readCalls = (caller, lines) => {
-    for (const line of lines) {
-      const callee = calledWorkflow(line);
-      if (callee !== null && callee !== caller) called.add(callee);
-    }
+  const record = (caller, callees) => {
+    for (const callee of callees) if (callee !== caller) called.add(callee);
   };
-  for (const [path, lines] of heads) readCalls(path, lines);
-  for (const file of files) readCalls(file.path, addedTexts(file));
+  for (const [path, lines] of heads) record(path, jobCalls(lines));
+  for (const file of files) {
+    if (heads.has(file.path)) continue;
+    const lines = addedTexts(file);
+    record(file.path, file.status === "added" ? jobCalls(lines) : addedCalls(lines));
+  }
   const excusing = /* @__PURE__ */ new Set();
   for (const file of files) {
     const events = eventsOf(heads.get(file.path) ?? addedTexts(file));

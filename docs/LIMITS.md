@@ -195,7 +195,10 @@ path-filter rule (below) also reads both copies of each changed workflow.
   workflow that no readable job calls, the step is a removal and blocks; when the only caller is a workflow the diff
   does not change, that is a known false block, which the accept label clears. When the head copy of the reusable
   workflow cannot be read, its added lines decide whether it is one, so a modified reusable workflow whose `on:` the
-  diff does not show counts as moved. Whether the calling workflow itself runs on pull requests is not checked. A test
+  diff does not show counts as moved. A call is a job's own `uses:` key or its flow mapping, read from the `jobs:` of a
+  copy TI11 holds whole (a head copy, or an added file); for a modified caller with no head copy only a `uses:` key
+  indented four spaces counts, so a call laid out another way there is a false block. A `uses:` under `env:`, `with:`,
+  a step or a `run:` block is no call. Whether the calling workflow itself runs on pull requests is not checked. A test
   job moved into a reusable workflow the diff does not change, a reusable workflow in another repository or a
   composite action (a local `.github/actions/<name>/action.yml` added in the same diff included) is a removal of its
   steps and blocks: neither a called workflow outside the diff nor an action file is read. That is a known false block

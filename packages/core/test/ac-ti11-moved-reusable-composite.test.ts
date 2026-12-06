@@ -282,4 +282,90 @@ describe("TI11: a test step moved into a local reusable workflow or a local comp
     expect(bullet).toContain("its added lines decide whether it is one");
     expect(bullet).not.toContain("whether a job calls it");
   });
+
+  // PR 316 review: flow mappings, folded values, and a `uses:` key that is no job call.
+  const prChange = [
+    "diff --git a/.github/workflows/pr.yml b/.github/workflows/pr.yml",
+    "--- a/.github/workflows/pr.yml",
+    "+++ b/.github/workflows/pr.yml",
+    "@@ -1 +1 @@",
+    "-name: PR",
+    "+name: Pull request",
+    "",
+  ].join("\n");
+  const movedWithPr = CI_REMOVES + prChange + addedFile(TEST_YML, REUSABLE_HEAD);
+  const withPrHead = (jobs: readonly string[]) =>
+    direct(
+      movedWithPr,
+      headSources({ ".github/workflows/pr.yml": ["name: Pull request", "on: pull_request", ...jobs] }),
+    );
+
+  it("5b: an on: written as a flow mapping is read by its keys", () => {
+    expect(direct(CI_REMOVES + addedFile(TEST_YML, reusableWith(["on: {workflow_call: {}}"]))), "mapping").toEqual(
+      BLOCKED,
+    );
+    const quoted = reusableWith(["on: { 'workflow_call': { inputs: { push: { type: boolean } } } }"]);
+    expect(direct(CI_REMOVES + addedFile(TEST_YML, quoted)), "a nested push is no event").toEqual(BLOCKED);
+    const own = reusableWith(["on: {push: {branches: [main]}, workflow_call: {}}"]);
+    expect(direct(CI_REMOVES + addedFile(TEST_YML, own)), "push beside workflow_call").toEqual([]);
+  });
+
+  it("5b: a job call written as a flow mapping or with a folded value counts", () => {
+    expect(withPrHead(["jobs:", "  tests: { uses: ./.github/workflows/test.yml, secrets: inherit }"]), "flow").toEqual(
+      [],
+    );
+    expect(withPrHead(["jobs:", "  tests:", "    uses: >-", "      ./.github/workflows/test.yml"]), "folded").toEqual(
+      [],
+    );
+  });
+
+  it("5b: a uses: key that is no job call does not count: under env or with, in a run block, a step, or outside jobs", () => {
+    const notCalls: Array<[string, string[]]> = [
+      [
+        "job env",
+        ["jobs:", "  tests:", "    runs-on: ubuntu-latest", "    env:", "      uses: ./.github/workflows/test.yml"],
+      ],
+      ["env mapping", ["jobs:", "  tests:", "    env: { uses: ./.github/workflows/test.yml }"]],
+      [
+        "run block",
+        ["jobs:", "  tests:", "    steps:", "      - run: |", "          uses: ./.github/workflows/test.yml"],
+      ],
+      ["step", ["jobs:", "  tests:", "    steps:", "      - uses: ./.github/workflows/test.yml"]],
+      [
+        "top-level env",
+        ["env:", "  uses: ./.github/workflows/test.yml", "jobs:", "  tests:", "    runs-on: ubuntu-latest"],
+      ],
+    ];
+    for (const [label, jobs] of notCalls) expect(withPrHead(jobs), label).toEqual(BLOCKED);
+  });
+
+  it("5b: with no head copy of a modified caller, only a uses: key indented four spaces counts", () => {
+    const callerLines = (lines: readonly string[]) =>
+      [
+        "diff --git a/.github/workflows/pr.yml b/.github/workflows/pr.yml",
+        "--- a/.github/workflows/pr.yml",
+        "+++ b/.github/workflows/pr.yml",
+        `@@ -5,0 +6,${lines.length} @@`,
+        ...lines.map((line) => `+${line}`),
+        "",
+      ].join("\n");
+    const moved = (lines: readonly string[]) =>
+      direct(CI_REMOVES + callerLines(lines) + addedFile(TEST_YML, REUSABLE_HEAD));
+    expect(moved(["  tests:", "    uses: ./.github/workflows/test.yml"]), "a job key").toEqual([]);
+    expect(moved(["      env:", "        uses: ./.github/workflows/test.yml"]), "deeper").toEqual(BLOCKED);
+    expect(moved(["      - uses: ./.github/workflows/test.yml"]), "a step").toEqual(BLOCKED);
+  });
+
+  it("5b: docs/LIMITS.md and THREAT-MODEL residual 14 say how a call is read", () => {
+    const limits = readFileSync(new URL("../../../docs/LIMITS.md", import.meta.url), "utf8");
+    const start = limits.indexOf("- **Moved steps.**");
+    const bullet = limits.slice(start, limits.indexOf("\n- **", start + 1)).replace(/\s+/g, " ");
+    expect(bullet).toContain(
+      "a job's own `uses:` key or its flow mapping, read from the `jobs:` of a copy TI11 holds whole",
+    );
+    expect(bullet).toContain("only a `uses:` key indented four spaces counts");
+    const threat = readFileSync(new URL("../../../docs/THREAT-MODEL.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+    expect(threat).toContain("when TI11 recognizes the destination as a reusable workflow");
+    expect(threat).toContain("a modified workflow whose head copy is not held and whose `on:` the diff does not show");
+  });
 });
