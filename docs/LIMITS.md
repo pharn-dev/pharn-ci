@@ -906,7 +906,8 @@ to a later line or appear where none was given before. Everything the lookup can
 - **Names made at run time.** A name a decorator or an attribute assignment creates at run time is not seen.
 - **A name bound again.** A name a changed source file defines or imports at top level and then binds again, by a
   top-level assignment or under an `if` or `try`, is reported, because the later binding may hold other code than the
-  one the lookup read. A class member bound again in the class body is not covered: only the lines of its `def` are compared.
+  one the lookup read. A class member defined with `def` and bound again in the class body, as `run = deco(run)`, is not
+  covered: only the lines of its `def` are compared, so an edit to only the rebinding line is not reported.
 - **Context lines.** A definition inside a hunk's context lines counts as changed. The diffs pharn-ci builds
   (`git diff --unified=0`, in the CLI and the Action alike) have none.
 - **Caps and a fixed budget.** A name with more than 32 parts, or 1,000 characters, and a fourth hop keep the earlier
