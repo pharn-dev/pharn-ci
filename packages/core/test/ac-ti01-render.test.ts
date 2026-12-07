@@ -53,10 +53,14 @@ describe("renderMarkdown(): the Test integrity section lists TI01 findings", () 
     expect(lines[at + 1]?.startsWith("  - Hint: ")).toBe(true);
 
     // The comment-layout change leaves the signal's message out of the Messages section on purpose (the finding and
-    // its hint are listed above); report.json keeps it. The hint under the finding names no accept label.
+    // its hint are listed above); report.json keeps it. The hint under the finding named no accept label when this
+    // test was written; superseded by CORE-414: the finding blocks and the label lowers it, so the hint ends with the
+    // accept-label clause.
     expect(report.messages.some((m) => m.code === "TEST_INTEGRITY_TI01")).toBe(true);
     expect(markdown).not.toContain("`TEST_INTEGRITY_TI01`");
-    expect((lines[at + 1] ?? "").toLowerCase()).not.toContain("accept");
+    expect(lines[at + 1]).toBe(
+      "  - Hint: Restore the deleted test file, or move its tests to a test file that still runs them; a reviewer who is not the PR author can record that sign-off by applying the accept label `pharn/accepted`.",
+    );
   });
 
   it("AC-11: three signals of severity block, warn and info give three finding lines, each with its hint line", async () => {

@@ -160,9 +160,9 @@ describe("TI03 and TI04 in the PR comment, the streaming reader and the CLI", ()
       const at = all.findIndex((line) => line.includes(`\`${code}\``));
       expect(at, code).toBeGreaterThan(-1);
       expect(all[at + 1]?.startsWith("  - Hint: "), code).toBe(true);
-      // TI04's hint is unchanged and names no label; TI03's now names the default one (superseded, see above).
-      if (code === "TEST_INTEGRITY_TI03") expect(all[at + 1], code).toContain("`pharn/accepted`");
-      else expect(all[at + 1], code).not.toContain("pharn/accepted");
+      // TI03's hint names the default label (superseded, see above). TI04's named none when this test was written;
+      // superseded too: its message here is an error the label lowers, so the hint names the label (CORE-414).
+      expect(all[at + 1], code).toContain("`pharn/accepted`");
       expect(all[at + 1], code).not.toContain("accept-label");
     }
 

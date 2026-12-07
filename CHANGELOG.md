@@ -205,6 +205,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Fixed
 
+- Every test-integrity finding the accept label lowers now names it (CORE-414): the hint under a block TI01, TI04,
+  TI11 or TI14 finding (and a TI08 or TI16 finding an org policy raises to `block`) ends with the sentence that a
+  reviewer who is not the PR author can apply `pharn/accepted`, as TI02 and TI03 did. Warnings, the did-not-run error
+  and other codes name no label. No new message code or field; a local `pharn-ci check` still cannot preview the
+  accepted verdict (`docs/LIMITS.md`).
 - TI12 no longer reports a `vi.mock` or `jest.mock` that already existed at base and only followed a moved module
   (CORE-644): when the same test file mocked another changed or deleted source file at base, no longer mocks it, and
   the diff moves at least one export of the same name from that file to the new target, the mock is not new. A mock

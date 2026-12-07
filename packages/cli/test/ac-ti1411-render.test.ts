@@ -12,6 +12,8 @@ const fixture = (path: string) => readFileSync(new URL(`fixtures/${path}`, ROOT)
 const REPO_ROOT = "/home/runner/work/demo/demo";
 const SHA = "1111111111111111111111111111111111111111";
 const HEADING = "### 🔍 Test integrity";
+const ACCEPT_CLAUSE =
+  "; a reviewer who is not the PR author can record that sign-off by applying the accept label `pharn/accepted`.";
 
 const LOWERING = [
   "diff --git a/.pharn/ci.yml b/.pharn/ci.yml",
@@ -108,11 +110,19 @@ describe("TI14 and TI11 in the PR comment and the CLI", () => {
       expect(lines[at], location).toContain(`**${id}**`);
       expect(lines[at], location).toContain(detail);
       expect(lines[at + 1]?.startsWith("  - Hint: "), location).toBe(true);
-      hints.add(`${id}:${lines[at + 1]}`);
+      const hint = lines[at + 1] ?? "";
+      // Superseded by CORE-414: under a block finding the hint ends with the accept-label clause, as the label lowers
+      // it; the warn and info hints still mention no accept label.
+      if (detail.endsWith("-block")) {
+        expect(hint.endsWith(ACCEPT_CLAUSE), location).toBe(true);
+        hints.add(`${id}:${hint.slice(0, -ACCEPT_CLAUSE.length)}.`);
+      } else {
+        expect(hint.toLowerCase(), location).not.toContain("accept");
+        hints.add(`${id}:${hint}`);
+      }
     }
-    // One hint text per id, shared by its findings, and none mentions an accept label.
+    // One hint text per id, shared by its findings (the clause aside).
     expect(hints.size).toBe(2);
-    for (const hint of hints) expect(hint.toLowerCase()).not.toContain("accept");
 
     // The Messages hints for the two new codes.
     const withMessages = {
@@ -136,7 +146,8 @@ describe("TI14 and TI11 in the PR comment and the CLI", () => {
       const at = all.findIndex((line) => line.includes(`\`${code}\``));
       expect(at, code).toBeGreaterThan(-1);
       expect(all[at + 1]?.startsWith("  - Hint: "), code).toBe(true);
-      expect((all[at + 1] ?? "").toLowerCase(), code).not.toContain("accept");
+      // Superseded by CORE-414: each message is an error the label lowers, so its hint ends with the clause.
+      expect(all[at + 1]?.endsWith(ACCEPT_CLAUSE), code).toBe(true);
     }
 
     // The CLI JSON on a threshold-lowering diff holds the TI14 signal.

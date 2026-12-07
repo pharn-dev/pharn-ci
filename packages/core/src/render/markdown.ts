@@ -98,8 +98,9 @@ const TI_CODE_PREFIX = "TEST_INTEGRITY_";
 /**
  * When a code's hint carries the accept-label clause: for a `TEST_INTEGRITY_<id>` code as the signal registry says
  * (on every finding, or only on a block finding, so a signal whose findings are `warn` in mode `warn` gets no clause
- * there), and only when it blocks for the two liftable messages. The label is read only when a finding
- * blocks, so the sentence is offered only where it counts.
+ * there; every id has one, as the label lowers every block finding), and only when it blocks for the two liftable
+ * messages. The label is read only when a finding blocks, so the sentence is offered only where it counts. Any other
+ * code, the did-not-run error included, never carries it (`accept-clause.test.ts` holds this to `acceptLabel.ts`).
  */
 function acceptOf(code: string): "always" | "block" | undefined {
   if (LIFTABLE_CODES.has(code)) return "block";

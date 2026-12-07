@@ -1383,6 +1383,9 @@ findings. It is the Action's alone; the CLI never honours it.
 - **Only the newest event decides.** An earlier sign-off by another reviewer does not count once the author or a bot has
   applied the label again.
 - **Not the did-not-run error.** The label also lowers a per-file `TEST_INTEGRITY_INDEX_UNAVAILABLE` error and a `TEST_INTEGRITY_TEXT_TRUNCATED` error to warnings, but never the error that says TI02 and TI05, or TI09, did not run.
+- **No local preview.** A local `pharn-ci check` cannot show the verdict the label would give: the CLI reads no labels
+  and has no option for it, so a block finding the label would lower still fails the local run (exit 1). The comment
+  names the label under every finding it lowers; only the Action's run on the pull request shows the accepted verdict.
 
 ### What the tests-exercise check misses
 
