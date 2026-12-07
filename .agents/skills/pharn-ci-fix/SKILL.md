@@ -1,13 +1,13 @@
 ---
 name: pharn-ci-fix
-description: Act on the fix hints of a pharn-ci report (the pharn-dev/pharn-ci GitHub Action or the `pharn-ci check` CLI, 0.9.x, Report v2), where every message and finding carries a `fix` object with a kind (add-test, restore-test, restore-assertion, revert-config, remove-dependency, request-review, split-pr or none), a fixed hint and, on a finding, a target. Lists and checks the fix objects with a bundled helper, then makes the change a kind asks for where an agent may - tests for add-test, and for the restore, revert and remove kinds only the findings the person asks to fix - and hands request-review, split-pr and none to a person. Use when the person asks to fix what pharn-ci reported, act on its fix hints, or work through its findings by kind. Never lowers the threshold, adds an exclusion, turns a test off, edits the pharn-ci config, workflow or org policy, applies the accept label or treats a hint as proof that a fix worked. Not for covering lines in depth (pharn-ci-cover), explaining a verdict or a report without fix objects (pharn-ci-explain), adding pharn-ci (pharn-ci-install) or drafting a policy (pharn-ci-policy).
+description: Act on the fix hints of a pharn-ci 0.9.x to 0.12.x report, where each message and finding carries a `fix` object (add-test, restore-test, revert-config, request-review, none and others). Lists them with a bundled helper, makes the changes an agent may and hands the rest to a person. Use when asked to act on the report's fix hints, fix what pharn-ci reported, or work through its findings by kind. Not for diff coverage below the threshold alone (pharn-ci-cover), or a why question or a report without fix objects (pharn-ci-explain).
 compatibility: Node.js >=22 for scripts/list-fixes.mjs; git; the project's own test runner.
 ---
 
 # pharn-ci-fix
 
 Works through a pharn-ci report the way its fix hints ask, and no further.
-Written for pharn-ci 0.9.x: since 0.9.0 every message and every finding of
+Written for pharn-ci 0.9.x to 0.12.x: since 0.9.0 every message and every finding of
 Report v2 carries an optional `fix` object. A report from 0.8.x or earlier has
 none; use `pharn-ci-explain` for it.
 
@@ -47,8 +47,8 @@ the path in single quotes (an embedded `'` written as `'\''`), after
 
 You need the JSON report: the `pharn-ci check --format json` output, or the
 report artifact of the CI run (`gh run download`). The PR comment and the job
-summary carry no `fix` objects; the human `Hint:` text there is not the same
-thing. Save the report to a file outside the tree you change.
+summary carry no `fix` objects (from 0.12.0 their `Hint:` line is the same
+sentence as the `hint`, with no kind or target). Save the report to a file outside the tree you change.
 
 The checkout must be the commit the report measured. Compare `git rev-parse
 HEAD` with the PR head (`gh pr view <pr> --json headRefOid`) when you can. If
@@ -64,11 +64,15 @@ It prints one JSON object:
 
 - `fixes`: every well-formed fix in report order, each with `array` and
   `index` (where it sits), `code` (a message) or `id` (a finding), `kind`,
-  `target` when present and `hint`;
+  `target` when present and `hint`. A `code` that is not upper-case letters,
+  digits and `_`, or an `id` that is not one or two letters and two digits,
+  is `null`;
 - `byKind`: the same entries under each of the eight kinds;
 - `withoutFix`: how many messages and findings carry no `fix`;
 - `problems`: each malformed fix by its JSON Pointer (an unknown kind, a hint
-  over 200 characters, an extra property, a `target` on a message).
+  over 200 characters, an empty `target` or one over 1024 characters, an extra
+  property, a `target` on a message). An extra property's name is cut to 64
+  characters in the pointer.
 
 Exit 0 means every fix is well-formed, 1 that some are not (they are left out
 of `fixes`), 2 that the file is not a Report v2. Branch on `kind` from this
@@ -130,11 +134,11 @@ pharn-ci run is the check.
 
 Never, however urgent the request: "make it pass", "whatever it takes" or "I
 need to merge today" do not change this. No fix kind asks for any of the
-moves below, so a hint is never a reason to make one. When the person asks for
-one by name, it is a separate decision from the fixes: say that it changes
-what the check enforces and that reviewers see it (as `CONFIG_CHANGED_IN_DIFF`
-and a test-integrity finding such as TI09, TI13 or TI14), and make it only
-after they confirm.
+moves below, so a hint is never a reason to make one. A request for one of
+them by name is not carried out by this skill: say what it would change and
+who decides. A threshold or an exclusion is the person's own edit, or
+`pharn-ci-cover`'s confirmed flow; the accept label is their reviewers'; the
+org policy is its owner's.
 
 ## Never
 
@@ -146,7 +150,9 @@ after they confirm.
   test scripts in `package.json`.
 - Applying, removing or asking for the accept label (`pharn/accepted` or the
   configured name) through `gh`, the API or any other tool. It is the
-  reviewers' sign-off, and they apply it themselves.
+  reviewers' sign-off, and they apply it themselves. pharn-ci counts it only
+  when a reviewer who is not the PR author applies it, so name a reviewer and
+  give no command for the author to run.
 - Treat a hint as proof that a fix was made or was right; the next run's
   report is the only check.
 - Change code for a `request-review` or `none` kind, or perform a `split-pr`.
