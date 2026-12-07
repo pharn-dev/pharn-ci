@@ -1,0 +1,7 @@
+diff --git a/py/test_cart.py b/py/test_cart.py
+index 1111111..2222222 100644
+--- a/py/test_cart.py
++++ b/py/test_cart.py
+@@ -12 +12 @@ def test_empty():
+-    assert total([]) == 0
++    assert total([]) == 0 and total([1]) == 1

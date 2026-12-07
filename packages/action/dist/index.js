@@ -41367,7 +41367,7 @@ function ti03Aliases(sources, python, js, deletedBase) {
       if (!file.path.endsWith(".py")) return {};
       const base = stateOf("base", file.oldPath);
       const head = stateOf("head", file.path);
-      const baseMap = mapOrBorrowed(base, head);
+      const baseMap = base.text ? base.map : void 0;
       const headMap = mapOrBorrowed(head, base);
       return {
         ...baseMap === void 0 ? {} : { base: baseMap },

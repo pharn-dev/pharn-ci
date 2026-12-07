@@ -1,0 +1,13 @@
+diff --git a/py/test_cart.py b/py/test_cart.py
+index 1111111..2222222 100644
+--- a/py/test_cart.py
++++ b/py/test_cart.py
+@@ -0,0 +1,2 @@
++import pytest as pt
++
+@@ -9,0 +12,5 @@ def test_empty():
++
++
++@pt.mark.skip
++def test_new():
++    assert total([1]) == 1
