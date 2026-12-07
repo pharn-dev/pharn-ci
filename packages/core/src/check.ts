@@ -8,6 +8,7 @@ import type { CoverageDiscoveryNotFound } from "./coverageDiscovery.js";
 import { checkDependencies } from "./dependencies/check.js";
 import type { DependencyLookups } from "./dependencies/lookup.js";
 import { type DependencySettingsLayers, resolveDependencySettings } from "./dependencies/settings.js";
+import { tailWordsHold } from "./diff/tailScan.js";
 import { type DiffFile, parseUnifiedDiff } from "./diff/unified.js";
 import { computeDiffCoverage } from "./diffCoverage.js";
 import {
@@ -65,7 +66,7 @@ import { binaryTouchedTestFiles, indexTouchedTestFiles, withBinaryTestFiles } fr
 import { detectTI01, indexDeletedTestFiles } from "./signals/ti01.js";
 import { detectTI02 } from "./signals/ti02.js";
 import { detectTI03 } from "./signals/ti03.js";
-import { ti03Aliases } from "./signals/ti03Aliases.js";
+import { tailAliasNames, ti03Aliases } from "./signals/ti03Aliases.js";
 import { detectTI03Pairs, type Ti03Finding } from "./signals/ti03Pairs.js";
 import { detectTI04 } from "./signals/ti04.js";
 import { detectTI05 } from "./signals/ti05.js";
@@ -403,6 +404,14 @@ export function check(input: CheckInput): Report {
     testIntegrity.mode === "off"
       ? undefined
       : ti03Aliases(input.testSources, input.pythonTestIndex, touched?.jsAliases, deletedFiles?.jsAliases);
+  // Whether a cut code file's scanned lines may hold a name its head-side alias map binds to a skip or a focus (the
+  // word filter the diff reader kept; a false hit only marks the file). Read by the long-line rule below.
+  const tailAliasHit = (file: DiffFile): boolean => {
+    const words = file.textAddedTailWords;
+    if (words === undefined || ti03AliasMaps === undefined) return false;
+    const names = tailAliasNames(ti03AliasMaps.forFile(file).head, file.path);
+    return names.some((name) => tailWordsHold(words, name));
+  };
   // Mode off computes nothing; the signals carry their effective severity for the mode. TI15 is not emitted (CORE-144).
   const testIntegritySignals =
     signalDiff === null || testIntegrity.mode === "off"
@@ -544,11 +553,16 @@ export function check(input: CheckInput): Report {
       : undefined;
   // A file whose kept text was cut can hide a finding past the cut; the report names it rather than stay silent. In
   // mode block the message is an error for every cut file it names, because a change can pad any file a signal reads
-  // past the bound to hide a finding. Computed from the diff alone, so it holds without `testSources`. A file cut at a
-  // long line (not only past 5000 lines) is also in `textLineCutFiles`, which changes the message text only.
+  // past the bound to hide a finding. A long added line marks a code file only when the diff reader's tail scan found a
+  // token on it or it was over the scan bound, when a JS/TS test file's added text holds the matcher-definition call,
+  // or when the word filter may hold an alias name (`tailAliasHit`); a command or config file keeps the CORE-406 rule.
+  // Computed from the diff (and the alias maps, when there are sources). A file cut at a long line (not only past 5000
+  // lines) is also in `textLineCutFiles`, which changes the message text only.
   const cutOff = signalDiff === null || testIntegrity.mode === "off";
-  const textTruncatedFiles = cutOff ? [] : textCutSignalFiles(signalDiff, input.configPath, input.repoRoot);
-  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(signalDiff, input.configPath, input.repoRoot);
+  const textTruncatedFiles = cutOff
+    ? []
+    : textCutSignalFiles(signalDiff, input.configPath, input.repoRoot, tailAliasHit);
+  const textLineCutFiles = cutOff ? [] : lineCutSignalFiles(signalDiff, input.configPath, input.repoRoot, tailAliasHit);
   // A missing single file is several files with one entry, so there is one path through the check; discovery that found
   // no report has no file to read or name.
   const coverageInput = input.coverage;

@@ -4,6 +4,7 @@ import { isTestFile } from "../testFiles.js";
 import { byCodeUnit } from "../text.js";
 import { capFindings, MAX_FINDINGS_PER_FILE } from "./findingCap.js";
 import { coverageSourceLanguage } from "./signalFiles.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 
 type Family = "istanbul" | "v8" | "c8" | "pragma";
 
@@ -21,14 +22,47 @@ const BLOCK_OR_LINE_START = String.raw`(?:\/\*|\/\/)`;
 const SPACES = String.raw`[ \t]*`;
 const WORD_END = "(?![A-Za-z0-9_])";
 
+/** The tool words of a JavaScript hint and the word that ends it, named once for the pattern and the tail table. */
+const JS_TOOLS: readonly string[] = ["istanbul", "v8", "c8"];
+const IGNORE_WORD = ["ig", "nore"].join("");
+/** The words of the Python pragma, named once for the pattern and the tail table. */
+const PRAGMA_WORD = ["prag", "ma"].join("");
+const NO_WORD = "no";
+const COVER_WORD = ["cov", "er"].join("");
+
 /** A JavaScript or TypeScript marker: a comment start, the tool word, spaces and the word that ends the hint. */
-const JS_MARKER = new RegExp(`${BLOCK_OR_LINE_START}${SPACES}(istanbul|v8|c8)[ \\t]+ignore${WORD_END}`, "i");
+const JS_MARKER = new RegExp(
+  `${BLOCK_OR_LINE_START}${SPACES}(${JS_TOOLS.join("|")})[ \\t]+${IGNORE_WORD}${WORD_END}`,
+  "i",
+);
 
 /**
  * A Python marker, as coverage.py's default exclusion reads it: a hash, optional spaces, the word pragma, an optional
  * colon, optional spaces, `no`, optional spaces, `cover` (`# pragma: no cover`, `#pragma nocover`).
  */
-const PY_MARKER = new RegExp(`#${SPACES}pragma:?${SPACES}no${SPACES}cover${WORD_END}`, "i");
+const PY_MARKER = new RegExp(`#${SPACES}${PRAGMA_WORD}:?${SPACES}${NO_WORD}${SPACES}${COVER_WORD}${WORD_END}`, "i");
+
+/**
+ * TI13's hint spellings for the diff reader's tail scan (`../diff/tailScan.ts`), case-folded as the patterns are: each
+ * tool word and the ignore word; for Python, the three first word atoms a pragma match can start with (the pragma word
+ * alone, run together with `no`, and with `no` and `cover`).
+ */
+export const TI13_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  {
+    files: "source",
+    languages: ["jsts"],
+    match: "atoms",
+    foldCase: true,
+    spellings: JS_TOOLS.map((tool) => `${tool} ${IGNORE_WORD}`),
+  },
+  {
+    files: "source",
+    languages: ["python"],
+    match: "atoms",
+    foldCase: true,
+    spellings: [PRAGMA_WORD, PRAGMA_WORD + NO_WORD, PRAGMA_WORD + NO_WORD + COVER_WORD],
+  },
+];
 
 /** The index of the first character at or after `from` that is not a space or a tab. */
 function skipBlanks(text: string, from: number): number {

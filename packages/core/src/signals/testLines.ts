@@ -7,6 +7,7 @@
 
 import { isJsName, isJsTestHead, isWordCode, JS_HEADS, JS_ONLY_HEADS, JS_SKIP_HEADS, wordEnd } from "../jsTestNames.js";
 import { sourceLanguage } from "../sourceLanguage.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 
 // The one JS/TS test-name grammar lives in `../jsTestNames.ts`, shared with the test index and copied nowhere.
 export { isJsName, isJsTestHead };
@@ -99,18 +100,15 @@ export interface JsTestLine {
   condition: string;
 }
 
+/** The `.word` modifiers that skip a JS/TS test (or run it only under a condition), as `tokenOf` reads them. */
+const JS_SKIP_WORDS: readonly JsToken[] = ["skip", "todo", "fails", "skipIf", "runIf"];
+/** The `.word` modifier that focuses a JS/TS test, as `tokenOf` reads it (TI04 reads the token). */
+export const JS_ONLY_WORD = "only";
+
 function tokenOf(word: string): JsToken {
-  switch (word) {
-    case "skip":
-    case "only":
-    case "todo":
-    case "fails":
-    case "skipIf":
-    case "runIf":
-      return word;
-    default:
-      return "none";
-  }
+  if (word === JS_ONLY_WORD) return JS_ONLY_WORD;
+  const token = JS_SKIP_WORDS.find((skip) => skip === word);
+  return token ?? "none";
 }
 
 /**
@@ -352,6 +350,34 @@ export function parseGoSkip(text: string): GoSkipLine | null {
   if (line.charAt(i) !== "(") return null;
   return { token, name: argName(scanArg(line, i + 1).text) };
 }
+
+/** A call head as the tail scan spells it: `head(` and `head.`. */
+export function tailCallHeads(heads: Iterable<string>): string[] {
+  return [...heads].flatMap((head) => [`${head}(`, `${head}.`]);
+}
+
+/**
+ * TI03's skip spellings for the diff reader's tail scan (`../diff/tailScan.ts`), built from the constants the readers
+ * above use: the JS/TS skip heads and `.word` modifiers (`this.skip(` is covered by `.skip`), the Python decorators,
+ * calls, raised exceptions and marks, and the Go skip calls.
+ */
+export const TI03_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  {
+    files: "test",
+    languages: ["jsts"],
+    match: "atoms",
+    foldCase: false,
+    spellings: [...tailCallHeads(JS_SKIP_HEADS), ...JS_SKIP_WORDS.map((word) => `.${word}`)],
+  },
+  {
+    files: "test",
+    languages: ["python"],
+    match: "atoms",
+    foldCase: false,
+    spellings: [...new Set([...PYTHON_DECORATORS.keys(), ...PYTHON_CALLS, ...PYTHON_RAISES, ...PYTEST_MARKS])],
+  },
+  { files: "test", languages: ["go"], match: "atoms", foldCase: false, spellings: [...GO_SKIPS] },
+];
 
 /** Whether a Python line opens a test: `def test_…`, `async def test_…` or `class Test…`. */
 export function opensPythonTest(text: string): boolean {

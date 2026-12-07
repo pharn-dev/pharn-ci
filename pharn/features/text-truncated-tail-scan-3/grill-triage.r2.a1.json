@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "a8e9f70279e7a19d59911775f0716435df066c175d5e8668d07c1e2176b47cf3",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "Checked against the live tree in this stage: packages/core/src/signals/ti08.ts sets MIN_INLINE_REWRITES to 10 (line 13) and detectInlineRewrites skips a file whose rewritten count is below it (line 113), so the TI08 probe that step 8b describes, one removed line and one added line, gives no signal from detectTI08. The step states an outcome that is wrong, and its own stop rule would then halt the build over a spelling the reader does read. The TI08_INLINE_TAIL_TRIGGERS bullet of step 8b must change: the probe hunk removes at least ten lines that each hold the spelling and adds as many lines that hold it and equal no removed line after trimming, and expects one TI08 signal; the control replaces the slot in those lines and expects none. The step's general wording (the smallest input the reader needs for a hit) already allows this, so only that bullet, and the Risks note on step 8b probes if it lists the readers that need more text, need the revision. Nothing in the SPEC changes."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "proceed",
+      "reason": "What a full filter does is stated in the plan twice: section 2 (the word filter paragraph) says a false positive or a full filter only marks a file, and Risks says a full filter marks every file whose alias map has a counted name. That is the fail-closed side and cannot mark a file CORE-406 leaves unmarked today. What the step 3 header comment list lacks is one sentence on why 1,024 bits and two hashes were chosen and when the filter fills up; no acceptance criterion reads it, and the build can write that sentence in diff/tailScan.ts, a file the plan already declares, without the plan changing. Round 1 judged the same point a documentation nicety and nothing new makes it more than that. A re-plan made for another finding can add the sentence to step 3's list at no cost."
+    }
+  ]
+}

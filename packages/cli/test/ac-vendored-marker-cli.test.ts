@@ -16,8 +16,11 @@ const CODE = "TEST_INTEGRITY_TEXT_TRUNCATED";
 const BUNDLE = "gen/bundle.js";
 const MARKER = "gen/** linguist-vendored\n";
 const BUNDLE_BASE = "export const a = 1;\n";
-/** An added line of 600 non-whitespace characters. */
-const LONG = "a=1;".repeat(150);
+/**
+ * An added line of 600 non-whitespace characters whose tail holds a token (F7: a long added line of a source file marks
+ * it only then): a V8 ignore-next block comment of 20 characters, built from parts, at index 580, past what TI13 reads.
+ */
+const LONG = `${"a=1;".repeat(145)}${["/* v8 ", "ignore ", "next */"].join("")}`;
 /** Every changed line is covered, so diff coverage adds nothing to the verdict. */
 const LCOV = `SF:src/app.ts\nDA:1,1\nend_of_record\nSF:${BUNDLE}\nDA:1,1\nDA:2,1\nend_of_record\n`;
 

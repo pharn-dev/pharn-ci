@@ -1,0 +1,6 @@
+diff --git a/ci/pharn.config.mjs b/ci/pharn.config.mjs
+index 1111111..2222222 100644
+--- a/ci/pharn.config.mjs
++++ b/ci/pharn.config.mjs
+@@ -3,0 +4,1 @@
++PLACEHOLDER

@@ -3,6 +3,7 @@ import { sourceLanguage } from "../sourceLanguage.js";
 import type { PythonTestIndex } from "../testIndex/pythonSides.js";
 import type { PythonIndexFile } from "../testIndex/pythonTypes.js";
 import type { TestSourceSide, TestSources } from "../testSources.js";
+import { parseJsTestCall, TI03_TAIL_TRIGGERS } from "./testLines.js";
 
 /** A Python file's alias bindings: a local name and the dotted name it stands for. */
 type AliasMap = ReadonlyMap<string, string>;
@@ -47,6 +48,42 @@ function heldPaths(side: TestSourceSide | undefined): ReadonlySet<string> {
 function mapOrBorrowed(self: SideState, other: SideState): AliasMap | undefined {
   if (self.text) return self.map;
   return other.text ? other.map : undefined;
+}
+
+/** The Python spellings of TI03's tail table: the dotted names a Python alias target is compared with. */
+let pythonSkipNames: readonly string[] | undefined;
+
+function pythonSkipSpellings(): readonly string[] {
+  pythonSkipNames ??= TI03_TAIL_TRIGGERS.filter((table) => table.languages.includes("python")).flatMap(
+    (table) => table.spellings,
+  );
+  return pythonSkipNames;
+}
+
+/**
+ * The names of a file's head-side alias map that bind a skip or a focus, for the long-line rule's alias check: in a
+ * JS/TS file, a name whose spelling, read as a call (`parseJsTestCall`), carries a token (`maybe` bound to the it-skip
+ * spelling counts, an alias of plain `it` does not); in a Python file, a name whose target is a Python spelling of
+ * `TI03_TAIL_TRIGGERS` or a dotted prefix of one at a `.` boundary (`pt` bound to `pytest`, `m` to `pytest.mark`). An
+ * absent map has no names, as TI03 treats it.
+ */
+export function tailAliasNames(map: AliasMap | undefined, path: string): string[] {
+  if (map === undefined) return [];
+  const names: string[] = [];
+  const language = sourceLanguage(path);
+  if (language === "ts" || language === "js") {
+    for (const [name, spelling] of map) {
+      const parsed = parseJsTestCall(`${spelling}()`);
+      if (parsed !== null && parsed.token !== "none") names.push(name);
+    }
+    return names;
+  }
+  if (language !== "py") return names;
+  const spellings = pythonSkipSpellings();
+  for (const [name, target] of map) {
+    if (spellings.some((spelling) => spelling === target || spelling.startsWith(`${target}.`))) names.push(name);
+  }
+  return names;
 }
 
 function pairsOf(file: PythonIndexFile): AliasMap {

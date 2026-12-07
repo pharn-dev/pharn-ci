@@ -1,4 +1,5 @@
 import { cutCodeUnits } from "../text.js";
+import { MAX_TAIL_SCAN_CHARS, type TailScanner, tailScanFor } from "./tailScan.js";
 
 export type DiffFileStatus = "added" | "modified" | "renamed" | "deleted";
 
@@ -46,6 +47,22 @@ export interface DiffFile {
    * otherwise.
    */
   textAddedLineCut?: true;
+  /**
+   * Set (to `true`) only on a file with `textAddedLineCut` whose every kept added line that is longer than
+   * `MAX_KEPT_LINE_CHARS` and has a character other than a space, a tab or a carriage return past that length, anywhere
+   * up to its end, was read by the tail scan (`tailScan.ts`): none was longer than `MAX_TAIL_SCAN_CHARS` and none held a
+   * spelling the file's line-reading signals react to. It is a clean verdict, so its absence is the safe side: a file
+   * the reader did not scan (no scanner for its kind, an entry built by hand) has no such key, and the long-line rule
+   * keeps marking it on `textAddedLineCut`. Absent otherwise.
+   */
+  textAddedTailClean?: true;
+  /**
+   * The word filter of the scanned lines (32 unsigned 32-bit numbers, a 1,024-bit filter of word hashes, never text),
+   * present only on an entry with `textAddedTailClean` whose scanner keeps a filter (a JS/TS or Python test file) and
+   * whose scanned lines held at least one word. The check asks it whether an alias name of the file may be among them
+   * (`tailWordsHold`). Absent otherwise.
+   */
+  textAddedTailWords?: readonly number[];
   /**
    * The full text of every added line, in order, for the content scan (the prompt-injection signals PI01 to PI04).
    * Present only when the caller selected this file with the `keepAddedText` option; then it is always an array. It is
@@ -97,7 +114,8 @@ export interface UnifiedDiffOptions {
 export const MAX_KEPT_LINES = 5000;
 /**
  * Most characters of one line that are kept. A cut that drops a character other than a space, a tab or a carriage
- * return marks the file `textLineCut`.
+ * return marks the file `textLineCut`. An added line of a code file cut so is also read once by the tail scan
+ * (`tailScan.ts`), up to `MAX_TAIL_SCAN_CHARS`, for the spellings the line-reading signals react to.
  */
 export const MAX_KEPT_LINE_CHARS = 400;
 /** Most added lines whose full text `addedText` keeps for one file. */
@@ -130,6 +148,14 @@ interface Entry {
   lineCut: boolean;
   /** An ADDED kept line lost a character other than a space, a tab or a carriage return to `MAX_KEPT_LINE_CHARS`. */
   addedLineCut: boolean;
+  /**
+   * The verdict of the tail scan over the long added lines with ink past `MAX_KEPT_LINE_CHARS`: `unseen` (none yet),
+   * `clean` (every one so far scanned, none over the bound, none with a token), or the final `marker` (a token, or a line
+   * over the bound) or `unscanned` (no scanner for the file).
+   */
+  tail: "unseen" | "clean" | "marker" | "unscanned";
+  /** The file's scanner, decided on first need by its new path; undefined until then, null when it has none. */
+  scanner: TailScanner | null | undefined;
   /** Decided with `keep`, by `keepAddedText`; undefined until then. */
   keepAdded: boolean | undefined;
   /** Decided with `keepAdded`, by `priorityAddedText`: whether the file counts against the priority budget. */
@@ -194,6 +220,8 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       truncated: false,
       lineCut: false,
       addedLineCut: false,
+      tail: "unseen",
+      scanner: undefined,
       keepAdded: undefined,
       priority: false,
       addedText: [],
@@ -245,6 +273,30 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
     e.addedText.push({ line, text });
   };
 
+  /**
+   * The tail verdict for one kept added line longer than `MAX_KEPT_LINE_CHARS`, while the entry's verdict is `unseen` or
+   * `clean`: the ink test, then (only for a line with ink) the scanner, the bound and the scan, in that order.
+   */
+  const judgeTail = (e: Entry, text: string): void => {
+    // The ink test reads to the end of the line on purpose, with no cap and even once `addedLineCut` is set: a marker
+    // behind more than 64 KiB of blanks must not pass for a blank tail. A line with no ink past the cut changes nothing.
+    if (!hasInkFrom(text, MAX_KEPT_LINE_CHARS)) return;
+    if (e.scanner === undefined) {
+      const paths = pathsOf(e);
+      e.scanner = paths === null ? null : tailScanFor(paths.path);
+    }
+    if (e.scanner === null) {
+      e.tail = "unscanned";
+      return;
+    }
+    // Tested after the ink test, so a line of blanks over the bound is not taken for a marker.
+    if (text.length > MAX_TAIL_SCAN_CHARS) {
+      e.tail = "marker";
+      return;
+    }
+    e.tail = e.scanner.scan(text) ? "marker" : "clean";
+  };
+
   /** Record one line of the current hunk, within the bounds. */
   const keepLine = (e: Entry, kind: "added" | "removed", line: number, text: string): void => {
     if (hunk === undefined || e.keptLines >= MAX_KEPT_LINES) {
@@ -256,6 +308,9 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
     // Apart from the `lineCut` test above: a long removed line earlier in the file must not stop this one.
     if (kind === "added" && text.length > MAX_KEPT_LINE_CHARS && !e.addedLineCut) {
       e.addedLineCut = hasInkFrom(text, MAX_KEPT_LINE_CHARS);
+    }
+    if (kind === "added" && text.length > MAX_KEPT_LINE_CHARS && (e.tail === "unseen" || e.tail === "clean")) {
+      judgeTail(e, text);
     }
     hunk[kind].push({ line, text: text.length > MAX_KEPT_LINE_CHARS ? text.slice(0, MAX_KEPT_LINE_CHARS) : text });
   };
@@ -352,6 +407,8 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
     for (const e of entries) {
       const path = e.status === "deleted" ? (e.oldPath ?? e.newPath) : (e.newPath ?? e.oldPath);
       if (path === null) continue;
+      const clean = e.tail === "clean";
+      const words = clean ? e.scanner?.words() : undefined;
       files.push({
         path,
         oldPath: e.oldPath ?? path,
@@ -363,6 +420,8 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
         ...(e.truncated ? { textTruncated: true as const } : {}),
         ...(e.lineCut ? { textLineCut: true as const } : {}),
         ...(e.addedLineCut ? { textAddedLineCut: true as const } : {}),
+        ...(clean ? { textAddedTailClean: true as const } : {}),
+        ...(words === undefined ? {} : { textAddedTailWords: words }),
         ...(e.status !== "deleted" && decideKeepAdded(e) ? { addedText: e.addedText } : {}),
         ...(e.addedCut ? { addedTextCut: true as const } : {}),
       });

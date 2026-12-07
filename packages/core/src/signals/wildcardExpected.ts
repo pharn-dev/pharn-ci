@@ -1,5 +1,7 @@
 import type { DiffFile, DiffHunk, DiffLineText } from "../diff/unified.js";
-import { isBlank, skipBlanks } from "./alwaysTrue.js";
+import { ASSERT_WORD, isBlank, skipBlanks } from "./alwaysTrue.js";
+import { ASSERT_EQUAL_OPEN } from "./selfComparison.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 
 /**
  * The wildcard-in-place-of-an-expected-value scanner behind TI17. A line is an equality line of its language, and its
@@ -23,6 +25,29 @@ const MAX_LINE = 400;
 const JS_OPENERS = [".toBe(", ".toEqual(", ".toStrictEqual("] as const;
 const JS_WILDCARD = ["expect", "anything()"].join(".");
 const PY_WILDCARDS: ReadonlySet<string> = new Set(["ANY", "mock.ANY", "unittest.mock.ANY"]);
+
+/**
+ * The spellings the equality readers find, for the diff reader's tail scan (`../diff/tailScan.ts`): the JavaScript
+ * openers and wildcard as substrings (`indexOf`, `startsWith`), the Python `assertEqual(` opener as a substring, and the
+ * Python `assert` word and wildcard names as atoms.
+ */
+export const WILDCARD_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  {
+    files: "test",
+    languages: ["jsts"],
+    match: "substring",
+    foldCase: false,
+    spellings: [...JS_OPENERS, JS_WILDCARD],
+  },
+  { files: "test", languages: ["python"], match: "substring", foldCase: false, spellings: [ASSERT_EQUAL_OPEN] },
+  {
+    files: "test",
+    languages: ["python"],
+    match: "atoms",
+    foldCase: false,
+    spellings: [ASSERT_WORD, ...PY_WILDCARDS],
+  },
+];
 
 interface Equality {
   wildcard: boolean;
@@ -125,15 +150,15 @@ function secondArgument(text: string, open: number): number {
 /** An equality line of a Python test: an `assert a == b` or an `assertEqual(a, b)` line, and whether `b` is the wildcard. */
 function pyEquality(text: string): Equality | null {
   const start = skipBlanks(text, 0);
-  if (text.startsWith("assert", start) && isBlank(text.charAt(start + 6))) {
-    const equals = topLevelEquals(text, start + 6);
+  const wordAt = start + ASSERT_WORD.length;
+  if (text.startsWith(ASSERT_WORD, start) && isBlank(text.charAt(wordAt))) {
+    const equals = topLevelEquals(text, wordAt);
     if (equals === -1) return null;
     return { wildcard: PY_WILDCARDS.has(operandFrom(text, equals + 2, false)) };
   }
-  const form = "assertEqual(";
-  const at = text.indexOf(form);
+  const at = text.indexOf(ASSERT_EQUAL_OPEN);
   if (at === -1) return null;
-  const second = secondArgument(text, at + form.length - 1);
+  const second = secondArgument(text, at + ASSERT_EQUAL_OPEN.length - 1);
   if (second === -1) return null;
   return { wildcard: PY_WILDCARDS.has(operandFrom(text, second, true)) };
 }

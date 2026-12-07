@@ -2,6 +2,7 @@ import type { DiffFile } from "../diff/unified.js";
 import type { TestIntegritySignal } from "../report.js";
 import { isTestFile } from "../testFiles.js";
 import { byCodeUnit } from "../text.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 import { testLanguage } from "./testLines.js";
 
 // The marker words are built from parts, so that this file and the bundle built from it hold no marker after a comment
@@ -40,6 +41,23 @@ const NOQA_WORD = ["no", "qa"].join("");
 const PYLINT_WORD = ["py", "lint:"].join("");
 const DISABLE_WORD = ["dis", "able"].join("");
 const PYRIGHT_WORD = ["py", "right:"].join("");
+
+/**
+ * TI16's marker spellings for the diff reader's tail scan (`../diff/tailScan.ts`), built from the words above: the
+ * JavaScript and TypeScript marker words, the Python ones a hash starts, and the Python noqa word, case-folded as the
+ * reader compares it.
+ */
+export const TI16_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  { files: "test", languages: ["jsts"], match: "atoms", foldCase: false, spellings: [...JS_MARKERS] },
+  {
+    files: "test",
+    languages: ["python"],
+    match: "atoms",
+    foldCase: false,
+    spellings: [`${TYPE_WORD} ${IGNORE_WORD}`, `${PYLINT_WORD} ${DISABLE_WORD}`, `${PYRIGHT_WORD} ${IGNORE_WORD}`],
+  },
+  { files: "test", languages: ["python"], match: "atoms", foldCase: true, spellings: [NOQA_WORD] },
+];
 
 /** The most characters of a kept line that are read (the diff reader already cuts lines at 400). */
 const MAX_LINE = 400;

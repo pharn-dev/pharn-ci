@@ -4,6 +4,7 @@ import { isTestFile } from "../testFiles.js";
 import { byCodeUnit } from "../text.js";
 import { escapeDetailText } from "./detailText.js";
 import { isPackageJsonFile, isPytestConfigFile, isSnapshotFile } from "./signalFiles.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 import { testLanguage } from "./testLines.js";
 import { parseScriptLine, runsMocha } from "./ti10.js";
 
@@ -30,6 +31,14 @@ const UPDATE_FLAGS: ReadonlySet<string> = new Set([
 const SHORT_FLAG = `${DASH}u`;
 const PYTEST_FLAG = `${DASH}${DASH}snapshot-update`;
 const INLINE_CALL = ["toMatchInline", "Snapshot("].join("");
+
+/**
+ * The inline-snapshot call the inline reader finds with `includes`, for the diff reader's tail scan
+ * (`../diff/tailScan.ts`): matched as a substring, as the reader does.
+ */
+export const TI08_INLINE_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  { files: "test", languages: ["jsts"], match: "substring", foldCase: false, spellings: [INLINE_CALL] },
+];
 
 const SCRIPT_DETAIL =
   "A test script now updates snapshots on every run, so a changed output rewrites its snapshot instead of failing the test.";

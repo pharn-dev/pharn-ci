@@ -1,10 +1,17 @@
 import type { DiffFile } from "../diff/unified.js";
 import { JS_TS_EXTENSIONS } from "../jsTsExtensions.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 
 /** Node's exit call, built from parts: core source never spells the global it reads. */
 export const NODE_EXIT = ["process", "exit"].join(".");
 const JS_EXIT_TOKENS: readonly string[] = [NODE_EXIT];
 const PY_EXIT_TOKENS: readonly string[] = ["os._exit", "sys.exit"];
+
+/** The exit calls `exitCallLines` reads, for the diff reader's tail scan (`../diff/tailScan.ts`), in test and source files. */
+export const TI03_EXIT_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  { files: "both", languages: ["jsts"], match: "atoms", foldCase: false, spellings: JS_EXIT_TOKENS },
+  { files: "both", languages: ["python"], match: "atoms", foldCase: false, spellings: PY_EXIT_TOKENS },
+];
 
 const SETUP_BASENAME_PREFIXES: readonly string[] = ["vitest.setup.", "jest.setup."];
 const SETUP_TESTS_STEM = "setupTests.";
