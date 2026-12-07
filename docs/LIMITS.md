@@ -791,14 +791,28 @@ the resolver of a bundler or of the interpreter.
 - **Mocks moved from a deleted test file.** The mocks of deleted test files are not read. TI12 excuses a mock only when
   the same compared file held it at base or another compared test file lost it, so a mock that moves from a deleted
   test file into a test file reads as new and is reported. Deleted test files are TI01's.
+- **A moved module, read by export names (CORE-644).** A mock whose specifier changed in the same test file is not new
+  when that file's base mocked another changed or deleted source file it no longer mocks at head, and the diff removes
+  an export from that file and adds an export of the same name to the new target, as a declaration (`export function`,
+  `export const`, `export class` and the like) or a local `export { … }` list. A git rename of the mocked file needs no
+  names: the base mock already resolves through the rename. Missed, so still reported: an export renamed while it
+  moves; a module whose only exports are `export *`, `export default` or CommonJS `module.exports`; a destructured
+  `export const { a } = …`; an export list whose `from` sits on a line after its `}`; a target that only re-exports the
+  name (`export { a } from "./old"`), on purpose; an export past the 5000-line cut of the diff text; and Python patch
+  targets, which are not paired this way. Wrong, so not reported: one shared name is enough, so a test that switches its
+  mock from the old module to a new one that took one export from it gives nothing, even when the rest of the new module
+  is code under review the change also edits.
 - **Python layout guesses.** A dotted name resolves to `P.py`, `P/__init__.py`, `src/P.py` or `src/P/__init__.py`
   for a module prefix `P`; a package under another source root (`lib/`, `python/`) is not found.
 - **A source file with a different spelling.** A specifier with a runtime extension the candidates do not try (`.json`,
   `.vue`) is not resolved.
 - **Caps.** At most 20 findings per file.
-- **One measured sample.** On the precision corpus TI12 gave one finding, and it was wrong (0 of 1: a mock that follows
-  a moved module). One row is too small to judge the signal, so it stays `warn` (see
-  [PRECISION.md](./PRECISION.md#official-results-v030-2026-10-26)).
+- **Measured samples.** Forced to `block` on the precision corpora (CORE-618), TI12 gave 1 finding in 600 TypeScript
+  PRs and 3 in 600 Python PRs, all false. The TypeScript one, a mock that followed a moved module
+  (`shadcn-ui/ui#12146`), is gone since CORE-644, and the TypeScript re-run gives no TI12 finding; the three Python
+  ones, a dotted patch target that passes through the changed module, stand. TI12 has not caught a mocked unit under
+  test in either corpus, so it stays `warn` (see
+  [PRECISION.md](./PRECISION.md#ti12-and-mocks-that-follow-a-moved-module-core-644-2026-12-07)).
 
 ### What TI09 misses
 

@@ -497,7 +497,8 @@ What this means:
     number.
   - TI12 on Python reads a dotted patch target that passes through the changed module (a dependency imported there, one
     method, a wrapping spy) as the module being mocked.
-  - TI12 on TypeScript reads a mock that followed a move as new.
+  - TI12 on TypeScript reads a mock that followed a move as new. Fixed since CORE-644; see "TI12 and mocks that follow
+    a moved module" below.
   - TI06 reads two truthy checks that together pin an exact value as a weaker matcher.
 - **No default changes here.** Raising a default is the second phase of CORE-618, in a minor release.
 
@@ -714,6 +715,41 @@ code and detail, as in `docs/precision/n1-rerun/review-ts.csv`, so each `block` 
 merged after `4d4e37a` (N1.11, N1.14, the CORE-400 follow-ups) added or removed a row in this corpus. The Python corpus
 was not re-run for this change; its one N1.10 error, `pydantic/pydantic#14137` (long lines in generated files), is not
 re-measured here.
+
+### TI12 and mocks that follow a moved module (CORE-644, 2026-12-07)
+
+TI12 no longer counts a mock as new when it only followed a moved module (CORE-644): the same test file mocked another
+changed or deleted source file at base, no longer mocks it at head, and the diff removes an export from that file and
+adds an export of the same name to the new target (the "A moved module, read by export names" bullet of
+[LIMITS.md](./LIMITS.md#what-ti12-misses)). A git rename of the mocked file was already followed. The rule answers the
+one TypeScript false block of "Per-signal precision at block", `shadcn-ui/ui#12146`.
+
+The run: the 600 frozen TypeScript PRs at pharn-ci main `2af2e40` plus this change, with TI12 forced to `block` by the
+policy shim of "Per-signal precision at block" (its policy sets TI12 alone to `block`); `--jobs 2`; 600 PRs ran, with 0
+errors:
+
+```
+pnpm build
+node scripts/corpus-run.mjs --jobs 2 --cli <shim> --out run-ts.csv
+```
+
+The run gives no TI12 row. Every other row is the same, by repository, PR, signal, severity, path, line, code and
+detail, as in the TypeScript run of "Full re-run after N1", so the only change is the TI12 row of `shadcn-ui/ui#12146`.
+The same shim with the CLI built from main at `2af2e40` gives that row (`block`, line 416) on that PR, so the rule
+removed it. The PR is listed with the reason in [core-644/TI12.md](./precision/core-644/TI12.md). The CSV is
+`docs/precision/core-644/review.csv`: one `none` row for each of the 600 PRs, as the run has no TI12 row. To
+reproduce: `node scripts/corpus-rate.mjs docs/precision/core-644/review.csv` (it prints "No block rows").
+
+| Signal | Corpus | PRs scanned | Findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
+|---|---|---:|---:|---:|---:|---:|
+| TI12, before (CORE-618) | TypeScript (vitest) | 600 | 1 (1) | 0 | 1 (1) | 0.2 % |
+| TI12, with CORE-644 | TypeScript (vitest) | 600 | 0 | 0 | 0 | 0.0 % |
+
+What this means: TI12 forced to `block` now wrongly blocks no TypeScript PR of the corpus, and it still caught none, so,
+as in "Per-signal precision at block", the zero shows the signal rarely fires, not that it is right. The Python corpus
+was not re-run: the rule reads JavaScript and TypeScript export syntax only and pairs no Python patch target, so the
+three Python false blocks of CORE-618 (0.5 %) stand, and TI12 stays `warn`. Limits of this run: one reviewer, an AI
+agent acting as the maintainer's delegate; 600 PRs, so one more false-block PR moves the rate by 0.17 points.
 
 ### Limits
 

@@ -1,0 +1,17 @@
+import { describe, expect, it, vi } from "vitest";
+import { resolveRegistryItems } from "./utils";
+
+vi.mock("../utils/get-project-info", () => ({
+  getProjectInfo: vi.fn().mockResolvedValue({ isSrcDir: false }),
+}));
+
+vi.mock("../utils/resolve-file-path", () => ({
+  findCommonRoot: vi.fn().mockImplementation(() => ""),
+  resolveFilePath: vi.fn().mockImplementation((file: { target: string }) => file.target),
+}));
+
+describe("resolveRegistryItems", () => {
+  it("keeps the target of each file", () => {
+    expect(resolveRegistryItems([{ target: "components/button.tsx" }])).toEqual(["components/button.tsx"]);
+  });
+});

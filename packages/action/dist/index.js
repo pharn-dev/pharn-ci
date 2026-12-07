@@ -46130,6 +46130,64 @@ function emptyKeyHit(kind, keyLine, byLine2) {
   }
 }
 
+// ../core/src/signals/movedExports.ts
+var DECLARATION = /^export\s+(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function(?:\s*\*\s*|\s+)|(?:const\s+enum|const|let|var|class|interface|type|enum|namespace)\s+)([A-Za-z_$][\w$]*)/;
+var LIST_START = /^export\s+(?:type\s+)?\{/;
+var IDENTIFIER2 = /^[A-Za-z_$][\w$]*$/;
+var MAX_LIST_LINES = 200;
+function readList(found2, text) {
+  const open3 = text.indexOf("{");
+  const close = text.indexOf("}", open3);
+  const into = /^\s*from\b/.test(text.slice(close + 1)) ? found2.reexported : found2.listed;
+  for (const item of text.slice(open3 + 1, close).split(",")) {
+    const words = item.trim().replace(/^type\s+/, "").split(/\s+as\s+/);
+    const name = (words[words.length - 1] ?? "").trim();
+    if (IDENTIFIER2.test(name) && name !== "default") into.add(name);
+  }
+}
+function exportNames(lines) {
+  const found2 = { declared: /* @__PURE__ */ new Set(), listed: /* @__PURE__ */ new Set(), reexported: /* @__PURE__ */ new Set() };
+  let list = null;
+  let listLines = 0;
+  for (const { text } of lines) {
+    const line = text.trim();
+    if (list !== null) {
+      list = `${list} ${line}`;
+      listLines++;
+      if (line.includes("}")) {
+        readList(found2, list);
+        list = null;
+      } else if (listLines >= MAX_LIST_LINES) {
+        list = null;
+      }
+      continue;
+    }
+    const declared = DECLARATION.exec(line);
+    if (declared !== null) {
+      found2.declared.add(declared[1]);
+    } else if (LIST_START.test(line)) {
+      if (line.includes("}")) readList(found2, line);
+      else {
+        list = line;
+        listLines = 1;
+      }
+    }
+  }
+  return found2;
+}
+function sideLines(file, side) {
+  return (file.hunks ?? []).flatMap((hunk) => hunk[side]);
+}
+function exportsMoved(from, to) {
+  if (from === void 0 || to === void 0) return false;
+  const removed = exportNames(sideLines(from, "removed"));
+  const gone = /* @__PURE__ */ new Set([...removed.declared, ...removed.listed, ...removed.reexported]);
+  if (gone.size === 0) return false;
+  const kept = exportNames(sideLines(from, "added")).declared;
+  const added = exportNames(sideLines(to, "added"));
+  return [...added.declared, ...added.listed].some((name) => gone.has(name) && !kept.has(name));
+}
+
 // ../core/src/signals/ti12.ts
 var MAX_SPECIFIER = 120;
 function shownSpecifier(specifier) {
@@ -46153,14 +46211,23 @@ function targetsOf(path, mocks, changed) {
   }
   return targets;
 }
+function changedOrDeletedSources(diff, changed) {
+  const sources = new Map(changed);
+  for (const file of diff) {
+    if (file.status === "deleted" && !isTestFile(file.path)) sources.set(file.path, file.path);
+  }
+  return sources;
+}
 function detectTI12(touched, diff) {
   const changed = changedSources(diff);
   if (changed.size === 0) return [];
-  const compared2 = touched.pairs.map((file) => ({
-    file,
-    base: targetsOf(file.basePath, file.baseMocks, changed),
-    head: targetsOf(file.headPath, file.headMocks, changed)
-  }));
+  const withDeleted = changedOrDeletedSources(diff, changed);
+  const entries = new Map(diff.map((file) => [file.path, file]));
+  const compared2 = touched.pairs.map((file) => {
+    const head = targetsOf(file.headPath, file.headMocks, changed);
+    const dropped = [...targetsOf(file.basePath, file.baseMocks, withDeleted).keys()].filter((t) => !head.has(t));
+    return { file, base: targetsOf(file.basePath, file.baseMocks, changed), head, dropped };
+  });
   const moved = /* @__PURE__ */ new Set();
   for (const { base, head } of compared2) {
     for (const target of base.keys()) {
@@ -46168,14 +46235,17 @@ function detectTI12(touched, diff) {
     }
   }
   const found2 = [];
-  const report = (headPath, head, base) => {
+  const report = (headPath, head, base, dropped) => {
     for (const [target, { mock }] of head) {
       if (base.has(target) || moved.has(target)) continue;
+      if (dropped.some((old) => exportsMoved(entries.get(old), entries.get(target)))) continue;
       found2.push({ id: "TI12", severity: "warn", path: headPath, line: mock.line, detail: detailOf2(mock, target) });
     }
   };
-  for (const { file, base, head } of compared2) report(file.headPath, head, base);
-  for (const file of touched.added) report(file.headPath, targetsOf(file.headPath, file.headMocks, changed), /* @__PURE__ */ new Map());
+  for (const { file, base, head, dropped } of compared2) report(file.headPath, head, base, dropped);
+  for (const file of touched.added) {
+    report(file.headPath, targetsOf(file.headPath, file.headMocks, changed), /* @__PURE__ */ new Map(), []);
+  }
   return found2;
 }
 

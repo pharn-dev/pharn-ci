@@ -180,6 +180,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Fixed
 
+- TI12 no longer reports a `vi.mock` or `jest.mock` that already existed at base and only followed a moved module
+  (CORE-644): when the same test file mocked another changed or deleted source file at base, no longer mocks it, and
+  the diff moves at least one export of the same name from that file to the new target, the mock is not new. A mock
+  added with no such base mock still warns. No new message code, field or detail text; `docs/LIMITS.md` names what the
+  rule misses.
 - TI03 reads the removed lines of a Python test file with the merge-base file's import aliases only (CORE-400 F4): with
   the base side dropped, a removed line written through a name the pull request rebinds to pytest's skip no longer
   hides an added skip on an existing test.
