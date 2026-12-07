@@ -1,0 +1,9 @@
+diff --git a/tests/test_render.py b/tests/test_render.py
+index 1111111..2222222 100644
+--- a/tests/test_render.py
++++ b/tests/test_render.py
+@@ -6 +6,3 @@ def test_render_line_ends_with_one_newline():
+-    assert names == ["total", "sum"]
++    assert len(names) == 2
++    assert "total" in names
++    assert "sum" in names

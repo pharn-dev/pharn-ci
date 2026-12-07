@@ -42149,6 +42149,127 @@ function labelledAssertions(block, language) {
   return found2;
 }
 
+// ../core/src/signals/pyAffixPairs.ts
+var isWordCode2 = (code2) => code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 === 95;
+var isIdentStart = (code2) => code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 === 95;
+var CONTINUING_WORDS = /* @__PURE__ */ new Set(["and", "or", "if", "else", "in", "is", "not", "for"]);
+function skipLiteral3(body, at) {
+  const quote = body[at];
+  if (body[at + 1] === quote && body[at + 2] === quote) {
+    const triple = quote.repeat(3);
+    let i2 = at + 3;
+    while (i2 < body.length) {
+      if (body[i2] === "\\") i2 += 2;
+      else if (body.startsWith(triple, i2)) return i2 + 3;
+      else i2++;
+    }
+    return -1;
+  }
+  let i = at + 1;
+  while (i < body.length) {
+    if (body[i] === "\\") i += 2;
+    else if (body[i] === quote) return i + 1;
+    else i++;
+  }
+  return -1;
+}
+function readStatement(body, at) {
+  let i = at + "assert ".length;
+  let negated = false;
+  if (body.startsWith("not ", i)) {
+    negated = true;
+    i += 4;
+  }
+  const segments = [];
+  for (; ; ) {
+    const start = i;
+    if (i >= body.length || !isIdentStart(body.charCodeAt(i))) return null;
+    while (i < body.length && isWordCode2(body.charCodeAt(i))) i++;
+    segments.push(body.slice(start, i));
+    if (body[i] !== ".") break;
+    i++;
+  }
+  if (segments.length < 2 || segments[0] === "not") return null;
+  const method = segments[segments.length - 1];
+  if (method !== "endswith" && method !== "startswith") return null;
+  if (body[i] !== "(") return null;
+  i++;
+  const quote = body[i];
+  if (quote !== "'" && quote !== '"') return null;
+  if (body[i + 1] === quote && body[i + 2] === quote) return null;
+  let j = i + 1;
+  let closed = false;
+  while (j < body.length) {
+    if (body[j] === "\\") j += 2;
+    else if (body[j] === quote) {
+      closed = true;
+      break;
+    } else j++;
+  }
+  if (!closed || body[j + 1] !== ")") return null;
+  const content = body.slice(i + 1, j);
+  let k = j + 2;
+  while (body[k] === " ") k++;
+  if (k < body.length && body[k] !== ";") {
+    if (!isIdentStart(body.charCodeAt(k))) return null;
+    let end = k;
+    while (end < body.length && isWordCode2(body.charCodeAt(end))) end++;
+    if (CONTINUING_WORDS.has(body.slice(k, end))) return null;
+  }
+  return { method, negated, subject: segments.slice(0, -1).join("."), quote, content };
+}
+function readStatements(body) {
+  const found2 = [];
+  let i = 0;
+  while (i < body.length) {
+    const char = body[i];
+    if (char === "'" || char === '"') {
+      const end = skipLiteral3(body, i);
+      if (end === -1) return null;
+      i = end;
+    } else if (char === "a" && body.startsWith("assert ", i) && (i === 0 || !(isWordCode2(body.charCodeAt(i - 1)) || body[i - 1] === "."))) {
+      const statement = readStatement(body, i);
+      if (statement !== null) found2.push(statement);
+      i += "assert".length;
+    } else {
+      i++;
+    }
+  }
+  return found2;
+}
+function countPairs(statements, method) {
+  const positives = statements.filter((s) => s.method === method && !s.negated);
+  const taken = /* @__PURE__ */ new Set();
+  let pairs = 0;
+  for (const negated of statements) {
+    if (negated.method !== method || !negated.negated) continue;
+    const match = positives.find(
+      (p) => !taken.has(p) && p.subject === negated.subject && p.quote === negated.quote && p.content !== "" && negated.content === p.content + p.content
+    );
+    if (match === void 0) continue;
+    taken.add(match);
+    pairs++;
+  }
+  return pairs;
+}
+function withAffixPairs(labels, body) {
+  const result = [...labels];
+  if (body.length >= MAX_TEST_BODY_CHARS) return result;
+  const statements = readStatements(body);
+  if (statements === null) return result;
+  for (const method of ["endswith", "startswith"]) {
+    for (let n = countPairs(statements, method); n > 0; n--) {
+      const truthy = result.findIndex((l) => l.strength === "weak" && l.label === "assert truthy");
+      const not = result.findIndex((l) => l.strength === "weak" && l.label === "assert not");
+      if (truthy === -1 || not === -1) return result;
+      result.splice(Math.max(truthy, not), 1);
+      result.splice(Math.min(truthy, not), 1);
+      result.push({ strength: "strong", label: `assert ${method} pair` });
+    }
+  }
+  return result;
+}
+
 // ../core/src/signals/tautology.ts
 var MAX_LITERAL = 200;
 var isWord = (code2) => code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 === 95 || code2 === 36;
@@ -42421,7 +42542,11 @@ function movedInto(base, head, flag) {
 }
 function reasonsOf(base, head, language) {
   const reasons = [];
-  const matcher = matcherReason(labelledAssertions(base, language), labelledAssertions(head, language));
+  const labelsOf2 = (block) => {
+    const labels = labelledAssertions(block, language);
+    return language === "py" ? withAffixPairs(labels, block.body) : labels;
+  };
+  const matcher = matcherReason(labelsOf2(base), labelsOf2(head));
   if (matcher !== null) reasons.push(matcher);
   const guard = guardReason(base, head);
   if (guard !== null) reasons.push(() => guard);

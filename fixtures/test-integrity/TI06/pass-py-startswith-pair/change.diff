@@ -1,0 +1,8 @@
+diff --git a/tests/test_render.py b/tests/test_render.py
+index 1111111..2222222 100644
+--- a/tests/test_render.py
++++ b/tests/test_render.py
+@@ -6 +6,2 @@ def test_render_line_ends_with_one_newline():
+-    assert out.count("\n") == 1
++    assert out.startswith("\n")
++    assert not out.startswith("\n\n")

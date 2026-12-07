@@ -482,6 +482,10 @@ detail, as in the Python corpus. To reproduce the rates: `node scripts/corpus-ra
 
 The rate is the PRs with a false `block` row of the signal over the PRs scanned, as in "How the run works".
 
+The one TI06 false block, `python-poetry/poetry#10877`, rewrote one exact assertion as `assert s.endswith(x)` with
+`assert not s.endswith(xx)`. That shape gives no TI06 finding now (fixture case `pass-py-endswith-pair`; CORE-645). The
+corpus was not re-run, so this claims no new rate, and the table rows stay as measured.
+
 What this means:
 
 - **All four are under 1 % at `block`, in both languages.** The highest rate is TI12 on Python, 0.5 % (3 of 600).

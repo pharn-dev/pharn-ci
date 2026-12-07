@@ -185,6 +185,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   the diff moves at least one export of the same name from that file to the new target, the mock is not new. A mock
   added with no such base mock still warns. No new message code, field or detail text; `docs/LIMITS.md` names what the
   rule misses.
+- TI06 no longer reports a Python test where one exact assertion became `assert s.endswith(x)` with
+  `assert not s.endswith(xx)`, or the same pair written with `startswith`, on the same subject (CORE-645). Every other
+  combination of looser assertions still warns.
 - TI03 reads the removed lines of a Python test file with the merge-base file's import aliases only (CORE-400 F4): with
   the base side dropped, a removed line written through a name the pull request rebinds to pytest's skip no longer
   hides an added skip on an existing test.
