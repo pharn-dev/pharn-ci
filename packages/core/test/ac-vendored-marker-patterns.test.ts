@@ -11,8 +11,11 @@ import type { TextCheckInput } from "./text-coverage.js";
 // Every long line is built at run time with repeat(): no source line of this file is long.
 
 const CODE = "TEST_INTEGRITY_TEXT_TRUNCATED";
-/** An added line of 600 non-whitespace characters. */
-const LONG = "a=1;".repeat(150);
+/**
+ * An added line of 600 non-whitespace characters whose tail holds a token (F7: a long added line of a source file marks
+ * it only then): a V8 ignore-next block comment of 20 characters, built from parts, at index 580, past what TI13 reads.
+ */
+const LONG = `${"a=1;".repeat(145)}${["/* v8 ", "ignore ", "next */"].join("")}`;
 
 /** A diff that modifies `path` by adding `added` lines after its line 10. */
 function modified(path: string, added: string[]): string {

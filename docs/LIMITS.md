@@ -2530,10 +2530,23 @@ input is limited by git, Node or GitHub alone.
   these are two ways past it, and the check does not close every padding route. The files no signal reads are in the
   `Vendored files.` item below. A deleted file is not named:
   TI01 already counts a cut test file. An ADDED line longer than 400 characters whose part past character 400 holds
-  a character other than a space, a tab or a carriage return marks the file as cut too (`textAddedLineCut`, beside
-  `textTruncated` for the 5000-line cut), and `TEST_INTEGRITY_TEXT_TRUNCATED` names it the same way: a minified or
-  generated line over 400 characters in a test file is therefore an error in mode `block`, which the accept label
-  lowers. A line padded only with spaces, tabs or carriage returns past character 400 is not marked. A long line
+  a character other than a space, a tab or a carriage return is cut (`textAddedLineCut`, beside `textTruncated` for
+  the 5000-line cut). In a test file of JS/TS, Python or Go and in a JS/TS or Python source file, the part of such a
+  line past character 400 is read once, up to 64 KiB, for the tokens the line-reading signals react to (TI03, TI04,
+  TI08, TI13, TI16 and TI17), and none of it is kept. The bound counts 65,536 UTF-16 code units, so a line of
+  non-ASCII text can hold more than 64 KiB of UTF-8 before it is reached. A long added line marks its file as cut,
+  and `TEST_INTEGRITY_TEXT_TRUNCATED` names it the same way, only in four cases: (1) a token in that part, or a marker
+  across character 400 (a token that ends past it, or a token in the first 400 characters, since every reader is
+  treated as still reading there; a quote or a bracket still open at character 400 after such a token is such a
+  marker); (2) a line longer than 64 KiB; (3) any character other than a space, a tab or a carriage return past
+  character 400 in a workflow, a `package.json`, a pytest config file or the pharn-ci config; (4) the same in a JS/TS
+  test file whose added lines hold `expect.extend(`. A call through a name the file's own alias map binds to a skip or
+  a focus counts as a token too. A change past character 400 that holds no token, such as the value of an inline
+  snapshot or a test name longer than the cut, is not seen and gives no message. A minified or generated line over
+  400 characters is therefore an error in mode `block` only in those four cases, and the accept label lowers it. A
+  line whose part past character 400 is only spaces, tabs or carriage returns marks nothing at any length, as before.
+  The tokens come from tables the signals export, and a test feeds each table entry to its own reader; a spelling a
+  reader matches but its table lacks is caught by no test, so review of a reader change is the backstop. A long line
   only on the removed side does not mark the file (`textLineCut` still records it, for TI01's deleted test file), so
   a removal on such a line (an assertion, a test script, a test command or a trigger in a workflow) can stay hidden
   from a signal; the 5000-line cut counts added and removed lines. For the

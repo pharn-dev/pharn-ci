@@ -1,5 +1,6 @@
 import type { DiffFile, DiffLineText } from "../diff/unified.js";
-import { isBlank, isWordChar, skipBlanks, wordEnd } from "./alwaysTrue.js";
+import { ASSERT_WORD, isBlank, isWordChar, skipBlanks, wordEnd } from "./alwaysTrue.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 
 /**
  * The value-compared-with-itself scanner behind TI17. It reads only the added and removed lines of one test file's
@@ -47,13 +48,36 @@ const MAX_LINE = 400;
 
 /** The openers, built from parts so this file holds them only as data. */
 const EXPECT_OPEN = ["expect", "("].join("");
-const ASSERT_EQUAL_OPEN = ["assertEqual", "("].join("");
+export const ASSERT_EQUAL_OPEN = ["assertEqual", "("].join("");
 const ASSERT_IS_OPEN = ["assertIs", "("].join("");
 const ASSERT_EQUALS_OPEN = ["assertEquals", "("].join("");
 const JS_ASSERT_OPENS: readonly string[] = ["strictEqual", "deepStrictEqual", "equal", "deepEqual"].map((m) =>
   ["assert", ".", m, "("].join(""),
 );
 const JS_MATCHERS = [".toBe(", ".toEqual(", ".toStrictEqual(", ".to.equal(", ".to.eql(", ".to.deep.equal("] as const;
+
+/**
+ * The openers above, for the diff reader's tail scan (`../diff/tailScan.ts`): matched as substrings, as `openerHit`
+ * finds them, and the Python `assert` word `pythonAssertHit` reads. A matcher needs `expect(` on the line, so the
+ * matchers are left out.
+ */
+export const SELF_COMPARISON_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  {
+    files: "test",
+    languages: ["jsts"],
+    match: "substring",
+    foldCase: false,
+    spellings: [EXPECT_OPEN, ...JS_ASSERT_OPENS],
+  },
+  {
+    files: "test",
+    languages: ["python"],
+    match: "substring",
+    foldCase: false,
+    spellings: [ASSERT_EQUAL_OPEN, ASSERT_IS_OPEN, ASSERT_EQUALS_OPEN],
+  },
+  { files: "test", languages: ["python"], match: "atoms", foldCase: false, spellings: [ASSERT_WORD] },
+];
 
 const JS_LITERALS: ReadonlySet<string> = new Set(["true", "false", "null", "undefined"]);
 const PY_LITERALS: ReadonlySet<string> = new Set(["True", "False", "None"]);
@@ -212,8 +236,9 @@ function openerHit(text: string, opener: string, attempt: (text: string, from: n
 /** `assert E1 == E2` or `assert E1 is E2` opening the line. */
 function pythonAssertHit(text: string): boolean {
   const at = skipBlanks(text, 0);
-  if (!text.startsWith("assert", at) || !isBlank(text.charAt(at + 6))) return false;
-  const first = readOperand(text, at + 6, "python");
+  const wordAt = at + ASSERT_WORD.length;
+  if (!text.startsWith(ASSERT_WORD, at) || !isBlank(text.charAt(wordAt))) return false;
+  const first = readOperand(text, wordAt, "python");
   if (first.key === null) return false;
   const k = skipBlanks(text, first.end);
   let operandsAt: number;

@@ -1,0 +1,24 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P3",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:419",
+      "problem": "On the live tree packages/core/src/diff/unified.ts imports only text.js, and the plan gives it a value dependency, through diff/tailScan.ts, on signals/tailTriggers.ts, signals/signalFiles.ts and ten signal modules. That reverses the direction in which signals depend on the diff reader, and from then on any change to a signal's trigger constants changes what the parser records. Section 8 argues only that the new edges close no cycle. It never states the reversal or why it is accepted (the scan needs the line while the reader holds it, and ac-stream-diff rules out an injected option), so a later maintainer could 'fix' the layering and lose the always-on scan. The tailScan.ts header comment, or section 8, should state the reversal and its reason.",
+      "evidence": "`diff/unified.ts` imports `diff/tailScan.ts`, which imports `signals/tailTriggers.ts`, `signals/signalFiles.ts` (for"
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:625",
+      "problem": "docs/THREAT-MODEL.md row A1 (Parsing untrusted input) is where each reader of untrusted diff text is listed with its linear-time control and the test that pins it. The plan records the tail scan only as a new residual 47, so row A1 neither names the new reader nor cites the AC-10 growth test that pins its linear time, and a reader of A1 gets an incomplete list of controls on diff text. Row A1 should gain one clause naming the scan and its growth test, and residual 47 should keep the drift limit.",
+      "evidence": "- `docs/THREAT-MODEL.md`: a new residual 47 after residual 46 (see residual 16). The part of an added line past"
+    }
+  ]
+}

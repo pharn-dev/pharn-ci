@@ -1,0 +1,69 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P0",
+      "severity": "important",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:504",
+      "problem": "The AC-9 test only compares TAIL_SCAN_TOKENS with the tables it is built from, so it cannot fail; the SPEC Constraint that a reader cannot drift from its table without AC-9 seeing it gets no check in either direction. No test shows that each reader recognises its own table entries, and nothing finds a spelling a reader matches that its table lacks (a new inline literal in tokenOf or bindingKey). Add a per-entry reader test in step 8, and label the other direction advisory (docs/LIMITS.md or the PR) rather than guaranteed.",
+      "evidence": "AC-9 -> `TAIL_SCAN_TOKENS` is by construction the distinct spellings of `TAIL_TRIGGER_TABLES`, the ten exports the test imports, and every spelling in a table is the constant its reader reads."
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P3",
+      "severity": "important",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:62",
+      "problem": "Which files count as code files is decided twice: in diff/tailScan.ts (tailScanFor picks a scanner) and in signals/signalFiles.ts (cutFilesRead's code branch). If they drift, a file that cutFilesRead treats as code may get no scanner and so never get textAddedLineMarker. That file is then never named, which fails open. Share one classifier between the two, or have cutFilesRead fall back to the CORE-406 rule for a code file that has textAddedLineCut but no recorded scan verdict.",
+      "evidence": "**Which scanner** (`tailScanFor`, by the new path, with the same predicates `cutFilesRead` uses)"
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:196",
+      "problem": "Some triggers are redundant by the plan's own reasoning: the JS `pass`, the Python `True`, and the Python wildcard atoms `ANY`, `mock.ANY` and `unittest.mock.ANY`. pyEquality already needs `assert` or `assertEqual(` on the line, and both are listed. These triggers mark any long JS or Python test line that holds those common words, which costs precision and adds no safety. The SPEC asks only that these spellings be exported, not that they be triggers.",
+      "evidence": "`pass` and `True` are redundant by the same reasoning, but they are listed because the SPEC's Assumptions name them; they only add flags."
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P3",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:311",
+      "problem": "The diff parser layer (diff/unified.ts) gains a value dependency on ten signal modules, and through the new RUNNER_NAMES import in runnerShadow.ts, which does not import testIndex/runnerNames.ts today, on typescript5 too. That reverses the parser-below-signals direction. Freedom from cycles rests on a check made by hand in this run plus lazy matchers that would hide a future cycle at run time. A test that pins the import graph (no module reachable from signals/tailTriggers.ts value-imports diff/unified.ts, report.ts or check.ts) would keep it that way.",
+      "evidence": "`diff/unified.ts` imports `diff/tailScan.ts`, which imports `signals/tailTriggers.ts` ... `testIndex/runnerNames.ts` (through `runnerShadow.ts`, which imports `typescript5`)"
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:77",
+      "problem": "The bound is counted in UTF-16 code units (65,536), but docs/LIMITS.md and docs/THREAT-MODEL.md are to call it 64 KiB. A line of non-ASCII text at the bound is far more than 64 KiB of UTF-8, so the docs should name the unit next to the 64 KiB wording that AC-13 asks for.",
+      "evidence": "`MAX_TAIL_SCAN_CHARS = 65_536` UTF-16 code units (the SPEC leaves characters or bytes to the plan)"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:131",
+      "problem": "The plan gives no reason for the size of the alias word filter (1,024 bits, two hashes) and does not say when it fills up. One long minified test line with a few hundred distinct words fills it, and from then on every file with a counted skip or focus alias is marked. The next maintainer cannot tell whether that loss of precision was intended.",
+      "evidence": "The hash `h` sets bits `h & 1023` and `(h >>> 10) & 1023` of the entry's filter."
+    },
+    {
+      "id": "G1-7",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:356",
+      "problem": "The build unit test leaves out three behaviours the plan relies on. (1) The config branch is decided before the code branch, which matters for a pharn-ci config with a JS name. (2) The scanner is chosen by the new path when a rename turns a test file into a source file. (3) A Python import alias is marked through tailAliasHit end to end; AC-4 covers only the JS const alias.",
+      "evidence": "8. **Build unit test `packages/core/test/tail-scan.test.ts`** (rule 3). ... It drives `tailScanFor`, `parseUnifiedDiff` and `textCutSignalFiles` directly"
+    }
+  ]
+}

@@ -18,8 +18,12 @@ const PATH = "packages/core/src/report.ts";
 const REMOVED = `      "${"m".repeat(585)}",`;
 /** The three short lines that replace it. */
 const REPLACEMENT = [`      "${"m".repeat(200)}" +`, `      "${"m".repeat(200)}" +`, `      "${"m".repeat(185)}",`];
-/** An added line of 600 non-whitespace characters. */
-const LONG = "a=1;".repeat(150);
+/**
+ * An added line of 600 characters with ink past character 400 and a token there (F7: a long added line of a source file
+ * marks it only when its tail holds a token): a V8 ignore-next block comment of 20 characters, built from parts, at index
+ * 580, past the 400 characters TI13 reads.
+ */
+const LONG = `${"a=1;".repeat(145)}${["/* v8 ", "ignore ", "next */"].join("")}`;
 
 /** A diff of PATH whose hunk at line 10 removes `removed` and adds `added`. */
 function changed(removed: string[], added: string[]): string {

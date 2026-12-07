@@ -113,12 +113,19 @@ describe("CORE-406: a changed line cut at 400 characters marks the file as cut",
     expect(report.verdict).not.toBe("fail");
   });
 
-  it("AC-4: a minified 600-character line in a test file is an error in mode block, and the accept label lowers it to warn", async () => {
+  // F7 (text-truncated-tail-scan-3): a long added line with no token past character 400 no longer marks a code file,
+  // so the minified line now gives no message; the accept-label half reads the padded focus line, which still marks.
+  it("AC-4: a minified 600-character line with no token in a test file gives no cut message; a padded focus line is an error in mode block, and the accept label lowers it to warn", async () => {
     const { acceptTestIntegrity } = await import("../src/acceptLabel.js");
-    const path = "src/bundle.test.js";
-    const line = "a=1;".repeat(150);
-    expect(line).toHaveLength(600);
-    const report = await run(modified(path, [line]), [path], "block");
+    const minifiedPath = "src/bundle.test.js";
+    const minified = "a=1;".repeat(150);
+    expect(minified).toHaveLength(600);
+    const plain = await run(modified(minifiedPath, [minified]), [minifiedPath], "block");
+    expect(truncated(plain), "no message for the minified line").toEqual([]);
+    expect(plain.verdict, "verdict for the minified line").not.toBe("fail");
+
+    const path = "src/focus.test.ts";
+    const report = await focusReport("block");
     const before = truncated(report);
     expect(before, "one message before acceptance").toHaveLength(1);
     expect(before[0]?.level, "level before acceptance").toBe("error");

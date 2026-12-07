@@ -13,6 +13,11 @@ const SKIPPED = "TEST_INTEGRITY_VENDORED_SKIPPED";
 const UNAVAILABLE = "TEST_INTEGRITY_INDEX_UNAVAILABLE";
 const EXERCISE = "TESTS_NOT_EXERCISING_CHANGES";
 const VENDOR = "vendor/** linguist-vendored\n";
+/**
+ * An added line of 600 characters whose tail holds a token (F7: a long added line of a source file marks it only then): a
+ * V8 ignore-next block comment of 20 characters, built from parts, at index 580, past what TI13 reads.
+ */
+const LONG = `${"a=1;".repeat(145)}${["/* v8 ", "ignore ", "next */"].join("")}`;
 
 function run(over: Partial<CheckInput> & Pick<CheckInput, "diff">): Report {
   const report = check({
@@ -41,7 +46,8 @@ describe("CORE-603: check() and the vendored exemption", { timeout: 60_000 }, ()
   it("a removed 594-character line then an added 600-character line in one file still fails block", () => {
     const removed = `${"b=2;".repeat(148)}b=2`;
     expect(removed).toHaveLength(595);
-    const report = run({ diff: { text: modify("src/a.ts", [`-${removed}`, `+${"a=1;".repeat(150)}`]) } });
+    expect(LONG).toHaveLength(600);
+    const report = run({ diff: { text: modify("src/a.ts", [`-${removed}`, `+${LONG}`]) } });
     const [message] = coded(report, CUT);
     expect(message?.level).toBe("error");
     expect(message?.text).toContain("`src/a.ts`");
@@ -120,7 +126,7 @@ describe("CORE-603: check() and the vendored exemption", { timeout: 60_000 }, ()
   });
 
   it("gives no info message in mode off and keeps the long-line error out of the vendored file in mode block", () => {
-    const diff = { text: modify("vendor/a.js", [`+${"a=1;".repeat(150)}`]) };
+    const diff = { text: modify("vendor/a.js", [`+${LONG}`]) };
     const off = run({
       diff,
       repoFiles: ["vendor/a.js"],

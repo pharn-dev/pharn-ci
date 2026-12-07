@@ -1,10 +1,26 @@
 import type { DiffFile } from "../diff/unified.js";
+import { JS_ONLY_HEADS } from "../jsTestNames.js";
 import type { TestIntegritySignal } from "../report.js";
 import { isTestFile } from "../testFiles.js";
 import { byCodeUnit } from "../text.js";
 import { capFindings } from "./findingCap.js";
-import { parseJsTestCall, testLanguage } from "./testLines.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
+import { JS_ONLY_WORD, parseJsTestCall, tailCallHeads, testLanguage } from "./testLines.js";
 import type { Ti03Aliases } from "./ti03Aliases.js";
+
+/**
+ * TI04's focus spellings for the diff reader's tail scan (`../diff/tailScan.ts`): the bare focus heads as `head(` and
+ * `head.`, and the `.only` modifier `parseJsTestCall` reads.
+ */
+export const TI04_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  {
+    files: "test",
+    languages: ["jsts"],
+    match: "atoms",
+    foldCase: false,
+    spellings: [...tailCallHeads(JS_ONLY_HEADS), `.${JS_ONLY_WORD}`],
+  },
+];
 
 const DETAIL =
   "A focused-run marker (`.only`, `fit` or `fdescribe`) was added, so the runner may skip the other tests of this file or of the whole run.";

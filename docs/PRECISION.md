@@ -693,6 +693,28 @@ which fails if the cache is removed. That is the getter case `docs/LIMITS.md` na
 rate is 1 PR in 1,200, 0.083 %, 1 in 600 on the Python corpus (0.17 %), under the 1 % bar, so TI17 stays at `block`.
 No earlier TI17 row existed, so the row is new, and the verdict was set from the PR's diff, not carried over.
 
+### TEST_INTEGRITY_TEXT_TRUNCATED long-line tail scan (F7)
+
+The 600 frozen TypeScript PRs ran again with the long-line tail scan, on base `ad105d9` plus this change (the pull
+request's head): an added line cut at 400 characters in a code file marks the file only when its uncut text, up to
+65,536 UTF-16 code units, holds a spelling a test-integrity reader reacts to, when it is longer than that bound, when
+the file is a command or config file, or in the two named cases (a custom matcher in a JS/TS test file, a Python import
+alias). Same method as "Full re-run after N1": the built CLI unchanged through the recorder, no policy shim, `--jobs 2`;
+600 PRs, 0 errors. The CSV is `docs/precision/f7-tail-scan/review-ts.csv`: every row of the run, one `TEXT_TRUNCATED`
+row (severity `block`) for each PR whose JSON report holds the `TEST_INTEGRITY_TEXT_TRUNCATED` error, and a `none` row
+for each other PR. To reproduce the rates: `node scripts/corpus-rate.mjs docs/precision/f7-tail-scan/review-ts.csv`.
+
+`TEST_INTEGRITY_TEXT_TRUNCATED` now blocks 1 of 600 PRs, a false-block rate of 0.2 % (it was 6 of 600, 1.0 %, in
+N1.10). The five PRs cut only at long lines (`honojs/hono#4957`, `shadcn-ui/ui#11247`, `#12139`, `#12149` and
+`#12307`: a regular expression, CSS and Tailwind class strings) no longer get the error, since no spelling sits past
+character 400. The one left is `shadcn-ui/ui#11208`, now cut only past 5000 changed lines in two generated registry
+index files (`apps/v4/registry/__components__.tsx`, `apps/v4/registry/__index__.tsx`); its long-line cuts are gone. It
+stays a **false** block, as in N1.10. Every signal row is the same, by repository, PR, signal, severity, path, line,
+code and detail, as in `docs/precision/n1-rerun/review-ts.csv`, so each `block` verdict is carried over; no change
+merged after `4d4e37a` (N1.11, N1.14, the CORE-400 follow-ups) added or removed a row in this corpus. The Python corpus
+was not re-run for this change; its one N1.10 error, `pydantic/pydantic#14137` (long lines in generated files), is not
+re-measured here.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

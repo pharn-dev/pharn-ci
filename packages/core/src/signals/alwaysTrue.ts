@@ -1,4 +1,5 @@
 import type { DiffFile, DiffLineText } from "../diff/unified.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
 
 /**
  * The always-true matcher (JavaScript and TypeScript) and always-true helper (Python) scanners behind TI17. Each reads
@@ -62,7 +63,20 @@ export function matchingClose(text: string, open: number): number {
 // JavaScript and TypeScript: a matcher added to `expect` whose every `pass` is the constant true, and its calls.
 
 /** The call that opens a matcher definition. Built from parts so this file holds the call only as data. */
-const EXTEND_CALL = ["expect", "extend("].join(".");
+export const EXTEND_CALL = ["expect", "extend("].join(".");
+/** The property of a matcher's result that `readLine` reads. */
+const PASS_WORD = "pass";
+
+/**
+ * Whether the kept added text of a file holds the matcher-definition call anywhere, found as `scanMatchers` finds a
+ * definition (`indexOf`). Removed lines do not count.
+ */
+export function holdsExtendCall(file: DiffFile): boolean {
+  for (const hunk of file.hunks ?? []) {
+    for (const entry of hunk.added) if (entry.text.indexOf(EXTEND_CALL) !== -1) return true;
+  }
+  return false;
+}
 
 interface MatcherScan {
   /** Matcher name to whether every `pass` of every definition of it is the constant true. */
@@ -159,7 +173,7 @@ function readLine(text: string, from: number, state: Open, found: Map<string, bo
         }
         continue;
       }
-      if (state.current !== null && word === "pass" && !afterDot) {
+      if (state.current !== null && word === PASS_WORD && !afterDot) {
         state.current.passes++;
         const colon = skipBlanks(text, i);
         if (text.charAt(colon) === ":" && text.charAt(colon + 1) !== ":") {
@@ -303,6 +317,14 @@ export function alwaysTrueMatcherLines(file: DiffFile): number[] {
 // ---------------------------------------------------------------------------------------------------------------
 // Python: a helper whose every return is True, and the assertions that are exactly a call to it.
 
+/** The Python words the helper reader reads, named once for the readers and the tail table. */
+export const ASSERT_WORD = "assert";
+const DEF_WORD = "def";
+const RETURN_WORD = "return";
+const TRUE_WORD = "True";
+/** The unittest form of an assertion on a helper call, built from parts. */
+const ASSERT_TRUE_OPEN = ["self", "assertTrue("].join(".");
+
 /** The width of the leading white space of a line (a tab counts to the next multiple of 8). */
 export function indentOf(text: string): number {
   let width = 0;
@@ -338,7 +360,7 @@ function afterKeyword(text: string, word: string): number {
 
 /** The name of a helper whose line (after indentation) is `def <name>(`, or null. */
 function defName(text: string): string | null {
-  const end = afterKeyword(text, "def");
+  const end = afterKeyword(text, DEF_WORD);
   if (end === -1 || end >= text.length || !isBlank(text.charAt(end))) return null;
   const start = skipBlanks(text, end);
   const nameEnd = wordEnd(text, start);
@@ -352,15 +374,16 @@ function bodyIsAlwaysTrue(body: DiffLineText[]): boolean {
   let trues = 0;
   for (const entry of body) {
     const text = entry.text;
-    if (defName(text) !== null || afterKeyword(text, "def") !== -1 || afterKeyword(text, "async") !== -1) return false;
+    if (defName(text) !== null || afterKeyword(text, DEF_WORD) !== -1 || afterKeyword(text, "async") !== -1)
+      return false;
     if (afterKeyword(text, "class") !== -1 || hasWord(text, "lambda") || hasWord(text, "yield")) return false;
-    const end = afterKeyword(text, "return");
+    const end = afterKeyword(text, RETURN_WORD);
     if (end === -1) continue;
     returns++;
     let value = text.slice(end);
     const hash = value.indexOf("#");
     if (hash !== -1) value = value.slice(0, hash);
-    if (value.trim() === "True") trues++;
+    if (value.trim() === TRUE_WORD) trues++;
   }
   return returns > 0 && trues === returns;
 }
@@ -428,16 +451,15 @@ export function alwaysTrueHelperLines(file: DiffFile): number[] {
   const out: number[] = [];
   for (const entry of lines) {
     const text = entry.text;
-    const assertEnd = afterKeyword(text, "assert");
+    const assertEnd = afterKeyword(text, ASSERT_WORD);
     if (assertEnd !== -1 && assertEnd < text.length && isBlank(text.charAt(assertEnd))) {
       const closed = helperCall(text, assertEnd, helpers);
       if (closed !== -1 && endsCondition(text.slice(closed))) out.push(entry.line);
       continue;
     }
     const start = skipBlanks(text, 0);
-    const form = "self.assertTrue(";
-    if (!text.startsWith(form, start)) continue;
-    const closed = helperCall(text, start + form.length, helpers);
+    if (!text.startsWith(ASSERT_TRUE_OPEN, start)) continue;
+    const closed = helperCall(text, start + ASSERT_TRUE_OPEN.length, helpers);
     if (closed === -1) continue;
     const next = skipBlanks(text, closed);
     const c = text.charAt(next);
@@ -445,3 +467,21 @@ export function alwaysTrueHelperLines(file: DiffFile): number[] {
   }
   return out;
 }
+
+/**
+ * The spellings the two readers above react to, for the diff reader's tail scan (`../diff/tailScan.ts`): the
+ * matcher-definition call (a substring, as `scanMatchers` finds it) and `pass`; the Python helper words and the
+ * unittest assertion opener.
+ */
+export const ALWAYS_TRUE_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  { files: "test", languages: ["jsts"], match: "substring", foldCase: false, spellings: [EXTEND_CALL] },
+  { files: "test", languages: ["jsts"], match: "atoms", foldCase: false, spellings: [PASS_WORD] },
+  {
+    files: "test",
+    languages: ["python"],
+    match: "atoms",
+    foldCase: false,
+    spellings: [DEF_WORD, RETURN_WORD, TRUE_WORD, ASSERT_WORD],
+  },
+  { files: "test", languages: ["python"], match: "substring", foldCase: false, spellings: [ASSERT_TRUE_OPEN] },
+];

@@ -14,6 +14,11 @@ import { check } from "./text-coverage.js";
 const keepText = () => true;
 const IT = ["i", "t("].join("");
 const PAD = " ".repeat(420);
+/**
+ * The token a padded test-file line that must be named carries past character 400 (F7: a long added line of a code file
+ * marks it only when the line holds a token its signals react to): a focus call, built from parts.
+ */
+const FOCUS = ["it", ".on", "ly(", '"x", () => {});'].join("");
 
 /** A diff that modifies `path` by adding `added` lines after its line 10. */
 function modified(path: string, added: string[]): string {
@@ -86,7 +91,7 @@ describe("the parser marks a long-line cut", () => {
 
 describe("the files a cut names", () => {
   const diff = [
-    modified("src/focus.test.ts", [`${PAD}x`]),
+    modified("src/focus.test.ts", [`${PAD}${FOCUS}`]),
     modified("test/fixtures/data.json", ["x".repeat(500)]),
     modified("src/spaces.test.ts", [`const a = 1;${PAD}`]),
     deletion("src/gone.test.ts", [`${PAD}x`]),
@@ -147,7 +152,7 @@ describe("the report text", () => {
   };
 
   it("a long-line cut names the 400-character cap; a cut past 5000 lines keeps the old sentence", () => {
-    const lineCut = run(modified("src/focus.test.ts", [`${PAD}x`]), ["src/focus.test.ts"]);
+    const lineCut = run(modified("src/focus.test.ts", [`${PAD}${FOCUS}`]), ["src/focus.test.ts"]);
     const text = lineCut.messages.find((m) => m.code === "TEST_INTEGRITY_TEXT_TRUNCATED")?.text ?? "";
     expect(text).toContain("400 characters");
     expect(text).toContain("the first 5000 changed lines of a file and the first 400 characters of a line");

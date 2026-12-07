@@ -16,8 +16,11 @@ const CODE = "TEST_INTEGRITY_TEXT_TRUNCATED";
 const DIST = "packages/action/dist/index.js";
 const DIST_ATTRIBUTES_FULL = "packages/action/dist/** linguist-generated=false linguist-vendored=true\n";
 const DIST_ATTRIBUTES = "packages/action/dist/** linguist-vendored=true\n";
-/** An added line of 600 non-whitespace characters. */
-const LONG = "a=1;".repeat(150);
+/**
+ * An added line of 600 non-whitespace characters whose tail holds a token (F7: a long added line of a source file marks
+ * it only then): a V8 ignore-next block comment of 20 characters, built from parts, at index 580, past what TI13 reads.
+ */
+const LONG = `${"a=1;".repeat(145)}${["/* v8 ", "ignore ", "next */"].join("")}`;
 /** A coverage-ignore comment, built from parts. */
 const C8_NEXT = ["/* c8 ", "ignore ", "next */"].join("");
 

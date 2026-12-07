@@ -117,6 +117,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   committed policy file that sets TI06 or TI03 to `warn` now gives `POLICY_OVERRIDE_IGNORED` on a pull request with
   such a finding. A blocking finding is signed off with the accept label by a reviewer who is not the author. No new
   message code, input or report field, and the `TEST_INTEGRITY_TI06` message text is unchanged.
+- `TEST_INTEGRITY_TEXT_TRUNCATED` (F7): an added line over 400 characters in a code file no longer marks the file by
+  its length alone. The diff reader scans the cut line to its end, up to 65,536 UTF-16 code units, for the spellings
+  the test-integrity readers react to (one table per reader, exported next to it). A cut line with no such spelling
+  is not read and gives no message, so a minified bundle or a long data line no longer blocks. A cut line that holds
+  one, is longer than the bound, or sits in a command or config file still marks the file and blocks as before; so do
+  a test file that defines a custom matcher and a Python test file that adds a spelling through an import alias. The
+  accept label still clears it. No new message code, field or input.
 - TI11: a test step removed from a workflow and added to a local reusable workflow (one whose `on:` names
   `workflow_call` and not `pull_request`, `pull_request_target` or `push`) counts as moved only when a job calls that
   workflow (`uses: ./.github/workflows/<file>`) in a workflow TI11 can read: an added line of the diff or the head copy

@@ -533,6 +533,17 @@ and the tests cite them.
     included, from every test-integrity signal. The info message `TEST_INTEGRITY_VENDORED_SKIPPED` names each
     skipped file a signal would have read, so the skip is visible in the report; review of `.gitattributes` changes on
     `main` is the backstop. `packages/action/dist/**` stays `linguist-generated=false` (G1), so its diff is still shown.
+47. **The diff reader reads the part of a long added line past character 400.** (see residual 16) For an added line
+    of a code file (a JS/TS, Python or Go test file, a JS/TS or Python source file) that is longer than 400 characters,
+    the reader tests whether anything but spaces, tabs or carriage returns lies past character 400, reading to the end
+    of the line, and if so reads the line by one linear scan bounded at 64 KiB per line for the spellings the
+    line-reading signals react to, for a yes/no answer and, in a JS/TS or Python test file, a 1,024-bit word-hash
+    filter; none of that text reaches a report, a message or an upload, and nothing of the line is kept. The bound
+    counts 65,536 UTF-16 code units, so a line of non-ASCII text can hold more than 64 KiB of UTF-8 before it is
+    reached; a longer line is not scanned and marks its file as cut. The scan never adds a finding: a token or a line
+    over the bound keeps the file's `TEST_INTEGRITY_TEXT_TRUNCATED` mark, and a clean scan only removes it. What it can
+    miss is a spelling a reader matches but its signal's table lacks, which no test finds (docs/LIMITS.md, section 8);
+    review of a reader change is the backstop.
 
 ## 4. Keeping this document honest
 

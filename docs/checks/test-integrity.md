@@ -93,7 +93,13 @@ error in `block` too, and a file cut past 5000 changed lines or at an added line
 modified or added, a workflow, a modified or renamed `package.json`, a pytest config file, a source file or the
 pharn-ci config. A line counts as cut only when a character other than a space, a tab or a carriage return lies past
 character 400; a long line only on the removed side does not count for the line cut (the 5000-line cut counts added and
-removed lines). The accept label lowers both, in the Action only; the CLI has no accept label, and the cut is not
+removed lines). The part of a long added line past character 400 is read once, up to 64 KiB, for the tokens the
+line-reading signals react to, and a long added line marks the file only in four cases: a token past character 400 or
+a marker across character 400 (a quote or a bracket still open at character 400 after a token); a line longer than
+64 KiB; any character other than a space, a tab or a carriage return past character 400 in a workflow, a
+`package.json`, a pytest config file or the pharn-ci config; and the same in a JS/TS test file whose added lines hold
+`expect.extend(`. A change past character 400 with no token, such as an inline snapshot's value, gives no message
+([docs/LIMITS.md](../LIMITS.md#8-size-limits)). The accept label lowers both, in the Action only; the CLI has no accept label, and the cut is not
 reported in mode `off`. So is a modified test file the sources dropped on one side
 past the 200-file or the 16 MiB total cap, or as too large, non-UTF-8 or an unsafe path while the other side was read.
 An added JS/TS test file that cannot be read stays a warning, and so does a file already out of reach on both sides (too

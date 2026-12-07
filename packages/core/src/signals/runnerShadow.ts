@@ -1,4 +1,28 @@
 import type { DiffFile } from "../diff/unified.js";
+import { RUNNER_NAMES } from "../testIndex/runnerNames.js";
+import type { TailTriggerTable } from "./tailTriggers.js";
+
+/** The keywords of a variable binding and of a function binding that `bindingKey` reads. */
+const BINDING_KEYWORDS: readonly string[] = ["const", "let", "var"];
+const FUNCTION_WORD = "function";
+
+/**
+ * The bindings `bindingKey` reads, for the diff reader's tail scan (`../diff/tailScan.ts`): each binding keyword and
+ * each runner name, and the function keyword with each runner name (also after a `*`). `shadowBindingLines` reads only
+ * the names the test index passes, which `RUNNER_NAMES` bounds.
+ */
+export const RUNNER_SHADOW_TAIL_TRIGGERS: readonly TailTriggerTable[] = [
+  {
+    files: "test",
+    languages: ["jsts"],
+    match: "atoms",
+    foldCase: false,
+    spellings: [
+      ...BINDING_KEYWORDS.flatMap((keyword) => [...RUNNER_NAMES].map((name) => `${keyword} ${name}`)),
+      ...[...RUNNER_NAMES].flatMap((name) => [`${FUNCTION_WORD} ${name}`, `${FUNCTION_WORD}*${name}`]),
+    ],
+  },
+];
 
 const isBlank = (c: string | undefined): boolean => c === " " || c === "\t";
 
@@ -88,7 +112,7 @@ function isRunnerRequire(text: string, from: number): boolean {
  */
 function bindingKey(text: string, names: ReadonlySet<string>): string | null {
   let at = skipBlanks(text, 0);
-  for (const keyword of ["const", "let", "var"]) {
+  for (const keyword of BINDING_KEYWORDS) {
     if (!text.startsWith(keyword, at) || !isBlank(text[at + keyword.length])) continue;
     const start = skipBlanks(text, at + keyword.length);
     const end = identifierEnd(text, start);
@@ -97,8 +121,8 @@ function bindingKey(text: string, names: ReadonlySet<string>): string | null {
     return `var\u0000${name}`;
   }
   if (text.startsWith("async", at) && isBlank(text[at + 5])) at = skipBlanks(text, at + 5);
-  if (!text.startsWith("function", at)) return null;
-  at += "function".length;
+  if (!text.startsWith(FUNCTION_WORD, at)) return null;
+  at += FUNCTION_WORD.length;
   const afterKeyword = at;
   at = skipBlanks(text, at);
   if (text[at] === "*") at = skipBlanks(text, at + 1);

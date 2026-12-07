@@ -1,0 +1,15 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "important",
+      "file": "pharn/features/text-truncated-tail-scan-3/PLAN.md:89",
+      "problem": "The plan calls the new ink test on each long added line 'bounded' and runs it before the over-the-bound rule, without saying how far it reads. If the builder caps it at MAX_TAIL_SCAN_CHARS, a line of blanks to past index 65,536 followed by a marker is skipped as blank-tailed. In a file whose earlier cut line already set the tail state to clean, the file then keeps textAddedTailClean while textAddedLineCut (set by today's uncapped hasInkFrom) holds, and the padded marker loses the cut error. That breaks the SPEC's fail-closed Constraint, and no step 8 case covers it: AC-7's lines have ink right after index 400, and the step 8 bound cases name no blank padding. The plan should say that this ink test reads to the line's end exactly like today's hasInkFrom (it is CORE-406's existing read, not the 64 KiB token scan), and step 8 should add a case: one clean cut line (420 spaces and log(\"runs\")) followed by a line of 70,000 spaces and the padded focus call, in one test file, is named by lineCutSignalFiles.",
+      "evidence": "Then, while `tail` is `unseen` or `clean` and the line has ink past 400 (one bounded `hasInkFrom` pass per such line; today's pass stops after the first hit, so this one runs on its own):"
+    }
+  ]
+}
