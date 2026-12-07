@@ -1,0 +1,15 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti12-py-changed-definition-3/PLAN.md:360",
+      "problem": "Step 13 says a plain `import a.b` never lets a followed `a.b.f` (or an import of `pkg.core`) be answered by a changed package `__init__.py` when the imported module's file is untouched, and step 26 puts the same words in docs/LIMITS.md. This holds for one binding only. The candidates for `a` are every binding of that name and any one that counts decides. So a file that also holds `import a`, or `import a.c`, gives a second plain binding with `S = 1`. Through that binding `a.b.f` reaches the changed `a/__init__.py`, finds no `b` there, and counts, naming `a/__init__.py`. The SPEC's Out-of-scope line (a submodule reached through a changed `__init__.py` that does not import it still warns) allows this reporting-side result, so the issue is the wording and a missing pin, not the rule. Either word both sentences per import statement and pin the two-import case in ti12-python-definitions.test.ts (one finding naming `a/__init__.py`), or take the largest shared prefix over all plain bindings of the name and pin that instead. Question for the human: which reading is intended?",
+      "evidence": "\"after a plain `import a.b` a followed `a.b.f` is never answered by a changed `a/__init__.py` when `a/b.py` is untouched\" (step 13) and \"after a plain `import a.b`, a name that continues with `b` is followed into `a.b` and no shorter\" (step 26), with \"the candidates for `rest[0]` are its top-level definitions, then its bindings\" and \"the first candidate that counts gives the answer\""
+    }
+  ]
+}

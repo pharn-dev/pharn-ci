@@ -1,6 +1,18 @@
 import { fnv1a32Hex } from "./hash.js";
 import { MAX_TEST_IMPORTS } from "./imports.js";
-import { MAX_PYTHON_RAW_ARRAY } from "./pythonTypes.js";
+import {
+  BadOutput,
+  bad,
+  checkArray,
+  checkBool,
+  checkInt,
+  checkKeys,
+  checkString,
+  isObject,
+  type Raw,
+} from "./pythonRawChecks.js";
+import { mapSourceEntry } from "./pythonSourceRaw.js";
+import type { PythonSourceIndexResult } from "./pythonTypes.js";
 import { cutName, trimBodySpaces } from "./text.js";
 import {
   MAX_TEST_BODY_CHARS,
@@ -15,8 +27,6 @@ import {
   type TestModifier,
   type TestModuleMock,
 } from "./types.js";
-
-type Raw = Record<string, unknown>;
 
 const BLOCK_KINDS: readonly string[] = ["describe", "test", "hook"];
 const REFUSAL_REASONS: readonly string[] = ["syntax-error", "too-deep", "too-large", "parser-threw"];
@@ -41,65 +51,6 @@ const ASSERTION_KEYS: readonly string[] = ["chain", "line", "awaited", "inTryCat
 /** The key an assertion may carry besides `ASSERTION_KEYS`, only when it holds: `underFalseIf`, exactly `true`. */
 const OPTIONAL_ASSERTION_KEYS: readonly string[] = ["underFalseIf"];
 const MOCK_KEYS: readonly string[] = ["callee", "specifier", "line"];
-
-/** A raw output that breaks the format. The detail names an entry and a field and never echoes the output. */
-class BadOutput extends Error {
-  readonly detail: string;
-  constructor(detail: string) {
-    super(detail);
-    this.detail = detail;
-  }
-}
-
-function isObject(value: unknown): value is Raw {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** The object has exactly these keys, all its own (so an own `__proto__` is an extra key). */
-function hasExactKeys(value: Raw, keys: readonly string[]): boolean {
-  const own = Object.keys(value);
-  if (own.length !== keys.length) return false;
-  return keys.every((key) => Object.hasOwn(value, key));
-}
-
-function bad(where: string, what: string): never {
-  throw new BadOutput(`${where}: ${what}`);
-}
-
-function checkArray(value: unknown, where: string, field: string): unknown[] {
-  if (!Array.isArray(value)) return bad(where, `${field} is not an array`);
-  if (value.length > MAX_PYTHON_RAW_ARRAY) return bad(where, `${field} is longer than ${MAX_PYTHON_RAW_ARRAY}`);
-  return value;
-}
-
-function checkInt(value: unknown, where: string, field: string, min: number): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value)) return bad(where, `${field} is not an integer`);
-  if (value < min) return bad(where, `${field} is below ${min}`);
-  return value;
-}
-
-function checkString(value: unknown, where: string, field: string): string {
-  if (typeof value !== "string") return bad(where, `${field} is not a string`);
-  return value;
-}
-
-function checkBool(value: unknown, where: string, field: string): boolean {
-  if (typeof value !== "boolean") return bad(where, `${field} is not a boolean`);
-  return value;
-}
-
-function checkKeys(
-  value: unknown,
-  keys: readonly string[],
-  where: string,
-  what: string,
-  optional: readonly string[] = [],
-): Raw {
-  if (!isObject(value)) return bad(where, `${what} is not an object`);
-  const present = optional.filter((key) => Object.hasOwn(value, key));
-  if (!hasExactKeys(value, [...keys, ...present])) return bad(where, `${what} has missing or extra keys`);
-  return value;
-}
 
 /** The optional switch-off fields of a raw block, checked, only those it carries. */
 function switchOffFields(
@@ -260,12 +211,14 @@ function mapEntry(
 export function pythonIndexFromRaw(
   stdout: string,
   count: number,
+  sources = 0,
 ):
   | {
       available: true;
       results: TestIndexResult[];
       imports: (string[] | undefined)[];
       aliases: (AliasPairs | undefined)[];
+      sources?: PythonSourceIndexResult[];
     }
   | { available: false; reason: "bad-output"; detail: string } {
   try {
@@ -276,13 +229,17 @@ export function pythonIndexFromRaw(
       return { available: false, reason: "bad-output", detail: "the output is not valid JSON" };
     }
     const entries = checkArray(parsed, "output", "the top level");
-    if (entries.length !== count) return bad("output", "the number of entries is not the number of files sent");
-    const mapped = entries.map((entry, index) => mapEntry(entry, index));
+    if (entries.length !== count + sources) {
+      return bad("output", "the number of entries is not the number of files sent");
+    }
+    const mapped = entries.slice(0, count).map((entry, index) => mapEntry(entry, index));
+    const mappedSources = sources > 0 ? entries.slice(count).map((entry, i) => mapSourceEntry(entry, count + i)) : [];
     return {
       available: true,
       results: mapped.map((entry) => entry.result),
       imports: mapped.map((entry) => entry.imports),
       aliases: mapped.map((entry) => entry.aliases),
+      ...(sources > 0 ? { sources: mappedSources } : {}),
     };
   } catch (error) {
     if (!(error instanceof BadOutput)) throw error;

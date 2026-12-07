@@ -10,19 +10,20 @@ import {
   mergeWorkflowSources,
   type PolicyFileBase,
   type PolicySettingsSources,
-  type PythonIndexRun,
   type PythonSourceFile,
   type PythonTestIndex,
   parseLsTreeSizes,
   parseLsTreeSymlinks,
   policySettingsPaths,
   pythonNotFoundStopsComparison,
+  pythonTestSourceFiles,
   type ResolvedPolicy,
   resolveDependencySettings,
   resolveTestIntegrityMode,
   type StaleInstructionSources,
   scanAgentSetup,
   selectDependencyPaths,
+  selectPythonSourcePaths,
   selectSelfModificationPaths,
   selectSubjectSourcePaths,
   selectWorkflowReadPaths,
@@ -34,8 +35,7 @@ import { readAgentConfigSources, readPolicySettingsSources } from "./agentConfig
 import { readConfigFileAt } from "./configFile.js";
 import { firstLine } from "./gitBlobs.js";
 import { readPolicyFileAt } from "./policyFile.js";
-import { indexPythonTests } from "./pythonIndex.js";
-import { indexPythonTestSources } from "./pythonSources.js";
+import { defaultPythonIndexer, indexPythonSources, type PythonIndexer } from "./pythonSources.js";
 import { diffEnds, type RunRevisions } from "./revisions.js";
 import { readStaleInstructionSources } from "./staleInstructions.js";
 import { readTestSources } from "./testSources.js";
@@ -46,8 +46,11 @@ export interface GatherSourcesDeps {
   git(args: string[]): Promise<string>;
   /** Runs git with `input` on its stdin and resolves its stdout as bytes. */
   gitBatch(args: string[], input: string): Promise<Uint8Array>;
-  /** Indexes `.py` test files. Absent: `indexPythonTests`, which runs the interpreter found on PATH. */
-  indexPython?: ((files: readonly PythonSourceFile[]) => Promise<PythonIndexRun>) | undefined;
+  /**
+   * Indexes `.py` test files and, as a second argument only when a changed Python source file was read, those files.
+   * Absent: `indexPythonTests`, which runs the interpreter found on PATH.
+   */
+  indexPython?: PythonIndexer | undefined;
 }
 
 /**
@@ -101,7 +104,9 @@ export interface GatheredSources {
  * - `testSources` and `pythonTestIndex` (test integrity): unless the mode is off; read at the base and at HEAD from a
  *   local diff only, otherwise an unavailable marker that says why. The changed workflow files are read too, for TI11's
  *   path-filter rule, in a read of their own with a budget of their own, and merged into the test sources. That read also
- *   takes the root `package.json` at HEAD when it selects a workflow, for TI11's in-place rule.
+ *   takes the root `package.json` at HEAD when it selects a workflow, for TI11's in-place rule. When a Python test file
+ *   is indexed, the changed Python source files (not test files) are read at HEAD in a read of their own too, and indexed
+ *   in the same interpreter run, for TI12's lookup of the patched definition.
  * - `subjectSources` (TI02's subject-gone rule): unless the mode is off, the JS/TS source modules the change modifies
  *   beside a JS/TS test file it removes a line of (`selectSubjectSourcePaths`), read at the base and at HEAD from a local
  *   diff only, in a read of their own with a budget of their own; absent otherwise, which softens nothing.
@@ -127,8 +132,15 @@ export async function gatherSources(deps: GatherSourcesDeps, options: GatherSour
   const testSources = await gatherTestSources(deps, options);
   if (testSources !== undefined) {
     out.testSources = testSources;
-    // The Python test files of the sources, indexed by one interpreter run; nothing runs for JS/TS-only changes.
-    const pythonTestIndex = await indexPythonTestSources(testSources, deps.indexPython ?? indexPythonTests);
+    // The Python test files of the sources, indexed by one interpreter run; nothing runs for JS/TS-only changes. The
+    // changed Python source files are read and indexed in the same run, and only when a Python test file is.
+    const changedPython =
+      pythonTestSourceFiles(testSources).length === 0 ? undefined : await gatherChangedPythonSources(deps, options);
+    const pythonTestIndex = await indexPythonSources(
+      testSources,
+      changedPython ?? [],
+      deps.indexPython ?? defaultPythonIndexer,
+    );
     if (pythonTestIndex !== undefined) {
       out.pythonTestIndex = pythonTestIndex;
       if (!pythonTestIndex.available) {
@@ -158,6 +170,24 @@ export async function gatherSources(deps: GatherSourcesDeps, options: GatherSour
   const baseGitattributes = await gatherBaseGitattributes(deps, options);
   if (baseGitattributes !== undefined) out.baseGitattributes = baseGitattributes;
   return out;
+}
+
+/**
+ * The Python source files (`.py`, not test files) the change adds, modifies or renames, at HEAD, for TI12's lookup of the
+ * patched definition: committed objects, under the test files' caps but a read of their own, so no source byte counts
+ * against the test files. Empty when none is selected (no git call) or when HEAD's side could not be read (TI12 then
+ * reads their Python mocks without their definitions).
+ */
+async function gatherChangedPythonSources(
+  deps: GatherSourcesDeps,
+  options: GatherSourcesOptions,
+): Promise<PythonSourceFile[]> {
+  const sources = await readChangedSources(deps, options, {
+    select: selectPythonSourcePaths,
+    what: "the changed Python source files",
+    effect: "TI12 read their Python mocks without their definitions",
+  });
+  return "unavailable" in sources.head ? [] : sources.head.files;
 }
 
 /**

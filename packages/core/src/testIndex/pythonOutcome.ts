@@ -4,6 +4,7 @@ import {
   MAX_PYTHON_DETAIL_CHARS,
   PYTHON_INDEX_MAX_STDOUT_BYTES,
   type PythonIndexUnavailable,
+  type PythonSourceIndexResult,
   type PythonSpawnResult,
 } from "./pythonTypes.js";
 import type { TestIndexResult } from "./types.js";
@@ -53,12 +54,14 @@ export function pythonRunOutcome(
   result: PythonSpawnResult,
   count: number,
   command: string,
+  sources = 0,
 ):
   | {
       available: true;
       results: TestIndexResult[];
       imports: (string[] | undefined)[];
       aliases: ([local: string, target: string][] | undefined)[];
+      sources?: PythonSourceIndexResult[];
     }
   | PythonIndexUnavailable {
   if (
@@ -82,6 +85,6 @@ export function pythonRunOutcome(
   if (result.exitCode !== 0) {
     return unavailable("python-failed", `${command} exited with code ${result.exitCode}: ${lastLine(result.stderr)}`);
   }
-  const mapped = pythonIndexFromRaw(result.stdout, count);
+  const mapped = pythonIndexFromRaw(result.stdout, count, sources);
   return mapped.available ? mapped : unavailable(mapped.reason, mapped.detail);
 }

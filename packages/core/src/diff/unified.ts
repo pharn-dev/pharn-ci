@@ -76,6 +76,24 @@ export interface DiffFile {
    * diff-wide budget the file counts against), so `addedText` holds the start of it. Absent otherwise.
    */
   addedTextCut?: true;
+  /**
+   * The new-side range of every hunk header, as the header gives it (`+13,0` is `{ start: 13, count: 0 }`, `+7` is
+   * `{ start: 7, count: 1 }`), so a line a hunk keeps as context can be told from one it adds. Present only when the
+   * caller selected this file with the `keepRanges` option and the file is not deleted; then it is always an array,
+   * empty when the diff shows no hunk for the file (a rename without edits). Absent otherwise.
+   */
+  newRanges?: DiffRange[];
+  /**
+   * Set (to `true`) only on a file with `newRanges` that ran past `MAX_KEPT_LINES` hunks, so `newRanges` holds the start
+   * of them. Absent otherwise.
+   */
+  newRangesCut?: true;
+}
+
+/** The new-side range of one hunk header: the first line and the number of lines, as written (a count of 0 is empty). */
+export interface DiffRange {
+  start: number;
+  count: number;
 }
 
 /** One line of a hunk: its 1-based number (in the new file for added lines, the old file for removed lines) and its text. */
@@ -108,6 +126,11 @@ export interface UnifiedDiffOptions {
    * two budgets are apart, so other files cannot use up the priority one. Absent puts every file in the other budget.
    */
   priorityAddedText?: (file: { path: string; oldPath: string }) => boolean;
+  /**
+   * Which files keep the new-side range of each hunk header in `newRanges`, judged by their new and old path. Absent
+   * keeps no range for any file, so the entries are exactly what they are without the option.
+   */
+  keepRanges?: (file: { path: string; oldPath: string }) => boolean;
 }
 
 /** Most lines (added plus removed) whose text is kept for one file, and the most hunks kept for it. */
@@ -162,6 +185,10 @@ interface Entry {
   priority: boolean;
   addedText: DiffLineText[];
   addedCut: boolean;
+  /** Decided with `keep`, by `keepRanges`; undefined until then. */
+  keepRange: boolean | undefined;
+  ranges: DiffRange[];
+  rangesCut: boolean;
 }
 
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -196,6 +223,7 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
   const keepText = options.keepText;
   const keepAddedText = options.keepAddedText;
   const priorityAddedText = options.priorityAddedText;
+  const keepRanges = options.keepRanges;
   /** Code units of added text still allowed across the diff, per budget. */
   const budget = { priority: MAX_PRIORITY_ADDED_TEXT_CHARS, other: MAX_OTHER_ADDED_TEXT_CHARS };
   let current: Entry | undefined;
@@ -226,6 +254,9 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       priority: false,
       addedText: [],
       addedCut: false,
+      keepRange: undefined,
+      ranges: [],
+      rangesCut: false,
     };
     entries.push(current);
     return current;
@@ -252,6 +283,14 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       e.priority = e.keepAdded && priorityAddedText !== undefined && paths !== null && priorityAddedText(paths);
     }
     return e.keepAdded;
+  };
+
+  const decideKeepRange = (e: Entry): boolean => {
+    if (e.keepRange === undefined) {
+      const paths = pathsOf(e);
+      e.keepRange = keepRanges !== undefined && paths !== null && keepRanges(paths);
+    }
+    return e.keepRange;
   };
 
   /** Record the full text of one added line, within the per-file bound and the diff-wide budget of the file. */
@@ -391,6 +430,13 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       cursor = Math.max(Number(match[3]), newRemaining > 0 ? 1 : 0);
       hunk = undefined;
       decideKeepAdded(current);
+      if (decideKeepRange(current)) {
+        if (current.ranges.length >= MAX_KEPT_LINES) {
+          current.rangesCut = true;
+        } else {
+          current.ranges.push({ start: Number(match[3]), count: newRemaining });
+        }
+      }
       if (decideKeep(current)) {
         if (current.hunks.length >= MAX_KEPT_LINES) {
           current.truncated = true;
@@ -424,6 +470,8 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
         ...(words === undefined ? {} : { textAddedTailWords: words }),
         ...(e.status !== "deleted" && decideKeepAdded(e) ? { addedText: e.addedText } : {}),
         ...(e.addedCut ? { addedTextCut: true as const } : {}),
+        ...(e.status !== "deleted" && decideKeepRange(e) ? { newRanges: e.ranges } : {}),
+        ...(e.status !== "deleted" && e.rangesCut ? { newRangesCut: true as const } : {}),
       });
     }
     return files;

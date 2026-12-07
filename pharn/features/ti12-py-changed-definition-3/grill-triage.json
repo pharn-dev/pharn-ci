@@ -1,0 +1,12 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "329329ee867dc7e7c25a2c3e0c419e98323b8d7d53c4683350470f5d9f073f53",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "Advisory judgment: the plan's rule stands, and the SPEC already answers the reading the finding asks about. SPEC Scope says a name with more than one top-level import in a file counts when any one of them counts (SPEC.md lines 70-71), and Out of scope says a submodule reached through a changed package __init__.py that does not import it still warns (lines 109-110). In a file that holds both `import a.b` and `import a`, the second statement names module `a`, so searching down to `a` for it is no shorter than the module that import names, and PLAN step 13's candidate rule (every binding of the name is tried, the first that counts answers) gives one finding naming `a/__init__.py`. I followed both bindings through step 13 and got that result. The other option the finding offers, one shared prefix over all plain bindings of a name, would drop a finding the any-one-counts rule keeps, so it is not open to the plan. What is left is a qualifier and a pin: the step 13 sentence and the step 26 docs/LIMITS.md words hold per import statement without saying so, and step 25 has no two-import case. Neither changes a rule, a declared file or a criterion's test: docs/LIMITS.md and ti12-python-definitions.test.ts are both declared, and step 26 describes the LIMITS item without fixing those words. The imprecision is on the side that reports more than the doc says (a warning where the doc suggests none), and only in a file that plainly imports a package and its submodule side by side. The finding put its question to a person; this triage answers it from the SPEC text, and the wording and the extra pin remain for the supervisor to weigh as a follow-up."
+    }
+  ]
+}

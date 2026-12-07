@@ -14,7 +14,7 @@ exec(compile(sys.argv[1], "<pharn-ci-python-index>", "exec"), {"__name__": "__ph
 `;
 
 /**
- * The main script, Python 3.8 and later, standard library only (ast, json, sys, warnings). It reads
+ * The main script, Python 3.8 and later, standard library only (ast, json, sys, time, warnings). It reads
  * [{"id": n, "text": ...}] from stdin and writes one JSON array to stdout: per file either a refusal or the
  * normalized text with its test blocks and mock calls, and, when the file has any, the module names it imports
  * (`imports`, at most 1000) and the top-level import bindings into pytest or unittest whose local name differs from the
@@ -22,10 +22,18 @@ exec(compile(sys.argv[1], "<pharn-ci-python-index>", "exec"), {"__name__": "__ph
  * such bindings, or one whose name or target is longer than 500, is refused as too-large rather than cut. A test under
  * literal parametrize tables carries the product of their counted rows (`tableRows`, for TI02's row rule). It only
  * parses (ast.parse); nothing in a file is run.
+ *
+ * An item flagged "source": true (a changed Python source file, after every test item) gets a source entry instead: its
+ * top-level definitions with their class members (`defs`), its top-level import bindings (`binds`) and whether it has a
+ * star import (`star`), or a refusal. A source name longer than 500 UTF-16 units is refused as too-large, never cut.
+ * Two budgets, both best effort, turn a source into a too-large refusal without parsing it: the output budget (in UTF-8
+ * bytes, as core's cap and the parent's output buffer are) and a start deadline. A test entry is never refused for
+ * either.
  */
 export const PYTHON_INDEX_SCRIPT = `import ast
 import json
 import sys
+import time
 import warnings
 
 warnings.simplefilter("ignore")
@@ -66,6 +74,17 @@ SKIP_MODIFIERS = ("skip", "skipIf", "runIf", "fails")
 MAX_NAME = 500
 # The most distinct module names the index writes per file, as core's MAX_TEST_IMPORTS for the TS index's imports.
 MAX_IMPORTS = 1000
+# The most bytes of output the script means to write, counted in UTF-8 bytes as core's cap (utf8ByteLength in
+# pythonOutcome.ts) and the spawn's maxBuffer are, as core's PYTHON_INDEX_MAX_STDOUT_BYTES. Best effort: it only turns a
+# source into a too-large refusal; a test entry is never refused for it.
+MAX_OUTPUT_BYTES = 67108864
+# The most definitions, and the most bindings, a source entry may hold, as core's MAX_PYTHON_RAW_ARRAY.
+MAX_SOURCE_ENTRIES = 524288
+# Of the parent's 30 s (PYTHON_INDEX_TIMEOUT_MS) the 20 s from the start of main bound when a source parse may start; the
+# 10 s left cover the stdin decode, the test items, the last source parse started, serialization and the write. A
+# parent timeout change should move it. Best effort: nothing guaranteed rests on it.
+SOURCE_SECONDS = 20
+CLOCK = time.monotonic
 CLASS_HOOKS = (
     "setup_method", "teardown_method", "setup_class", "teardown_class",
     "setUp", "tearDown", "setUpClass", "tearDownClass", "asyncSetUp", "asyncTearDown",
@@ -882,15 +901,143 @@ def index_file(text):
         return {"parsed": False, "reason": refusal(error)}
 
 
+def too_long(*names):
+    """Whether any of the names is over MAX_NAME UTF-16 units. A name is refused, never cut by slicing."""
+    for name in names:
+        if name is not None and utf16_length(name) > MAX_NAME:
+            return True
+    return False
+
+
+def source_definitions(tree):
+    """The top-level def, async def and class statements and the members of every class body, in source order."""
+    defs = []
+    stack = [(statement, None) for statement in reversed(tree.body)]
+    while stack:
+        node, parent = stack.pop()
+        is_class = isinstance(node, ast.ClassDef)
+        if not (is_class or isinstance(node, FUNCTIONS)):
+            continue
+        if too_long(node.name):
+            return None
+        position = len(defs)
+        defs.append({
+            "name": node.name,
+            "kind": "class" if is_class else "def",
+            "line": node.lineno,
+            "endLine": node.end_lineno,
+            "parent": parent,
+        })
+        if len(defs) > MAX_SOURCE_ENTRIES:
+            return None
+        if is_class:
+            for member in reversed(node.body):
+                stack.append((member, position))
+    return defs
+
+
+def source_bindings(tree):
+    """The names the module's top-level import statements bind, in source order, and whether one is a star import."""
+    binds = []
+    star = False
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                if item.asname:
+                    entry = {"name": item.asname, "level": 0, "module": item.name, "attr": None, "plain": False}
+                else:
+                    first = item.name.split(".")[0]
+                    entry = {"name": first, "level": 0, "module": item.name, "attr": None, "plain": True}
+                binds.append(entry)
+        elif isinstance(node, ast.ImportFrom):
+            level = node.level or 0
+            module = node.module or ""
+            for item in node.names:
+                if item.name == "*":
+                    star = True
+                    continue
+                binds.append({
+                    "name": item.asname or item.name,
+                    "level": level,
+                    "module": module,
+                    "attr": item.name,
+                    "plain": False,
+                })
+        else:
+            continue
+        if len(binds) > MAX_SOURCE_ENTRIES:
+            return None, star
+    for entry in binds:
+        if entry["level"] > MAX_NAME or too_long(entry["name"], entry["module"], entry["attr"]):
+            return None, star
+    return binds, star
+
+
+def source_build(text):
+    text = text.replace(CR + LF, LF).replace(CR, LF)
+    if text.startswith(BOM):
+        text = text[1:]
+    tree = ast.parse(text, "<pharn-ci-python-index>")
+    if deeper_than_cap(tree):
+        return {"parsed": False, "reason": "too-deep"}
+    defs = source_definitions(tree)
+    binds, star = source_bindings(tree)
+    if defs is None or binds is None:
+        return {"parsed": False, "reason": "too-large"}
+    return {"parsed": True, "defs": defs, "binds": binds, "star": star}
+
+
+def source_entry(text):
+    try:
+        return source_build(text)
+    except BaseException as error:
+        if isinstance(error, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"parsed": False, "reason": refusal(error)}
+
+
+def encode(entry):
+    """One output entry as the bytes the script writes: compact JSON, UTF-8, an unpaired surrogate replaced."""
+    return json.dumps(entry, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+
+
+def refused_piece(item):
+    return encode({"id": item["id"], "parsed": False, "reason": "too-large"})
+
+
 def main():
+    started = CLOCK()
     items = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    out = []
+    # Every size is the length in bytes of a piece encoded as it is written, and one byte for each separator.
+    pieces = []
+    total = 1
+    later = 0
     for item in items:
-        result = index_file(item["text"])
-        entry = {"id": item["id"]}
-        entry.update(result)
-        out.append(entry)
-    data = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+        if item.get("source") is True:
+            later += len(refused_piece(item)) + 1
+    tripped = False
+    for item in items:
+        if item.get("source") is True:
+            # The refusal of this item and of every later one stays reserved, so the output budget can be kept.
+            later -= len(refused_piece(item)) + 1
+            late = CLOCK() - started >= SOURCE_SECONDS
+            if tripped or late:
+                piece = refused_piece(item)
+            else:
+                entry = {"id": item["id"]}
+                entry.update(source_entry(item["text"]))
+                piece = encode(entry)
+                if total + len(piece) + 1 + later > MAX_OUTPUT_BYTES:
+                    tripped = True
+                    piece = refused_piece(item)
+        else:
+            result = index_file(item["text"])
+            entry = {"id": item["id"]}
+            entry.update(result)
+            piece = encode(entry)
+        pieces.append(piece)
+        total += len(piece) + 1
+    data = b"[" + b",".join(pieces) + b"]"
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
 

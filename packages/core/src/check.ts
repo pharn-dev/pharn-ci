@@ -59,6 +59,7 @@ import { summarizeAgentSetup } from "./setup/summary.js";
 import { detectUnexercisedChanges } from "./signals/exercise.js";
 import { capFindings } from "./signals/findingCap.js";
 import { applySignalOverrides } from "./signals/overrides.js";
+import { keepPythonSourceRanges } from "./signals/pythonSourceFiles.js";
 import { keepSignalFileText, lineCutSignalFiles, textCutSignalFiles } from "./signals/signalFiles.js";
 import { subjectGoneTests } from "./signals/subjectGone.js";
 import { summarizeTestChanges } from "./signals/testChanges.js";
@@ -232,7 +233,8 @@ export interface CheckInput {
    * `too-deep`, `too-large`, `parser-threw`) for the head of a modified or added `.py` test file whose text was read,
    * name the file and are an error in mode `block` too. A head the index read, with a base only it refused, stays a
    * warning; TI03 then (and for a base the sources dropped as `missing`) compares the head's skips against a base with
-   * no skip.
+   * no skip. Its `sources` part (the changed Python source files, indexed in the same run) is read by TI12 alone: a
+   * refused or unread source changes nothing else.
    */
   pythonTestIndex?: PythonTestIndex | undefined;
   /**
@@ -372,6 +374,8 @@ export function check(input: CheckInput): Report {
           keepText: keepSignalFileText(input.configPath, input.repoRoot),
           keepAddedText: keepInjectionText,
           priorityAddedText: injectionTextPriority,
+          // check() asks for the hunk ranges of the Python source files; a diff given as `parsed` is used as given.
+          keepRanges: keepPythonSourceRanges,
         })
       : "parsed" in input.diff
         ? input.diff.parsed
@@ -527,7 +531,11 @@ export function check(input: CheckInput): Report {
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged, comparedMode),
         ...detectTI07(judged, signalDiff, comparedMode),
-        ...detectTI12(touched, signalDiff),
+        ...detectTI12(
+          touched,
+          signalDiff,
+          input.pythonTestIndex?.available === true ? input.pythonTestIndex.sources : undefined,
+        ),
         ...configs.signals,
       ]);
       comparison = {

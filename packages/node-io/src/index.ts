@@ -51,7 +51,7 @@ export {
   spawnPython,
 } from "./pythonIndex.js";
 export { PYTHON_BOOTSTRAP, PYTHON_INDEX_SCRIPT } from "./pythonIndexScript.js";
-export { indexPythonTestSources } from "./pythonSources.js";
+export { indexPythonSources, indexPythonTestSources, type PythonIndexer } from "./pythonSources.js";
 export { diffEnds, type Revisions, type RunRevisions, runRevisions } from "./revisions.js";
 export { alignRootCoverageFiles } from "./rootCoverageAtHead.js";
 export { readStaleInstructionSources, type StaleInstructionGitDeps } from "./staleInstructions.js";

@@ -1,0 +1,3 @@
+def test_fetch(mocker):
+    assert True
+    mocker.patch("pkg.mod.Client")

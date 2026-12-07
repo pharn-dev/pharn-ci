@@ -1,0 +1,6 @@
+import os
+
+
+def swap(src, dst):
+    os.replace(src, dst)
+    return str(dst)

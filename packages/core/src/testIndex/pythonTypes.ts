@@ -1,4 +1,4 @@
-import type { TestIndexResult } from "./types.js";
+import type { TestIndexRefusalReason, TestIndexResult } from "./types.js";
 
 /** The interpreter run is killed after this many milliseconds. */
 export const PYTHON_INDEX_TIMEOUT_MS = 30_000;
@@ -55,8 +55,60 @@ export interface PythonIndexUnavailable {
   detail: string;
 }
 
-/** The result of indexing the `.py` files of one input: one entry per `.py` file, in input order. */
-export type PythonIndexRun = { available: true; files: PythonIndexFile[] } | PythonIndexUnavailable;
+/** One top-level `def`, `async def` or `class` statement of a changed Python source file, or a member of a class. */
+export interface PythonSourceDefinition {
+  name: string;
+  kind: "def" | "class";
+  /** The line of the `def` or `class` keyword (decorator lines above it are not part of the definition). */
+  line: number;
+  /** The last line of the definition. */
+  endLine: number;
+  /** The position, in the file's definitions, of the class this one is a member of; null for a top-level one. */
+  parent: number | null;
+}
+
+/**
+ * One name a top-level `import` or `from ... import` statement of a changed Python source file binds, in source order.
+ * `module` is always the full dotted module the statement names, without the leading dots of a relative one (empty
+ * only for `from . import n` and its like, where `level` is at least 1): it is kept apart from `name` because a followed
+ * binding is resolved no shorter than the module the statement names. `attr` is the imported name of a `from` import and
+ * null for an `import`. `plain` is true only for an `import` without `as`, whose bound `name` is the first part of
+ * `module`: `import a.b` and `import a.b as a` bind the same name to different objects (the package `a`, the module
+ * `a.b`), so the two are told apart.
+ */
+export interface PythonSourceBinding {
+  name: string;
+  level: number;
+  module: string;
+  attr: string | null;
+  plain: boolean;
+}
+
+/**
+ * The index of one changed Python source file: refused (`lone-cr` is a source text holding a carriage return not
+ * followed by a line feed, which Python counts as a line end and git does not, so the definition lines could not be
+ * matched to the diff), or its top-level definitions with their class members, its top-level bindings, and whether it
+ * has a star import. `starImport` is carried because the index is specified to give it; no TI12 decision reads it (a
+ * name not found counts with or without a star import).
+ */
+export type PythonSourceIndexResult =
+  | { parsed: false; reason: TestIndexRefusalReason | "lone-cr" }
+  | { parsed: true; definitions: PythonSourceDefinition[]; bindings: PythonSourceBinding[]; starImport: boolean };
+
+/** The index result of one changed Python source file. */
+export interface PythonSourceIndexFile {
+  path: string;
+  result: PythonSourceIndexResult;
+}
+
+/**
+ * The result of indexing the `.py` files of one input: one entry per `.py` test file, in input order. `sources`, only
+ * when changed Python source files were sent, holds one entry per such file in the order sent. It is a part of its own,
+ * never in `files`, so no message and no signal other than TI12 sees a source.
+ */
+export type PythonIndexRun =
+  | { available: true; files: PythonIndexFile[]; sources?: PythonSourceIndexFile[] }
+  | PythonIndexUnavailable;
 
 /** What one interpreter run gave, as node-io's spawn reports it. */
 export interface PythonSpawnResult {

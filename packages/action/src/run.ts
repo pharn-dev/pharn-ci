@@ -165,9 +165,9 @@ export interface ActionDeps {
   /**
    * Indexes `.py` test files with the Python test index (one run, base files then head files). Absent: node-io's
    * `indexPythonTests`, which runs the interpreter found on PATH. Only called when the test sources hold a `.py` test
-   * file.
+   * file. The changed Python source files (HEAD) are its second argument, passed only when at least one was read.
    */
-  indexPython?(files: readonly PythonSourceFile[]): Promise<PythonIndexRun>;
+  indexPython?(files: readonly PythonSourceFile[], changed?: readonly PythonSourceFile[]): Promise<PythonIndexRun>;
   readFile(path: string): Promise<string | null>;
   /**
    * The file as UTF-8 text chunks, or null when it does not exist; any other failure rejects, or throws during
@@ -767,7 +767,11 @@ async function getDiff(
     let parsed: DiffFile[];
     try {
       // The config in use decides which file's text the reader keeps, so a custom `config` input works as it does for check().
-      const options = { configPath: configInput === "" ? undefined : configInput, repoRoot: deps.workspace };
+      const options = {
+        configPath: configInput === "" ? undefined : configInput,
+        repoRoot: deps.workspace,
+        pythonSourceRanges: true,
+      };
       parsed = await readDiffChunks(deps.gitStream(gitDiffArgs(ends.base, ends.head)), options);
     } catch (err) {
       // The base is in the checkout, so a failed local diff means a broken or partial checkout. Falling back to the

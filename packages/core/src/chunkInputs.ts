@@ -5,6 +5,7 @@ import type { CoverageFormatSelection, CoverageMap, ParseCoverageOptions } from 
 import { createUnifiedDiffReader, type DiffFile } from "./diff/unified.js";
 import { injectionTextPriority, keepInjectionText } from "./injection/scan.js";
 import { createLineSplitter } from "./lines.js";
+import { keepPythonSourceRanges } from "./signals/pythonSourceFiles.js";
 import { keepSignalFileText } from "./signals/signalFiles.js";
 
 /**
@@ -79,6 +80,11 @@ export interface ReadDiffOptions {
   configPath?: string | undefined;
   /** The absolute repository root, used to make an absolute config path repo-relative. */
   repoRoot?: string | undefined;
+  /**
+   * `true` asks for the new-side hunk ranges (`newRanges`) of the Python source files (`.py`, not a test file), which
+   * TI12 reads to tell the lines a change touches. Absent or false gives exactly the output without them.
+   */
+  pythonSourceRanges?: boolean | undefined;
 }
 
 /**
@@ -89,7 +95,9 @@ export interface ReadDiffOptions {
  * file, see `MAX_KEPT_LINES`), as `check()` keeps it when it parses a diff
  * text, so both paths give the same files. The full text of the added lines of every file outside the default
  * prompt-injection exemptions is kept too (`addedText`, bounded per file and per diff, with agent instruction and
- * Markdown files in a budget of their own), for the content scan.
+ * Markdown files in a budget of their own), for the content scan. With `pythonSourceRanges: true` the Python source
+ * files also carry the new-side range of each hunk (`newRanges`, the last key of the entry); without it the entries are
+ * exactly what they are without ranges.
  */
 export async function readDiffChunks(
   chunks: AsyncIterable<string>,
@@ -100,6 +108,7 @@ export async function readDiffChunks(
     keepText: keepSignalFileText(options.configPath, options.repoRoot),
     keepAddedText: keepInjectionText,
     priorityAddedText: injectionTextPriority,
+    ...(options.pythonSourceRanges === true ? { keepRanges: keepPythonSourceRanges } : {}),
   });
   for await (const chunk of chunks) {
     for (const line of splitter.push(chunk)) reader.push(line);

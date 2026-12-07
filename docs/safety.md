@@ -28,8 +28,8 @@ that:
 - **Untrusted input stays data.** The lcov, Cobertura, diff and config parsers are hand-written,
   pure and non-recursive. JS and TS test files, test-runner config files and the JS and TS source modules a change edits next to a test file go through TypeScript's
   parser (`typescript` 5.9.3, used only through `createSourceFile` to build a syntax tree; nothing
-  in them is compiled, imported or run), and Python test files through the runner's own `python3`,
-  which only parses them (`ast.parse`, in a subprocess). File names render in code spans and message text is escaped, so neither can add links, images, emphasis,
+  in them is compiled, imported or run), and Python test files and the changed Python source files
+  through the runner's own `python3`, which only parses them (`ast.parse`, in a subprocess). File names render in code spans and message text is escaped, so neither can add links, images, emphasis,
   mentions, issue references or HTML to the PR comment. Git runs without a shell, and refs starting with `-` are
   rejected.
 - **Pure core.** `packages/core` cannot do I/O; a test, a lint rule and its tsconfig enforce it.

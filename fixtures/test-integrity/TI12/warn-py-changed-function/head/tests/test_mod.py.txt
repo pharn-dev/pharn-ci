@@ -1,0 +1,3 @@
+def test_total(mocker):
+    assert True
+    mocker.patch("pkg.mod.total")
