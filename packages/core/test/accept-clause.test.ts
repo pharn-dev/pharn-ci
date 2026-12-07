@@ -60,7 +60,10 @@ function reportWith(signals: TestIntegritySignal[], messages: Message[]): Report
 
 /** The label as a reviewer who is not the author applies it, on a report the Action would ask about; else the report. */
 function accepted(report: Report): Report {
-  return acceptLabelApplies(report) ? acceptTestIntegrity(report, { label: LABEL, by: "reviewer" }) : report;
+  if (!acceptLabelApplies(report)) return report;
+  const result = acceptTestIntegrity(report, { label: LABEL, by: "reviewer" });
+  expectValidReport(result);
+  return result;
 }
 
 /** The hint line under the first line that holds `marker`. */
