@@ -1,0 +1,17 @@
+diff --git a/src/cart.test.ts b/src/cart.test.ts
+index 0b86cae..11724f2 100644
+--- a/src/cart.test.ts
++++ b/src/cart.test.ts
+@@ -1,7 +1,7 @@
+ import { describe, expect, it } from "vitest";
+ import { total } from "./cart.js";
+ 
+-vi.mock("./old-name");
++vi.mock("./new-name");
+ 
+ describe("cart", () => {
+   it("adds the prices", () => {
+diff --git a/src/old-name.ts b/src/new-name.ts
+similarity index 100%
+rename from src/old-name.ts
+rename to src/new-name.ts
