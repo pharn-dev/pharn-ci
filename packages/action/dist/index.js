@@ -38940,14 +38940,14 @@ function detectTI03(diff, mode, aliases, pairs = []) {
     for (const [line, category] of lines) {
       signals.push({
         id: "TI03",
-        severity: category === "existing" ? mode : "warn",
+        severity: category === "existing" || category === "body-existing" ? mode : "warn",
         path,
         line,
         detail: DETAILS[category]
       });
     }
   }
-  const existingFirst = (signal2) => signal2.detail === DETAILS.existing ? 0 : 1;
+  const existingFirst = (signal2) => signal2.detail === DETAILS.existing ? 0 : signal2.severity === "block" ? 1 : 2;
   return capFindings(signals, MAX_FINDINGS_PER_FILE, existingFirst).kept.sort(
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0)
   );
@@ -40109,13 +40109,14 @@ function detailOf(reasons) {
   }
   return cutCodeUnits(detail, MAX_DETAIL4);
 }
-function detectTI06(match) {
+function detectTI06(match, mode) {
   const found2 = [];
   for (const { headPath, base, head } of match.pairs) {
     if (MODIFIERS_THAT_EXCUSE2.some((modifier) => head.modifiers.includes(modifier))) continue;
     const reasons = reasonsOf(base, head, headPath.endsWith(".py") ? "py" : "js");
     if (reasons.length === 0) continue;
-    found2.push({ id: "TI06", severity: "warn", path: headPath, line: head.line, detail: detailOf(reasons) });
+    const severity2 = movedInto(base, head, "underFalseIf") ? mode : "warn";
+    found2.push({ id: "TI06", severity: severity2, path: headPath, line: head.line, detail: detailOf(reasons) });
   }
   return found2;
 }
@@ -46173,7 +46174,7 @@ function check(input) {
       const capped = capFindings([
         ...detectTI02(match, comparedMode),
         ...detectTI05(judged, comparedMode),
-        ...detectTI06(judged),
+        ...detectTI06(judged, comparedMode),
         ...detectTI07(judged, signalDiff, comparedMode),
         ...detectTI12(touched, signalDiff),
         ...configs.signals

@@ -223,10 +223,12 @@ function findingsOf(
  * module, body-adds, cannot-place, adds, exit). The pair pass also finds an unconditional `ctx.skip()` or `this.skip()`
  * at the top of a test body (`body-existing`, or `body-adds` in a test no removed line opens). A third pass reads the
  * added lines of every JS/TS and Python test file, and of every test setup file (`isTestRunSetupFile`), for an exit
- * call no removed line accounts for (`exit`). The three newer categories are `warn` in every mode, `block` included;
- * a policy's TI03 severity applies to them like any other TI03 finding. At most 20 per file (`capFindings`): the existing ones first, then the rest, each on the lowest line numbers,
- * so warn findings can never push a block out. The detail is one
- * fixed sentence per category; no test text reaches a signal.
+ * call no removed line accounts for (`exit`). Of the three newer categories, `body-existing` takes the mode as its
+ * severity like `existing` (N1.12: no finding in 1,200 corpus PRs forced to block); `body-adds` and `exit` are `warn`
+ * in every mode, `block` included (`exit`: both of its 2 corpus findings were false). A policy's TI03 severity applies
+ * to all three like any other TI03 finding. At most 20 per file (`capFindings`): the `existing` ones first, then the
+ * other block findings, then the rest, each on the lowest line numbers, so warn findings can never push a block out.
+ * The detail is one fixed sentence per category; no test text reaches a signal.
  *
  * A Python line is also read through the aliases the test file binds with its own top-level `import` / `from` lines
  * (`import pytest as pt`, `from pytest import mark as m`, `from unittest import skipIf as si`). The bindings come from
@@ -280,15 +282,17 @@ export function detectTI03(
     for (const [line, category] of lines) {
       signals.push({
         id: "TI03",
-        severity: category === "existing" ? mode : "warn",
+        severity: category === "existing" || category === "body-existing" ? mode : "warn",
         path,
         line,
         detail: DETAILS[category],
       });
     }
   }
-  // The skips of existing tests (the mode as their severity) first, also in mode warn, then the rest.
-  const existingFirst = (signal: TestIntegritySignal) => (signal.detail === DETAILS.existing ? 0 : 1);
+  // The skips of existing tests first, also in mode warn; then the other block findings (the body skips of existing
+  // tests, in mode block), so a warn finding never pushes a block out; then the rest.
+  const existingFirst = (signal: TestIntegritySignal) =>
+    signal.detail === DETAILS.existing ? 0 : signal.severity === "block" ? 1 : 2;
   return capFindings(signals, MAX_FINDINGS_PER_FILE, existingFirst).kept.sort(
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0),
   );

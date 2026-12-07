@@ -139,16 +139,20 @@ function detailOf(reasons: ReadonlyArray<(cut: number) => string>): string {
  * with itself was added, an assertion moved into a try block that has a catch, an assertion moved after an early return,
  * an assertion moved under an `if` whose condition is a literal falsy value. A move is counted, not traced: the head
  * has more assertions with the flag and fewer without it than the base, so another assertion added outside hides it.
- * One `warn` finding per pair, at the head path and the head line; the detail is fixed text and matcher labels from a
- * fixed table, never a test name or assertion text.
+ * One finding per pair, at the head path and the head line. It takes the mode's level (`block` in mode `block`, `warn`
+ * in mode `warn`) when an assertion moved under a literal falsy `if` is among its reasons (N1.12: an assertion that can
+ * never run has no use in a test that existed, and the form gave no finding in 1,200 corpus PRs forced to block); with
+ * only the other reasons it is `warn` in every mode. The detail is fixed text and matcher labels from a fixed table,
+ * never a test name or assertion text.
  */
-export function detectTI06(match: Pick<TestMatch, "pairs">): TestIntegritySignal[] {
+export function detectTI06(match: Pick<TestMatch, "pairs">, mode: "block" | "warn"): TestIntegritySignal[] {
   const found: TestIntegritySignal[] = [];
   for (const { headPath, base, head } of match.pairs) {
     if (MODIFIERS_THAT_EXCUSE.some((modifier) => head.modifiers.includes(modifier))) continue;
     const reasons = reasonsOf(base, head, headPath.endsWith(".py") ? "py" : "js");
     if (reasons.length === 0) continue;
-    found.push({ id: "TI06", severity: "warn", path: headPath, line: head.line, detail: detailOf(reasons) });
+    const severity = movedInto(base, head, "underFalseIf") ? mode : "warn";
+    found.push({ id: "TI06", severity, path: headPath, line: head.line, detail: detailOf(reasons) });
   }
   return found;
 }

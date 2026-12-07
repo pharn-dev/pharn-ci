@@ -492,7 +492,7 @@ export function check(input: CheckInput): Report {
       const capped = capFindings([
         ...detectTI02(match, comparedMode),
         ...detectTI05(judged, comparedMode),
-        ...detectTI06(judged),
+        ...detectTI06(judged, comparedMode),
         ...detectTI07(judged, signalDiff, comparedMode),
         ...detectTI12(touched, signalDiff),
         ...configs.signals,

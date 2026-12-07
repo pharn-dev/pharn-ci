@@ -7,10 +7,10 @@ import { languageOf, type TouchedTests } from "./testPairs.js";
 import type { Ti03Aliases } from "./ti03Aliases.js";
 
 /**
- * A TI03 category: `existing` takes the mode as its severity; `conditional`, `module` (a Python module-level skip,
- * CORE-53), `cannot-place` and `adds` are `warn`. So are the three newer ones, in every mode: `body-existing` (an
- * unconditional `ctx.skip()` or `this.skip()` at the top of the body of a test that existed), `body-adds` (the same in a
- * test no removed line opens) and `exit` (an added exit call in a test or test setup file).
+ * A TI03 category: `existing` and `body-existing` (an unconditional `ctx.skip()` or `this.skip()` at the top of the
+ * body of a test that existed, N1.12) take the mode as their severity; `conditional`, `module` (a Python module-level
+ * skip, CORE-53), `cannot-place` and `adds` are `warn`. So are, in every mode, `body-adds` (the in-body skip in a test
+ * no removed line opens) and `exit` (an added exit call in a test or test setup file).
  */
 export type Ti03Category =
   | "existing"

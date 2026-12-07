@@ -3,8 +3,9 @@ import { fixture } from "./helpers.js";
 import { expectValidReport } from "./schema.js";
 import { check } from "./text-coverage.js";
 
-// The in-body skip of an existing test ships at warn, so it must never push a block finding out of the per-file cap
-// of 20: the cap ranks the findings with the `existing` sentence first, and `body-existing` has a sentence of its own.
+// The in-body skip of an existing test takes the mode's level (N1.12). The per-file cap of 20 ranks the findings with
+// the `existing` sentence first, then the other block findings (the in-body skips in mode block), then the rest, so a
+// warn finding never pushes a block out; in mode warn the in-body skips rank with the other warn findings.
 
 const PATH = "src/many.test.ts";
 const COUNT = 21;
@@ -84,9 +85,57 @@ describe("TI03: 21 warn in-body skips and one block skip, one file", () => {
 
       const inBody = found.filter((s) => s.detail === BODY_EXISTING);
       expect(inBody).toHaveLength(19);
-      for (const signal of inBody) expect(signal.severity).toBe("warn");
+      for (const signal of inBody) expect(signal.severity).toBe(mode);
       const expected = Array.from({ length: 19 }, (_, n) => 4 + 5 * n);
       expect(inBody.map((s) => s.line)).toEqual(expected);
+    });
+  }
+});
+
+describe("TI03: 21 warn conditional skips and one in-body skip of an existing test at the end, one file", () => {
+  function lines(side: "base" | "head"): string[] {
+    const out = [...HEADER];
+    for (let n = 0; n < COUNT; n++) {
+      out.push(side === "base" ? `it("c${n}", () => {` : `it.skipIf(flag)("c${n}", () => {`);
+      out.push(`  expect(${n}).toBe(${n});`, "});", "");
+    }
+    out.push('it("last", (ctx) => {');
+    if (side === "head") out.push("  ctx.skip();");
+    out.push("  expect(1).toBe(1);", "});");
+    return out;
+  }
+
+  for (const mode of ["block", "warn"] as const) {
+    it(`mode ${mode}: the cap keeps the in-body skip only where it blocks`, () => {
+      const base = lines("base");
+      const head = lines("head");
+      const report = check({
+        version: "0.1.0",
+        coverage: { text: fixture("test-files-deleted/coverage.info"), format: "lcov" },
+        diff: { text: diffOf(base, head) },
+        repoRoot: "/home/runner/work/demo/demo",
+        threshold: 80,
+        repoFiles: [...fixture("test-files-deleted/files.txt").trim().split("\n"), PATH].sort(),
+        testSources: {
+          base: { files: [{ path: PATH, text: `${base.join("\n")}\n` }], dropped: [] },
+          head: { files: [{ path: PATH, text: `${head.join("\n")}\n` }], dropped: [] },
+        },
+        testIntegrityMode: { input: mode },
+      });
+      expectValidReport(report);
+      const found = report.testIntegrity.signals.filter((s) => String(s.id) === "TI03");
+      expect(found, "the per-file cap").toHaveLength(20);
+      const inBody = found.filter((s) => s.detail === BODY_EXISTING);
+      const skipLine = head.indexOf("  ctx.skip();") + 1;
+      if (mode === "block") {
+        expect(inBody, "the block in-body skip is kept").toEqual([
+          expect.objectContaining({ line: skipLine, severity: "block" }),
+        ]);
+        expect(found.filter((s) => s.severity === "warn")).toHaveLength(19);
+      } else {
+        expect(inBody, "in mode warn the in-body skip ranks with the other warn findings").toEqual([]);
+        for (const signal of found) expect(signal.severity).toBe("warn");
+      }
     });
   }
 });

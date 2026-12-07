@@ -34,7 +34,8 @@ inclusive threshold (79.995% fails at 80); which known agent setup files are tra
   collects it, a mock in a setup file, a pytest collection hook and a weakening past the 4000-character body cap pass
   it, and an early `return` at the top of a test warns (TI06). That one, a weaker matcher and a mocked module under test
   warn by default and fail the check only when a policy raises them; an edited expected value (TI07) and an
-  always-true assertion (TI17) fail it in mode `block` and warn in mode `warn`
+  always-true assertion (TI17) fail it in mode `block` and warn in mode `warn`, and so does an assertion moved under
+  `if (false)` (TI06)
   ([Test integrity](checks/test-integrity.md),
   [`docs/LIMITS.md`](LIMITS.md#what-test-integrity-does-not-catch)).
 - **pharn-ci trusts the coverage file.** The PR's own tests write it in the same job; a PR that

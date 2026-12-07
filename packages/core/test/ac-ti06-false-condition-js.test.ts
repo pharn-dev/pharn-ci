@@ -85,7 +85,7 @@ async function run(head: readonly string[], mode: "block" | "warn"): Promise<Rep
 const ti06Of = (report: Report): Signal[] => report.testIntegrity.signals.filter((s) => String(s.id) === "TI06");
 
 describe("TI06: an assertion moved under an if whose condition is a literal falsy value (JS/TS)", () => {
-  it('AC-1: an assertion moved under if (false), if (0), if (null), if (undefined), if (""), if (!true) or if (!1) gives one warn TI06 at the head test line, in mode block and in mode warn', async () => {
+  it('AC-1: an assertion moved under if (false), if (0), if (null), if (undefined), if (""), if (!true) or if (!1) gives one TI06 at the head test line at the mode level, block in mode block and warn in mode warn', async () => {
     for (const condition of CONDITIONS) {
       const head = headWith(condition);
       const testLine = head.indexOf('it("adds", () => {') + 1;
@@ -98,7 +98,7 @@ describe("TI06: an assertion moved under an if whose condition is a literal fals
         expect(
           { id: String(signal.id), severity: signal.severity, path: signal.path, line: signal.line },
           label,
-        ).toEqual({ id: "TI06", severity: "warn", path: PATH, line: testLine });
+        ).toEqual({ id: "TI06", severity: mode, path: PATH, line: testLine });
         expect(signal.detail, label).toContain(REASON);
       }
     }

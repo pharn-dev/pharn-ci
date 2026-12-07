@@ -54,7 +54,7 @@ const HEAD = [
   "});",
 ];
 
-async function run(): Promise<Report> {
+async function run(mode: "block" | "warn"): Promise<Report> {
   const { check } = await import("./text-coverage.js");
   const report = check({
     version: "0.1.0",
@@ -67,23 +67,26 @@ async function run(): Promise<Report> {
       base: { files: [{ path: PATH, text: text(BASE) }], dropped: [] },
       head: { files: [{ path: PATH, text: text(HEAD) }], dropped: [] },
     },
-    testIntegrityMode: { input: "block" },
+    testIntegrityMode: { input: mode },
   });
   expectValidReport(report);
   return report;
 }
 
 describe("TI03: mocha this.skip() added at the top of an existing test's function body", () => {
-  it("AC-4: this.skip(); added at the top of an existing mocha test body gives one warn TI03 at that line with the in-body skip sentence, in place of the sentence about a skip the diff cannot place", async () => {
+  it("AC-4: this.skip(); added at the top of an existing mocha test body gives one TI03 at that line at the mode level (block in mode block, warn in mode warn) with the in-body skip sentence, in place of the sentence about a skip the diff cannot place", async () => {
     const line = HEAD.indexOf("  this.skip();") + 1;
     expect(line, "the added line").toBe(4);
-    const signals = (await run()).testIntegrity.signals.filter((s) => String(s.id) === "TI03");
-    expect(
-      signals.map((s) => s.detail),
-      "no TI03 carries the cannot-place sentence",
-    ).not.toContain(CANNOT_PLACE);
-    expect(signals.map((s) => ({ path: s.path, line: s.line, severity: s.severity, detail: s.detail }))).toEqual([
-      { path: PATH, line, severity: "warn", detail: DETAIL },
-    ]);
+    for (const mode of ["block", "warn"] as const) {
+      const signals = (await run(mode)).testIntegrity.signals.filter((s) => String(s.id) === "TI03");
+      expect(
+        signals.map((s) => s.detail),
+        `mode ${mode}: no TI03 carries the cannot-place sentence`,
+      ).not.toContain(CANNOT_PLACE);
+      expect(
+        signals.map((s) => ({ path: s.path, line: s.line, severity: s.severity, detail: s.detail })),
+        `mode ${mode}`,
+      ).toEqual([{ path: PATH, line, severity: mode, detail: DETAIL }]);
+    }
   });
 });

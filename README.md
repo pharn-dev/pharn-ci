@@ -82,8 +82,9 @@ jobs:
   the change need it.
 - `test-integrity: block` fails the check when a change deletes, skips or empties a test, edits an expected value to
   match a source change, adds an assertion that always passes, loosens the runner or stops CI from running tests. The
-  edited expected value (TI07) and the always-true assertion (TI17) block from the next release; on the v0.12.0 pinned
-  above they warn without failing it. Leave it out and the default `warn` shows those findings but never fails the
+  edited expected value (TI07), the always-true assertion (TI17), a skip call at the top of an existing test's body
+  (TI03) and an assertion moved under `if (false)` (TI06) block from the next release; on the v0.12.0 pinned above
+  they warn without failing it. Leave it out and the default `warn` shows those findings but never fails the
   check on them.
   A weakened matcher (TI06), a mocked module under test (TI12) and injection phrases in agent files (PI02, PI03) only
   warn even in `block`; the policy in
