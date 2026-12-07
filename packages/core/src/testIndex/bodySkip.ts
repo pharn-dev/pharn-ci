@@ -11,7 +11,7 @@ function countsAsSkip(call: ts.CallExpression): boolean {
   );
 }
 
-/** Whether a statement is a skip call on the callback's first parameter, or on `this` in a `function` callback. */
+/** Whether a statement is a skip call on the callback's context parameter, or on `this` in a `function` callback. */
 function isSkipStatement(statement: ts.Statement, param: string | null, allowThis: boolean): boolean {
   if (statement.kind !== ts.SyntaxKind.ExpressionStatement) return false;
   const call = (statement as ts.ExpressionStatement).expression;
@@ -29,9 +29,10 @@ function isSkipStatement(statement: ts.Statement, param: string | null, allowThi
 
 /**
  * The line of an unconditional skip call at the top of a test callback's body, else null. A skip statement is a call
- * of `.skip` on the callback's first parameter (Vitest's `ctx.skip()`, node:test's `t.skip()`) or on `this` in a
- * `function` callback (mocha's `this.skip()`), with no argument or a string, a template without substitutions or
- * `true` as its first argument. It is reached unconditionally when every statement before it is an expression, a
+ * of `.skip` on `param`, the callback's context parameter (Vitest's `ctx.skip()`, node:test's `t.skip()`; the walk
+ * passes the first parameter, the second under Vitest's `.for` and none under `.each`, whose callback gets only table
+ * data) or on `this` in a `function` callback (mocha's `this.skip()`), with no argument or a string, a template without
+ * substitutions or `true` as its first argument. It is reached unconditionally when every statement before it is an expression, a
  * variable statement, an empty statement or a function declaration; any other statement before it (an `if`, a
  * `return`, a `throw`, a `try`, a loop, a block) ends the search. An expression body gives null.
  */

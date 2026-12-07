@@ -537,9 +537,11 @@ Both readings give one finding per line, the stronger one kept.
   `if (slow) this.skip()` gives nothing, a `this.skip();` alone on a line inside an `if` block is the in-body `warn`). A
   `.skip` call with another first argument (`ctx.skip(cond)`, `ctx.skip(false)`) is not a skip. Not read, and so
   missed:
-  - A destructured parameter, `({ skip }) => skip()`, and any receiver that is not the callback's first parameter nor
-    `this` (`this` in an arrow function is not read either): `t` renamed in an inner function, an outer variable, a
-    result stored in a variable.
+  - A destructured parameter, `({ skip }) => skip()`, and any receiver that is not the callback's context parameter
+    nor `this` (`this` in an arrow function is not read either): `t` renamed in an inner function, an outer variable, a
+    result stored in a variable. The context parameter is the first, except in data-driven tests: under Vitest's `.for`
+    it is the second (the row comes first), and under Jest's or Vitest's `.each` there is none, since that callback
+    receives only table data, so `row.skip()` on a table row is not read as a skip.
   - `self.skipTest()` and the other Python body forms the Python index does not give a body skip line: this form is
     JS/TS only.
   - A skip built through a helper (`skipIfCi(ctx)`), and a skip in a `beforeEach` or other hook.

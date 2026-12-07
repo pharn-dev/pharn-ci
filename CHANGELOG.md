@@ -171,6 +171,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   generated or bundled file can be marked `linguist-vendored` in `.gitattributes` in an earlier pull request; in mode
   `block` the comment still adds that a reviewer who is not the author can apply the accept label (N1.16).
 
+### Fixed
+
+- TI03 no longer blocks a `.skip()` call on table data in a data-driven test (CORE-400 follow-up): in a Jest or Vitest
+  `test.each(table)(name, (row) => { row.skip(); })` callback no parameter is the test context, and under Vitest's
+  `.for` only the second parameter is. A `ctx.skip()` on the context of a `.for` test that existed still blocks in
+  mode `block`, and the plain `ctx.skip()`, `context.skip()` and mocha `this.skip()` forms are unchanged.
+
 ### Security
 
 ## [0.12.0] - 2026-11-24

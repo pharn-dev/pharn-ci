@@ -1,0 +1,11 @@
+import { expect, it, test } from "vitest";
+
+it("a", (ctx) => {
+  ctx.skip();
+  expect(1).toBe(1);
+});
+
+test.for([1, 2])("b %i", (n, ctx) => {
+  ctx.skip();
+  expect(n).toBeGreaterThan(0);
+});
