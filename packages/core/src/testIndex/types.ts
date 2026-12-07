@@ -97,6 +97,14 @@ export interface TestBlock {
   bodySkip?: number;
   /** Python: the line of the first module-level `pytest.importorskip(…)` or `pytest.skip(…, allow_module_level=True)`. */
   moduleSkip?: number;
+  /**
+   * Python index only, on a test: the product of the counted rows of the `parametrize` tables on the test's own def,
+   * present only when every such table is a list or tuple literal with no starred element and the product is at least
+   * 1. A `pytest.param` row whose `marks=` holds `pytest.mark.skip`, `skipif` or `xfail` is not counted. Clamped to
+   * 1,000,000: a product of several tables can grow without bound, while a file within the index's size cap holds far
+   * fewer tests, so the clamp never changes a comparison and keeps the value a small integer. TI02's row rule reads it.
+   */
+  tableRows?: number;
 }
 
 /** What sits between a block and its owner and can keep the block from being declared. */

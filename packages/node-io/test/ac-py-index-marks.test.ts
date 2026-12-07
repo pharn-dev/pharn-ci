@@ -52,7 +52,12 @@ function expectContract(result: Result): Index {
   expect(result.syntaxErrors).toBe(0);
   let previous = 1;
   result.tests.forEach((b, i) => {
-    expect(Object.keys(b).sort()).toEqual([
+    // CORE-413: a parametrized test block may also carry `tableRows`, its counted rows; every other key stays exact.
+    expect(
+      Object.keys(b)
+        .filter((k) => k !== "tableRows")
+        .sort(),
+    ).toEqual([
       "assertionCount",
       "assertions",
       "body",
@@ -67,6 +72,12 @@ function expectContract(result: Result): Index {
       "path",
     ]);
     expect(["describe", "test", "hook"]).toContain(b.kind);
+    if (Object.hasOwn(b, "tableRows")) {
+      expect(b.kind).toBe("test");
+      expect(b.modifiers).toContain("each");
+      expect(Number.isInteger(b.tableRows)).toBe(true);
+      expect(b.tableRows).toBeGreaterThanOrEqual(1);
+    }
     expect(b.nameDynamic).toBe(false);
     expect(b.line, "blocks in source order").toBeGreaterThanOrEqual(previous);
     previous = b.line;

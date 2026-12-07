@@ -1,0 +1,24 @@
+diff --git a/src/math.test.ts b/src/math.test.ts
+index 1111111..2222222 100644
+--- a/src/math.test.ts
++++ b/src/math.test.ts
+@@ -6,7 +6,17 @@ describe("math", () => {
+     expect(add(0, 0)).toBe(0);
+   });
+ 
+-  it("adds two numbers", () => {
+-    expect(add(1, 2)).toBe(3);
++  it("handles every addition case in the table", () => {
++    const cases: Array<[number, number, number]> = [
++      [1, 2, 3],
++      [-1, -2, -3],
++      [0.5, 0.25, 0.75],
++      [1e9, 1e9, 2e9],
++    ];
++    for (const [left, right, sum] of cases) {
++      expect(add(left, right)).toBe(sum);
++      expect(add(right, left)).toBe(sum);
++      expect(Number.isFinite(add(left, right))).toBe(true);
++    }
+   });
+ });

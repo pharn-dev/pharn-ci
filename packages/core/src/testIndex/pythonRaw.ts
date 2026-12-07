@@ -35,8 +35,8 @@ const BLOCK_KEYS: readonly string[] = [
   "bodyEnd",
   "assertions",
 ];
-/** The keys a block may carry besides `BLOCK_KEYS`, each only when it holds (CORE-53). */
-const OPTIONAL_BLOCK_KEYS: readonly string[] = ["guarded", "emptyTable", "removedAt", "moduleSkip"];
+/** The keys a block may carry besides `BLOCK_KEYS`, each only when it holds (CORE-53; `tableRows` CORE-413). */
+const OPTIONAL_BLOCK_KEYS: readonly string[] = ["guarded", "emptyTable", "removedAt", "moduleSkip", "tableRows"];
 const ASSERTION_KEYS: readonly string[] = ["chain", "line", "awaited", "inTryCatch", "afterEarlyReturn"];
 /** The key an assertion may carry besides `ASSERTION_KEYS`, only when it holds: `underFalseIf`, exactly `true`. */
 const OPTIONAL_ASSERTION_KEYS: readonly string[] = ["underFalseIf"];
@@ -105,8 +105,8 @@ function checkKeys(
 function switchOffFields(
   raw: Raw,
   where: string,
-): Pick<TestBlock, "guarded" | "emptyTable" | "removedAt" | "moduleSkip"> {
-  const fields: Pick<TestBlock, "guarded" | "emptyTable" | "removedAt" | "moduleSkip"> = {};
+): Pick<TestBlock, "guarded" | "emptyTable" | "removedAt" | "moduleSkip" | "tableRows"> {
+  const fields: Pick<TestBlock, "guarded" | "emptyTable" | "removedAt" | "moduleSkip" | "tableRows"> = {};
   if (Object.hasOwn(raw, "guarded")) {
     if (checkString(raw.guarded, where, "block guarded") !== "if") return bad(where, "block guarded is unknown");
     fields.guarded = "if";
@@ -117,6 +117,7 @@ function switchOffFields(
   }
   if (Object.hasOwn(raw, "removedAt")) fields.removedAt = checkInt(raw.removedAt, where, "block removedAt", 1);
   if (Object.hasOwn(raw, "moduleSkip")) fields.moduleSkip = checkInt(raw.moduleSkip, where, "block moduleSkip", 1);
+  if (Object.hasOwn(raw, "tableRows")) fields.tableRows = checkInt(raw.tableRows, where, "block tableRows", 1);
   return fields;
 }
 

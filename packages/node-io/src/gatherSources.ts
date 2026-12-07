@@ -24,6 +24,7 @@ import {
   scanAgentSetup,
   selectDependencyPaths,
   selectSelfModificationPaths,
+  selectSubjectSourcePaths,
   selectWorkflowSourcePaths,
   type TestIntegrityModeSettings,
   type TestSources,
@@ -79,6 +80,7 @@ export interface GatherSourcesOptions {
 export interface GatheredSources {
   repoFileBytes?: Map<string, number>;
   testSources?: TestSources;
+  subjectSources?: TestSources;
   pythonTestIndex?: PythonTestIndex;
   agentConfigSources?: AgentConfigSources;
   agentInstructionSources?: AgentConfigSources;
@@ -99,6 +101,9 @@ export interface GatheredSources {
  * - `testSources` and `pythonTestIndex` (test integrity): unless the mode is off; read at the base and at HEAD from a
  *   local diff only, otherwise an unavailable marker that says why. The changed workflow files are read too, for TI11's
  *   path-filter rule, in a read of their own with a budget of their own, and merged into the test sources.
+ * - `subjectSources` (TI02's subject-gone rule): unless the mode is off, the JS/TS source modules the change modifies
+ *   beside a JS/TS test file it removes a line of (`selectSubjectSourcePaths`), read at the base and at HEAD from a local
+ *   diff only, in a read of their own with a budget of their own; absent otherwise, which softens nothing.
  * - `agentConfigSources` (secret scan A7), `agentInstructionSources` (P07, under a policy with P07 in effect) and
  *   `policySettingsSources` (P02 to P06, under an app or file policy): read at HEAD when the checkout is the head,
  *   whether or not there is a diff; otherwise an unavailable marker.
@@ -135,6 +140,8 @@ export async function gatherSources(deps: GatherSourcesDeps, options: GatherSour
       }
     }
   }
+  const subjectSources = await gatherSubjectSources(deps, options);
+  if (subjectSources !== undefined) out.subjectSources = subjectSources;
   const agentConfigSources = await gatherAgentConfigSources(deps, options);
   if (agentConfigSources !== undefined) out.agentConfigSources = agentConfigSources;
   const agentInstructionSources = await gatherAgentInstructionSources(deps, options);
@@ -260,6 +267,29 @@ async function gatherTestSources(
     effect: "TI11 judged their path filters from the diff alone",
   });
   return mergeWorkflowSources(sources, workflows);
+}
+
+/**
+ * The base and head text of the JavaScript and TypeScript source modules the change modifies beside a JS/TS test file it
+ * removes a line of, for TI02's subject-gone rule (CORE-413), in a read of its own with the test sources' caps, so a
+ * change that edits many modules never costs a test file its place. Undefined (no git call) when the effective
+ * test-integrity mode is off, when the diff did not come from local git, or when nothing is selected: nothing is then
+ * softened.
+ */
+async function gatherSubjectSources(
+  deps: GatherSourcesDeps,
+  options: GatherSourcesOptions,
+): Promise<TestSources | undefined> {
+  if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return undefined;
+  const { diff, revisions } = options;
+  if (baseAndHeadUnread(options) !== null || revisions === undefined || !("parsed" in diff)) return undefined;
+  const selected = selectSubjectSourcePaths(diff.parsed);
+  if (selected.base.length === 0 && selected.head.length === 0) return undefined;
+  return readChangedSources(deps, options, {
+    select: selectSubjectSourcePaths,
+    what: "the source modules the change edits",
+    effect: "TI02 did not soften a removed test whose export the change removes",
+  });
 }
 
 /**

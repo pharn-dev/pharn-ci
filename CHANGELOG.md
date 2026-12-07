@@ -178,6 +178,17 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   generated or bundled file can be marked `linguist-vendored` in `.gitattributes` in an earlier pull request; in mode
   `block` the comment still adds that a reviewer who is not the author can apply the accept label (N1.16).
 
+- TI02 (CORE-413): a removed test whose export the change also removes is now reported at `info`, not at the mode's
+  level, so it no longer fails the check: when a JavaScript or TypeScript test file the change keeps imports a name with
+  a named import from a relative path, the removed test calls it, and the same change removes that export from the
+  module (which it keeps and edits). The CLI and the Action read the changed source modules' text from git for this,
+  from a local diff only, in a read of their own with the test files' caps. A Python `parametrize` table with fewer
+  rows than the tests it replaces no longer clears them: a removed pytest test is cleared by a new parametrized test
+  only when its literal tables count at least as many rows as the removed tests it clears, and a table that is a name,
+  a call or holds a starred element, or whose `pytest.param` rows marked skip, skipif or xfail leave too few, clears
+  none. So a Python pull request that passed can now be blocked in mode `block`. The superset replacement (a test
+  replaced by a larger one under another name) still blocks; `docs/LIMITS.md` names it as a known false block.
+
 ### Fixed
 
 - TI12 no longer reports a `vi.mock` or `jest.mock` that already existed at base and only followed a moved module

@@ -19,7 +19,8 @@ exec(compile(sys.argv[1], "<pharn-ci-python-index>", "exec"), {"__name__": "__ph
  * normalized text with its test blocks and mock calls, and, when the file has any, the module names it imports
  * (`imports`, at most 1000) and the top-level import bindings into pytest or unittest whose local name differs from the
  * target (`aliases`, [local, target] pairs; TI03 resolves aliased skip spellings with them). A file with more than 1000
- * such bindings, or one whose name or target is longer than 500, is refused as too-large rather than cut. It only
+ * such bindings, or one whose name or target is longer than 500, is refused as too-large rather than cut. A test under
+ * literal parametrize tables carries the product of their counted rows (`tableRows`, for TI02's row rule). It only
  * parses (ast.parse); nothing in a file is run.
  */
 export const PYTHON_INDEX_SCRIPT = `import ast
@@ -249,6 +250,60 @@ def empty_table(decorators, aliases):
         if isinstance(values, (ast.List, ast.Tuple)) and not values.elts:
             return True
     return False
+
+
+# TI02's row rule. A pytest.param row is left out of the count when its marks= value holds one of these marks, written
+# in full or through an import alias of pytest or pytest.mark, as such, called, or in a list or tuple. The table is
+# narrower than DECORATOR_MODIFIERS on purpose: a bare name such as skip, skipIf or expectedFailure in marks= is a
+# variable here, which is not followed, so that row counts.
+PARAM_CALLS = ("pytest.param",)
+ROW_SKIP_MARKS = ("pytest.mark.skip", "pytest.mark.skipif", "pytest.mark.xfail")
+# The largest row count written. A product of several tables can grow without bound, while a file within the size
+# cap holds far fewer tests than this, so the clamp never changes a comparison and keeps the value a small integer.
+MAX_TABLE_ROWS = 1000000
+
+
+def row_skipped(row, aliases):
+    """Whether a table row is a pytest.param call whose marks= value holds a skip, skipif or xfail mark."""
+    if not isinstance(row, ast.Call) or canonical(dotted(row.func), PARAM_CALLS, aliases) is None:
+        return False
+    for keyword in row.keywords:
+        if keyword.arg != "marks":
+            continue
+        value = keyword.value
+        marks = list(value.elts) if isinstance(value, (ast.List, ast.Tuple)) else [value]
+        for mark in marks:
+            target = mark.func if isinstance(mark, ast.Call) else mark
+            if canonical(dotted(target), ROW_SKIP_MARKS, aliases) is not None:
+                return True
+    return False
+
+
+def table_rows(decorators, aliases):
+    """The product of the counted rows of the parametrize decorators on a def, clamped to MAX_TABLE_ROWS. None when
+    the def has no parametrize decorator, when one is not called, when a table (the second positional argument or
+    argvalues=) is not a list or tuple literal or holds a starred element, and when the product is 0."""
+    product = None
+    for decorator in decorators:
+        call = decorator if isinstance(decorator, ast.Call) else None
+        name = canonical(dotted(call.func if call is not None else decorator), DECORATOR_MODIFIERS, aliases)
+        if name != "pytest.mark.parametrize":
+            continue
+        if call is None:
+            return None
+        values = call.args[1] if len(call.args) > 1 else None
+        for keyword in call.keywords:
+            if keyword.arg == "argvalues":
+                values = keyword.value
+        if not isinstance(values, (ast.List, ast.Tuple)):
+            return None
+        if any(isinstance(row, ast.Starred) for row in values.elts):
+            return None
+        rows = sum(1 for row in values.elts if not row_skipped(row, aliases))
+        product = min((1 if product is None else product) * rows, MAX_TABLE_ROWS)
+    if product is None or product < 1:
+        return None
+    return product
 
 
 def is_false(node):
@@ -587,6 +642,7 @@ def build(text):
                 )
                 switch_off(entry, ctx, removed.get(id(node)))
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
+                entry["table_rows"] = table_rows(node.decorator_list, aliases)
                 blocks.append(entry)
                 inner = (entry, 2, ctx[CHAIN], record, False, False, False, ctx[FSTR], False, False)
             else:
@@ -606,6 +662,7 @@ def build(text):
                 entry = new_block(source, node, "describe", chain, mods)
                 switch_off(entry, ctx, removed.get(id(node)) or class_test_off(node.body))
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
+                entry["table_rows"] = None
                 blocks.append(entry)
                 removed.update(removals(node.body))
                 inner = (entry, 1, chain, None, False, False, False, ctx[FSTR], False, False)
@@ -773,6 +830,9 @@ def switch_off_fields(block, module_skip, out):
         out["removedAt"] = block["removed_at"]
     if module_skip is not None:
         out["moduleSkip"] = module_skip
+    rows = block["table_rows"]
+    if rows is not None and rows >= 1 and block["kind"] == "test":
+        out["tableRows"] = rows
     return out
 
 

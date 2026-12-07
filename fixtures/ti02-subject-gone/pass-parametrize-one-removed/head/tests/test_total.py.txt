@@ -1,0 +1,12 @@
+import pytest
+
+from shop import total
+
+
+@pytest.mark.parametrize("items,expected", [([1], 1)])
+def test_total(items, expected):
+    assert total(items) == expected
+
+
+def test_empty():
+    assert total([]) == 0

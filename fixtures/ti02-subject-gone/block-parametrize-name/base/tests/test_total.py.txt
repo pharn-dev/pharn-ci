@@ -1,0 +1,15 @@
+import pytest
+
+from shop import total
+
+
+def test_one_item():
+    assert total([1]) == 1
+
+
+def test_two_items():
+    assert total([1, 2]) == 3
+
+
+def test_empty():
+    assert total([]) == 0

@@ -1,0 +1,26 @@
+diff --git a/mathlib.py b/mathlib.py
+index 1111111..2222222 100644
+--- a/mathlib.py
++++ b/mathlib.py
+@@ -1,6 +1,2 @@
+ def add(a, b):
+     return a + b
+-
+-
+-def legacy_add(a, b):
+-    return a + b
+diff --git a/tests/test_math.py b/tests/test_math.py
+index 1111111..2222222 100644
+--- a/tests/test_math.py
++++ b/tests/test_math.py
+@@ -1,9 +1,5 @@
+-from mathlib import add, legacy_add
++from mathlib import add
+ 
+ 
+ def test_add():
+     assert add(1, 2) == 3
+-
+-
+-def test_legacy_add():
+-    assert legacy_add(1, 2) == 3

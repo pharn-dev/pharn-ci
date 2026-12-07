@@ -40326,6 +40326,336 @@ function applySignalOverrides(signals, omitted, overrides, mode) {
   };
 }
 
+// ../core/src/signals/moduleExports.ts
+function hasModifier(node, kind) {
+  return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind);
+}
+var isExported = (node) => hasModifier(node, ts.SyntaxKind.ExportKeyword);
+var isDefault = (node) => hasModifier(node, ts.SyntaxKind.DefaultKeyword);
+function bindsName(binding, name) {
+  if (ts.isIdentifier(binding)) return binding.text === name;
+  return binding.elements.some((element) => ts.isBindingElement(element) && bindsName(element.name, name));
+}
+function exportsName(sourceFile, name) {
+  for (const statement of sourceFile.statements) {
+    if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
+      if (statement.name?.text === name && isExported(statement) && !isDefault(statement)) return true;
+    } else if (ts.isVariableStatement(statement)) {
+      if (!isExported(statement)) continue;
+      const declarations = statement.declarationList.declarations;
+      if (declarations.some((declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name)) {
+        return true;
+      }
+    } else if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      if (statement.moduleSpecifier !== void 0 || statement.isTypeOnly || clause === void 0) continue;
+      if (!ts.isNamedExports(clause)) continue;
+      if (clause.elements.some((element) => !element.isTypeOnly && element.name.text === name)) return true;
+    }
+  }
+  return false;
+}
+function declaresName(statement, name) {
+  if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement) || ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement) || ts.isModuleDeclaration(statement) || ts.isImportEqualsDeclaration(statement)) {
+    const own = statement.name;
+    return own !== void 0 && ts.isIdentifier(own) && own.text === name;
+  }
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.some((declaration) => bindsName(declaration.name, name));
+  }
+  if (ts.isImportDeclaration(statement)) {
+    const clause = statement.importClause;
+    if (clause === void 0) return false;
+    if (clause.name?.text === name) return true;
+    const bindings = clause.namedBindings;
+    if (bindings === void 0) return false;
+    if (ts.isNamespaceImport(bindings)) return bindings.name.text === name;
+    return bindings.elements.some((element) => element.name.text === name);
+  }
+  return false;
+}
+function isCommonJsExport(target) {
+  let node = target;
+  let parts = 0;
+  while (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+    if (ts.isIdentifier(node.expression) && node.expression.text === "module" && ts.isPropertyAccessExpression(node) && node.name.text === "exports") {
+      return true;
+    }
+    node = node.expression;
+    parts++;
+  }
+  return ts.isIdentifier(node) && node.text === "exports" && parts > 0;
+}
+function assignsCommonJs(statement) {
+  if (!ts.isExpressionStatement(statement)) return false;
+  let expression = statement.expression;
+  while (ts.isParenthesizedExpression(expression)) expression = expression.expression;
+  while (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    if (isCommonJsExport(expression.left)) return true;
+    expression = expression.right;
+  }
+  return false;
+}
+function stillOffersName(sourceFile, name) {
+  for (const statement of sourceFile.statements) {
+    if (declaresName(statement, name)) return true;
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      if (clause === void 0 || !ts.isNamedExports(clause)) return true;
+      if (clause.elements.some((element) => element.name.text === name)) return true;
+    } else if (ts.isExportAssignment(statement)) {
+      if (statement.isExportEquals === true) return true;
+      if (ts.isIdentifier(statement.expression) && statement.expression.text === name) return true;
+    } else if (assignsCommonJs(statement)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// ../core/src/signals/subjectCalls.ts
+var spanKey = (line, endLine) => `${line}:${endLine}`;
+function testCallIndex(sourceFile) {
+  const lineOf3 = (position) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
+  const aliases = readConstAliases(sourceFile);
+  const bySpan = /* @__PURE__ */ new Map();
+  const stack = [{ node: sourceFile, depth: 0 }];
+  for (let entry = stack.pop(); entry !== void 0; entry = stack.pop()) {
+    const { node, depth } = entry;
+    if (depth > MAX_TEST_INDEX_DEPTH) return null;
+    if (ts.isCallExpression(node)) {
+      const parent = node.parent;
+      if (parent === void 0 || !ts.isCallExpression(parent) || parent.expression !== node) {
+        const key = spanKey(lineOf3(node.getStart(sourceFile)), lineOf3(node.end));
+        const list = bySpan.get(key);
+        if (list === void 0) bySpan.set(key, [node]);
+        else list.push(node);
+      }
+    }
+    ts.forEachChild(node, (child) => {
+      stack.push({ node: child, depth: depth + 1 });
+    });
+  }
+  return { sourceFile, bySpan, aliases };
+}
+function calledNames(calls, block) {
+  const { sourceFile } = calls;
+  const callbacks = [];
+  for (const call of calls.bySpan.get(spanKey(block.line, block.endLine)) ?? []) {
+    const found2 = blockCall(call, sourceFile, null, calls.aliases);
+    if (found2 !== null && found2.kind === "test" && found2.name === block.name && found2.callback !== null) {
+      callbacks.push(found2.callback);
+    }
+  }
+  if (callbacks.length !== 1) return null;
+  const names = /* @__PURE__ */ new Set();
+  const stack = [{ node: callbacks[0], depth: 0 }];
+  for (let entry = stack.pop(); entry !== void 0; entry = stack.pop()) {
+    const { node, depth } = entry;
+    if (depth > MAX_TEST_INDEX_DEPTH) return null;
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) names.add(node.expression.text);
+    ts.forEachChild(node, (child) => {
+      stack.push({ node: child, depth: depth + 1 });
+    });
+  }
+  return names;
+}
+
+// ../core/src/signals/subjectImports.ts
+var isRelative = (specifier) => specifier.startsWith("./") || specifier.startsWith("../");
+function relativeNamedImports(sourceFile) {
+  const found2 = /* @__PURE__ */ new Map();
+  let read = 0;
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const clause = statement.importClause;
+    const specifier = statement.moduleSpecifier.text;
+    if (clause === void 0 || clause.isTypeOnly || !isRelative(specifier)) continue;
+    const bindings = clause.namedBindings;
+    if (bindings === void 0 || !ts.isNamedImports(bindings)) continue;
+    for (const element of bindings.elements) {
+      if (read >= MAX_TEST_IMPORTS) return found2;
+      read++;
+      const imported = element.propertyName ?? element.name;
+      if (element.isTypeOnly || !ts.isIdentifier(imported) || imported.text === "default") continue;
+      found2.set(element.name.text, { imported: imported.text, specifier });
+    }
+  }
+  return found2;
+}
+function readsRequire(expression) {
+  let node = expression;
+  for (; ; ) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "require")
+      return true;
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) node = node.expression;
+    else if (ts.isParenthesizedExpression(node) || ts.isAwaitExpression(node)) node = node.expression;
+    else return false;
+  }
+}
+function bindingIdentifiers(name, into) {
+  if (ts.isIdentifier(name)) {
+    into.add(name.text);
+    return;
+  }
+  for (const element of name.elements) {
+    if (ts.isBindingElement(element)) bindingIdentifiers(element.name, into);
+  }
+}
+function importedNames(sourceFile) {
+  const names = /* @__PURE__ */ new Set();
+  for (const statement of sourceFile.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const clause = statement.importClause;
+      if (clause === void 0) continue;
+      if (clause.name !== void 0) names.add(clause.name.text);
+      const bindings = clause.namedBindings;
+      if (bindings === void 0) continue;
+      if (ts.isNamespaceImport(bindings)) {
+        names.add(bindings.name.text);
+        continue;
+      }
+      for (const element of bindings.elements) {
+        names.add(element.name.text);
+        if (element.propertyName !== void 0) names.add(element.propertyName.text);
+      }
+    } else if (ts.isImportEqualsDeclaration(statement)) {
+      names.add(statement.name.text);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (declaration.initializer !== void 0 && readsRequire(declaration.initializer)) {
+          bindingIdentifiers(declaration.name, names);
+        }
+      }
+    }
+  }
+  return names;
+}
+function declaredName(node) {
+  if (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node) || ts.isClassExpression(node) || ts.isEnumDeclaration(node) || ts.isModuleDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isImportEqualsDeclaration(node) || ts.isImportClause(node) || ts.isNamespaceImport(node) || ts.isImportSpecifier(node)) {
+    const name = node.name;
+    return name !== void 0 && ts.isIdentifier(name) ? name : null;
+  }
+  return null;
+}
+function bindingCounts(sourceFile) {
+  const counts2 = /* @__PURE__ */ new Map();
+  const stack = [{ node: sourceFile, depth: 0 }];
+  for (let entry = stack.pop(); entry !== void 0; entry = stack.pop()) {
+    const { node, depth } = entry;
+    if (depth > MAX_TEST_INDEX_DEPTH) return null;
+    const name = declaredName(node);
+    if (name !== null) counts2.set(name.text, (counts2.get(name.text) ?? 0) + 1);
+    ts.forEachChild(node, (child) => {
+      stack.push({ node: child, depth: depth + 1 });
+    });
+  }
+  return counts2;
+}
+
+// ../core/src/signals/subjectGone.ts
+var isJsTs = (path) => {
+  const language = sourceLanguage(path);
+  return language === "ts" || language === "js";
+};
+function textsOf2(side) {
+  return "unavailable" in side ? null : new Map(side.files.map((file) => [file.path, file.text]));
+}
+function parserOf(texts) {
+  const parsed = /* @__PURE__ */ new Map();
+  return (path) => {
+    if (parsed.has(path)) return parsed.get(path) ?? null;
+    let result = null;
+    const text = texts.get(path);
+    if (text !== void 0 && text.length <= MAX_TEST_INDEX_CHARS) {
+      const parse3 = parseTestFile(scriptKindOf(path), text);
+      if (parse3.ok && parse3.syntaxErrors === 0) result = parse3.sourceFile;
+    }
+    parsed.set(path, result);
+    return result;
+  };
+}
+function memo(compute) {
+  const values = /* @__PURE__ */ new Map();
+  return (path) => {
+    if (values.has(path)) return values.get(path);
+    const value = compute(path);
+    values.set(path, value);
+    return value;
+  };
+}
+function subjectGoneTests(input) {
+  const gone = /* @__PURE__ */ new Set();
+  const { subjectSources, testSources } = input;
+  if (subjectSources === void 0) return gone;
+  const keptFiles = new Set(
+    input.pairs.filter((pair) => pair.basePath === pair.headPath && isJsTs(pair.basePath)).map((pair) => pair.basePath)
+  );
+  const candidates = input.unmatched.filter((candidate) => keptFiles.has(candidate.path));
+  if (candidates.length === 0) return gone;
+  const testBase = textsOf2(testSources.base);
+  const testHead = textsOf2(testSources.head);
+  const moduleBase = textsOf2(subjectSources.base);
+  const moduleHead = textsOf2(subjectSources.head);
+  if (testBase === null || testHead === null || moduleBase === null || moduleHead === null) return gone;
+  const diffByPath = new Map(input.diff.map((file) => [file.path, file]));
+  const modifiedInPlace = (path) => {
+    const entry = diffByPath.get(path);
+    return entry !== void 0 && entry.status === "modified" && entry.oldPath === path;
+  };
+  const known2 = new Set(input.repoFiles);
+  const lookup2 = (candidate) => known2.has(candidate) ? candidate : void 0;
+  const parseTestBase = parserOf(testBase);
+  const parseTestHead = parserOf(testHead);
+  const parseModuleBase = parserOf(moduleBase);
+  const parseModuleHead = parserOf(moduleHead);
+  const importsOf = memo((path) => {
+    const file = parseTestBase(path);
+    return file === null ? /* @__PURE__ */ new Map() : relativeNamedImports(file);
+  });
+  const countsOf = memo((path) => {
+    const file = parseTestBase(path);
+    return file === null ? null : bindingCounts(file);
+  });
+  const callsOf = memo((path) => {
+    const file = parseTestBase(path);
+    return file === null ? null : testCallIndex(file);
+  });
+  const headImportsOf = memo((path) => {
+    const file = parseTestHead(path);
+    return file === null ? null : importedNames(file);
+  });
+  const subjectRemoved = memo((key) => {
+    const [path, specifier, imported] = JSON.parse(key);
+    const module = resolveRelativeModule(path, specifier, lookup2);
+    if (module === null || !isJsTs(module) || isTestFile(module) || !modifiedInPlace(module)) return false;
+    const base = parseModuleBase(module);
+    if (base === null || !exportsName(base, imported)) return false;
+    const head = parseModuleHead(module);
+    return head !== null && !stillOffersName(head, imported);
+  });
+  for (const candidate of candidates) {
+    const { path, block } = candidate;
+    if (!modifiedInPlace(path)) continue;
+    const imports = importsOf(path);
+    if (imports.size === 0) continue;
+    const counts2 = countsOf(path);
+    const calls = callsOf(path);
+    if (counts2 === null || calls === null) continue;
+    const called = calledNames(calls, block);
+    if (called === null) continue;
+    for (const [local, { imported, specifier }] of imports) {
+      if (counts2.get(local) !== 1 || !called.has(local)) continue;
+      if (!subjectRemoved(JSON.stringify([path, specifier, imported]))) continue;
+      const headImports = headImportsOf(path);
+      if (headImports === null || headImports.has(imported) || headImports.has(local)) continue;
+      gone.add(block);
+      break;
+    }
+  }
+  return gone;
+}
+
 // ../core/src/signals/testName.ts
 var NAME_SEPARATOR = " \u203A ";
 var MAX_DETAIL3 = 300;
@@ -40353,6 +40683,13 @@ function removedDynamicTestDetail(name, line) {
     'The test "',
     name,
     `", whose name is computed, at line ${line} of the base is gone at head, and no test with a similar body takes its place.`
+  );
+}
+function removedWithSubjectDetail(name, line) {
+  return detailWithName(
+    'The test "',
+    name,
+    `" at line ${line} of the base is gone at head together with the export it called, which this change removes from its module.`
   );
 }
 function emptiedTestDetail(name, baseCount) {
@@ -40473,12 +40810,12 @@ function bodyTokenSet(body) {
   return new Set(bodyTokens(body));
 }
 function tokenSetMemo() {
-  const memo = /* @__PURE__ */ new Map();
+  const memo2 = /* @__PURE__ */ new Map();
   return (block) => {
-    let found2 = memo.get(block);
+    let found2 = memo2.get(block);
     if (found2 === void 0) {
       found2 = bodyTokenSet(block.body);
-      memo.set(block, found2);
+      memo2.set(block, found2);
     }
     return found2;
   };
@@ -40619,6 +40956,14 @@ function eachReplacements(candidates, fresh) {
   }
   return answers;
 }
+function answersWithEnoughRows(answers) {
+  const counts2 = /* @__PURE__ */ new Map();
+  for (const answer of answers) counts2.set(answer.fresh, (counts2.get(answer.fresh) ?? 0) + 1);
+  return answers.filter((answer) => {
+    const rows = answer.fresh.block.tableRows;
+    return rows !== void 0 && rows >= (counts2.get(answer.fresh) ?? 0);
+  });
+}
 
 // ../core/src/signals/testMatch.ts
 var byLine = (a, b) => a.line - b.line;
@@ -40689,12 +41034,12 @@ function push(map, key, value) {
   else list.push(value);
 }
 function memoOf(compute) {
-  const memo = /* @__PURE__ */ new Map();
+  const memo2 = /* @__PURE__ */ new Map();
   return (block) => {
-    let found2 = memo.get(block);
+    let found2 = memo2.get(block);
     if (found2 === void 0) {
       found2 = compute(block);
-      memo.set(block, found2);
+      memo2.set(block, found2);
     }
     return found2;
   };
@@ -40861,10 +41206,11 @@ function matchTests(touched, deleted) {
     const afterRename = fileLeft.filter((candidate) => !renamed.has(candidate.block));
     const cleared = /* @__PURE__ */ new Set();
     const clearing = [];
-    for (const answer of eachReplacements(
+    const eachAnswers = eachReplacements(
       afterRename.map((candidate) => candidate.block),
       entries
-    )) {
+    );
+    for (const answer of sourceLanguage(file.headPath) === "py" ? answersWithEnoughRows(eachAnswers) : eachAnswers) {
       cleared.add(answer.candidate);
       clearing.push(answer.fresh);
       replaced.push({
@@ -41106,14 +41452,25 @@ function detectTI01(diff, mode, moved = /* @__PURE__ */ new Set(), compared2 = /
 }
 
 // ../core/src/signals/ti02.ts
-function detectTI02(match, mode) {
-  return match.unmatched.map(({ path, block }) => ({
-    id: "TI02",
-    severity: block.nameDynamic ? "warn" : mode,
-    path,
-    line: block.line,
-    detail: block.nameDynamic ? removedDynamicTestDetail(fullTestName(block), block.line) : removedTestDetail(fullTestName(block), block.line)
-  }));
+function detectTI02(match, mode, subjectGone) {
+  return match.unmatched.map(({ path, block }) => {
+    if (subjectGone?.has(block) === true) {
+      return {
+        id: "TI02",
+        severity: "info",
+        path,
+        line: block.line,
+        detail: removedWithSubjectDetail(fullTestName(block), block.line)
+      };
+    }
+    return {
+      id: "TI02",
+      severity: block.nameDynamic ? "warn" : mode,
+      path,
+      line: block.line,
+      detail: block.nameDynamic ? removedDynamicTestDetail(fullTestName(block), block.line) : removedTestDetail(fullTestName(block), block.line)
+    };
+  });
 }
 
 // ../core/src/signals/ti03.ts
@@ -41345,13 +41702,13 @@ function ti03Aliases(sources, python, js, deletedBase) {
     }
     return state;
   };
-  const isJsTs = (path) => {
+  const isJsTs3 = (path) => {
     const language = sourceLanguage(path);
     return language === "ts" || language === "js";
   };
   const jsMap = (side, path) => side === "base" ? js?.base.get(path) ?? deletedBase?.get(path) : js?.head.get(path);
   const own = (side, path) => {
-    if (isJsTs(path)) return jsMap(side, path);
+    if (isJsTs3(path)) return jsMap(side, path);
     const state = stateOf(side, path);
     return state.text ? state.map : void 0;
   };
@@ -41359,7 +41716,7 @@ function ti03Aliases(sources, python, js, deletedBase) {
     base: (path) => own("base", path),
     head: (path) => own("head", path),
     forFile(file) {
-      if (isJsTs(file.path)) {
+      if (isJsTs3(file.path)) {
         const base2 = jsMap("base", file.oldPath);
         const head2 = jsMap("head", file.path);
         return { ...base2 === void 0 ? {} : { base: base2 }, ...head2 === void 0 ? {} : { head: head2 } };
@@ -41446,7 +41803,7 @@ function effective(view, block) {
   const at = innermost(view, block);
   return stronger(ownState(block, view), at === -1 ? NONE : view.groupState[at]);
 }
-function textsOf2(side) {
+function textsOf3(side) {
   const texts = /* @__PURE__ */ new Map();
   if ("files" in side) for (const file of side.files) texts.set(file.path, file.text);
   return texts;
@@ -41472,7 +41829,7 @@ function detectTI03Pairs(input) {
   for (const file of input.touched.added) groups.head.set(file.headPath, file.headGroups ?? []);
   for (const file of input.touched.headOnly ?? []) groups.head.set(file.headPath, file.headGroups ?? []);
   for (const [path, list] of input.movedGroups ?? []) if (!groups.base.has(path)) groups.base.set(path, list);
-  const texts = { base: textsOf2(input.sources.base), head: textsOf2(input.sources.head) };
+  const texts = { base: textsOf3(input.sources.base), head: textsOf3(input.sources.head) };
   const added = /* @__PURE__ */ new Map();
   for (const file of input.diff) if (file.status !== "deleted") added.set(file.path, file.addedLines);
   const views = { base: /* @__PURE__ */ new Map(), head: /* @__PURE__ */ new Map() };
@@ -46811,7 +47168,18 @@ function check(input) {
         ...ti03AliasMaps === void 0 ? {} : { aliases: ti03AliasMaps }
       });
       const capped = capFindings([
-        ...detectTI02(match, comparedMode),
+        ...detectTI02(
+          match,
+          comparedMode,
+          subjectGoneTests({
+            unmatched: match.unmatched,
+            pairs: touched.pairs,
+            diff: signalDiff,
+            repoFiles: input.repoFiles,
+            testSources: input.testSources,
+            subjectSources: input.subjectSources
+          })
+        ),
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged, comparedMode),
         ...detectTI07(judged, signalDiff, comparedMode),
@@ -49683,6 +50051,29 @@ function parseLsTreeSizes(text) {
   return sizes;
 }
 
+// ../core/src/subjectSources.ts
+var DECLARATION_FILE = /\.d\.[cm]?ts$/;
+var isJsTs2 = (path) => {
+  const language = sourceLanguage(path);
+  return language === "ts" || language === "js";
+};
+function selectSubjectSourcePaths(diff) {
+  const testEdited = diff.some(
+    (file) => file.status === "modified" && (file.removedCount ?? 0) >= 1 && isTestFile(file.path) && isJsTs2(file.path)
+  );
+  if (!testEdited) return { base: [], head: [] };
+  const base = /* @__PURE__ */ new Set();
+  const head = /* @__PURE__ */ new Set();
+  for (const file of diff) {
+    if (file.status !== "modified" || file.binary === true || (file.removedCount ?? 0) < 1) continue;
+    if (!isJsTs2(file.path) || isTestFile(file.path) || isTestConfigFile(file.path)) continue;
+    if (DECLARATION_FILE.test(file.path)) continue;
+    base.add(file.oldPath);
+    head.add(file.path);
+  }
+  return { base: [...base].sort(byCodeUnit), head: [...head].sort(byCodeUnit) };
+}
+
 // ../core/src/testIndex/pythonTypes.ts
 var PYTHON_INDEX_TIMEOUT_MS = 3e4;
 var PYTHON_INDEX_MAX_STDOUT_BYTES = 67108864;
@@ -49706,7 +50097,7 @@ var BLOCK_KEYS = [
   "bodyEnd",
   "assertions"
 ];
-var OPTIONAL_BLOCK_KEYS = ["guarded", "emptyTable", "removedAt", "moduleSkip"];
+var OPTIONAL_BLOCK_KEYS = ["guarded", "emptyTable", "removedAt", "moduleSkip", "tableRows"];
 var ASSERTION_KEYS = ["chain", "line", "awaited", "inTryCatch", "afterEarlyReturn"];
 var OPTIONAL_ASSERTION_KEYS = ["underFalseIf"];
 var MOCK_KEYS = ["callee", "specifier", "line"];
@@ -49764,6 +50155,7 @@ function switchOffFields(raw, where) {
   }
   if (Object.hasOwn(raw, "removedAt")) fields.removedAt = checkInt(raw.removedAt, where, "block removedAt", 1);
   if (Object.hasOwn(raw, "moduleSkip")) fields.moduleSkip = checkInt(raw.moduleSkip, where, "block moduleSkip", 1);
+  if (Object.hasOwn(raw, "tableRows")) fields.tableRows = checkInt(raw.tableRows, where, "block tableRows", 1);
   return fields;
 }
 function mapAssertion(value, where) {
@@ -50984,6 +51376,60 @@ def empty_table(decorators, aliases):
     return False
 
 
+# TI02's row rule. A pytest.param row is left out of the count when its marks= value holds one of these marks, written
+# in full or through an import alias of pytest or pytest.mark, as such, called, or in a list or tuple. The table is
+# narrower than DECORATOR_MODIFIERS on purpose: a bare name such as skip, skipIf or expectedFailure in marks= is a
+# variable here, which is not followed, so that row counts.
+PARAM_CALLS = ("pytest.param",)
+ROW_SKIP_MARKS = ("pytest.mark.skip", "pytest.mark.skipif", "pytest.mark.xfail")
+# The largest row count written. A product of several tables can grow without bound, while a file within the size
+# cap holds far fewer tests than this, so the clamp never changes a comparison and keeps the value a small integer.
+MAX_TABLE_ROWS = 1000000
+
+
+def row_skipped(row, aliases):
+    """Whether a table row is a pytest.param call whose marks= value holds a skip, skipif or xfail mark."""
+    if not isinstance(row, ast.Call) or canonical(dotted(row.func), PARAM_CALLS, aliases) is None:
+        return False
+    for keyword in row.keywords:
+        if keyword.arg != "marks":
+            continue
+        value = keyword.value
+        marks = list(value.elts) if isinstance(value, (ast.List, ast.Tuple)) else [value]
+        for mark in marks:
+            target = mark.func if isinstance(mark, ast.Call) else mark
+            if canonical(dotted(target), ROW_SKIP_MARKS, aliases) is not None:
+                return True
+    return False
+
+
+def table_rows(decorators, aliases):
+    """The product of the counted rows of the parametrize decorators on a def, clamped to MAX_TABLE_ROWS. None when
+    the def has no parametrize decorator, when one is not called, when a table (the second positional argument or
+    argvalues=) is not a list or tuple literal or holds a starred element, and when the product is 0."""
+    product = None
+    for decorator in decorators:
+        call = decorator if isinstance(decorator, ast.Call) else None
+        name = canonical(dotted(call.func if call is not None else decorator), DECORATOR_MODIFIERS, aliases)
+        if name != "pytest.mark.parametrize":
+            continue
+        if call is None:
+            return None
+        values = call.args[1] if len(call.args) > 1 else None
+        for keyword in call.keywords:
+            if keyword.arg == "argvalues":
+                values = keyword.value
+        if not isinstance(values, (ast.List, ast.Tuple)):
+            return None
+        if any(isinstance(row, ast.Starred) for row in values.elts):
+            return None
+        rows = sum(1 for row in values.elts if not row_skipped(row, aliases))
+        product = min((1 if product is None else product) * rows, MAX_TABLE_ROWS)
+    if product is None or product < 1:
+        return None
+    return product
+
+
 def is_false(node):
     return isinstance(node, ast.Constant) and not node.value
 
@@ -51320,6 +51766,7 @@ def build(text):
                 )
                 switch_off(entry, ctx, removed.get(id(node)))
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
+                entry["table_rows"] = table_rows(node.decorator_list, aliases)
                 blocks.append(entry)
                 inner = (entry, 2, ctx[CHAIN], record, False, False, False, ctx[FSTR], False, False)
             else:
@@ -51339,6 +51786,7 @@ def build(text):
                 entry = new_block(source, node, "describe", chain, mods)
                 switch_off(entry, ctx, removed.get(id(node)) or class_test_off(node.body))
                 entry["empty_table"] = empty_table(node.decorator_list, aliases)
+                entry["table_rows"] = None
                 blocks.append(entry)
                 removed.update(removals(node.body))
                 inner = (entry, 1, chain, None, False, False, False, ctx[FSTR], False, False)
@@ -51506,6 +51954,9 @@ def switch_off_fields(block, module_skip, out):
         out["removedAt"] = block["removed_at"]
     if module_skip is not None:
         out["moduleSkip"] = module_skip
+    rows = block["table_rows"]
+    if rows is not None and rows >= 1 and block["kind"] == "test":
+        out["tableRows"] = rows
     return out
 
 
@@ -51893,6 +52344,8 @@ async function gatherSources(deps, options) {
       }
     }
   }
+  const subjectSources = await gatherSubjectSources(deps, options);
+  if (subjectSources !== void 0) out.subjectSources = subjectSources;
   const agentConfigSources = await gatherAgentConfigSources(deps, options);
   if (agentConfigSources !== void 0) out.agentConfigSources = agentConfigSources;
   const agentInstructionSources = await gatherAgentInstructionSources(deps, options);
@@ -51972,6 +52425,18 @@ async function gatherTestSources(deps, options) {
     effect: "TI11 judged their path filters from the diff alone"
   });
   return mergeWorkflowSources(sources, workflows);
+}
+async function gatherSubjectSources(deps, options) {
+  if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return void 0;
+  const { diff, revisions } = options;
+  if (baseAndHeadUnread(options) !== null || revisions === void 0 || !("parsed" in diff)) return void 0;
+  const selected = selectSubjectSourcePaths(diff.parsed);
+  if (selected.base.length === 0 && selected.head.length === 0) return void 0;
+  return readChangedSources(deps, options, {
+    select: selectSubjectSourcePaths,
+    what: "the source modules the change edits",
+    effect: "TI02 did not soften a removed test whose export the change removes"
+  });
 }
 async function gatherAgentConfigSources(deps, options) {
   const paths = agentConfigSecretPaths(scanAgentSetup(options.repoFiles));

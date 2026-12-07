@@ -1,0 +1,51 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti02-subject-gone-parametrize-2/PLAN.md:299",
+      "problem": "The plan edits docs/LIMITS.md only in 'What TI02 misses', but section 8 'Size limits' (docs/LIMITS.md:2513) opens with 'Three reads have caps set by pharn-ci' and its test-file bullet (line 2596) states the extra 16 MiB per side the workflow read of its own may hold. A fourth capped read of the changed JS/TS source modules, up to another 16 MiB per side, would make section 8 untrue, and the residual 18 text the plan writes points readers to that section for the caps. Step 12 should also update section 8's opening and its test-file bullet, as G1-1 did for the threat model.",
+      "evidence": "`docs/LIMITS.md`, \"What TI02 misses\" (`docs/LIMITS.md:315`), gets three bullets."
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti02-subject-gone-parametrize-2/PLAN.md:323",
+      "problem": "The four planned THREAT-MODEL edits cover the read and the parse of the module text, but not the new way PR content lowers a finding. Removing or renaming the export inside its module turns a removed test's TI02 from block to info, and an agent that wants to drop a test can do that cheaply. That is the same class as residual 13, which records that a PR can delete a same-name source file to turn TI01 to info. The plan names the miss in docs/LIMITS.md only. Should residual 13, or a new residual, record that a PR controls this downgrade?",
+      "evidence": "`docs/THREAT-MODEL.md`, four places. Every existing sentence and test title in each stays; cite no new test title."
+    },
+    {
+      "id": "G2-3",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti02-subject-gone-parametrize-2/PLAN.md:281",
+      "problem": "The Python fixture runner is not said to pass mathlib.py as subjectSources. Without that text the block-pytest-subject-gone control blocks whatever the rule does, so it cannot show that the rule leaves a Python removal at block when the module text is present. The JS/TS runner's split (non-test paths go to subjectSources) should be stated for the Python runner too.",
+      "evidence": "`packages/node-io/test/ti02-subject-python-fixtures.test.ts` runs the Python cases of `fixtures/ti02-subject-gone/` through `indexPythonTestSources` and `check()`."
+    },
+    {
+      "id": "G2-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti02-subject-gone-parametrize-2/PLAN.md:175",
+      "problem": "decorator_modifiers resolves through DECORATOR_MODIFIERS, which also holds bare names (skip, skipIf, expectedFailure) and unittest.skip. So marks=skip, where skip is a local variable, is read as a skip mark and the row is not counted. That contradicts the planned LIMITS sentence that a row whose marks come through a variable still counts. It fails toward block, but either the bullet should name the exception or the row reader should accept only the pytest.mark spellings.",
+      "evidence": "`decorator_modifiers(marks, aliases)` yields a member of `ROW_SKIPS`."
+    },
+    {
+      "id": "G2-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti02-subject-gone-parametrize-2/PLAN.md:97",
+      "problem": "Condition (f) counts 'an exported function or class declaration named N' and does not leave out `export default function N`, whose exported name is `default`, not N. A base test that imports `{ N }` from such a module would then meet (f), although the SPEC asks that M export N at the merge base. Requiring the declaration to carry no default modifier would close this at no cost.",
+      "evidence": "It exports `N` in one of three forms: an exported function or class declaration named `N`;"
+    }
+  ]
+}

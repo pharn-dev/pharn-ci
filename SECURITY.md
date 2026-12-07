@@ -21,8 +21,8 @@ coordinated disclosure of any vulnerability in this repository.
   nothing else (no token, no repository name; row "Registry lookups" in [Data handling](#data-handling)). It makes no
   other request of its own and has no telemetry. The CLI makes no network calls of its own.
 - **Input parsing** (`packages/core`): lcov, Cobertura XML, JUnit XML, unified diffs, the config and policy files,
-  manifests and lockfiles are untrusted input, parsed by hand-written parsers; JS/TS test files are parsed by
-  `typescript5`'s `createSourceFile`. A crafted file must not crash, hang or exhaust memory in the
+  manifests and lockfiles are untrusted input, parsed by hand-written parsers; JS/TS test files, and the JS/TS
+  source modules a change edits next to them, are parsed by `typescript5`'s `createSourceFile`. A crafted file must not crash, hang or exhaust memory in the
   consumer's CI.
 - **The CLI** (`packages/cli`): reads files and runs `git` and `python3` in the working directory, and `pharn-ci test`
   runs the command it wraps.

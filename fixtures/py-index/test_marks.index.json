@@ -444,7 +444,8 @@
           "afterEarlyReturn": false
         }
       ],
-      "guards": []
+      "guards": [],
+      "tableRows": 3
     },
     {
       "kind": "test",
@@ -471,7 +472,8 @@
           "afterEarlyReturn": false
         }
       ],
-      "guards": []
+      "guards": [],
+      "tableRows": 2
     },
     {
       "kind": "test",

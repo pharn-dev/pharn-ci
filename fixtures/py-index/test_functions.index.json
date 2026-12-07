@@ -298,7 +298,8 @@
           "afterEarlyReturn": false
         }
       ],
-      "guards": []
+      "guards": [],
+      "tableRows": 2
     },
     {
       "kind": "test",
