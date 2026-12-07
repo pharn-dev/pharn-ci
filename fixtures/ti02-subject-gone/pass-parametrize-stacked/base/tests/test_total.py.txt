@@ -1,0 +1,31 @@
+import pytest
+
+from shop import total
+
+
+def test_one_item():
+    assert total([1]) == 1
+
+
+def test_two_items():
+    assert total([1, 2]) == 3
+
+
+def test_three_items():
+    assert total([1, 2, 3]) == 6
+
+
+def test_four_items():
+    assert total([1, 2, 3, 4]) == 10
+
+
+def test_five_items():
+    assert total([1, 2, 3, 4, 5]) == 15
+
+
+def test_six_items():
+    assert total([1, 2, 3, 4, 5, 6]) == 21
+
+
+def test_empty():
+    assert total([]) == 0

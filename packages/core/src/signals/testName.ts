@@ -50,6 +50,18 @@ export function removedDynamicTestDetail(name: string, line: number): string {
   );
 }
 
+/**
+ * TI02 at `info`: a removed test whose subject is gone, because the change also removes from its module the export the
+ * test called. `line` is the line in the base file. Fixed words around the name: no text of a module.
+ */
+export function removedWithSubjectDetail(name: string, line: number): string {
+  return detailWithName(
+    'The test "',
+    name,
+    `" at line ${line} of the base is gone at head together with the export it called, which this change removes from its module.`,
+  );
+}
+
 /** TI05: a test that had assertions at base and has none at head, and calls no assertion helper. */
 export function emptiedTestDetail(name: string, baseCount: number): string {
   return detailWithName(

@@ -26,7 +26,7 @@ that:
   `github-actions[bot]`, or by another bot that did not write the pull request or any of its commits. It deletes a comment only when concurrent runs left
   duplicates of that own marker comment.
 - **Untrusted input stays data.** The lcov, Cobertura, diff and config parsers are hand-written,
-  pure and non-recursive. JS and TS test files and test-runner config files go through TypeScript's
+  pure and non-recursive. JS and TS test files, test-runner config files and the JS and TS source modules a change edits next to a test file go through TypeScript's
   parser (`typescript` 5.9.3, used only through `createSourceFile` to build a syntax tree; nothing
   in them is compiled, imported or run), and Python test files through the runner's own `python3`,
   which only parses them (`ast.parse`, in a subprocess). File names render in code spans and message text is escaped, so neither can add links, images, emphasis,

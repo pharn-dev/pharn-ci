@@ -81,7 +81,8 @@ export function renameInPlace<F extends FreshTest>(
 /**
  * R2, `.each` replacement. Per group: a candidate with at least one assertion is cleared by the first, among the first
  * 256 not-yet-paired new-at-head `.each` tests of the group (line order), that shares a subject with it and holds every
- * assertion chain it held. One `.each` test may clear several candidates. Both lists must be in line order.
+ * assertion chain it held. One `.each` test may clear several candidates. Both lists must be in line order. The rows of
+ * a table are not counted here; for a Python file the caller passes the answers through `answersWithEnoughRows`.
  */
 export function eachReplacements<F extends FreshTest>(
   candidates: readonly TestBlock[],
@@ -127,6 +128,21 @@ export function eachReplacements<F extends FreshTest>(
     if (found !== undefined) answers.push({ candidate, fresh: found.entry });
   }
   return answers;
+}
+
+/**
+ * TI02's row rule for Python (CORE-413): the R2 answers of the parametrized tests whose counted rows (`tableRows`) are at
+ * least the number of candidates they answer, in input order. A parametrized test with fewer rows, or with no
+ * `tableRows` (a table that is a name, a call or holds a starred element), keeps none of its answers, so each of those
+ * candidates goes on as unmatched. Every comparison is an integer one.
+ */
+export function answersWithEnoughRows<F extends FreshTest>(answers: readonly Answer<F>[]): Answer<F>[] {
+  const counts = new Map<F, number>();
+  for (const answer of answers) counts.set(answer.fresh, (counts.get(answer.fresh) ?? 0) + 1);
+  return answers.filter((answer) => {
+    const rows = answer.fresh.block.tableRows;
+    return rows !== undefined && rows >= (counts.get(answer.fresh) ?? 0);
+  });
 }
 
 /** The subjects and assertion chains of one `.each` test, with the test. */

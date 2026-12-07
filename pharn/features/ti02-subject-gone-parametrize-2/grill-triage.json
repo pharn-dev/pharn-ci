@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "2b3e6f0b2c5d41d74441514144a36031a3b2018242c41508009efa2f9542f7a2",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "The plan stands; this is a documentation follow-up outside what the SPEC and the project rule ask of the build. Read this run: SECURITY.md line 24-25 and docs/safety.md line 28-31 each name what TypeScript's parser reads without the word only, so both sentences stay true after the change and become less complete, not false. The SECURITY.md bullet is already a summary and not a full list: it leaves out the test-runner config files and the Python parse that docs/safety.md and THREAT-MODEL row A1 name. The Data handling row the plan's Risks bullet speaks of (SECURITY.md line 95) says only that committed file text at the merge base and HEAD is read with git cat-file, so that claim of the plan is right. The SPEC's documentation scope lists five documents and neither of these two, and AGENTS.md (Repo protection) asks only docs/THREAT-MODEL.md of a change that adds parsing of untrusted input; the plan edits that file in rows A1 and C2 and residuals 13, 18, 19 and 48, which is where the full account lives. No test pins either sentence (searched this run). AGENTS.md rule 6 cannot be written by any plan in this project, so it is a hand edit whatever the plan says. Left for a person in the same pull request, beside the Layout line the plan already hands over: one clause each in SECURITY.md (Input parsing), docs/safety.md (Untrusted input stays data) and AGENTS.md rule 6, saying that the JS/TS source modules a change modifies are parsed too."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "proceed",
+      "reason": "Already handled by tests the plan keeps and plans, so the build cannot land the other reading. Read this run: the two goldens Step 1 edits hold plain tests with no each modifier (test_plain in both fixtures/py-index/test_functions.index.json and test_marks.index.json, test_with_helper and others in the first), the tests compare them with toStrictEqual (ac-py-index-functions line 386, ac-py-index-marks line 525), and Step 1 adds the key to three named parametrized tests only. The planned amendment to expectContract requires each modifier on any block that carries the key. The four contract tests the plan leaves unedited (assertions, classes, mocks, unittest) keep the exact twelve-key comparison on fixtures made of plain tests, so a key on a plain test fails them. The existing empty_table, which the plan says the new function reads like, skips every decorator that is not a parametrize call. A def with no parametrize decorator therefore has to give no key. Saying so in one sentence would be clearer, and the build does not need it."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "proceed",
+      "reason": "The plan stands; this is wording inside a file the plan already declares. Section 4 of docs/THREAT-MODEL.md asks that new parsing of untrusted input has a row before it merges, and the plan records the new input in two existing rows (C2 for the read from git, A1 for the parse) and in residuals 18, 19 and 48. Read this run: that is more than the document did for the nearest earlier case. The read of the changed workflow files for TI11 is named in no Surface cell and in neither row A1 nor row C2; it is recorded in residuals 14 and 18 only. So folding the source modules into rows A1 and C2 follows the document's own practice and goes further than it. Step 12 says what each row must add and does not fix the cell, no test pins either Surface cell (searched this run), and adding the words source modules to a Surface cell removes no existing sentence, so the build is free to name the input there. Whether the Surface cells should also name it is a small precision gain for a reviewer of the pull request, not something the build is blocked on."
+    },
+    {
+      "id": "G3-4",
+      "disposition": "proceed",
+      "reason": "An accepted bound the SPEC states: its Assumptions say the Action shares the same gathering code and has no criterion of its own, and AC-7 covers the CLI on a real repository. Read this run: packages/action/src/run.ts line 474 and packages/cli/src/main.ts line 435 both spread the gathered fields into CheckInput, so a key gatherSources returns reaches check() in both adapters with no adapter change, and the planned gather-subject-sources test checks the key on gatherSources itself with real git. The parity test's fixed key list is a filter, so it stays green unedited, and it already leaves out one gathered key (baseGitattributes is in GatheredSources and not in the list), so an unlisted key is how the test stands today. Adding the key there would mean editing an existing locked test and its temporary repository, since its first row expects every listed key to be present. A parity row for subjectSources is a fair later improvement; the build does not need it."
+    }
+  ]
+}

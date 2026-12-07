@@ -60,6 +60,7 @@ import { detectUnexercisedChanges } from "./signals/exercise.js";
 import { capFindings } from "./signals/findingCap.js";
 import { applySignalOverrides } from "./signals/overrides.js";
 import { keepSignalFileText, lineCutSignalFiles, textCutSignalFiles } from "./signals/signalFiles.js";
+import { subjectGoneTests } from "./signals/subjectGone.js";
 import { summarizeTestChanges } from "./signals/testChanges.js";
 import { matchTests } from "./signals/testMatch.js";
 import { binaryTouchedTestFiles, indexTouchedTestFiles, withBinaryTestFiles } from "./signals/testPairs.js";
@@ -207,9 +208,19 @@ export interface CheckInput {
    * counts as an added test file. A modified or added JS/TS or Python test file whose diff entry git shows as binary is
    * named with the reason `binary` even with no sources for it (a modified one is an error in mode `block` whatever the
    * merge base held, an added one a warning); it is still compared when both its sides index. It also holds the
-   * copies of the changed workflow files, for TI11's path-filter rule, read with a budget of their own.
+   * copies of the changed workflow files, for TI11's path-filter rule, read with a budget of their own. TI02's
+   * subject-gone rule reads the test files' imports and the removed tests' calls from it, beside `subjectSources`.
    */
   testSources?: TestSources | undefined;
+  /**
+   * The text of the JavaScript and TypeScript source modules the change modifies, at the merge base and at HEAD
+   * (`selectSubjectSourcePaths`: only when the change also modifies a JS/TS test file and removes a line of it), for
+   * TI02's subject-gone rule (`subjectGoneTests`): a removed test whose module export the change also removes is
+   * reported at `info`. node-io's `gatherSources` reads it from committed objects, from a local diff only, in a read of
+   * its own with its own budget, so it never costs a test file its place. Absent (the compare-API diff, an unavailable
+   * side, mode off), or a module missing from a side, softens nothing: TI02 is the finding it was.
+   */
+  subjectSources?: TestSources | undefined;
   /**
    * The Python test index of the `.py` test files in `testSources` (see `pythonTestSourceFiles` and
    * `pythonTestIndexFromRun`), built by the CLI and the Action. Absent means no `.py` text was read or the caller gave
@@ -500,7 +511,18 @@ export function check(input: CheckInput): Report {
         ...(ti03AliasMaps === undefined ? {} : { aliases: ti03AliasMaps }),
       });
       const capped = capFindings([
-        ...detectTI02(match, comparedMode),
+        ...detectTI02(
+          match,
+          comparedMode,
+          subjectGoneTests({
+            unmatched: match.unmatched,
+            pairs: touched.pairs,
+            diff: signalDiff,
+            repoFiles: input.repoFiles,
+            testSources: input.testSources,
+            subjectSources: input.subjectSources,
+          }),
+        ),
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged, comparedMode),
         ...detectTI07(judged, signalDiff, comparedMode),

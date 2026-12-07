@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+import * as math from "./math";
+
+describe("math", () => {
+  it("adds", () => {
+    expect(math.add(1, 2)).toBe(3);
+  });
+});

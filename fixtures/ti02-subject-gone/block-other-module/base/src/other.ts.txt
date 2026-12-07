@@ -1,0 +1,7 @@
+export function subtract(a: number, b: number): number {
+  return a - b;
+}
+
+export function legacyAdd(a: number, b: number): number {
+  return a + b;
+}

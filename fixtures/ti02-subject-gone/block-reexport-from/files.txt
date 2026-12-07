@@ -1,0 +1,3 @@
+src/legacy.ts
+src/math.test.ts
+src/math.ts

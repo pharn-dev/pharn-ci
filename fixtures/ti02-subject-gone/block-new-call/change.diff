@@ -1,0 +1,30 @@
+diff --git a/src/math.test.ts b/src/math.test.ts
+index 1111111..2222222 100644
+--- a/src/math.test.ts
++++ b/src/math.test.ts
+@@ -1,12 +1,8 @@
+ import { describe, expect, it } from "vitest";
+-import { add, legacyAdd } from "./math";
++import { add } from "./math";
+ 
+ describe("math", () => {
+   it("adds", () => {
+     expect(add(1, 2)).toBe(3);
+   });
+-
+-  it("legacy adds", () => {
+-    expect(new legacyAdd(1, 2)).toBeDefined();
+-  });
+ });
+diff --git a/src/math.ts b/src/math.ts
+index 1111111..2222222 100644
+--- a/src/math.ts
++++ b/src/math.ts
+@@ -1,7 +1,3 @@
+ export function add(a: number, b: number): number {
+   return a + b;
+ }
+-
+-export function legacyAdd(a: number, b: number): number {
+-  return a + b;
+-}

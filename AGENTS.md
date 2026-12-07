@@ -22,7 +22,8 @@ policy from pharn.dev and uploads the redacted report there (rule 5).
 - `packages/node-io` — private shared Node I/O for cli and action: git, file reads, directory listing, the
   coverage-file reading loop, the `python3` subprocess that indexes Python test files, and the spawn of the command
   `pharn-ci test` wraps (`runCommand`); `gatherSources()` decides once what the checks read from git (the test,
-  config, manifest, agent and changed workflow files at the merge base and `HEAD`); bundled into their dists.
+  config, manifest, agent and changed workflow files, and the JS/TS source modules a change edits next to a JS/TS
+  test file, at the merge base and `HEAD`); bundled into their dists.
 - `schema/` — JSON Schemas: `report.v2.json` (the report the tools write; `report.v1.json` is the earlier version),
   `policy.v1.json` (the org policy) and `upload-meta.v1.json` (the upload's `meta.json`). **Source of truth for all
   output.**
@@ -62,7 +63,7 @@ policy from pharn.dev and uploads the redacted report there (rule 5).
    today: `@actions/core`, `@actions/github` (action only; bundled into `packages/action/dist` with
    their transitive dependencies) and `typescript5` (core; `npm:typescript@5.9.3`, separate from the
    TypeScript 7 compiler the repo builds with, used only through `createSourceFile` to parse JS/TS test
-   and config files, never to compile or run them, and inlined into the CLI dist only: the Action ships it
+   and config files and the JS/TS source modules a change edits, never to compile or run them, and inlined into the CLI dist only: the Action ships it
    as the sha256-pinned `packages/action/dist/typescript.js`, loaded on the first parse, and bumping
    `typescript5` means refreshing `packages/action/src/vendored-typescript-pin.ts`; docs/THREAT-MODEL.md
    G1 and residual 19). Parsers (lcov, Cobertura XML, diff, config YAML subset) are hand-written on purpose.

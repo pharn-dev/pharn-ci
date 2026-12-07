@@ -341,7 +341,20 @@ whether a test is still good.
   of the first 256 unpaired new `.each` tests of its file and group (line order) that shares a subject (the function
   called first inside `expect(`, or right after a Python `assert`) and holds every assertion chain the removed test
   held. The `.each` test is listed once under renamed in `testIntegrity.changes`, and the table's rows are not compared,
-  so a table that lost a case the hand-written test had passes. One `.each` test may clear several tests.
+  so a table that lost a case the hand-written test had passes. One `.each` test may clear several tests. For
+  JavaScript and TypeScript the rows are not counted either; a Python table must have enough rows (the next bullet).
+- **A `parametrize` table with fewer rows than the tests it replaces (Python).** A removed pytest test is cleared by a
+  new `@pytest.mark.parametrize` test of its file and group, under the `.each` rule above, only when the new test's
+  tables have at least as many counted rows as the removed tests it would clear; with fewer rows it clears none of them,
+  and each is reported. A table is the decorator's second positional argument or its `argvalues=`, and must be a list
+  or tuple literal: a table that is a name or a call clears nothing, and a starred element makes a table not a literal.
+  Stacked tables count as the product of their rows, and each must be a literal. A `pytest.param` row marked `skip`,
+  `skipif` or `xfail` is not counted: the mark must be written as `pytest.mark.skip`, `pytest.mark.skipif` or
+  `pytest.mark.xfail` (or through an import alias of `pytest` or of `pytest.mark`, as for decorators), called or not,
+  alone or in a list or tuple. A row whose marks come through a variable still counts, whatever the variable's name
+  (`skip` included), and the bare and unittest spellings a decorator may use are not read in `marks=`. A row marked
+  `skipif` is not counted even where its condition is false, which can block an honest merge; the accept label clears
+  it. A parametrized test with too few rows is not offered to a second parametrized test of the same shape.
 - **A test moved to another touched file under a new name.** A removed test that nothing in its own file or by exact leaf
   name or body hash matched takes the first unused new test of another touched file (head path, then line) whose body
   tokens have a Jaccard of at least 4/5; else the first whose full-name words have a Jaccard of at least 1/2, whose body
@@ -361,6 +374,26 @@ whether a test is still good.
   of them (by name or by body; only an `.each` test answers several), no other new test of the file holds the other
   one's body, and the rename in place needs as many new tests as removed ones. That test is reported as removed (`block`, `warn`
   in mode `warn`) although its assertions still run, in the merged test. The accept label clears it.
+- **A superset replacement: a known false block.** A test replaced by a larger test under another name that still
+  checks what the old one checked (the old assertion among several more, in a body that shares too little of the old
+  text for the rename rules) is reported as removed (`block`, `warn` in mode `warn`). Comparing assertion sets would let
+  a renamed test with a weaker matcher that looks equal pass, so no rule clears it. A person who confirms the
+  replacement clears it with the accept label.
+- **A test removed with the export it called: reported at `info`, its subject is gone.** When the change removes a test
+  from a JavaScript or TypeScript test file it keeps, and also removes from a module the export that test called, TI02
+  reports the test at `info`, not at the mode's level: the subject is gone and the test could not run. The rule reads
+  JavaScript and TypeScript only: a Python test removed with the function it called is still reported at the mode's
+  level. It needs all of these: the test file imports the name with a static named import from a relative specifier
+  (`import { N } from "./m"`, or `{ N as L }`); the removed test calls that name; the module exports it at the merge
+  base; at `HEAD` the module neither declares nor exports it in any form (no re-export, `export *`, `export default` of
+  it or CommonJS export); and the test file no longer imports it. Only the test file's own imports and that one module
+  are read, so a subject moved to another module is not looked for and its removed test is reported at `info`; an
+  export renamed inside its module is not looked for either, and its removed test is reported at `info` too. Because
+  the pull request controls both texts, it can lower its own TI02 this way (`docs/THREAT-MODEL.md`, residual 48). The
+  module's text is read only from a diff read from local git; with the compare API nothing is softened. A deleted or
+  renamed module, a renamed test file, a second binding of the name anywhere in the test file, an
+  `export default function` of the name, a default or namespace import, `require(…)`, `new N(…)`, and a module past a
+  read cap (section 8) or refused by the parser each soften nothing.
 - **Names read from the text.** A test whose name is computed (a template literal with a substitution, `.each`, `.for`
   or any other expression) is matched by body only and reported as `warn`; two tests with the same full name are
   compared as a multiset, in line order.
@@ -2536,11 +2569,13 @@ run. What it does not do:
 
 ## 8. Size limits
 
-Which inputs have a size limit, what it is, and what you see when it is passed. Three reads have caps
+Which inputs have a size limit, what it is, and what you see when it is passed. Four reads have caps
 set by pharn-ci: the text of the test and test-config files (the last bullet), the text of the changed
-workflow files (read with the same caps, for TI11's path filters and, under a policy, P13), and the
-manifests and lockfiles dependency safety reads (100 files, 32 MiB per file and per side). Every other
-input is limited by git, Node or GitHub alone.
+workflow files (read with the same caps, for TI11's path filters and, under a policy, P13), the text of
+the JavaScript and TypeScript source modules a change modifies beside a JS/TS test file it removes a line
+of (read with the same caps, for TI02's subject-gone rule), and the manifests and lockfiles dependency
+safety reads (100 files, 32 MiB per file and per side). Every other input is limited by git, Node or
+GitHub alone.
 
 - **The diff.** From local git (the CLI, and the Action when the checkout has the base) it is read
   line by line as git writes it, with no fixed limit. Memory holds the changed paths and their added
@@ -2619,7 +2654,11 @@ input is limited by git, Node or GitHub alone.
   (16 MiB) in all. TI11's path-filter rule reads both copies of each changed workflow file (the base copy at a
   rename's old path) in a read of its own with the same three caps. So a change that also touches workflow files can
   make the job hold up to another 16 MiB per side, and a workflow copy dropped past a cap is judged from the diff
-  alone (`docs/LIMITS.md`, What TI11 misses). The test files the change modifies (a modified entry, or a rename with a
+  alone (`docs/LIMITS.md`, What TI11 misses). TI02's subject-gone rule reads the base and head copies of the
+  JavaScript and TypeScript source modules the change modifies, when it also modifies a JS/TS test file and removes a
+  line of it, in a read of their own with the same three caps, only from a diff read from local git and in every mode
+  but `off`. So such a change can make the job hold up to another 16 MiB per side, and a module dropped past a cap
+  softens nothing (the finding stays as it is). The test files the change modifies (a modified entry, or a rename with a
   test-file path on both sides) are read first on both sides, then the added and deleted test files and the test-config
   files, each group in code-unit order, so other files cannot use up the 200-file cap ahead of a modified test file and
   which files are read does not depend on the order of the diff. When the change touches one of the five root

@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "1d015cf34ce06e548fd26ac807e9b1a9754ba4a62a29b355fedf6e5d85d5daa5",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Step 12 and the Files line for docs/THREAT-MODEL.md name only row A1 and residual 19, and no criterion pins the rows, so a build that follows the plan would leave the git-read row untrue. Read this run: row C2 (docs/THREAT-MODEL.md:58) is the row that states which blobs the CLI and the Action read from git, under which caps, and that the text never leaves the job, and residual 18 (line 241) states the memory the job can hold and already carries a sentence for the workflow files' separate read; row C7 documents that separate read the same way. The re-plan must add to Step 12, the Files description and the Constraints mapping: row C2 says the base and head blobs of the modified JS/TS source modules are read through the same reader in a read of their own with the same three caps, only from a local diff, held in memory only, with no module text reaching the report; residual 18 says this read can hold up to another 16 MiB per side. The file is already declared, so no new path is needed."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "proceed",
+      "reason": "The plan stands. The quick-start table at docs/checks/test-integrity.md:158-163 is introduced by a sentence saying a cheat fails only when its signal reports it at block, and its TI01 row reads fails with no qualifier although TI01 already has info cases, so leaving the TI02 row as it is follows the table's own convention. AC-13 pins only the one line that starts with the TI02 signal id, which the plan edits, and the SPEC scopes the rows that name TI02's levels; the quick-start row names no level. Qualifying it would be a small docs improvement the build does not need."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "proceed",
+      "reason": "This is a bound the SPEC states and accepts: its Constraints say reading source modules is bounded, that a module past a cap is not read and that nothing is softened for it (SPEC.md:258-260), and the plan's LIMITS bullet in Step 12 says the same. The miss fails closed: a module crowded out of the 200-file or 16 MiB budget leaves the finding at block, which is what every such change gets today, so no pull request can use the competition to soften anything. Narrowing the selector to imported modules would need the base test texts before the read and is a design change the criteria do not ask for; naming the competition in the LIMITS bullet is a wording improvement the build does not need."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "Read this run: parseTestFile (packages/core/src/testIndex/parse.ts:48-66) already returns an ok false result for a parser throw, and its return type makes the helper handle that branch, so the natural reading of Step 6 is the result and not a new catch; Step 4 of the plan already cites parse-load-order.test.ts and keeps the first parser read inside parseTestFile. The harm named cannot be reached on this path either: the rule runs at check.ts:503, after matchTests at check.ts:400, and a candidate exists only for a test file the index has already parsed, so a parser that cannot load has thrown before the helper is called. A stray catch would be dead code that fails toward block. Tightening the sentence to say the helper adds no catch of its own is a wording improvement the build does not need; the re-plan that G1-1 causes may make it at no cost."
+    }
+  ]
+}

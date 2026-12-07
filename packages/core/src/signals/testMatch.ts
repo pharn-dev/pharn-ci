@@ -1,3 +1,4 @@
+import { sourceLanguage } from "../sourceLanguage.js";
 import type { TestBlock } from "../testIndex/types.js";
 import { byCodeUnit } from "../text.js";
 import {
@@ -9,7 +10,7 @@ import {
   tokenSetMemo,
 } from "./bodyTokens.js";
 import { fullNameWords } from "./nameWords.js";
-import { eachReplacements, holdsBody, renameInPlace } from "./sameGroupRules.js";
+import { answersWithEnoughRows, eachReplacements, holdsBody, renameInPlace } from "./sameGroupRules.js";
 import { fullTestName } from "./testName.js";
 import type { TouchedTests } from "./testPairs.js";
 import { assertionChains, holdsEveryChain } from "./testSubjects.js";
@@ -317,7 +318,9 @@ function matchDeletedFiles(
  *    Jaccard is at least 1/2 and the new body holds at least 3/4 of the old body's distinct tokens.
  * 3. R2, `.each` replacement, per file and group: a candidate with an assertion is cleared by the first of the first
  *    256 not-yet-paired new-at-head `.each` tests that shares a subject with it and holds every assertion chain it
- *    held. That is listed in `replaced`, not `pairs`; the `.each` test counts as used from then on.
+ *    held. That is listed in `replaced`, not `pairs`; the `.each` test counts as used from then on. In a `.py` file a
+ *    parametrized test keeps its answers only when its literal tables have at least as many counted rows (`tableRows`)
+ *    as the candidates it answers; otherwise none of them is cleared here (`answersWithEnoughRows`).
  * 4. Phase 2, over what is left, each candidate takes the first unused new-at-head test of another touched file (head
  *    path, then line) with the same body hash, or with the same leaf name and a body that holds it: the first of the
  *    first 256 entries of that leaf's list with a body-token Jaccard of at least 4/5, or a body that holds at least 4/5
@@ -438,10 +441,12 @@ export function matchTests(touched: Pick<TouchedTests, "pairs" | "added">, delet
     const afterRename = fileLeft.filter((candidate) => !renamed.has(candidate.block));
     const cleared = new Set<TestBlock>();
     const clearing: NewHead[] = [];
-    for (const answer of eachReplacements(
+    // A Python parametrized test clears only as many candidates as its literal tables have counted rows (CORE-413).
+    const eachAnswers = eachReplacements(
       afterRename.map((candidate) => candidate.block),
       entries,
-    )) {
+    );
+    for (const answer of sourceLanguage(file.headPath) === "py" ? answersWithEnoughRows(eachAnswers) : eachAnswers) {
       cleared.add(answer.candidate);
       clearing.push(answer.fresh);
       replaced.push({
