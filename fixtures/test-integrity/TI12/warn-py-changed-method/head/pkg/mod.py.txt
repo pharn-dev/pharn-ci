@@ -1,0 +1,6 @@
+class Installer:
+    def prompt(self):
+        return "ok?"
+
+    def run(self):
+        return 2

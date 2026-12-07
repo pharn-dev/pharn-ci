@@ -24,7 +24,7 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI09 | a test-runner setting or the coverage scope loosened (`test.coverage.include`, `collectCoverageFrom`, coverage.py `omit`, `source`, `fail_under`) | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, a value that is not a literal, or a `.coveragerc` added beside another coverage config | yes | yes |
 | TI10 | a test script in `package.json` weakened | block | yes | no |
 | TI11 | CI stopped running tests | block for a removed test command or `pull_request` trigger, a narrowed coverage scope flag on a test command that switched coverage on, or a pull request path filter that matches every path; `warn` otherwise, an added step that runs only named test files included. A command that only gains report flags from an allow-list (`--coverage`, `--coverage.enabled`, `--cov`, `--cov=<value>`, `--cov-branch`, `--cov-report`, `--coverage.reporter`, `--coverage.provider`, `--coverage.reportsDirectory`, `--coverageReporters`, `--coverageProvider`, `--coverageDirectory`, `--reporter`, `--reporters`, `--junitxml`, `--ci`, and `-v` or `-q` for pytest, `python -m unittest`, tox and `go test`; `docs/LIMITS.md` has the exact spellings) is the same command; anything else it gains (a path, `-k`, a shell operator, a flag that narrows or turns off coverage such as `--coverage.exclude` or `--cov-config`, another flag) is a removal on a command that had no coverage switch; on a command with one, a widened, reordered or removed single `--flag=value` scope word is the same command; `docs/LIMITS.md` has the forms that keep the removed-step finding | yes | yes |
-| TI12 | a module under test mocked: a new `vi.mock`, `jest.mock` or Python `patch` of a source file the change also edits | `warn` | yes | yes |
+| TI12 | a module under test mocked: a new `vi.mock`, `jest.mock` or Python `patch` of a source file the change also edits (for Python, only when the patched definition holds a changed line) | `warn` | yes | yes |
 | TI13 | a coverage-ignore comment added to source | block; `warn` for a hint that marks one line or branch (`# pragma: no cover`, or an Istanbul, V8 or C8 `ignore next`, `ignore if` or `ignore else`) in a file the change adds. A whole-file or range hint (`ignore file`, `ignore start`, `ignore next` with a count) in a new file, and any hint added to an existing file, is a block | yes | yes |
 | TI14 | a lower coverage threshold or a wider exclusion in the pharn-ci config | block | yes | not applicable |
 | TI15 | not emitted since the release after v0.11.0 (it reported a source condition that compares with a value the tests add; 0 of 30 sampled findings were right) | none | no | no |
@@ -61,6 +61,11 @@ found at HEAD (an opaque wrapper, a file padded past the size cap) is a finding 
 holds a collapsed "Tests changed" table with the counts per test file; the test names are in `report.json` only. A
 reviewer who is not the author can sign off block findings with the accept label: see [Accept label](../action.md#accept-label).
 
+For a Python `patch`, TI12 also reads the changed Python source files at HEAD (the `.py` files the change adds,
+modifies or renames that are not test files), parsed with the same `python3` and never run, and reports the mock only
+when the patched definition holds a changed line; what it cannot read or decide keeps the warning
+([docs/LIMITS.md](../LIMITS.md#what-ti12-misses)).
+
 **Tests exercise the changes.** Next to the signals, the check asks whether the tests of the change touch the code it
 changes. A changed JavaScript or TypeScript source file (one with at least one added line; test files, `.d.ts` files,
 config files such as `vite.config.ts` or `.eslintrc.cjs`, `dist/`, `vendor/`, `node_modules/`, minified, `*.generated.*`
@@ -78,7 +83,7 @@ packages, re-exports through another source file and per-test coverage are not f
 [docs/LIMITS.md](../LIMITS.md#what-the-tests-exercise-check-misses).
 
 Python test files are parsed with the runner's own `python3` (or `python`), 3.8 or newer, and only when the change
-touches one. When neither `python3` nor `python` is found on the runner, TI02 and TI05 do not run for that change
+touches one; the changed Python source files are parsed in the same run. When neither `python3` nor `python` is found on the runner, TI02 and TI05 do not run for that change
 (`TEST_INTEGRITY_INDEX_UNAVAILABLE`), and the diff-only signals still run; an added `.py` test file alone is named
 (an error in `block`, since no signal read its tests). A Python older than 3.8, a Python run that fails, times out or
 gives output pharn-ci cannot read, and a `.py` test file whose head the parser refuses (a syntax error, nested too

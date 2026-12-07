@@ -1,0 +1,19 @@
+diff --git a/tests/test_pkg.py b/tests/test_pkg.py
+index 1111111..2222222 100644
+--- a/tests/test_pkg.py
++++ b/tests/test_pkg.py
+@@ -2,0 +3 @@ def test_pkg(mocker):
++    mocker.patch("pkg.Name")
+diff --git a/pkg/__init__.py b/pkg/__init__.py
+index 3333333..4444444 100644
+--- a/pkg/__init__.py
++++ b/pkg/__init__.py
+@@ -2,0 +3 @@ from .core import Name
++__all__ = ["Name"]
+diff --git a/pkg/core.py b/pkg/core.py
+index 5555555..6666666 100644
+--- a/pkg/core.py
++++ b/pkg/core.py
+@@ -3 +3 @@ class Name:
+-        self.value = 1
++        self.value = 2

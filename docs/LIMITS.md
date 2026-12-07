@@ -868,6 +868,43 @@ TI12 reports a mock that is new at head when its specifier names a source file t
 renames, in JavaScript, TypeScript and Python test files. It reads the module specifier as written; it does not run
 the resolver of a bundler or of the interpreter.
 
+For Python it reads one step further: a patch counts only when the lines of the patched definition hold a changed
+line. After the module the name reaches, the rest of the dotted name is looked up in the changed source file's `HEAD`
+definitions and import bindings (parsed, never run), and a patch of a method the change leaves alone, or of a name the
+file only imports from a package the change does not touch, is not reported. A finding can go away, can name another
+file (the one that holds the patched definition), and can move to a later line or appear where none was given before.
+Everything the lookup cannot decide keeps the earlier warning.
+
+- **A name bound by a top-level assignment, or behind a star import.** The lookup sees only the module's top-level `def`,
+  `async def`, `class`, `import` and `from` statements. A name that is a top-level assignment, or comes in through a
+  star import, or is not found there, is still reported, naming the changed file.
+- **A changed source file that could not be read.** A file over the caps (512 KiB, 200 files, 16 MiB), not text,
+  refused by the index, with a lone carriage return, left unparsed by the script's deadline or output budget, or in a
+  diff that carries no hunk ranges, is still reported as before.
+- **Import hops.** At most three import hops are followed; a fourth is not, and the patch is reported.
+- **A name re-exported through an untouched file.** A name re-exported through a file the change leaves untouched is not
+  followed. An import is followed into the module it names and no shorter, so a changed package `__init__.py` above an
+  untouched imported module is not read for it. After a plain `import a.b`, a name that continues with `b` is followed
+  into `a.b` and no shorter, and a name that leaves it, as `a.c`, is looked up in the package `a`. In a package's own
+  `__init__.py`, `from . import near` names the submodule; in a sibling module the same import is looked up in the
+  package, and a changed `__init__.py` that does not bind the name is still reported, and named.
+- **Class attributes and inherited methods.** A class attribute and an inherited method patched through the class are
+  not reported: only a member the class body defines is looked up.
+- **Decorator lines.** A definition starts at its `def` or `class` line, so an edit to only the decorator lines above a
+  patched definition is not reported.
+- **Names made at run time.** A name a decorator or an attribute assignment creates at run time is not seen.
+- **A name bound again.** A name a changed source file defines or imports at top level and binds again (a top-level
+  assignment, or a definition or import under `if` or `try`) is read through its top-level definition or import alone,
+  so a patch of it is not reported when the changed code is only what the later binding names.
+- **Context lines.** A definition inside a hunk's context lines counts as changed. The diffs pharn-ci builds
+  (`git diff --unified=0`, in the CLI and the Action alike) have none.
+- **Caps and a fixed budget.** A name with more than 32 parts, or 1,000 characters, and a fourth hop keep the earlier
+  warning, and so does a check that spends the fixed per-check lookup budget: it reports every Python patch as before
+  this change. Vendored Python files the change touches count toward the source caps.
+- **Parsed in the same run, best effort.** The changed source files are parsed in the same interpreter run as the test
+  files. Keeping them inside that run's limits on time and output is best effort, so a run can still be killed at 30 s
+  and leave no Python test index.
+
 - **Bare specifiers.** `vi.mock("axios")` and every specifier that does not start with `./` or `../` is not resolved,
   so a package of the repository imported by its name is missed.
 - **Alias specifiers.** `@/cart`, `~/cart`, `#cart` and any path alias or `paths` mapping from `tsconfig.json` or the

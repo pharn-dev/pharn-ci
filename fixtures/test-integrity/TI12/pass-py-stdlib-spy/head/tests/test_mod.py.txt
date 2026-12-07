@@ -1,0 +1,6 @@
+import os
+
+
+def test_swap(mocker):
+    assert os.sep
+    mocker.patch("pkg.mod.os.replace", wraps=os.replace)

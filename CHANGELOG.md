@@ -118,6 +118,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   tool config file or adds a root-level Python module. The workflow read now also takes the root `package.json` at
   HEAD. No new message
   code, field or input; `docs/LIMITS.md` lists what passes, what still blocks and the gates.
+- TI12 counts a Python patch only when the patched definition is changed (CORE-643). The changed Python source files
+  are read at `HEAD` and parsed in the same interpreter run as the test files, and a `patch` of a method the change
+  leaves alone, or of a name imported from an untouched module, is no longer reported; what the lookup cannot read or
+  decide keeps the warning. No new message code.
 - An assertion moved under a condition that is always false (TI06: `if (false) { expect(...) }`, `if 0:`) and an
   unconditional `ctx.skip()` or `this.skip()` at the top of the body of a test that existed (TI03) now fail the check
   in `test-integrity: block` (CORE-400); before, they warned in every mode unless an org policy raised them. Forced to

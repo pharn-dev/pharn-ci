@@ -71,11 +71,12 @@ export { agentInstructionPaths } from "./setup/instructions.js";
 export { scanAgentSetup } from "./setup/scan.js";
 export { parseLsTreeSizes, parseLsTreeSymlinks } from "./setup/sizes.js";
 export { type StaleInstructionSources, staleInstructionPaths } from "./setup/stale.js";
+export { selectPythonSourcePaths } from "./signals/pythonSourceFiles.js";
 export { modifiedTestSourcePaths, pythonNotFoundStopsComparison } from "./signals/testPairs.js";
 export { selectSubjectSourcePaths } from "./subjectSources.js";
 export { isRootCoverageFile, rootCoverageFilesBySide, touchesRootCoverage } from "./testConfig/rootCoverage.js";
 export { oneLineDetail, pythonRunOutcome } from "./testIndex/pythonOutcome.js";
-export { planPythonIndex, pythonIndexStdin } from "./testIndex/pythonPlan.js";
+export { planPythonIndex, planPythonSources, pythonIndexStdin } from "./testIndex/pythonPlan.js";
 export { type PythonTestIndex, pythonTestIndexFromRun, pythonTestSourceFiles } from "./testIndex/pythonSides.js";
 export {
   PYTHON_INDEX_MAX_STDOUT_BYTES,
@@ -83,6 +84,8 @@ export {
   type PythonIndexFile,
   type PythonIndexRun,
   type PythonSourceFile,
+  type PythonSourceIndexFile,
+  type PythonSourceIndexResult,
   type PythonSpawnResult,
 } from "./testIndex/pythonTypes.js";
 export type { TestIndexResult } from "./testIndex/types.js";

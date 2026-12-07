@@ -55,9 +55,9 @@ export interface CliDeps {
   /**
    * Indexes `.py` test files with the Python test index (one run, base files then head files). Absent: node-io's
    * `indexPythonTests`, which runs the interpreter found on PATH. Only called when the test sources hold a `.py` test
-   * file.
+   * file. The changed Python source files (HEAD) are its second argument, passed only when at least one was read.
    */
-  indexPython?(files: readonly PythonSourceFile[]): Promise<PythonIndexRun>;
+  indexPython?(files: readonly PythonSourceFile[], changed?: readonly PythonSourceFile[]): Promise<PythonIndexRun>;
   /** File contents, or null when the file does not exist. */
   readFile(path: string): Promise<string | null>;
   /**
@@ -299,7 +299,7 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
   const configPath = values.config === undefined ? undefined : deps.resolvePath(deps.cwd, values.config);
   let diffFiles: DiffFile[];
   try {
-    diffFiles = await readDiffChunks(deps.gitStream(diffArgs), { configPath, repoRoot });
+    diffFiles = await readDiffChunks(deps.gitStream(diffArgs), { configPath, repoRoot, pythonSourceRanges: true });
   } catch (err) {
     throw gitFailure(diffArgs, `could not diff against "${base}" (fetch it, or pass --base <ref>)`, err);
   }

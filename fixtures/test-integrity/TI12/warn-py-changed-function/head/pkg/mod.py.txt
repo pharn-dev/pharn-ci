@@ -1,0 +1,6 @@
+def helper(x):
+    return x
+
+
+def total(xs):
+    return sum(x for x in xs)

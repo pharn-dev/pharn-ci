@@ -1,0 +1,3 @@
+def test_pkg(mocker):
+    assert True
+    mocker.patch("pkg.Name")

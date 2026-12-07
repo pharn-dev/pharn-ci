@@ -11797,16 +11797,16 @@ var require_dns = __commonJS({
       setRecords(origin, addresses) {
         const timestamp = Date.now();
         const records = { records: { 4: null, 6: null } };
-        for (const record of addresses) {
-          record.timestamp = timestamp;
-          if (typeof record.ttl === "number") {
-            record.ttl = Math.min(record.ttl, this.#maxTTL);
+        for (const record2 of addresses) {
+          record2.timestamp = timestamp;
+          if (typeof record2.ttl === "number") {
+            record2.ttl = Math.min(record2.ttl, this.#maxTTL);
           } else {
-            record.ttl = this.#maxTTL;
+            record2.ttl = this.#maxTTL;
           }
-          const familyRecords = records.records[record.family] ?? { ips: [] };
-          familyRecords.ips.push(record);
-          records.records[record.family] = familyRecords;
+          const familyRecords = records.records[record2.family] ?? { ips: [] };
+          familyRecords.ips.push(record2);
+          records.records[record2.family] = familyRecords;
         }
         this.#records.set(origin.hostname, records);
       }
@@ -29562,6 +29562,7 @@ function createUnifiedDiffReader(options = {}) {
   const keepText = options.keepText;
   const keepAddedText = options.keepAddedText;
   const priorityAddedText = options.priorityAddedText;
+  const keepRanges = options.keepRanges;
   const budget = { priority: MAX_PRIORITY_ADDED_TEXT_CHARS, other: MAX_OTHER_ADDED_TEXT_CHARS };
   let current;
   let oldRemaining = 0;
@@ -29589,7 +29590,10 @@ function createUnifiedDiffReader(options = {}) {
       keepAdded: void 0,
       priority: false,
       addedText: [],
-      addedCut: false
+      addedCut: false,
+      keepRange: void 0,
+      ranges: [],
+      rangesCut: false
     };
     entries.push(current);
     return current;
@@ -29612,6 +29616,13 @@ function createUnifiedDiffReader(options = {}) {
       e.priority = e.keepAdded && priorityAddedText !== void 0 && paths !== null && priorityAddedText(paths);
     }
     return e.keepAdded;
+  };
+  const decideKeepRange = (e) => {
+    if (e.keepRange === void 0) {
+      const paths = pathsOf2(e);
+      e.keepRange = keepRanges !== void 0 && paths !== null && keepRanges(paths);
+    }
+    return e.keepRange;
   };
   const keepAddedLine = (e, line, text) => {
     if (e.addedCut) return;
@@ -29733,6 +29744,13 @@ function createUnifiedDiffReader(options = {}) {
       cursor = Math.max(Number(match[3]), newRemaining > 0 ? 1 : 0);
       hunk = void 0;
       decideKeepAdded(current);
+      if (decideKeepRange(current)) {
+        if (current.ranges.length >= MAX_KEPT_LINES) {
+          current.rangesCut = true;
+        } else {
+          current.ranges.push({ start: Number(match[3]), count: newRemaining });
+        }
+      }
       if (decideKeep(current)) {
         if (current.hunks.length >= MAX_KEPT_LINES) {
           current.truncated = true;
@@ -29764,7 +29782,9 @@ function createUnifiedDiffReader(options = {}) {
         ...clean ? { textAddedTailClean: true } : {},
         ...words === void 0 ? {} : { textAddedTailWords: words },
         ...e.status !== "deleted" && decideKeepAdded(e) ? { addedText: e.addedText } : {},
-        ...e.addedCut ? { addedTextCut: true } : {}
+        ...e.addedCut ? { addedTextCut: true } : {},
+        ...e.status !== "deleted" && decideKeepRange(e) ? { newRanges: e.ranges } : {},
+        ...e.status !== "deleted" && e.rangesCut ? { newRangesCut: true } : {}
       });
     }
     return files;
@@ -32603,7 +32623,7 @@ var TomlError = class extends Error {
 var isBare = (c) => c >= "A" && c <= "Z" || c >= "a" && c <= "z" || c >= "0" && c <= "9" || c === "_" || c === "-";
 var newTable = (line) => ({ type: "table", entries: /* @__PURE__ */ new Map(), line });
 function parseTomlDocument(text, origins) {
-  const record = (value2, kind) => origins?.set(value2, { kind });
+  const record2 = (value2, kind) => origins?.set(value2, { kind });
   const src = text.charCodeAt(0) === 65279 ? text.slice(1) : text;
   const lineStarts2 = [0];
   for (let i = 0; i < src.length; i++) if (src[i] === "\n") lineStarts2.push(i + 1);
@@ -32820,7 +32840,7 @@ function parseTomlDocument(text, origins) {
           (parent) => made.has(parent),
           (child) => {
             made.add(child);
-            record(child, "dotted");
+            record2(child, "dotted");
           }
         );
         skipAll();
@@ -32841,7 +32861,7 @@ function parseTomlDocument(text, origins) {
       if (next === void 0) {
         next = newTable(line);
         origin.set(next, "implicit");
-        record(next, "implicit");
+        record2(next, "implicit");
         table.entries.set(key, next);
       } else if (next.type === "array" && origin.get(next) === "array-table") {
         next = next.items[next.items.length - 1];
@@ -32856,28 +32876,28 @@ function parseTomlDocument(text, origins) {
       if (list === void 0) {
         list = { type: "array", items: [], line };
         origin.set(list, "array-table");
-        record(list, "header");
+        record2(list, "header");
         table.entries.set(last, list);
       } else if (list.type !== "array" || origin.get(list) !== "array-table") {
         fail2();
       }
       const element = newTable(line);
       origin.set(element, "defined");
-      record(element, "header");
+      record2(element, "header");
       list.items.push(element);
       return element;
     }
     if (existing === void 0) {
       const created = newTable(line);
       origin.set(created, "defined");
-      record(created, "header");
+      record2(created, "header");
       table.entries.set(last, created);
       return created;
     }
     if (existing.type !== "table" || origin.get(existing) !== "implicit") fail2();
     const defined = existing;
     origin.set(defined, "defined");
-    record(defined, "header");
+    record2(defined, "header");
     defined.line = line;
     return defined;
   };
@@ -32922,14 +32942,14 @@ function parseTomlDocument(text, origins) {
           const from = origin.get(parent);
           if (from === "implicit") {
             origin.set(parent, "dotted");
-            record(parent, "dotted");
+            record2(parent, "dotted");
             dotted.push(parent);
           }
           return from === "implicit" || from === "dotted";
         },
         (child) => {
           origin.set(child, "dotted");
-          record(child, "dotted");
+          record2(child, "dotted");
           dotted.push(child);
         }
       );
@@ -35543,15 +35563,15 @@ function agentPrIncompleteMessage(reason) {
 }
 function policyOverrideIgnoredMessage(ignored) {
   const seen = /* @__PURE__ */ new Set();
-  const unique = ignored.filter((record) => {
-    if (seen.has(record.setting)) return false;
-    seen.add(record.setting);
+  const unique = ignored.filter((record2) => {
+    if (seen.has(record2.setting)) return false;
+    seen.add(record2.setting);
     return true;
   });
   unique.sort((a, b) => byCodeUnit(a.setting, b.setting));
-  const named = unique.slice(0, MAX_NAMED_SETTINGS).map((record) => {
-    const numbers = record.given !== void 0 && record.applied !== void 0 ? ` ${formatNumber(record.given)} \u2192 ${formatNumber(record.applied)}` : "";
-    return `${record.setting}${numbers}`;
+  const named = unique.slice(0, MAX_NAMED_SETTINGS).map((record2) => {
+    const numbers = record2.given !== void 0 && record2.applied !== void 0 ? ` ${formatNumber(record2.given)} \u2192 ${formatNumber(record2.applied)}` : "";
+    return `${record2.setting}${numbers}`;
   });
   const more = unique.length - MAX_NAMED_SETTINGS;
   const list = more > 0 ? `${named.join(", ")}, and ${String(more)} more` : named.join(", ");
@@ -36515,7 +36535,7 @@ var SETTINGS_LISTS = [
   "required_hooks"
 ];
 function settings(ignored, layer) {
-  const names = [...new Set(ignored.filter((record) => record.layer === layer).map((record) => record.setting))].sort(
+  const names = [...new Set(ignored.filter((record2) => record2.layer === layer).map((record2) => record2.setting))].sort(
     byCodeUnit
   );
   const shown2 = names.slice(0, MAX_SETTINGS).join(", ");
@@ -36539,7 +36559,7 @@ function detectP09(input, view) {
       detail: "this change edits the policy file it is checked against"
     });
   }
-  if (input.configPath !== null && touched.has(input.configPath) && input.ignored.some((record) => record.layer === "config")) {
+  if (input.configPath !== null && touched.has(input.configPath) && input.ignored.some((record2) => record2.layer === "config")) {
     findings.push({
       id: "P09",
       fallback: "block",
@@ -36549,7 +36569,7 @@ function detectP09(input, view) {
     });
   }
   const paths = [...touched].sort(byCodeUnit);
-  if (input.ignored.some((record) => record.layer === "input")) {
+  if (input.ignored.some((record2) => record2.layer === "input")) {
     for (const path of paths) {
       if (!path.startsWith(WORKFLOWS_DIR3)) continue;
       findings.push({
@@ -39049,29 +39069,78 @@ function dottedParts(specifier) {
   const parts = specifier.split(".");
   return parts.length >= 2 && parts.every(isIdentifier) ? parts : null;
 }
+function pythonPatchParts(mock) {
+  if (mock.specifier === null || !PYTHON_CALLEES.has(mock.callee)) return null;
+  return dottedParts(mock.specifier);
+}
+var STEP_UNITS = 16;
+function nodeAt(root, parts) {
+  let node = root;
+  for (const part of parts) {
+    let child = node.children.get(part);
+    if (child === void 0) {
+      child = { children: /* @__PURE__ */ new Map(), forms: [void 0, void 0, void 0, void 0] };
+      node.children.set(part, child);
+    }
+    node = child;
+  }
+  return node;
+}
+function record(root, parts, form, id) {
+  const node = nodeAt(root, parts);
+  if (node.forms[form] === void 0) node.forms[form] = id;
+}
+function changedFileIndex(changed) {
+  const paths = [];
+  const idOf = /* @__PURE__ */ new Map();
+  const root = { children: /* @__PURE__ */ new Map(), forms: [void 0, void 0, void 0, void 0] };
+  for (const [key, value] of changed) {
+    let id = idOf.get(value);
+    if (id === void 0) {
+      id = paths.length;
+      paths.push(value);
+      idOf.set(value, id);
+    }
+    if (!key.endsWith(".py")) continue;
+    const segments = key.slice(0, -3).split("/");
+    if (!segments.every(isIdentifier)) continue;
+    const last = segments[segments.length - 1];
+    const first = segments[0];
+    record(root, segments, 0, id);
+    if (last === "__init__" && segments.length >= 2) record(root, segments.slice(0, -1), 1, id);
+    if (first === "src" && segments.length >= 2) record(root, segments.slice(1), 2, id);
+    if (first === "src" && last === "__init__" && segments.length >= 3) record(root, segments.slice(1, -1), 3, id);
+  }
+  return { paths, idOf, root };
+}
+function resolvePythonModule(parts, index, longest, shortest, charge) {
+  const depth = Math.min(longest, parts.length);
+  let node = index.root;
+  let found2 = null;
+  for (let i = 0; i < depth; i++) {
+    const part = parts[i];
+    if (charge !== void 0 && !charge(part.length + STEP_UNITS)) return "exhausted";
+    const child = node.children.get(part);
+    if (child === void 0) break;
+    node = child;
+    if (i + 1 >= shortest) {
+      const id = node.forms[0] ?? node.forms[1] ?? node.forms[2] ?? node.forms[3];
+      if (id !== void 0) found2 = { id, k: i + 1 };
+    }
+  }
+  return found2;
+}
 function resolveMock(testPath, mock, changed) {
   const specifier = mock.specifier;
   if (specifier === null) return null;
   if (JS_CALLEES.has(mock.callee)) {
     return resolveRelativeModule(testPath, specifier, (candidate) => changed.get(candidate));
   }
-  if (PYTHON_CALLEES.has(mock.callee)) {
-    const parts = dottedParts(specifier);
-    if (parts === null) return null;
-    for (let k = parts.length - 1; k >= 1; k--) {
-      const prefix = parts.slice(0, k).join("/");
-      for (const candidate of [
-        `${prefix}.py`,
-        `${prefix}/__init__.py`,
-        `src/${prefix}.py`,
-        `src/${prefix}/__init__.py`
-      ]) {
-        const target = changed.get(candidate);
-        if (target !== void 0) return target;
-      }
-    }
-  }
-  return null;
+  const parts = pythonPatchParts(mock);
+  if (parts === null) return null;
+  const index = changedFileIndex(changed);
+  const hit = resolvePythonModule(parts, index, parts.length - 1, 1);
+  return hit === null || hit === "exhausted" ? null : index.paths[hit.id];
 }
 
 // ../core/src/testIndex/switchOff.ts
@@ -40324,6 +40393,22 @@ function applySignalOverrides(signals, omitted, overrides, mode) {
     omitted: omitted.filter((entry) => !dropped.has(entry.id)),
     lowered: [...lowered].sort()
   };
+}
+
+// ../core/src/signals/pythonSourceFiles.ts
+function isPythonSourcePath(path) {
+  return path.endsWith(".py") && !isTestFile(path);
+}
+function keepPythonSourceRanges(file) {
+  return isPythonSourcePath(file.path);
+}
+function selectPythonSourcePaths(diff) {
+  const head = /* @__PURE__ */ new Set();
+  for (const file of diff) {
+    if (file.binary === true || file.status === "deleted" || !isPythonSourcePath(file.path)) continue;
+    head.add(file.path);
+  }
+  return { base: [], head: [...head].sort(byCodeUnit) };
 }
 
 // ../core/src/signals/moduleExports.ts
@@ -45580,14 +45665,14 @@ function excusingWorkflows(files, sources) {
     for (const file of head.files) if (isWorkflowFile(file.path)) heads.set(file.path, file.text.split("\n"));
   }
   const called = /* @__PURE__ */ new Set();
-  const record = (caller, callees) => {
+  const record2 = (caller, callees) => {
     for (const callee of callees) if (callee !== caller) called.add(callee);
   };
-  for (const [path, lines] of heads) record(path, jobCalls(lines));
+  for (const [path, lines] of heads) record2(path, jobCalls(lines));
   for (const file of files) {
     if (heads.has(file.path)) continue;
     const lines = addedTexts(file);
-    record(file.path, file.status === "added" ? jobCalls(lines) : addedCalls(lines));
+    record2(file.path, file.status === "added" ? jobCalls(lines) : addedCalls(lines));
   }
   const excusing = /* @__PURE__ */ new Set();
   for (const file of files) {
@@ -46609,29 +46694,29 @@ function readOnLine(stack, parsed, lineNo, frame, records) {
   if (trigger !== null && filterKind !== null && depth >= 4) {
     const item = depth === 4 && stack[3]?.kind === "dash" && parsed.dashes.length === 1 && !parsed.isKey;
     if (!item || val.t !== "scalar" || val.multi) return false;
-    const record = filterFrame?.filter;
-    if (record !== void 0) {
-      record.itemLines.push(lineNo);
-      record.entries.push(val.text);
+    const record2 = filterFrame?.filter;
+    if (record2 !== void 0) {
+      record2.itemLines.push(lineNo);
+      record2.entries.push(val.text);
     }
     return true;
   }
   if (trigger !== null && filterKind !== null && depth === 3 && parsed.isKey && frame !== null) {
-    let record;
+    let record2;
     if (val.t === "flow") {
       if (val.st.opener !== "[" || val.st.nested || val.st.pair) return false;
-      record = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: val.st.items, inline: true };
+      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: val.st.items, inline: true };
     } else if (val.t === "block") {
       return false;
     } else if (val.t === "scalar") {
       if (val.multi) return false;
       if (!val.quoted && isNullScalar(val.text)) return true;
-      record = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [val.text], inline: true };
+      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [val.text], inline: true };
     } else {
-      record = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [], inline: false };
+      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [], inline: false };
     }
-    frame.filter = record;
-    records.push(record);
+    frame.filter = record2;
+    records.push(record2);
   }
   return true;
 }
@@ -46700,13 +46785,13 @@ function readWorkflowFilters(text) {
   }
   if (pending !== null) return null;
   const out = { pull_request: [], pull_request_target: [] };
-  for (const record of records) {
-    if (!record.inline && record.itemLines.length === 0) continue;
-    out[record.trigger].push({
-      kind: record.kind,
-      keyLine: record.keyLine,
-      itemLines: record.itemLines,
-      entries: record.entries
+  for (const record2 of records) {
+    if (!record2.inline && record2.itemLines.length === 0) continue;
+    out[record2.trigger].push({
+      kind: record2.kind,
+      keyLine: record2.keyLine,
+      itemLines: record2.itemLines,
+      entries: record2.entries
     });
   }
   return out;
@@ -47000,6 +47085,233 @@ function exportsMoved(from, to) {
   return [...added.declared, ...added.listed].some((name) => gone.has(name) && !kept.has(name));
 }
 
+// ../core/src/signals/changedLines.ts
+function changedLinesOf(file) {
+  if (file.binary === true || file.newRangesCut === true || file.newRanges === void 0) return "unknown";
+  if (file.status === "added") return "all";
+  if (file.status === "renamed" && file.newRanges.length === 0) return "all";
+  const intervals = file.newRanges.map(
+    (range) => range.count >= 1 ? [range.start, range.start + range.count - 1] : [Math.max(range.start, 1), range.start + 1]
+  );
+  intervals.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [];
+  for (const interval of intervals) {
+    const last = merged[merged.length - 1];
+    if (last !== void 0 && interval[0] <= last[1] + 1) last[1] = Math.max(last[1], interval[1]);
+    else merged.push([interval[0], interval[1]]);
+  }
+  return merged;
+}
+function holdsChangedLine(lines, first, last) {
+  if (lines === "all") return true;
+  let low = 0;
+  let high = lines.length - 1;
+  while (low <= high) {
+    const mid = low + high >> 1;
+    const interval = lines[mid];
+    if (interval[1] < first) low = mid + 1;
+    else if (interval[0] > last) high = mid - 1;
+    else return true;
+  }
+  return false;
+}
+
+// ../core/src/signals/pythonDefinitions.ts
+var LOOKUP_BUDGET_UNITS = 33554432;
+var MAX_LOOKUP_PARTS = 32;
+var MAX_LOOKUP_CHARS = 1e3;
+var MAX_HOPS = 3;
+function pushTo2(map, key, value) {
+  const list = map.get(key);
+  if (list === void 0) map.set(key, [value]);
+  else list.push(value);
+}
+function tablesFor(path, source, lines) {
+  const defs = /* @__PURE__ */ new Map();
+  const members = /* @__PURE__ */ new Map();
+  const seenDefs = /* @__PURE__ */ new Set();
+  for (const [index, raw] of source.definitions.entries()) {
+    const key = `${raw.parent ?? "-"}\0${raw.name}\0${raw.line}\0${raw.endLine}`;
+    if (seenDefs.has(key)) continue;
+    seenDefs.add(key);
+    const definition = { index, kind: raw.kind, line: raw.line, endLine: raw.endLine };
+    if (raw.parent === null) {
+      pushTo2(defs, raw.name, definition);
+    } else {
+      let byName = members.get(raw.parent);
+      if (byName === void 0) {
+        byName = /* @__PURE__ */ new Map();
+        members.set(raw.parent, byName);
+      }
+      pushTo2(byName, raw.name, definition);
+    }
+  }
+  const bindings = /* @__PURE__ */ new Map();
+  const seenBindings = /* @__PURE__ */ new Set();
+  for (const raw of source.bindings) {
+    const key = `${raw.name}\0${raw.level}\0${raw.module}\0${raw.attr ?? ""}\0${raw.attr === null}\0${raw.plain}`;
+    if (seenBindings.has(key)) continue;
+    seenBindings.add(key);
+    pushTo2(bindings, raw.name, bindingOf(raw));
+  }
+  const dir = path.split("/").slice(0, -1);
+  const dirLength = [0];
+  for (const part of dir) dirLength.push(dirLength[dirLength.length - 1] + part.length);
+  return { defs, members, bindings, lines, dir, dirLength };
+}
+function bindingOf(raw) {
+  const parts = raw.module === "" ? [] : raw.module.split(".");
+  let partsLength = 0;
+  for (const part of parts) partsLength += part.length;
+  return { level: raw.level, module: raw.module, attr: raw.attr, plain: raw.plain, parts, partsLength };
+}
+function pythonSourceLookup(sources, diff, files, budgetUnits = LOOKUP_BUDGET_UNITS) {
+  const bySource = /* @__PURE__ */ new Map();
+  for (const source of sources ?? []) if (!bySource.has(source.path)) bySource.set(source.path, source.result);
+  const byPath = /* @__PURE__ */ new Map();
+  for (const file of diff) if (file.status !== "deleted") pushTo2(byPath, file.path, file);
+  const tables = [];
+  for (const path of files.paths) {
+    const result = bySource.get(path);
+    const entries = byPath.get(path);
+    let built = null;
+    if (result?.parsed && entries?.length === 1) {
+      const lines = changedLinesOf(entries[0]);
+      if (lines !== "unknown") built = tablesFor(path, result, lines);
+    }
+    tables.push(built);
+  }
+  let left = budgetUnits;
+  const lookup2 = {
+    tables,
+    memo: tables.map(() => void 0),
+    spent: 0,
+    exhausted: false,
+    charge(units) {
+      if (lookup2.exhausted || units > left) {
+        lookup2.exhausted = true;
+        return false;
+      }
+      left -= units;
+      lookup2.spent += units;
+      return true;
+    }
+  };
+  return lookup2;
+}
+function capScan(parts, from, lookup2) {
+  if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+  let chars = 0;
+  for (let i = from; i < parts.length; i++) {
+    if (i - from >= MAX_LOOKUP_PARTS) return "capped";
+    const part = parts[i];
+    chars += part.length + (i > from ? 1 : 0);
+    if (chars > MAX_LOOKUP_CHARS) return "capped";
+    if (!lookup2.charge(part.length)) return "exhausted";
+  }
+  return null;
+}
+function resolveMockTarget(testPath, mock, changed, files, lookup2) {
+  const parts = pythonPatchParts(mock);
+  if (parts === null) {
+    const target = resolveMock(testPath, mock, changed);
+    return target === null ? null : files.idOf.get(target) ?? null;
+  }
+  const hit = resolvePythonModule(parts, files, parts.length - 1, 1, lookup2.charge);
+  if (hit === null || hit === "exhausted") return hit;
+  const capped = capScan(parts, hit.k, lookup2);
+  if (capped === "exhausted") return "exhausted";
+  if (capped === "capped") return hit.id;
+  return lookupIn(hit.id, parts.slice(hit.k), 0, lookup2, files);
+}
+function memoKeyLength(rest) {
+  let length = 2 + rest.length - 1;
+  for (const part of rest) length += part.length;
+  return length;
+}
+function definitionCounts(tables, definition, rest, i, lookup2) {
+  if (i >= rest.length || definition.kind !== "class") {
+    if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+    return holdsChangedLine(tables.lines, definition.line, definition.endLine);
+  }
+  const candidates = tables.members.get(definition.index)?.get(rest[i]);
+  if (candidates === void 0) return false;
+  for (const member of candidates) {
+    if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+    const counted2 = definitionCounts(tables, member, rest, i + 1, lookup2);
+    if (counted2 !== false) return counted2;
+  }
+  return false;
+}
+function sharedParts(a, b) {
+  let shared = 0;
+  while (shared < a.length && shared < b.length && a[shared] === b[shared]) shared++;
+  return shared;
+}
+function followBinding(file, tables, binding, rest, hops, lookup2, files) {
+  if (hops >= MAX_HOPS) return file;
+  const drop = binding.level === 0 ? 0 : binding.level - 1;
+  if (drop > tables.dir.length) return null;
+  const keptDir = binding.level === 0 ? 0 : tables.dir.length - drop;
+  const moduleCount = keptDir + binding.parts.length;
+  let target;
+  let shortest;
+  if (binding.plain) {
+    if (!lookup2.charge(binding.module.length + STEP_UNITS)) return "exhausted";
+    target = rest.slice();
+    shortest = Math.max(1, sharedParts(target, binding.parts));
+  } else {
+    const restTail = rest.length - 1;
+    const total = moduleCount + (binding.attr === null ? 0 : 1) + restTail;
+    let chars = tables.dirLength[keptDir] + binding.partsLength + (binding.attr?.length ?? 0);
+    for (let i = 1; i < rest.length; i++) chars += rest[i].length;
+    if (total > MAX_LOOKUP_PARTS || chars + total - 1 > MAX_LOOKUP_CHARS) return file;
+    if (!lookup2.charge(chars + total)) return "exhausted";
+    target = [...tables.dir.slice(0, keptDir), ...binding.parts];
+    if (binding.attr !== null) target.push(binding.attr);
+    for (let i = 1; i < rest.length; i++) target.push(rest[i]);
+    shortest = Math.max(moduleCount, 1);
+  }
+  const hit = resolvePythonModule(target, files, target.length, shortest, lookup2.charge);
+  if (hit === null || hit === "exhausted") return hit;
+  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) return null;
+  if (hit.k === target.length) return hit.id;
+  return lookupIn(hit.id, target.slice(hit.k), hops + 1, lookup2, files);
+}
+function lookupIn(file, rest, hops, lookup2, files) {
+  if (lookup2.exhausted) return "exhausted";
+  if (!lookup2.charge(memoKeyLength(rest))) return "exhausted";
+  const key = `${hops}:${rest.join(".")}`;
+  const memo2 = lookup2.memo[file] ?? /* @__PURE__ */ new Map();
+  lookup2.memo[file] = memo2;
+  const memoized = memo2.get(key);
+  if (memoized !== void 0) return memoized;
+  if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+  const answer = decide(file, rest, hops, lookup2, files);
+  if (answer !== "exhausted") memo2.set(key, answer);
+  return answer;
+}
+function decide(file, rest, hops, lookup2, files) {
+  const tables = lookup2.tables[file];
+  if (tables === null || tables === void 0) return file;
+  const name = rest[0];
+  const defs = tables.defs.get(name) ?? [];
+  const bindings = tables.bindings.get(name) ?? [];
+  if (defs.length === 0 && bindings.length === 0) return file;
+  for (const definition of defs) {
+    if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+    const counted2 = definitionCounts(tables, definition, rest, 1, lookup2);
+    if (counted2 === "exhausted") return "exhausted";
+    if (counted2) return file;
+  }
+  for (const binding of bindings) {
+    if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+    const followed = followBinding(file, tables, binding, rest, hops, lookup2, files);
+    if (followed !== null) return followed;
+  }
+  return null;
+}
+
 // ../core/src/signals/ti12.ts
 var MAX_SPECIFIER = 120;
 function shownSpecifier(specifier) {
@@ -47013,15 +47325,26 @@ function detailOf2(mock, target) {
     ", a source file this change also edits, so the test may not run the code under review."
   );
 }
-function targetsOf(path, mocks, changed) {
+function targetsOf(path, mocks, resolve2) {
   const targets = /* @__PURE__ */ new Map();
   for (const mock of mocks) {
-    const target = resolveMock(path, mock, changed);
-    if (target === null) continue;
+    const target = resolve2(path, mock);
+    if (target === null || target === "exhausted") continue;
     const seen = targets.get(target);
     if (seen === void 0 || mock.line < seen.mock.line) targets.set(target, { mock });
   }
   return targets;
+}
+function moduleSearch(changed, index) {
+  return (path, mock) => {
+    const parts = pythonPatchParts(mock);
+    if (parts === null) {
+      const target = resolveMock(path, mock, changed);
+      return target === null ? null : index.idOf.get(target) ?? null;
+    }
+    const hit = resolvePythonModule(parts, index, parts.length - 1, 1);
+    return hit === null || hit === "exhausted" ? null : hit.id;
+  };
 }
 function changedOrDeletedSources(diff, changed) {
   const sources = new Map(changed);
@@ -47030,15 +47353,32 @@ function changedOrDeletedSources(diff, changed) {
   }
   return sources;
 }
-function detectTI12(touched, diff) {
+function detectTI12(touched, diff, sources) {
   const changed = changedSources(diff);
   if (changed.size === 0) return [];
+  const files = changedFileIndex(changed);
+  const lookup2 = pythonSourceLookup(sources, diff, files);
   const withDeleted = changedOrDeletedSources(diff, changed);
+  const withDeletedFiles = changedFileIndex(withDeleted);
   const entries = new Map(diff.map((file) => [file.path, file]));
-  const compared2 = touched.pairs.map((file) => {
-    const head = targetsOf(file.headPath, file.headMocks, changed);
-    const dropped = [...targetsOf(file.basePath, file.baseMocks, withDeleted).keys()].filter((t) => !head.has(t));
-    return { file, base: targetsOf(file.basePath, file.baseMocks, changed), head, dropped };
+  const plan = (resolve2) => ({
+    compared: touched.pairs.map((file) => ({
+      file,
+      base: targetsOf(file.basePath, file.baseMocks, resolve2),
+      head: targetsOf(file.headPath, file.headMocks, resolve2)
+    })),
+    added: touched.added.map((file) => ({ file, head: targetsOf(file.headPath, file.headMocks, resolve2) }))
+  });
+  let resolved = plan((path, mock) => resolveMockTarget(path, mock, changed, files, lookup2));
+  if (lookup2.exhausted) {
+    resolved = plan(moduleSearch(changed, files));
+  }
+  const { compared: compared2, added } = resolved;
+  const byModule = moduleSearch(withDeleted, withDeletedFiles);
+  const dropped = touched.pairs.map((file) => {
+    const head = targetsOf(file.headPath, file.headMocks, byModule);
+    const base = targetsOf(file.basePath, file.baseMocks, byModule);
+    return [...base.keys()].filter((t) => !head.has(t)).map((t) => withDeletedFiles.paths[t]);
   });
   const moved = /* @__PURE__ */ new Set();
   for (const { base, head } of compared2) {
@@ -47047,17 +47387,16 @@ function detectTI12(touched, diff) {
     }
   }
   const found2 = [];
-  const report = (headPath, head, base, dropped) => {
+  const report = (headPath, head, base, gone) => {
     for (const [target, { mock }] of head) {
       if (base.has(target) || moved.has(target)) continue;
-      if (dropped.some((old) => exportsMoved(entries.get(old), entries.get(target)))) continue;
-      found2.push({ id: "TI12", severity: "warn", path: headPath, line: mock.line, detail: detailOf2(mock, target) });
+      const path = files.paths[target];
+      if (gone.some((old) => exportsMoved(entries.get(old), entries.get(path)))) continue;
+      found2.push({ id: "TI12", severity: "warn", path: headPath, line: mock.line, detail: detailOf2(mock, path) });
     }
   };
-  for (const { file, base, head, dropped } of compared2) report(file.headPath, head, base, dropped);
-  for (const file of touched.added) {
-    report(file.headPath, targetsOf(file.headPath, file.headMocks, changed), /* @__PURE__ */ new Map(), []);
-  }
+  for (const [i, { file, base, head }] of compared2.entries()) report(file.headPath, head, base, dropped[i] ?? []);
+  for (const { file, head } of added) report(file.headPath, head, /* @__PURE__ */ new Map(), []);
   return found2;
 }
 
@@ -47400,7 +47739,12 @@ function pythonTestIndexFromRun(sources, run2) {
   const baseCount = sideFiles(sources.base).length;
   const total = baseCount + sideFiles(sources.head).length;
   if (run2.files.length !== total) return { available: false, reason: "bad-output" };
-  return { available: true, base: run2.files.slice(0, baseCount), head: run2.files.slice(baseCount) };
+  return {
+    available: true,
+    base: run2.files.slice(0, baseCount),
+    head: run2.files.slice(baseCount),
+    ...run2.sources === void 0 ? {} : { sources: run2.sources }
+  };
 }
 
 // ../core/src/check.ts
@@ -47419,7 +47763,9 @@ function check(input) {
   const parsedDiff = "text" in input.diff ? parseUnifiedDiff(input.diff.text, {
     keepText: keepSignalFileText(input.configPath, input.repoRoot),
     keepAddedText: keepInjectionText,
-    priorityAddedText: injectionTextPriority
+    priorityAddedText: injectionTextPriority,
+    // check() asks for the hunk ranges of the Python source files; a diff given as `parsed` is used as given.
+    keepRanges: keepPythonSourceRanges
   }) : "parsed" in input.diff ? input.diff.parsed : null;
   const configPaths = parsedDiff === null ? [] : changedConfigPaths(parsedDiff, input.configPath, input.repoRoot);
   const testPaths = parsedDiff === null ? [] : deletedTestFiles(parsedDiff);
@@ -47513,7 +47859,11 @@ function check(input) {
         ...detectTI05(judged, comparedMode),
         ...detectTI06(judged, comparedMode),
         ...detectTI07(judged, signalDiff, comparedMode),
-        ...detectTI12(touched, signalDiff),
+        ...detectTI12(
+          touched,
+          signalDiff,
+          input.pythonTestIndex?.available === true ? input.pythonTestIndex.sources : void 0
+        ),
         ...configs.signals
       ]);
       comparison = {
@@ -48307,7 +48657,8 @@ async function readDiffChunks(chunks, options = {}) {
   const reader = createUnifiedDiffReader({
     keepText: keepSignalFileText(options.configPath, options.repoRoot),
     keepAddedText: keepInjectionText,
-    priorityAddedText: injectionTextPriority
+    priorityAddedText: injectionTextPriority,
+    ...options.pythonSourceRanges === true ? { keepRanges: keepPythonSourceRanges } : {}
   });
   for await (const chunk of chunks) {
     for (const line of splitter.push(chunk)) reader.push(line);
@@ -49431,9 +49782,9 @@ function uniteFilePolicy(policy, base) {
   const ignored = [];
   const document2 = uniteDocuments(policy.document, base.document, ignored);
   const seen = /* @__PURE__ */ new Set();
-  const records = ignored.filter((record) => {
-    if (seen.has(record.setting)) return false;
-    seen.add(record.setting);
+  const records = ignored.filter((record2) => {
+    if (seen.has(record2.setting)) return false;
+    seen.add(record2.setting);
     return true;
   }).sort((a, b) => byCodeUnit(a.setting, b.setting));
   return { policy: { ...policy, document: document2, copies: { head: policy.document, base: base.document } }, ignored: records };
@@ -49481,8 +49832,8 @@ function applyPolicy(layers, policy, base) {
   }
   ignored.push(...united.ignored);
   const seen = /* @__PURE__ */ new Set();
-  result.ignored = ignored.filter((record) => {
-    const key = `${record.setting}\0${record.layer ?? ""}`;
+  result.ignored = ignored.filter((record2) => {
+    const key = `${record2.setting}\0${record2.layer ?? ""}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -50350,13 +50701,13 @@ function inlineText(text) {
 // ../core/src/setup/sizes.ts
 function parseLsTreeSymlinks(text) {
   const links = /* @__PURE__ */ new Set();
-  for (const record of text.split("\0")) {
-    if (record === "") continue;
-    const tab = record.indexOf("	");
+  for (const record2 of text.split("\0")) {
+    if (record2 === "") continue;
+    const tab = record2.indexOf("	");
     if (tab === -1) continue;
-    const path = record.slice(tab + 1);
+    const path = record2.slice(tab + 1);
     if (path === "") continue;
-    const meta = record.slice(0, tab).split(" ").filter((field) => field !== "");
+    const meta = record2.slice(0, tab).split(" ").filter((field) => field !== "");
     if (meta.length !== 4) continue;
     if (meta[0] === "120000") links.add(path);
   }
@@ -50364,13 +50715,13 @@ function parseLsTreeSymlinks(text) {
 }
 function parseLsTreeSizes(text) {
   const sizes = /* @__PURE__ */ new Map();
-  for (const record of text.split("\0")) {
-    if (record === "") continue;
-    const tab = record.indexOf("	");
+  for (const record2 of text.split("\0")) {
+    if (record2 === "") continue;
+    const tab = record2.indexOf("	");
     if (tab === -1) continue;
-    const path = record.slice(tab + 1);
+    const path = record2.slice(tab + 1);
     if (path === "") continue;
-    const meta = record.slice(0, tab).split(" ").filter((field) => field !== "");
+    const meta = record2.slice(0, tab).split(" ").filter((field) => field !== "");
     if (meta.length !== 4) continue;
     const [, type, , sizeText] = meta;
     if (type !== "blob" || sizeText === void 0 || !/^[0-9]+$/.test(sizeText)) continue;
@@ -50410,27 +50761,7 @@ var PYTHON_INDEX_MAX_STDOUT_BYTES = 67108864;
 var MAX_PYTHON_RAW_ARRAY = 524288;
 var MAX_PYTHON_DETAIL_CHARS = 300;
 
-// ../core/src/testIndex/pythonRaw.ts
-var BLOCK_KINDS = ["describe", "test", "hook"];
-var REFUSAL_REASONS = ["syntax-error", "too-deep", "too-large", "parser-threw"];
-var REFUSED_KEYS = ["id", "parsed", "reason"];
-var PARSED_KEYS = ["id", "parsed", "normalized", "tests", "mocks"];
-var OPTIONAL_PARSED_KEYS = ["imports", "aliases"];
-var BLOCK_KEYS = [
-  "kind",
-  "name",
-  "path",
-  "line",
-  "endLine",
-  "modifiers",
-  "bodyStart",
-  "bodyEnd",
-  "assertions"
-];
-var OPTIONAL_BLOCK_KEYS = ["guarded", "emptyTable", "removedAt", "moduleSkip", "tableRows"];
-var ASSERTION_KEYS = ["chain", "line", "awaited", "inTryCatch", "afterEarlyReturn"];
-var OPTIONAL_ASSERTION_KEYS = ["underFalseIf"];
-var MOCK_KEYS = ["callee", "specifier", "line"];
+// ../core/src/testIndex/pythonRawChecks.ts
 var BadOutput = class extends Error {
   detail;
   constructor(detail) {
@@ -50473,6 +50804,112 @@ function checkKeys(value, keys, where, what, optional = []) {
   if (!hasExactKeys(value, [...keys, ...present])) return bad(where, `${what} has missing or extra keys`);
   return value;
 }
+
+// ../core/src/testIndex/pythonSourceRaw.ts
+var REFUSAL_REASONS = ["syntax-error", "too-deep", "too-large", "parser-threw"];
+var REFUSED_KEYS = ["id", "parsed", "reason"];
+var PARSED_KEYS = ["id", "parsed", "defs", "binds", "star"];
+var DEF_KEYS = ["name", "kind", "line", "endLine", "parent"];
+var BIND_KEYS = ["name", "level", "module", "attr", "plain"];
+function checkName(value, where, field) {
+  const text = checkString(value, where, field);
+  if (text === "") return bad(where, `${field} is empty`);
+  if (text.length > MAX_TEST_NAME_CHARS) return bad(where, `${field} is longer than ${MAX_TEST_NAME_CHARS}`);
+  return text;
+}
+function firstPartOf(module) {
+  let first = null;
+  let start = 0;
+  for (let i = 0; i <= module.length; i++) {
+    if (i === module.length || module.charCodeAt(i) === 46) {
+      if (i === start) return null;
+      if (first === null) first = module.slice(start, i);
+      start = i + 1;
+    }
+  }
+  return first;
+}
+function mapDef(value, position, defs, where) {
+  const raw = checkKeys(value, DEF_KEYS, where, "a definition");
+  const name = checkName(raw.name, where, "definition name");
+  const kind = checkString(raw.kind, where, "definition kind");
+  if (kind !== "def" && kind !== "class") return bad(where, "definition kind is unknown");
+  const line = checkInt(raw.line, where, "definition line", 1);
+  const endLine = checkInt(raw.endLine, where, "definition endLine", line);
+  let parent = null;
+  if (raw.parent !== null) {
+    parent = checkInt(raw.parent, where, "definition parent", 0);
+    if (parent >= position) return bad(where, "definition parent is not an earlier definition");
+    if (defs[parent].kind !== "class")
+      return bad(where, "definition parent is not a class");
+  }
+  const definition = { name, kind, line, endLine, parent };
+  return definition;
+}
+function mapBind(value, where) {
+  const raw = checkKeys(value, BIND_KEYS, where, "a binding");
+  const name = checkName(raw.name, where, "binding name");
+  const level = checkInt(raw.level, where, "binding level", 0);
+  if (level > MAX_TEST_NAME_CHARS) return bad(where, `binding level is above ${MAX_TEST_NAME_CHARS}`);
+  const module = checkString(raw.module, where, "binding module");
+  if (module.length > MAX_TEST_NAME_CHARS) return bad(where, `binding module is longer than ${MAX_TEST_NAME_CHARS}`);
+  const first = module === "" ? null : firstPartOf(module);
+  if (module === "") {
+    if (level === 0) return bad(where, "binding module is empty at level 0");
+  } else if (first === null) {
+    return bad(where, "binding module has an empty part");
+  }
+  const attr = raw.attr === null ? null : checkName(raw.attr, where, "binding attr");
+  if (attr === null && level > 0) return bad(where, "binding attr is null at a relative level");
+  const plain2 = checkBool(raw.plain, where, "binding plain");
+  if (plain2 && (level !== 0 || attr !== null || name !== first)) {
+    return bad(where, "binding plain does not fit its shape");
+  }
+  return { name, level, module, attr, plain: plain2 };
+}
+function mapSourceEntry(value, index) {
+  const where = `source entry ${index}`;
+  if (!isObject2(value)) return bad(where, "is not an object");
+  if (value.parsed === false) {
+    const raw2 = checkKeys(value, REFUSED_KEYS, where, "a refused entry");
+    if (raw2.id !== index) return bad(where, "id is not its position");
+    const reason = checkString(raw2.reason, where, "refusal reason");
+    if (!REFUSAL_REASONS.includes(reason)) return bad(where, "refusal reason is unknown");
+    return { parsed: false, reason };
+  }
+  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry");
+  if (raw.id !== index) return bad(where, "id is not its position");
+  if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
+  const definitions = [];
+  for (const [position, entry] of checkArray(raw.defs, where, "defs").entries()) {
+    definitions.push(mapDef(entry, position, definitions, `${where} def ${position}`));
+  }
+  const bindings = checkArray(raw.binds, where, "binds").map((entry, i) => mapBind(entry, `${where} bind ${i}`));
+  const starImport = checkBool(raw.star, where, "star");
+  return { parsed: true, definitions, bindings, starImport };
+}
+
+// ../core/src/testIndex/pythonRaw.ts
+var BLOCK_KINDS = ["describe", "test", "hook"];
+var REFUSAL_REASONS2 = ["syntax-error", "too-deep", "too-large", "parser-threw"];
+var REFUSED_KEYS2 = ["id", "parsed", "reason"];
+var PARSED_KEYS2 = ["id", "parsed", "normalized", "tests", "mocks"];
+var OPTIONAL_PARSED_KEYS = ["imports", "aliases"];
+var BLOCK_KEYS = [
+  "kind",
+  "name",
+  "path",
+  "line",
+  "endLine",
+  "modifiers",
+  "bodyStart",
+  "bodyEnd",
+  "assertions"
+];
+var OPTIONAL_BLOCK_KEYS = ["guarded", "emptyTable", "removedAt", "moduleSkip", "tableRows"];
+var ASSERTION_KEYS = ["chain", "line", "awaited", "inTryCatch", "afterEarlyReturn"];
+var OPTIONAL_ASSERTION_KEYS = ["underFalseIf"];
+var MOCK_KEYS = ["callee", "specifier", "line"];
 function switchOffFields(raw, where) {
   const fields = {};
   if (Object.hasOwn(raw, "guarded")) {
@@ -50576,17 +51013,17 @@ function mapEntry(value, index) {
   const where = `entry ${index}`;
   if (!isObject2(value)) return bad(where, "is not an object");
   if (value.parsed === false) {
-    const raw2 = checkKeys(value, REFUSED_KEYS, where, "a refused entry");
+    const raw2 = checkKeys(value, REFUSED_KEYS2, where, "a refused entry");
     if (raw2.id !== index) return bad(where, "id is not its position");
     const reason = checkString(raw2.reason, where, "refusal reason");
-    if (!REFUSAL_REASONS.includes(reason)) return bad(where, "refusal reason is unknown");
+    if (!REFUSAL_REASONS2.includes(reason)) return bad(where, "refusal reason is unknown");
     return {
       result: { parsed: false, reason },
       imports: void 0,
       aliases: void 0
     };
   }
-  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
+  const raw = checkKeys(value, PARSED_KEYS2, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
   if (raw.id !== index) return bad(where, "id is not its position");
   if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
   const normalized = checkString(raw.normalized, where, "normalized");
@@ -50600,7 +51037,7 @@ function mapEntry(value, index) {
     aliases: mapAliases(raw, where)
   };
 }
-function pythonIndexFromRaw(stdout, count2) {
+function pythonIndexFromRaw(stdout, count2, sources = 0) {
   try {
     let parsed;
     try {
@@ -50609,13 +51046,17 @@ function pythonIndexFromRaw(stdout, count2) {
       return { available: false, reason: "bad-output", detail: "the output is not valid JSON" };
     }
     const entries = checkArray(parsed, "output", "the top level");
-    if (entries.length !== count2) return bad("output", "the number of entries is not the number of files sent");
-    const mapped = entries.map((entry, index) => mapEntry(entry, index));
+    if (entries.length !== count2 + sources) {
+      return bad("output", "the number of entries is not the number of files sent");
+    }
+    const mapped = entries.slice(0, count2).map((entry, index) => mapEntry(entry, index));
+    const mappedSources = sources > 0 ? entries.slice(count2).map((entry, i) => mapSourceEntry(entry, count2 + i)) : [];
     return {
       available: true,
       results: mapped.map((entry) => entry.result),
       imports: mapped.map((entry) => entry.imports),
-      aliases: mapped.map((entry) => entry.aliases)
+      aliases: mapped.map((entry) => entry.aliases),
+      ...sources > 0 ? { sources: mappedSources } : {}
     };
   } catch (error2) {
     if (!(error2 instanceof BadOutput)) throw error2;
@@ -50654,7 +51095,7 @@ function lastLine(stderr) {
   return "";
 }
 var TOO_OLD_LINE = /^pharn-ci-python-too-old (\S+)$/;
-function pythonRunOutcome(result, count2, command) {
+function pythonRunOutcome(result, count2, command, sources = 0) {
   if (result.errorCode === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" || result.stdout.length > PYTHON_INDEX_MAX_STDOUT_BYTES || utf8ByteLength(result.stdout) > PYTHON_INDEX_MAX_STDOUT_BYTES) {
     return unavailable("output-too-large", "the interpreter wrote more than 64 MiB");
   }
@@ -50672,7 +51113,7 @@ function pythonRunOutcome(result, count2, command) {
   if (result.exitCode !== 0) {
     return unavailable("python-failed", `${command} exited with code ${result.exitCode}: ${lastLine(result.stderr)}`);
   }
-  const mapped = pythonIndexFromRaw(result.stdout, count2);
+  const mapped = pythonIndexFromRaw(result.stdout, count2, sources);
   return mapped.available ? mapped : unavailable(mapped.reason, mapped.detail);
 }
 
@@ -50698,8 +51139,43 @@ function planPythonIndex(files) {
   }
   return { entries, send };
 }
+function hasLoneCr(text) {
+  for (let i = text.indexOf("\r"); i !== -1; i = text.indexOf("\r", i + 1)) {
+    if (text.charCodeAt(i + 1) !== 10) return true;
+  }
+  return false;
+}
+function planPythonSources(files, firstId) {
+  const entries = [];
+  const send = [];
+  let total = 0;
+  let tripped = false;
+  for (const file of files) {
+    if (hasLoneCr(file.text)) {
+      entries.push({ path: file.path, refused: "lone-cr" });
+      continue;
+    }
+    const size = utf8ByteLength(file.text);
+    if (size > MAX_TEST_SOURCE_FILE_BYTES || send.length >= MAX_TEST_SOURCE_FILES) {
+      entries.push({ path: file.path, refused: "too-large" });
+    } else if (tripped || total + size > MAX_TEST_SOURCE_TOTAL_BYTES) {
+      tripped = true;
+      entries.push({ path: file.path, refused: "too-large" });
+    } else {
+      total += size;
+      const id = firstId + send.length;
+      entries.push({ path: file.path, id });
+      send.push({ id, text: file.text, source: true });
+    }
+  }
+  return { entries, send };
+}
 function pythonIndexStdin(send) {
-  return JSON.stringify(send.map((entry) => ({ id: entry.id, text: entry.text })));
+  return JSON.stringify(
+    send.map(
+      (entry) => entry.source === true ? { id: entry.id, text: entry.text, source: true } : { id: entry.id, text: entry.text }
+    )
+  );
 }
 
 // ../core/src/testSourceText.ts
@@ -51487,6 +51963,7 @@ exec(compile(sys.argv[1], "<pharn-ci-python-index>", "exec"), {"__name__": "__ph
 var PYTHON_INDEX_SCRIPT = `import ast
 import json
 import sys
+import time
 import warnings
 
 warnings.simplefilter("ignore")
@@ -51527,6 +52004,17 @@ SKIP_MODIFIERS = ("skip", "skipIf", "runIf", "fails")
 MAX_NAME = 500
 # The most distinct module names the index writes per file, as core's MAX_TEST_IMPORTS for the TS index's imports.
 MAX_IMPORTS = 1000
+# The most bytes of output the script means to write, counted in UTF-8 bytes as core's cap (utf8ByteLength in
+# pythonOutcome.ts) and the spawn's maxBuffer are, as core's PYTHON_INDEX_MAX_STDOUT_BYTES. Best effort: it only turns a
+# source into a too-large refusal; a test entry is never refused for it.
+MAX_OUTPUT_BYTES = 67108864
+# The most definitions, and the most bindings, a source entry may hold, as core's MAX_PYTHON_RAW_ARRAY.
+MAX_SOURCE_ENTRIES = 524288
+# Of the parent's 30 s (PYTHON_INDEX_TIMEOUT_MS) the 20 s from the start of main bound when a source parse may start; the
+# 10 s left cover the stdin decode, the test items, the last source parse started, serialization and the write. A
+# parent timeout change should move it. Best effort: nothing guaranteed rests on it.
+SOURCE_SECONDS = 20
+CLOCK = time.monotonic
 CLASS_HOOKS = (
     "setup_method", "teardown_method", "setup_class", "teardown_class",
     "setUp", "tearDown", "setUpClass", "tearDownClass", "asyncSetUp", "asyncTearDown",
@@ -52343,15 +52831,143 @@ def index_file(text):
         return {"parsed": False, "reason": refusal(error)}
 
 
+def too_long(*names):
+    """Whether any of the names is over MAX_NAME UTF-16 units. A name is refused, never cut by slicing."""
+    for name in names:
+        if name is not None and utf16_length(name) > MAX_NAME:
+            return True
+    return False
+
+
+def source_definitions(tree):
+    """The top-level def, async def and class statements and the members of every class body, in source order."""
+    defs = []
+    stack = [(statement, None) for statement in reversed(tree.body)]
+    while stack:
+        node, parent = stack.pop()
+        is_class = isinstance(node, ast.ClassDef)
+        if not (is_class or isinstance(node, FUNCTIONS)):
+            continue
+        if too_long(node.name):
+            return None
+        position = len(defs)
+        defs.append({
+            "name": node.name,
+            "kind": "class" if is_class else "def",
+            "line": node.lineno,
+            "endLine": node.end_lineno,
+            "parent": parent,
+        })
+        if len(defs) > MAX_SOURCE_ENTRIES:
+            return None
+        if is_class:
+            for member in reversed(node.body):
+                stack.append((member, position))
+    return defs
+
+
+def source_bindings(tree):
+    """The names the module's top-level import statements bind, in source order, and whether one is a star import."""
+    binds = []
+    star = False
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                if item.asname:
+                    entry = {"name": item.asname, "level": 0, "module": item.name, "attr": None, "plain": False}
+                else:
+                    first = item.name.split(".")[0]
+                    entry = {"name": first, "level": 0, "module": item.name, "attr": None, "plain": True}
+                binds.append(entry)
+        elif isinstance(node, ast.ImportFrom):
+            level = node.level or 0
+            module = node.module or ""
+            for item in node.names:
+                if item.name == "*":
+                    star = True
+                    continue
+                binds.append({
+                    "name": item.asname or item.name,
+                    "level": level,
+                    "module": module,
+                    "attr": item.name,
+                    "plain": False,
+                })
+        else:
+            continue
+        if len(binds) > MAX_SOURCE_ENTRIES:
+            return None, star
+    for entry in binds:
+        if entry["level"] > MAX_NAME or too_long(entry["name"], entry["module"], entry["attr"]):
+            return None, star
+    return binds, star
+
+
+def source_build(text):
+    text = text.replace(CR + LF, LF).replace(CR, LF)
+    if text.startswith(BOM):
+        text = text[1:]
+    tree = ast.parse(text, "<pharn-ci-python-index>")
+    if deeper_than_cap(tree):
+        return {"parsed": False, "reason": "too-deep"}
+    defs = source_definitions(tree)
+    binds, star = source_bindings(tree)
+    if defs is None or binds is None:
+        return {"parsed": False, "reason": "too-large"}
+    return {"parsed": True, "defs": defs, "binds": binds, "star": star}
+
+
+def source_entry(text):
+    try:
+        return source_build(text)
+    except BaseException as error:
+        if isinstance(error, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"parsed": False, "reason": refusal(error)}
+
+
+def encode(entry):
+    """One output entry as the bytes the script writes: compact JSON, UTF-8, an unpaired surrogate replaced."""
+    return json.dumps(entry, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+
+
+def refused_piece(item):
+    return encode({"id": item["id"], "parsed": False, "reason": "too-large"})
+
+
 def main():
+    started = CLOCK()
     items = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    out = []
+    # Every size is the length in bytes of a piece encoded as it is written, and one byte for each separator.
+    pieces = []
+    total = 1
+    later = 0
     for item in items:
-        result = index_file(item["text"])
-        entry = {"id": item["id"]}
-        entry.update(result)
-        out.append(entry)
-    data = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+        if item.get("source") is True:
+            later += len(refused_piece(item)) + 1
+    tripped = False
+    for item in items:
+        if item.get("source") is True:
+            # The refusal of this item and of every later one stays reserved, so the output budget can be kept.
+            later -= len(refused_piece(item)) + 1
+            late = CLOCK() - started >= SOURCE_SECONDS
+            if tripped or late:
+                piece = refused_piece(item)
+            else:
+                entry = {"id": item["id"]}
+                entry.update(source_entry(item["text"]))
+                piece = encode(entry)
+                if total + len(piece) + 1 + later > MAX_OUTPUT_BYTES:
+                    tripped = True
+                    piece = refused_piece(item)
+        else:
+            result = index_file(item["text"])
+            entry = {"id": item["id"]}
+            entry.update(result)
+            piece = encode(entry)
+        pieces.append(piece)
+        total += len(piece) + 1
+    data = b"[" + b",".join(pieces) + b"]"
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
 
@@ -52427,7 +53043,7 @@ function spawnOptions() {
     maxBuffer: PYTHON_INDEX_MAX_STDOUT_BYTES
   };
 }
-async function indexPythonTests(files, deps = {}) {
+async function indexPythonTests(files, deps = {}, changed = []) {
   const plan = planPythonIndex(files);
   if (plan.send.length === 0) {
     return {
@@ -52439,7 +53055,8 @@ async function indexPythonTests(files, deps = {}) {
   }
   const interpreters = deps.interpreters ?? DEFAULT_INTERPRETERS;
   const spawn2 = deps.spawn ?? spawnPython;
-  const stdin = pythonIndexStdin(plan.send);
+  const sourcePlan = planPythonSources(changed, plan.send.length);
+  const stdin = pythonIndexStdin([...plan.send, ...sourcePlan.send]);
   const args = ["-I", "-S", "-B", "-c", PYTHON_BOOTSTRAP, PYTHON_INDEX_SCRIPT];
   const options = spawnOptions();
   let outcome = null;
@@ -52456,7 +53073,7 @@ async function indexPythonTests(files, deps = {}) {
       };
     }
     if (result.errorCode === "ENOENT") continue;
-    outcome = pythonRunOutcome(result, plan.send.length, command);
+    outcome = pythonRunOutcome(result, plan.send.length, command, sourcePlan.send.length);
     break;
   }
   if (outcome === null) {
@@ -52470,8 +53087,17 @@ async function indexPythonTests(files, deps = {}) {
   const results = outcome.results;
   const imports = outcome.imports;
   const aliases = outcome.aliases;
+  const sourceResults = outcome.sources ?? [];
+  const sources = sourcePlan.entries.map((entry) => {
+    if ("refused" in entry) return { path: entry.path, result: { parsed: false, reason: entry.refused } };
+    return {
+      path: entry.path,
+      result: sourceResults[entry.id - plan.send.length]
+    };
+  });
   return {
     available: true,
+    ...changed.length > 0 ? { sources } : {},
     files: plan.entries.map((entry) => {
       if ("refused" in entry) return { path: entry.path, result: { parsed: false, reason: entry.refused } };
       const result = results[entry.id];
@@ -52486,11 +53112,12 @@ async function indexPythonTests(files, deps = {}) {
 }
 
 // ../node-io/src/pythonSources.ts
-async function indexPythonTestSources(sources, index = (files) => indexPythonTests(files)) {
-  const files = pythonTestSourceFiles(sources);
+var defaultPythonIndexer = (files, changed) => indexPythonTests(files, {}, changed ?? []);
+async function indexPythonSources(tests, changed, index = defaultPythonIndexer) {
+  const files = pythonTestSourceFiles(tests);
   if (files.length === 0) return void 0;
-  const run2 = await index(files);
-  return pythonTestIndexFromRun(sources, run2);
+  const run2 = changed.length === 0 ? await index(files) : await index(files, changed);
+  return pythonTestIndexFromRun(tests, run2);
 }
 
 // ../node-io/src/revisions.ts
@@ -52671,7 +53298,12 @@ async function gatherSources(deps, options) {
   const testSources = await gatherTestSources(deps, options);
   if (testSources !== void 0) {
     out.testSources = testSources;
-    const pythonTestIndex = await indexPythonTestSources(testSources, deps.indexPython ?? indexPythonTests);
+    const changedPython = pythonTestSourceFiles(testSources).length === 0 ? void 0 : await gatherChangedPythonSources(deps, options);
+    const pythonTestIndex = await indexPythonSources(
+      testSources,
+      changedPython ?? [],
+      deps.indexPython ?? defaultPythonIndexer
+    );
     if (pythonTestIndex !== void 0) {
       out.pythonTestIndex = pythonTestIndex;
       if (!pythonTestIndex.available) {
@@ -52698,6 +53330,14 @@ async function gatherSources(deps, options) {
   const baseGitattributes = await gatherBaseGitattributes(deps, options);
   if (baseGitattributes !== void 0) out.baseGitattributes = baseGitattributes;
   return out;
+}
+async function gatherChangedPythonSources(deps, options) {
+  const sources = await readChangedSources(deps, options, {
+    select: selectPythonSourcePaths,
+    what: "the changed Python source files",
+    effect: "TI12 read their Python mocks without their definitions"
+  });
+  return "unavailable" in sources.head ? [] : sources.head.files;
 }
 async function gatherBaseGitattributes(deps, options) {
   if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return void 0;
@@ -54446,7 +55086,11 @@ async function getDiff(baseRefInput, deps, target, configInput = "") {
     const ends = await diffEnds(revisions);
     let parsed;
     try {
-      const options = { configPath: configInput === "" ? void 0 : configInput, repoRoot: deps.workspace };
+      const options = {
+        configPath: configInput === "" ? void 0 : configInput,
+        repoRoot: deps.workspace,
+        pythonSourceRanges: true
+      };
       parsed = await readDiffChunks(deps.gitStream(gitDiffArgs(ends.base, ends.head)), options);
     } catch (err) {
       throw new Error(

@@ -1,0 +1,6 @@
+from httpx import Client
+
+
+def fetch(url):
+    with Client() as client:
+        return client.get(url, timeout=5)

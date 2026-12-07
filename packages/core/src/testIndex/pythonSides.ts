@@ -1,6 +1,12 @@
 import { isTestFile } from "../testFiles.js";
 import type { TestSourceSide, TestSources } from "../testSources.js";
-import type { PythonIndexFile, PythonIndexRun, PythonIndexUnavailableReason, PythonSourceFile } from "./pythonTypes.js";
+import type {
+  PythonIndexFile,
+  PythonIndexRun,
+  PythonIndexUnavailableReason,
+  PythonSourceFile,
+  PythonSourceIndexFile,
+} from "./pythonTypes.js";
 
 /**
  * The Python test index of the sources, as `check()` takes it: plain data, one entry per `.py` test file of each side,
@@ -9,7 +15,7 @@ import type { PythonIndexFile, PythonIndexRun, PythonIndexUnavailableReason, Pyt
  */
 export type PythonTestIndex =
   | { available: false; reason: PythonIndexUnavailableReason }
-  | { available: true; base: PythonIndexFile[]; head: PythonIndexFile[] };
+  | { available: true; base: PythonIndexFile[]; head: PythonIndexFile[]; sources?: PythonSourceIndexFile[] };
 
 function sideFiles(side: TestSourceSide): PythonSourceFile[] {
   if ("unavailable" in side) return [];
@@ -34,5 +40,10 @@ export function pythonTestIndexFromRun(sources: TestSources, run: PythonIndexRun
   const baseCount = sideFiles(sources.base).length;
   const total = baseCount + sideFiles(sources.head).length;
   if (run.files.length !== total) return { available: false, reason: "bad-output" };
-  return { available: true, base: run.files.slice(0, baseCount), head: run.files.slice(baseCount) };
+  return {
+    available: true,
+    base: run.files.slice(0, baseCount),
+    head: run.files.slice(baseCount),
+    ...(run.sources === undefined ? {} : { sources: run.sources }),
+  };
 }
