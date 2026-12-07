@@ -9,6 +9,8 @@ import { expectValidReport } from "./schema.js";
 
 const CI = ".github/workflows/ci.yml";
 const TEST_STEP = "A step that runs tests was removed from a workflow.";
+// CORE-412: a test command changed in place (an added line at its position) gets the changed-command sentence.
+const CHANGED_COMMAND = "A step's test command was changed to one pharn-ci cannot read as the same test run.";
 type Mode = "block" | "warn";
 
 /** A modified workflow whose line 14 changes from `from` to `to` (`to` null: the line is removed). */
@@ -103,7 +105,7 @@ describe("TI11: a test command that gains report flags is the same step (CORE-71
     for (const mode of ["block", "warn"] as const) {
       for (const [from, to] of LOST) {
         expect(await ti11(change(from, to), mode), `${mode}: ${from} → ${to ?? "(removed)"}`).toEqual([
-          { severity: mode, line: 14, detail: TEST_STEP },
+          { severity: mode, line: 14, detail: to === null ? TEST_STEP : CHANGED_COMMAND },
         ]);
       }
     }
@@ -113,7 +115,7 @@ describe("TI11: a test command that gains report flags is the same step (CORE-71
     for (const mode of ["block", "warn"] as const) {
       for (const [from, to] of NARROWING) {
         expect(await ti11(change(from, to), mode), `${mode}: ${from} → ${to}`).toEqual([
-          { severity: mode, line: 14, detail: TEST_STEP },
+          { severity: mode, line: 14, detail: CHANGED_COMMAND },
         ]);
       }
     }
@@ -142,7 +144,9 @@ describe("TI11: a test command that gains report flags is the same step (CORE-71
     for (const mode of ["block", "warn"] as const) {
       for (const name of pass) expect(await fixtureTi11(name, mode), `${mode}: ${name}`).toEqual([]);
       for (const name of block) {
-        expect(await fixtureTi11(name, mode), `${mode}: ${name}`).toEqual([{ severity: mode, detail: TEST_STEP }]);
+        expect(await fixtureTi11(name, mode), `${mode}: ${name}`).toEqual([
+          { severity: mode, detail: CHANGED_COMMAND },
+        ]);
       }
     }
   }, 120_000);
@@ -172,11 +176,16 @@ describe("TI11: a test command that gains report flags is the same step (CORE-71
     });
     const small = inputFor(2000);
     const large = inputFor(8000);
-    for (const input of [small, large]) {
+    // The 8000-command diff is cut at the diff reader's line bound before its added half, so its removed lines have no
+    // added line at their position and keep the removed-step sentence (CORE-412).
+    for (const [input, detail] of [
+      [small, CHANGED_COMMAND],
+      [large, TEST_STEP],
+    ] as const) {
       const report = check(input);
       expectValidReport(report);
       const signals = report.testIntegrity.signals.filter((s) => String(s.id) === "TI11");
-      expect(signals).toEqual([expect.objectContaining({ severity: "block", line: 10, detail: TEST_STEP })]);
+      expect(signals).toEqual([expect.objectContaining({ severity: "block", line: 10, detail })]);
     }
     const growth = await measureGrowth(
       () => check(small),

@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-supervisor/1",
+  "round": 3,
+  "triage_sha256": "da6a82a98efb2dca5d5046a8e9252d8ab34f6d09dddcd0ef409f56bdba6d96de",
+  "decision": "proceed-at-risk",
+  "reason": "Both escalated findings sit in the plan's own Python gate, an addition beyond the SPEC that can only withdraw an excuse. Neither touches an acceptance criterion: the diffs of AC-3, AC-4, AC-5 and AC-14 change only the workflow, and triage says for both that no SPEC change is needed. Neither gives a pull request a capability it lacks today under an unchanged pytest step, so the build is not unsafe with them open. Each comes down to a gate-or-residual choice about a few lines of code or documentation text, which a reviewer can settle in the pull request before merge. All three plan rounds are used. An amend was available (status none) and not chosen: no criterion is missing, and pinning either side of the choice in the SPEC would make the security trade the findings put to a person.",
+  "risks": [
+    {
+      "id": "G3-1",
+      "reason": "Can stay open as a named risk. The route rests on documented Python behaviour that no stage ran, this one included: under the -m form the working directory leads the import path, so the two shadow names cover only part of what a pull request can place there, and the planned LIMITS and THREAT-MODEL residual does not name a module that is in the diff. It does not make the build unsafe against today's tree: a pull request that adds Python files can already steer an unchanged pytest step through a conftest.py that pytest loads itself, which docs/LIMITS.md lists as not read, so the respelling adds no capability. No criterion depends on the gate. For the reviewer at merge: either widen the gate to any Python file in the diff, or word the residual for the class (a module in the diff that the run imports before the tests, sourceless modules included), and correct the documents so they claim no more than the code does."
+    },
+    {
+      "id": "G3-2",
+      "reason": "Can stay open as a named risk. No stage, this one included, confirmed that a changed uv.lock, uv.toml, poetry.toml or poetry.lock alone changes which pytest a wrapper starts, so adding those names to the gate now would rest on a guess, and an install step before an unchanged pytest step reads the same files today. The gate as planned adds blocks only and no criterion depends on it. For the reviewer at merge, the choice the finding puts to a person: add the names to the Python project file list, or reword the residual so that it does not hinge on the project file being unchanged and says the rule reads no lock file and no tool config file."
+    }
+  ]
+}

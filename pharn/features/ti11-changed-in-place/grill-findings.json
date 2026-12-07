@@ -1,0 +1,33 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "important",
+      "file": "pharn/features/ti11-changed-in-place/PLAN.md:133",
+      "problem": "Under `python -m pytest` the working directory is first on sys.path for every import, not only for `pytest`: `pytest/__init__.py` imports `_pytest`, and pytest loads `pluggy`, `iniconfig` and `packaging` at startup, so a PR that respells `pytest` to `python -m pytest` and adds a root `_pytest/` package (or `pluggy.py`) runs its own code where the console-script `pytest` did not; the shadow set {pytest, unittest} does not cover this, Risks says the gate covers the route, and no residual names it, so the plan should either widen the gate (for example withdraw the `-m` excuse when the diff touches any `.py` file or package directory) or name the class as a residual, and say which for the supervisor.",
+      "evidence": "or can shadow the module `python -m` imports. That is a last segment `pytest.py` or `unittest.py`, or a directory segment `pytest` or `unittest`"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti11-changed-in-place/PLAN.md:336",
+      "problem": "Question for the human: `uv run` syncs the environment from `uv.lock` and reads `uv.toml`, and Poetry reads `poetry.toml`, all of which the pull request controls; the Python gate lists only `pyproject.toml`, `setup.py` and `setup.cfg`, and the G2-2 residual speaks of an unchanged project file, so a changed lock or tool config file is neither gated nor named, and the plan should either add these names to the gate (blocks only) or to the residual's wording.",
+      "evidence": "a dependency that installs a console script named `pytest` through an unchanged project file"
+    },
+    {
+      "id": "G3-3",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti11-changed-in-place/PLAN.md:278",
+      "problem": "The G2-1 cases test bare `pnpm` and `yarn` only on a workflow line, while Approach 3 also canonicalises script bodies by the launcher rule, so a body such as `test:ci: pnpm vitest run` beside a script `vitest: echo ok` is a second path to the same gate with no case pinning it; one must-trigger case and its excused twin in Step 9 would cover it.",
+      "evidence": "With `test: vitest run` and the head copy, `npm test` replaced in place by `pnpm vitest run` is excused (the excused twin)."
+    }
+  ]
+}

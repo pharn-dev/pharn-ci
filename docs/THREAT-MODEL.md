@@ -195,6 +195,22 @@ and the tests cite them.
     removed or moved to another workflow file still gives a `block`, even when the same change removes its
     `package.json` script and renames test files: those are what a change that stops CI from running its tests would
     do, so no such combination turns the block into a warn. For a real move the accept label is the way through.
+    TI11 also judges a test command changed in place (CORE-412) as a pair of lines. It reads the root `package.json`
+    at HEAD and the script bodies it names as untrusted data, and can only withdraw a removed-step finding when both
+    sides read as the same run; it never lowers a finding below the mode's level. It resolves no script when the diff
+    touches a root package-manager config file (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`,
+    `pnpm-workspace.yaml`, anything under `.yarn/`) or the workflow names an `npm_config_`, `yarn_` or
+    `pnpm_config_` setting. It reads bare `pnpm` and `yarn` before a runner only when no script takes the runner's
+    name, and gives no Python excuse when the diff touches a Python project, lock or tool config file (`pyproject.toml`,
+    `setup.py`, `setup.cfg`, `uv.lock`, `uv.toml`, `poetry.lock`, `poetry.toml`), a file named like the module, or any
+    root-level `.py`, `.pyc`, `.so`, `.pyd` or `<dir>/__init__.py` it adds, modifies or renames into.
+    **Residual:** a package-manager setting from outside those lists (a config file elsewhere, an environment set by an
+    action or a repository variable); the Python environment `uv run`, `poetry run` and `python -m` use beyond those
+    paths, a whole class (an installed console script, a module below the root that reaches `sys.path` through a `.pth`
+    file, `PYTHONPATH` or the project's own install, a file outside the diff); a
+    respelling to a script that does not start with `test`, which TI10 no longer watches; a report flag's value (a
+    `--reporter=<value>` can name a package or a file the pull request supplies); and that the scripts read are the pull
+    request's own, at HEAD (TI10 judges only the `test*` scripts). `docs/LIMITS.md` names each.
     TI11 also reads both copies of a changed workflow with a hand-written single-pass reader, and a copy that could not
     be read in full fails closed on the added and removed lines. A test step moved into a local reusable workflow counts
     as moved only when a job calls that workflow: the head copies of the changed workflows and the added lines are
@@ -244,7 +260,8 @@ and the tests cite them.
     CLI and the Action hold the base and head text of the test and test-config files a change touches, bounded
     by three fixed caps (`docs/LIMITS.md` section 8), so a PR that touches many large test files makes the job hold up
     to 16 MiB per side. The changed workflow files are read too, in a read of their own with the same three caps, for
-    TI11's path-filter rule (residual 14). So a change that also touches workflow files can make the job hold up to
+    TI11's path-filter rule (residual 14). That read also carries the root `package.json` at HEAD (one file, the same
+    caps), for TI11's in-place rule. So a change that also touches workflow files can make the job hold up to
     another 16 MiB per side. The JavaScript and TypeScript source modules a change modifies, when it also modifies a
     JS/TS test file and removes a line of it, are read too, for TI02's subject-gone rule (row C11): through the same
     reader (`readChangedSources`: the same `merge-base`, `cat-file --batch-check` and `--batch` calls, local and

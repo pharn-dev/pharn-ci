@@ -20,6 +20,25 @@ export function selectWorkflowSourcePaths(diff: readonly DiffFile[]): { base: st
   return { base: [...base].sort(byCodeUnit), head: [...head].sort(byCodeUnit) };
 }
 
+/** The root `package.json`, the one file besides the workflows that TI11's in-place rule reads at HEAD. */
+const ROOT_PACKAGE_JSON = "package.json";
+
+/**
+ * The paths read for the changed workflow files: `selectWorkflowSourcePaths(diff)`, and the root `package.json` on the
+ * head side (de-duplicated, in code-unit order) when that head list is not empty and `repoFiles` lists `package.json`.
+ * TI11 reads its scripts to see that a test command respelled in place (`npm test` to `npx vitest run`) is the same
+ * run. The base side never gets it, and a change with no selected workflow reads no `package.json` here.
+ */
+export function selectWorkflowReadPaths(
+  diff: readonly DiffFile[],
+  repoFiles: readonly string[],
+): { base: string[]; head: string[] } {
+  const selected = selectWorkflowSourcePaths(diff);
+  if (selected.head.length === 0 || !repoFiles.includes(ROOT_PACKAGE_JSON)) return selected;
+  const head = new Set<string>([...selected.head, ROOT_PACKAGE_JSON]);
+  return { base: selected.base, head: [...head].sort(byCodeUnit) };
+}
+
 function mergeSide(tests: TestSourceSide, workflows: TestSourceSide): TestSourceSide {
   if ("unavailable" in tests || "unavailable" in workflows) return tests;
   const held = new Set<string>([...tests.files.map((file) => file.path), ...tests.dropped.map((drop) => drop.path)]);
@@ -36,6 +55,7 @@ function mergeSide(tests: TestSourceSide, workflows: TestSourceSide): TestSource
  * stays as it is and gets no workflow copies. A side that is unavailable in the workflow sources leaves the test sources'
  * side unchanged, so its workflow paths are absent and count as "not read in full". Otherwise `files` and `dropped` are
  * the union in code-unit order, and a path the test sources already hold, in `files` or in `dropped`, keeps its entry.
+ * The workflow read also carries the root `package.json` at HEAD (`selectWorkflowReadPaths`), so it merges the same way.
  */
 export function mergeWorkflowSources(tests: TestSources, workflows: TestSources): TestSources {
   return { base: mergeSide(tests.base, workflows.base), head: mergeSide(tests.head, workflows.head) };

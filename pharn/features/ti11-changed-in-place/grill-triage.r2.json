@@ -1,0 +1,32 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "0a830aa9efb745f8d63931859d37e1107a12b82bccbf58ecf8d29ee650282929",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "Checked on the tree: ti11Keys.ts gives `npm test` the key `run test` and `pnpm vitest run` the key `vitest run`, so that edit is a removed step today, and ti10.ts judges only scripts whose name starts with `test`, so a script named `vitest` is read by nothing. Approach 3 would resolve the removed side to `vitest run`, strip bare `pnpm` or `yarn` as a launcher and excuse the pair, while both package managers run a script of that name before the binary: a new way to pass in mode block with a stub, which the SPEC intent and its Constraint that nothing the pull request carries lowers the finding rule out. The plan can close it without a SPEC change, because the change only adds blocks and no criterion puts bare `pnpm` or `yarn` before a runner (AC-2 uses script forms, AC-8 uses `pnpm exec`, AC-10 blocks). The re-plan must take one written position. Either the launcher rule reads bare `pnpm` and bare `yarn` before a runner only when the file's script table is available and holds no script with the runner's name (`vitest`, `jest`, `mocha`, `playwright`), else null, with a must-trigger case and its excused twin in Step 9 and a line in Step 11, the other launchers staying as they are. Or the excuse stays and Step 11 names the route in the LIMITS and THREAT-MODEL residuals, saying that today's same-key rule already lets `npx vitest run` become `pnpm vitest run`. If the planner reads the SPEC Assumption that `pnpm vitest` is a launcher as ruling out the narrower reading, it should say so for the supervisor."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "I cannot settle this from the tree, so the plan goes back with it. Today's key keeps `uv run pytest` and `pytest` apart (ti11Keys.ts strips no Python wrapper), so the wrapper respelling is a removal today and an excuse under Approach 3, and both wrappers run the command inside the project's own environment, which the pull request's `pyproject.toml` defines. Neither the grill nor this stage ran a wrapper to confirm that a project script named `pytest` wins over pytest's own, and a workflow that installs the project before an unchanged `pytest` step may be open the same way today, so the size of the new route is unknown. The plan is silent on it, while the SPEC's last Constraint wants the documents to name what the rule leaves open. The re-plan must take one written position, as it did for G1-3. Either a wrapper excuse is withdrawn when the diff touches the root `pyproject.toml` (blocks only; the diffs of AC-3 change only the workflow, so it still passes), with a must-trigger case and a docs line. Or the excuse stays and Step 11 names as a residual that the in-place rule reads neither `pyproject.toml` nor the environment that `uv run` and `poetry run` build. Which of the two is wanted is the question the finding puts to a person, so the plan should flag its choice in Risks for the supervisor."
+    },
+    {
+      "id": "G2-3",
+      "disposition": "replan",
+      "reason": "Step 1 keeps one result per script name in `resolved`, while Approach 3 makes the result depend on how many hops came before that name, and the two disagree. With a chain of five scripts, a line that names the first script gives null on its own, but after a line that names the last script it finds a stored result within the bound and is excused; in the other order a null stored for the last name blocks a one-hop respelling. The signals of a file then depend on which line comes first, and the plan's claim that a chain past the bound gives null does not hold. Both outcomes are safe (a false block, or an honest longer chain read to its end), so the harm is small, but the bound and the memo cannot both be built as written. The re-plan must make the count a property of the script name, not of the path that reached it (for example the number of script lookups from that name down to a runner command, null above 4), say whether the first lookup counts, store only that result, and add to Step 9 the case at exactly the bound and one case that names the head and the tail of an over-long chain in both orders with the same outcome."
+    },
+    {
+      "id": "G2-4",
+      "disposition": "replan",
+      "reason": "A documentation claim narrower than the code. Step 11 names one reporter flag as the value that can point at something the pull request supplies, while the seven set-aside flags also hold the coverage reporter flag, and the rule reads the value of neither (ti11.ts sets both aside under today's same-command rule as well). I did not run a runner to confirm that a coverage reporter value loads a module, and the fix does not need that: the SPEC's last Constraint asks the documents to claim no more than the code does, and the code reads no value of any set-aside flag. Step 11 must word this residual for both reporter flags, or for the class (the value of a set-aside report flag is not read and can name a package or a file the pull request supplies), in the LIMITS bullet and in the THREAT-MODEL item. No source, test or fixture step changes."
+    },
+    {
+      "id": "G2-5",
+      "disposition": "proceed",
+      "reason": "A layout preference the build does not need. Both modules are new and private to TI11, the script context and its three lists are a group of exports the pairing code never calls, and moving them to a module of their own later is a move with no change in behaviour. No criterion, bound or test of the plan depends on where they sit: the one-read case counts calls through packageScripts.ts, whichever module makes them. The grill raised it as a minor finding, not as a constitution violation, and the principle it cites is written for PHARN's own module tree and contracts layer, not for this product's source files. Splitting in this re-plan would reword Steps 2, 3 and 9, the file list and the mock-boundary risk for nothing a criterion can see. If the supervisor wants the split, it is one more declared file and can ride in the re-plan."
+    }
+  ]
+}

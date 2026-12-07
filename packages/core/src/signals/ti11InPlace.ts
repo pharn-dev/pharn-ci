@@ -1,0 +1,230 @@
+import type { DiffFile, DiffHunk, DiffLineText } from "../diff/unified.js";
+import type { TestSources } from "../testSources.js";
+import { readPackageScripts } from "./packageScripts.js";
+import type { InPlaceContext, ScriptTable } from "./ti11SameRun.js";
+import { stripComment } from "./yamlLines.js";
+
+/**
+ * What TI11's in-place rule reads besides the pair of lines: the pairing of removed and added lines, the one-line `run:`
+ * reader, and the gates that withdraw an excuse (package-manager config, the workflow's own text, Python project files).
+ */
+
+/**
+ * The root package-manager config files. A pull request that touches one changes what `npm run`, `pnpm run` or
+ * `yarn run` executes (an npm `script-shell`, yarn's `yarnPath` and plugins, a pnpm hook or setting), so no script is
+ * resolved. Exact membership of the root path.
+ */
+export const PACKAGE_MANAGER_CONFIG: ReadonlySet<string> = new Set([
+  ".npmrc",
+  ".yarnrc",
+  ".yarnrc.yml",
+  ".pnpmfile.cjs",
+  "pnpm-workspace.yaml",
+]);
+
+/** The directory of yarn's own files (releases, plugins); a path under it is a package-manager config file too. */
+export const PACKAGE_MANAGER_CONFIG_DIR = ".yarn/";
+
+/**
+ * The environment settings a workflow's text may name to change a package manager: an `env:` key or a `$GITHUB_ENV`
+ * write such as `npm_config_script_shell`. Matched case-insensitively as text.
+ */
+export const PACKAGE_MANAGER_ENV: readonly string[] = ["npm_config_", "yarn_", "pnpm_config_"];
+
+/**
+ * The Python project files: they declare the project's console scripts (`[project.scripts]`,
+ * `[tool.poetry.scripts]`, `entry_points`), and `uv run` and `poetry run` build and run the project's own environment,
+ * where such a script can take the name `pytest`. The lock and tool config files of uv and poetry are here too: they
+ * decide what that environment installs. Matched on the last path segment, at any depth, whatever the diff did to it.
+ */
+export const PYTHON_PROJECT_FILES: ReadonlySet<string> = new Set([
+  "pyproject.toml",
+  "setup.py",
+  "setup.cfg",
+  "uv.lock",
+  "uv.toml",
+  "poetry.lock",
+  "poetry.toml",
+]);
+
+/**
+ * The suffixes of a root-level file `python` can import as a module (source, bytecode, extension). `python -m` puts the
+ * working directory first on `sys.path`, so such a file added, modified or renamed in shadows any import of its name,
+ * pytest's own and its plugins' included. Matched on a path with no `/`.
+ */
+export const ROOT_PYTHON_MODULE_SUFFIXES: readonly string[] = [".py", ".pyc", ".so", ".pyd"];
+
+/**
+ * The module names `python -m` imports, which a file of the pull request can shadow because `python -m` puts the
+ * working directory first on `sys.path`: a last segment `<name>.py` or a directory segment `<name>`, at any depth.
+ */
+export const PYTHON_MODULE_SHADOWS: ReadonlySet<string> = new Set(["pytest", "unittest"]);
+
+/** A removed line and the added line at its position, and the file-wide index of their changed block. */
+export interface InPlacePartner {
+  partner: DiffLineText;
+  block: number;
+}
+
+/**
+ * The in-place pairs of a file's hunks. Inside one hunk, a changed block is the removed lines and the added lines that
+ * have the same number of unchanged lines before them in the hunk: `line - oldStart - (index among removed)` for a
+ * removed line and `line - newStart - (index among added)` for an added one. Lines of one block pair n-th removed to
+ * n-th added; lines of different hunks or blocks never pair, and a removed line with no added line at its position is
+ * not in `partners`. `partners` is keyed by the removed entry object and `blocks[i]` holds the added lines of block `i`
+ * (a block that has both removed and added lines). One pass per hunk; a hunk whose block number goes negative or down
+ * for a later line pairs nothing.
+ */
+export function inPlacePairs(hunks: readonly DiffHunk[]): {
+  partners: Map<DiffLineText, InPlacePartner>;
+  blocks: DiffLineText[][];
+} {
+  const partners = new Map<DiffLineText, InPlacePartner>();
+  const blocks: DiffLineText[][] = [];
+  for (const hunk of hunks) {
+    const removedAt = blockNumbers(hunk.removed, hunk.oldStart);
+    const addedAt = blockNumbers(hunk.added, hunk.newStart);
+    if (removedAt === null || addedAt === null) continue;
+    let r = 0;
+    let a = 0;
+    while (r < removedAt.length && a < addedAt.length) {
+      const at = removedAt[r] as number;
+      const other = addedAt[a] as number;
+      if (at < other) {
+        r++;
+      } else if (at > other) {
+        a++;
+      } else {
+        let rEnd = r;
+        while (rEnd < removedAt.length && removedAt[rEnd] === at) rEnd++;
+        let aEnd = a;
+        while (aEnd < addedAt.length && addedAt[aEnd] === at) aEnd++;
+        const block = blocks.length;
+        blocks.push(hunk.added.slice(a, aEnd));
+        for (let k = 0; k < Math.min(rEnd - r, aEnd - a); k++) {
+          partners.set(hunk.removed[r + k] as DiffLineText, { partner: hunk.added[a + k] as DiffLineText, block });
+        }
+        r = rEnd;
+        a = aEnd;
+      }
+    }
+  }
+  return { partners, blocks };
+}
+
+/** The number of unchanged lines before each line of one side of a hunk, or null when it is negative or goes down. */
+function blockNumbers(lines: readonly DiffLineText[], start: number): number[] | null {
+  const numbers: number[] = [];
+  let previous = 0;
+  for (const [index, entry] of lines.entries()) {
+    const number = entry.line - start - index;
+    if (!Number.isInteger(number) || number < previous) return null;
+    numbers.push(number);
+    previous = number;
+  }
+  return numbers;
+}
+
+/** A block-scalar header (`|`, `>-`, `|2`): the `run:` value is on the following lines, not on this one. */
+const BLOCK_SCALAR = /^[|>][+-]?\d*[+-]?$/;
+
+/** The value of a one-line `run:` step (`run: npm test` or `- run: npm test`), or null for anything else. */
+export function oneLineRunCommand(text: string): string | null {
+  const match = /^(?:-\s+)?run\s*:\s*(.+)$/.exec(stripComment(text));
+  if (match === null) return null;
+  const value = (match[1] as string).trim();
+  return value === "" || BLOCK_SCALAR.test(value) ? null : value;
+}
+
+/** Whether the diff touches a root package-manager config file (any status, binary included). */
+function touchesPackageManagerConfig(diff: readonly DiffFile[]): boolean {
+  const isConfig = (path: string) => PACKAGE_MANAGER_CONFIG.has(path) || path.startsWith(PACKAGE_MANAGER_CONFIG_DIR);
+  return diff.some((file) => isConfig(file.path) || isConfig(file.oldPath));
+}
+
+/** Whether a path is a Python project file or can shadow the module `python -m` imports. */
+function isPythonGatePath(path: string): boolean {
+  const segments = path.split("/");
+  const last = segments[segments.length - 1] as string;
+  if (PYTHON_PROJECT_FILES.has(last)) return true;
+  if (last.endsWith(".py") && PYTHON_MODULE_SHADOWS.has(last.slice(0, -3))) return true;
+  return segments.slice(0, -1).some((segment) => PYTHON_MODULE_SHADOWS.has(segment));
+}
+
+/**
+ * Whether a path the diff leaves in the tree is a module the working directory supplies to any import: a root-level
+ * file with a suffix of `ROOT_PYTHON_MODULE_SUFFIXES`, or the `__init__.py` of a root-level package (`<dir>/__init__.py`).
+ */
+function isRootPythonModule(path: string): boolean {
+  if (!path.includes("/")) return ROOT_PYTHON_MODULE_SUFFIXES.some((suffix) => path.endsWith(suffix));
+  const segments = path.split("/");
+  return segments.length === 2 && segments[1] === "__init__.py";
+}
+
+/**
+ * Whether the diff opens the Python gate: it touches a path of `isPythonGatePath` (either side, any status), or adds,
+ * modifies or renames into a root-level module (`isRootPythonModule`, the new path only; a deleted file shadows nothing).
+ */
+function touchesPythonGate(diff: readonly DiffFile[]): boolean {
+  return diff.some(
+    (entry) =>
+      isPythonGatePath(entry.path) ||
+      isPythonGatePath(entry.oldPath) ||
+      (entry.status !== "deleted" && isRootPythonModule(entry.path)),
+  );
+}
+
+/**
+ * The context the in-place rule reads for each workflow file. Every part is computed lazily, on first need, and at
+ * most once: the config gate and the root scripts once per call (the root `package.json` is the same for every file),
+ * the file gate once per workflow file, the Python gate once per call.
+ *
+ * `scripts()` is null for every file when the diff touches a root package-manager config file, and null for a file
+ * unless `sources.head` is readable and holds `package.json` (read by `readPackageScripts`) and the file's own head copy,
+ * and that copy names no `working-directory` and, case-insensitively, no `npm_config_`, `yarn_` or `pnpm_config_`. The
+ * script table, with its memos, is shared by every file of the call. All these gates only withdraw an excuse.
+ */
+export function inPlaceContexts(
+  diff: readonly DiffFile[],
+  sources: TestSources | undefined,
+): (file: DiffFile) => InPlaceContext {
+  let configTouched: boolean | undefined;
+  let table: ScriptTable | null | undefined;
+  let python: boolean | undefined;
+  const fileGate = new Map<string, boolean>();
+
+  const headFiles = () => (sources !== undefined && "files" in sources.head ? sources.head.files : null);
+  const rootTable = (): ScriptTable | null => {
+    if (table !== undefined) return table;
+    table = null;
+    const text = headFiles()?.find((file) => file.path === "package.json")?.text;
+    const scripts = text === undefined ? null : readPackageScripts(text);
+    if (scripts !== null) table = { scripts, step: new Map(), resolved: new Map() };
+    return table;
+  };
+  const fileAllowed = (path: string): boolean => {
+    const held = fileGate.get(path);
+    if (held !== undefined) return held;
+    const text = headFiles()?.find((file) => file.path === path)?.text;
+    const lower = text?.toLowerCase();
+    const allowed =
+      text !== undefined &&
+      lower !== undefined &&
+      !text.includes("working-directory") &&
+      !PACKAGE_MANAGER_ENV.some((name) => lower.includes(name));
+    fileGate.set(path, allowed);
+    return allowed;
+  };
+
+  return (file) => ({
+    scripts: () => {
+      configTouched ??= touchesPackageManagerConfig(diff);
+      if (configTouched || !fileAllowed(file.path)) return null;
+      return rootTable();
+    },
+    pythonTouched: () => {
+      python ??= touchesPythonGate(diff);
+      return python;
+    },
+  });
+}

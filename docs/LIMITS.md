@@ -249,6 +249,55 @@ path-filter rule (below) also reads both copies of each changed workflow.
   `--cov=<value>` (`pytest` to `pytest --cov=tests`) still passes TI11 when the value leaves the changed source out;
   the changed lines then have no coverage data for the diff coverage gate to grade. One removed command is compared with
   at most 16 added commands that differ from it only in such flags; past that it is a removal.
+- **A test command changed in place.** A removed test command that has an added line at its position in the same
+  changed block (the same number of unchanged lines before it in the hunk, the n-th removed line with the n-th added
+  one) is judged by the pair, not by the keys. When TI11 cannot read the pair as the same test run it gives one finding
+  at the mode's level, at the removed command's line, with its own sentence:
+  `A step's test command was changed to one pharn-ci cannot read as the same test run.`
+  A command that is removed with nothing at its position keeps the removed-step sentence.
+  - **What passes.** Both lines are one-line `run:` steps with plain tokens, and both read as the same run: the same
+    runner with the same arguments in the same order, and every report flag of the removed command (exactly
+    `--coverage`, `--cov`, and `--coverage.reporter=`, `--cov=`, `--cov-report=`, `--junitxml=` and `--reporter=` with a
+    value) among the replacement's. A launcher is read (`npx`, `bunx`, `pnpm exec`, `pnpm dlx`, `bun x`, `npm exec`,
+    and bare `pnpm` or `yarn` before a runner), and so are `python -m pytest`, `python -m unittest`, `uv run` and
+    `poetry run`. A root script is read at HEAD (`npm test`, `npm run <name>`, `pnpm test:coverage`, `yarn run <name>`)
+    through at most four scripts, so `npm test` to `npm run test:coverage` passes when the script is
+    `vitest run --coverage`. A `vitest` with no subcommand (nothing after it, or a flag first) reads as `vitest run`,
+    because vitest runs once and does not watch when `CI` is set, so `npm test` with the script `vitest` to
+    `npx vitest run --coverage` passes; `vitest watch`, `vitest dev` and a filter do not. A pair that passes gives no
+    finding, and its added line is not judged as a new step that runs named test files.
+  - **What still blocks.** `make test`, `tox` or `nox` in place of another runner, a task runner or a script file
+    (`./scripts/test.sh`), a command that gains an argument (`-t`, `-k`, a path, `--grep`, `--passWithNoTests`), a
+    shell operator (`&&`, `;`, `|`, `||`), a dropped report flag or a changed report flag value, a command that
+    narrows coverage (`--coverage.exclude=src`), `vitest watch` against `vitest run`, a multi-line `run:` block, a step with
+    a `working-directory` (the step's own key or a `defaults.run` of the job or workflow), a line inserted before the
+    new command (the pair shifts), a file cut at the diff reader's line bounds, and a changed block that also adds
+    `continue-on-error: true` or a disabling `if:`. With the diff from the compare API (the compare-API fallback) no
+    workflow or script text is read, so a script respelling blocks there; a respelling that reads no script
+    (`pytest` to `python -m pytest`) still passes.
+  - **The gates.** A script respelling blocks in a pull request that also touches a root package-manager config file
+    (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `pnpm-workspace.yaml`, anything under `.yarn/`) or whose
+    workflow names an `npm_config_`, `yarn_` or `pnpm_config_` setting, because those change what the script runs. A
+    bare `pnpm` or `yarn` before a runner is read only when the root scripts can be read and none is named after the
+    runner. A `uv run`, `poetry run` or `python -m` respelling blocks in a pull request that also touches, at any
+    depth, a `pyproject.toml`, `setup.py`, `setup.cfg`, `uv.lock`, `uv.toml`, `poetry.lock` or `poetry.toml`, or a file
+    named like the module it runs (`pytest.py`, `unittest.py`, a `pytest/` or `unittest/` directory), or that adds,
+    modifies or renames into any root-level `.py`, `.pyc`, `.so` or `.pyd` file or a root-level `<dir>/__init__.py`:
+    `python -m` puts the working directory first on `sys.path`, so such a file can shadow any module pytest or a plugin
+    imports (`json.py`, `conftest.py`). Each is a known false block on an honest respelling, which the accept label
+    clears.
+  - **Residuals.** The scripts read are the pull request's own, at HEAD: a respelling to a script whose name does not
+    start with `test` is no longer watched by TI10 when a later pull request edits that script, and an edit of the
+    `test` script in the same change is not compared with the old body. The value of a report flag is not read, so a
+    `--reporter=<value>` or `--coverage.reporter=<value>` can name a package or a file the pull request supplies, which
+    the runner then loads. A package-manager setting from outside the lists above and the workflow text is not seen: a
+    config file elsewhere, an environment set by an action, a script or a repository variable (such a setting already
+    reaches an unchanged `npm test` today). The Python environment that `uv run`, `poetry run` and `python -m` use is
+    not read beyond those paths: a console script named `pytest` installed by an unchanged project or lock file or an
+    earlier install step, a module the pull request adds below the root (`src/json.py`, `pkg/sub/__init__.py`) that
+    reaches `sys.path` through a `.pth` file, `PYTHONPATH` or the project's own install, and a file outside the diff (an
+    unchanged `pytest` step after an install step is open to the same today). `npm test -- --coverage` is not resolved (an argument after a script
+    name), so its respelling to `npx vitest run --coverage` is a false block.
 - **Coverage scope flags.** A narrowed coverage flag on a command that switched coverage on is reported as a narrowed
   scope (`vitest run --coverage` to `vitest run --coverage --coverage.include=src/other.ts`, `pytest --cov` to
   `pytest --cov=pkg`): one finding with its own fixed sentence, at the mode's level, at the removed command's line. The
