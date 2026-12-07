@@ -108,6 +108,15 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- An assertion moved under a condition that is always false (TI06: `if (false) { expect(...) }`, `if 0:`) and an
+  unconditional `ctx.skip()` or `this.skip()` at the top of the body of a test that existed (TI03) now fail the check
+  in `test-integrity: block` (CORE-400); before, they warned in every mode unless an org policy raised them. Forced to
+  `block` in the full re-run after N1 (`docs/PRECISION.md`, "Full re-run after N1 (2026-12-06)"), neither gave a
+  finding in 1,200 frozen PRs. TI06's other reasons stay `warn` (CORE-645). An exit call added to a test or setup file
+  (TI03) stays `warn`: both of its 2 findings were false (0.2 %). Mode `warn` is unchanged. In mode `block`, a
+  committed policy file that sets TI06 or TI03 to `warn` now gives `POLICY_OVERRIDE_IGNORED` on a pull request with
+  such a finding. A blocking finding is signed off with the accept label by a reviewer who is not the author. No new
+  message code, input or report field, and the `TEST_INTEGRITY_TI06` message text is unchanged.
 - TI11: a test step removed from a workflow and added to a local reusable workflow (one whose `on:` names
   `workflow_call` and not `pull_request`, `pull_request_target` or `push`) counts as moved only when a job calls that
   workflow (`uses: ./.github/workflows/<file>`) in a workflow TI11 can read: an added line of the diff or the head copy
