@@ -25,10 +25,12 @@ export interface Ti03Aliases {
   /** The head side's map of a path, under the same rule. */
   head(path: string): AliasMap | undefined;
   /**
-   * The maps for a diff entry: removed lines read with `base`, added lines with `head`. A Python side with no text at all
-   * (a drop such as `missing`, or the old path of a rename from a non-test path) takes the other side's map when that
-   * side's file was indexed; a Python side whose text was held but not indexed (no Python index, or a refusal of the file)
-   * has none, and borrows nothing. A JS/TS side never borrows: it has its own map or none.
+   * The maps for a diff entry: removed lines read with the base side's own map only, added lines with `head`. A Python
+   * base side with no text at all (dropped for any reason, or the old path of a rename from a non-test path) has no map,
+   * so its removed lines are read by their literal spellings. A Python head side with no text takes the base side's map
+   * when the base file was indexed, because a pull request controls the size of its own head file. A Python side whose
+   * text was held but not indexed (no Python index, or a refusal of the file) has none. JS/TS never borrows: it has its
+   * own map or none.
    */
   forFile(file: DiffFile): { base?: AliasMap; head?: AliasMap };
 }
@@ -44,7 +46,7 @@ function heldPaths(side: TestSourceSide | undefined): ReadonlySet<string> {
   return new Set(side.files.map((file) => file.path));
 }
 
-/** A side's own map when it held text (possibly none), else the other side's map when that side held text. */
+/** The head side's own map when it held text (possibly none), else the base side's map when that side held text. */
 function mapOrBorrowed(self: SideState, other: SideState): AliasMap | undefined {
   if (self.text) return self.map;
   return other.text ? other.map : undefined;
@@ -96,7 +98,7 @@ function pairsOf(file: PythonIndexFile): AliasMap {
  * Builds the alias lookup of one `check()` run from the test sources (which side holds which path's text) and the Python
  * test index. One rule for every file: a side whose text the sources held and whose index entry is parsed uses that
  * entry's `aliases` (none given: an empty map); a side whose text was held but not indexed has no map; a side without
- * text borrows the other side's map as `forFile` says. Maps are built when first asked for and kept.
+ * text: a head side without text borrows the base side's map, a base side without text has none, as `forFile` says. Maps are built when first asked for and kept.
  *
  * A JS/TS path (`sourceLanguage` is `ts` or `js`) takes its map from `js` (the touched files' sides, by each side's own
  * path) and, on the base side, from `deletedBase` (the deleted files' base maps); a side with no entry in them has none.
@@ -152,7 +154,7 @@ export function ti03Aliases(
       if (!file.path.endsWith(".py")) return {};
       const base = stateOf("base", file.oldPath);
       const head = stateOf("head", file.path);
-      const baseMap = mapOrBorrowed(base, head);
+      const baseMap = base.text ? base.map : undefined;
       const headMap = mapOrBorrowed(head, base);
       return {
         ...(baseMap === undefined ? {} : { base: baseMap }),

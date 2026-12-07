@@ -233,8 +233,9 @@ function findingsOf(
  * A Python line is also read through the aliases the test file binds with its own top-level `import` / `from` lines
  * (`import pytest as pt`, `from pytest import mark as m`, `from unittest import skipIf as si`). The bindings come from
  * the Python test index (`Ti03Aliases`, its `aliases` field); this module reads no import statement. Removed lines use
- * the base side's map of the file's old path, added lines the head side's map of its path. A side with no text at all (a
- * drop such as `missing`) borrows the other side's map; a side whose text was held but that the index did not index (no
+ * the base side's map of the file's old path, added lines the head side's map of its path. A base side with no text at
+ * all (dropped for any reason) gives the removed lines no aliases; a head side with no text reads its added lines with the
+ * base side's map; a side whose text was held but that the index did not index (no
  * Python index, or a refusal of the file) resolves no aliased spelling, and only the literal ones are read there. The
  * literal spelling is always tried first, so an alias can only add a match.
  *

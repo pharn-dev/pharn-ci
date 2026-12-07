@@ -190,7 +190,8 @@ export interface CheckInput {
    * of this change (`indexDeletedTestFiles` and `matchTests`), which makes the deletion `info`. TI03 judges the compared test pairs and resolves
    * `import pytest as pt` style aliases of the Python test files in it from the Python index's report of their
    * top-level imports (`pythonTestIndex`); a side the index did not read resolves no aliased spelling, only the
-   * literal ones. The tests-exercise check reads the imports of the added and modified JS/TS test files at HEAD
+   * literal ones. A base side the sources dropped gives the removed lines no aliases, while a head side the sources
+   * dropped reads its added lines with the base side's. The tests-exercise check reads the imports of the added and modified JS/TS test files at HEAD
    * (`detectUnexercisedChanges`) and adds one `TESTS_NOT_EXERCISING_CHANGES` warn message for the changed source files
    * none of them imports. Without it, or in mode off,
    * nothing is compared and the report is the one it was before: no signal, no message, no language. With a side

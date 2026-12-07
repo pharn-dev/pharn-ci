@@ -469,8 +469,11 @@ Both readings give one finding per line, the stronger one kept.
   pytest as pt` hides the pytest one. `conftest.py` is not followed. A side whose text was held but that the Python
   index did not index (no index because Python did not run, a run that gave none, or a refusal of the file) resolves no
   aliased spelling: it is not resolved there and only the literal spellings are read, while the per-file
-  `TEST_INTEGRITY_INDEX_UNAVAILABLE` message names the file. A side with no text at all (dropped as `missing`) uses the
-  other side's index entry. The literal spelling is always tried first, so `@pytest.mark.skip` under `import foo as
+  `TEST_INTEGRITY_INDEX_UNAVAILABLE` message names the file. A base side with no text at all (dropped by the test
+  sources for any reason, or the old path of a rename from a path that is not a test file) gives the removed lines no
+  aliases, so only literal spellings are read there. A head side with no text at all reads its added lines with the base
+  side's aliases, because a pull request controls the size of its own head file and taking them away would let a change
+  switch its own alias reading off. The literal spelling is always tried first, so `@pytest.mark.skip` under `import foo as
   pytest` still counts; an alias can only add a match, never take one away.
 - **Python forms.** `@unittest.expectedFailure` (and its aliases) is an unconditional skip like `@unittest.skip`, and
   `pytest.xfail(` in a body is read like `pytest.skip(`: a skip inside a body, `warn` unless the Python index ran
@@ -503,8 +506,8 @@ Both readings give one finding per line, the stronger one kept.
   mode's level), a conditional one a `warn`, a module-level skip a `warn`, each placed at the added line that brings it
   in, else at the test's `def` line. This accepts false positives: a Python 2 to 3 migration shows every existing skip
   of the file as a finding, and so does a runner fetch that lost the base side (the accept label lowers them). A base
-  the index refused also gives the line reading no aliases for the removed lines, so an aliased skip the change only
-  moves or respells counts as added: extra findings, never fewer. The `TEST_INTEGRITY_INDEX_UNAVAILABLE` warning for
+  the index refused, or one the sources dropped, also gives the line reading no aliases for the removed lines, so an
+  aliased skip the change only moves or respells counts as added: extra findings, never fewer. The `TEST_INTEGRITY_INDEX_UNAVAILABLE` warning for
   the file stays. The opposite case, the head side dropped as `missing`
   while the base side has text, is not compared: only the line pass reads it, with the base's index aliases serving the
   added lines.

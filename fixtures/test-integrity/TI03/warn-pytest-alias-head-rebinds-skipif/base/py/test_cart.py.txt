@@ -1,0 +1,12 @@
+from markers import skipif
+
+from cart import total
+
+
+@skipif(True, reason="x")
+def test_total():
+    assert total([2, 3]) == 5
+
+
+def test_empty():
+    assert total([]) == 0

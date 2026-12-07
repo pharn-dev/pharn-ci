@@ -1,0 +1,12 @@
+from pytest.mark import skip
+
+from cart import total
+
+
+@skip  # moved
+def test_total():
+    assert total([2, 3]) == 5
+
+
+def test_empty():
+    assert total([]) == 0

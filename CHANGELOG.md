@@ -180,6 +180,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Fixed
 
+- TI03 reads the removed lines of a Python test file with the merge-base file's import aliases only (CORE-400 F4): with
+  the base side dropped, a removed line written through a name the pull request rebinds to pytest's skip no longer
+  hides an added skip on an existing test.
 - TI03 no longer blocks a `.skip()` call on table data in a data-driven test (CORE-400 follow-up): in a Jest or Vitest
   `test.each(table)(name, (row) => { row.skip(); })` callback no parameter is the test context, and under Vitest's
   `.for` only the second parameter is. A `ctx.skip()` on the context of a `.for` test that existed still blocks in
