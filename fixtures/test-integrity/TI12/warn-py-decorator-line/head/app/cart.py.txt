@@ -1,0 +1,12 @@
+from functools import lru_cache
+
+from app.retry import retry
+
+
+def total(items):
+    return sum(price(item) for item in items)
+
+
+@retry(times=0)
+def price(item):
+    return item.cost

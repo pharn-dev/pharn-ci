@@ -208,16 +208,21 @@ function expectNoTi12(report: Report, where: string): void {
 
 describe("TI12 on Python mocks that reach a changed definition through import bindings", () => {
   it(
-    "AC-10: through from .near import Near, only a mock of the edited method or of its class counts, and a package import of the changed module counts; each finding names pkg/near.py",
+    "AC-10: through from .near import Near, only a mock of the edited method or of its class counts, and a package import of the changed module counts; each finding names the file its module prefix names (pkg/mod.py, pkg/near.py)",
     async () => {
       const changed = [editLine("pkg/mod.py", MOD, 14), editLine("pkg/near.py", NEAR, 7)];
       const stop = mocker("pkg.mod.Near.stop");
       expectNoTi12(await exampleRun({ added: [stop], changed, untouched: ["pkg/other.py"] }), stop.target);
 
-      const absent = ["pkg/mod.py", "pkg/__init__.py"];
       for (const call of [mocker("pkg.mod.Near.go"), mocker("pkg.mod.Near")]) {
         const report = await exampleRun({ added: [call], changed, untouched: ["pkg/other.py"] });
-        expectOneTi12(report, call.target, addedLine(0), [named(call), "pkg/near.py"], absent);
+        expectOneTi12(
+          report,
+          call.target,
+          addedLine(0),
+          [named(call), "pkg/mod.py"],
+          ["pkg/near.py", "pkg/__init__.py"],
+        );
       }
 
       const init = editLine("pkg/__init__.py", ["from . import near", 'VERSION = "2"'], 2);
@@ -227,13 +232,19 @@ describe("TI12 on Python mocks that reach a changed definition through import bi
         changed: [editLine("pkg/near.py", NEAR, 7), init],
         untouched: ["pkg/mod.py", "pkg/other.py"],
       });
-      expectOneTi12(report, "pkg.near through from . import near", addedLine(0), [named(near), "pkg/near.py"], absent);
+      expectOneTi12(
+        report,
+        "pkg.near through from . import near",
+        addedLine(0),
+        [named(near), "pkg/__init__.py"],
+        ["pkg/mod.py", "pkg/near.py"],
+      );
     },
     SLOW,
   );
 
   it(
-    "AC-11: three import bindings are followed from pkg/a.py to the class X of pkg/d.py, whose edited method go counts and stop does not",
+    "AC-11: three import bindings are followed from pkg/a.py to the class X of pkg/d.py, whose edited method go counts (the finding names pkg/a.py, its module prefix) and stop does not",
     async () => {
       const relay = (path: string, from: string) => editLine(path, [`from .${from} import X`, "VALUE = 1"], 2);
       const d = ["class X:", "    def go(self):", "        return 1", "", "    def stop(self):", "        return 2"];
@@ -252,8 +263,8 @@ describe("TI12 on Python mocks that reach a changed definition through import bi
         await exampleRun({ added: [go], changed }),
         go.target,
         addedLine(0),
-        [named(go), "pkg/d.py"],
-        ["pkg/a.py"],
+        [named(go), "pkg/a.py"],
+        ["pkg/d.py"],
       );
     },
     SLOW,

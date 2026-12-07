@@ -47123,6 +47123,40 @@ function holdsChangedLine(lines, first, last) {
   return false;
 }
 
+// ../core/src/signals/pythonModuleSuffixes.ts
+var MAX_SUFFIX_PARTS = 32;
+function moduleSuffixIndex(diff) {
+  const root = { children: /* @__PURE__ */ new Map() };
+  for (const file of diff) {
+    if (file.status === "deleted" || !file.path.endsWith(".py")) continue;
+    const segments = file.path.slice(0, -3).split("/");
+    if (segments[segments.length - 1] === "__init__") segments.pop();
+    let node = root;
+    for (let i = segments.length - 1, kept = 0; i >= 0 && kept < MAX_SUFFIX_PARTS; i--, kept++) {
+      const part = segments[i];
+      let child = node.children.get(part);
+      if (child === void 0) {
+        child = { children: /* @__PURE__ */ new Map() };
+        node.children.set(part, child);
+      }
+      node = child;
+    }
+  }
+  return { root };
+}
+function endsWithModule(index, parts, shortest, charge) {
+  for (let length = Math.max(shortest, 1); length <= parts.length; length++) {
+    let node = index.root;
+    for (let i = length - 1; i >= 0 && node !== void 0; i--) {
+      const part = parts[i];
+      if (!charge(part.length + STEP_UNITS)) return "exhausted";
+      node = node.children.get(part);
+    }
+    if (node !== void 0) return true;
+  }
+  return false;
+}
+
 // ../core/src/signals/pythonDefinitions.ts
 var LOOKUP_BUDGET_UNITS = 33554432;
 var MAX_LOOKUP_PARTS = 32;
@@ -47136,6 +47170,7 @@ function pushTo2(map, key, value) {
 function tablesFor(path, source, lines) {
   const defs = /* @__PURE__ */ new Map();
   const members = /* @__PURE__ */ new Map();
+  const children = /* @__PURE__ */ new Map();
   const seenDefs = /* @__PURE__ */ new Set();
   for (const [index, raw] of source.definitions.entries()) {
     const key = `${raw.parent ?? "-"}\0${raw.name}\0${raw.line}\0${raw.endLine}`;
@@ -47151,8 +47186,10 @@ function tablesFor(path, source, lines) {
         members.set(raw.parent, byName);
       }
       pushTo2(byName, raw.name, definition);
+      pushTo2(children, raw.parent, definition);
     }
   }
+  for (const list of children.values()) list.sort((a, b) => a.line - b.line);
   const bindings = /* @__PURE__ */ new Map();
   const seenBindings = /* @__PURE__ */ new Set();
   for (const raw of source.bindings) {
@@ -47164,7 +47201,18 @@ function tablesFor(path, source, lines) {
   const dir = path.split("/").slice(0, -1);
   const dirLength = [0];
   for (const part of dir) dirLength.push(dirLength[dirLength.length - 1] + part.length);
-  return { defs, members, bindings, lines, dir, dirLength };
+  return {
+    defs,
+    members,
+    bindings,
+    lines,
+    star: source.starImport,
+    rebound: new Set(source.rebound),
+    children,
+    ownChanged: /* @__PURE__ */ new Map(),
+    dir,
+    dirLength
+  };
 }
 function bindingOf(raw) {
   const parts = raw.module === "" ? [] : raw.module.split(".");
@@ -47191,6 +47239,7 @@ function pythonSourceLookup(sources, diff, files, budgetUnits = LOOKUP_BUDGET_UN
   let left = budgetUnits;
   const lookup2 = {
     tables,
+    suffixes: moduleSuffixIndex(diff),
     memo: tables.map(() => void 0),
     spent: 0,
     exhausted: false,
@@ -47229,12 +47278,37 @@ function resolveMockTarget(testPath, mock, changed, files, lookup2) {
   const capped = capScan(parts, hit.k, lookup2);
   if (capped === "exhausted") return "exhausted";
   if (capped === "capped") return hit.id;
-  return lookupIn(hit.id, parts.slice(hit.k), 0, lookup2, files);
+  const counts2 = lookupIn(hit.id, parts.slice(hit.k), 0, lookup2, files);
+  if (counts2 === "exhausted") return "exhausted";
+  return counts2 ? hit.id : null;
 }
 function memoKeyLength(rest) {
   let length = 2 + rest.length - 1;
   for (const part of rest) length += part.length;
   return length;
+}
+function classOwnChanged(tables, definition, lookup2) {
+  if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+  const known2 = tables.ownChanged.get(definition.index);
+  if (known2 !== void 0) return known2;
+  let from = definition.line;
+  let answer = false;
+  for (const member of tables.children.get(definition.index) ?? []) {
+    if (member.line > from) {
+      if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+      if (holdsChangedLine(tables.lines, from, member.line - 1)) {
+        answer = true;
+        break;
+      }
+    }
+    from = Math.max(from, member.endLine + 1);
+  }
+  if (!answer && from <= definition.endLine) {
+    if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+    answer = holdsChangedLine(tables.lines, from, definition.endLine);
+  }
+  tables.ownChanged.set(definition.index, answer);
+  return answer;
 }
 function definitionCounts(tables, definition, rest, i, lookup2) {
   if (i >= rest.length || definition.kind !== "class") {
@@ -47242,7 +47316,7 @@ function definitionCounts(tables, definition, rest, i, lookup2) {
     return holdsChangedLine(tables.lines, definition.line, definition.endLine);
   }
   const candidates = tables.members.get(definition.index)?.get(rest[i]);
-  if (candidates === void 0) return false;
+  if (candidates === void 0) return classOwnChanged(tables, definition, lookup2);
   for (const member of candidates) {
     if (!lookup2.charge(STEP_UNITS)) return "exhausted";
     const counted2 = definitionCounts(tables, member, rest, i + 1, lookup2);
@@ -47256,9 +47330,9 @@ function sharedParts(a, b) {
   return shared;
 }
 function followBinding(file, tables, binding, rest, hops, lookup2, files) {
-  if (hops >= MAX_HOPS) return file;
+  if (hops >= MAX_HOPS) return true;
   const drop = binding.level === 0 ? 0 : binding.level - 1;
-  if (drop > tables.dir.length) return null;
+  if (drop > tables.dir.length) return false;
   const keptDir = binding.level === 0 ? 0 : tables.dir.length - drop;
   const moduleCount = keptDir + binding.parts.length;
   let target;
@@ -47272,7 +47346,7 @@ function followBinding(file, tables, binding, rest, hops, lookup2, files) {
     const total = moduleCount + (binding.attr === null ? 0 : 1) + restTail;
     let chars = tables.dirLength[keptDir] + binding.partsLength + (binding.attr?.length ?? 0);
     for (let i = 1; i < rest.length; i++) chars += rest[i].length;
-    if (total > MAX_LOOKUP_PARTS || chars + total - 1 > MAX_LOOKUP_CHARS) return file;
+    if (total > MAX_LOOKUP_PARTS || chars + total - 1 > MAX_LOOKUP_CHARS) return true;
     if (!lookup2.charge(chars + total)) return "exhausted";
     target = [...tables.dir.slice(0, keptDir), ...binding.parts];
     if (binding.attr !== null) target.push(binding.attr);
@@ -47280,9 +47354,10 @@ function followBinding(file, tables, binding, rest, hops, lookup2, files) {
     shortest = Math.max(moduleCount, 1);
   }
   const hit = resolvePythonModule(target, files, target.length, shortest, lookup2.charge);
-  if (hit === null || hit === "exhausted") return hit;
-  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) return null;
-  if (hit.k === target.length) return hit.id;
+  if (hit === "exhausted") return hit;
+  if (hit === null) return endsWithModule(lookup2.suffixes, target, shortest, lookup2.charge);
+  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) return false;
+  if (hit.k === target.length) return true;
   return lookupIn(hit.id, target.slice(hit.k), hops + 1, lookup2, files);
 }
 function lookupIn(file, rest, hops, lookup2, files) {
@@ -47300,23 +47375,23 @@ function lookupIn(file, rest, hops, lookup2, files) {
 }
 function decide(file, rest, hops, lookup2, files) {
   const tables = lookup2.tables[file];
-  if (tables === null || tables === void 0) return file;
+  if (tables === null || tables === void 0) return true;
   const name = rest[0];
+  if (tables.star || tables.rebound.has(name)) return true;
   const defs = tables.defs.get(name) ?? [];
   const bindings = tables.bindings.get(name) ?? [];
-  if (defs.length === 0 && bindings.length === 0) return file;
+  if (defs.length === 0 && bindings.length === 0) return true;
   for (const definition of defs) {
     if (!lookup2.charge(STEP_UNITS)) return "exhausted";
     const counted2 = definitionCounts(tables, definition, rest, 1, lookup2);
-    if (counted2 === "exhausted") return "exhausted";
-    if (counted2) return file;
+    if (counted2 !== false) return counted2;
   }
   for (const binding of bindings) {
     if (!lookup2.charge(STEP_UNITS)) return "exhausted";
     const followed = followBinding(file, tables, binding, rest, hops, lookup2, files);
-    if (followed !== null) return followed;
+    if (followed !== false) return followed;
   }
-  return null;
+  return false;
 }
 
 // ../core/src/signals/ti12.ts
@@ -50766,6 +50841,7 @@ function selectSubjectSourcePaths(diff) {
 var PYTHON_INDEX_TIMEOUT_MS = 3e4;
 var PYTHON_INDEX_MAX_STDOUT_BYTES = 67108864;
 var MAX_PYTHON_RAW_ARRAY = 524288;
+var MAX_PYTHON_REBOUND_NAMES = 65536;
 var MAX_PYTHON_DETAIL_CHARS = 300;
 
 // ../core/src/testIndex/pythonRawChecks.ts
@@ -50818,6 +50894,7 @@ var REFUSED_KEYS = ["id", "parsed", "reason"];
 var PARSED_KEYS = ["id", "parsed", "defs", "binds", "star"];
 var DEF_KEYS = ["name", "kind", "line", "endLine", "parent"];
 var BIND_KEYS = ["name", "level", "module", "attr", "plain"];
+var OPTIONAL_PARSED_KEYS = ["rebound"];
 function checkName(value, where, field) {
   const text = checkString(value, where, field);
   if (text === "") return bad(where, `${field} is empty`);
@@ -50874,6 +50951,19 @@ function mapBind(value, where) {
   }
   return { name, level, module, attr, plain: plain2 };
 }
+function mapRebound(value, where) {
+  if (!Array.isArray(value)) return bad(where, "rebound is not an array");
+  if (value.length > MAX_PYTHON_REBOUND_NAMES) return "too-large";
+  const names = [];
+  let long = false;
+  for (const entry of value) {
+    const name = checkString(entry, where, "rebound name");
+    if (name === "") return bad(where, "rebound name is empty");
+    if (name.length > MAX_TEST_NAME_CHARS) long = true;
+    names.push(name);
+  }
+  return long ? "too-large" : names;
+}
 function mapSourceEntry(value, index) {
   const where = `source entry ${index}`;
   if (!isObject2(value)) return bad(where, "is not an object");
@@ -50884,7 +50974,7 @@ function mapSourceEntry(value, index) {
     if (!REFUSAL_REASONS.includes(reason)) return bad(where, "refusal reason is unknown");
     return { parsed: false, reason };
   }
-  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry");
+  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
   if (raw.id !== index) return bad(where, "id is not its position");
   if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
   const definitions = [];
@@ -50893,7 +50983,10 @@ function mapSourceEntry(value, index) {
   }
   const bindings = checkArray(raw.binds, where, "binds").map((entry, i) => mapBind(entry, `${where} bind ${i}`));
   const starImport = checkBool(raw.star, where, "star");
-  return { parsed: true, definitions, bindings, starImport };
+  if (!Object.hasOwn(raw, "rebound")) return { parsed: true, definitions, bindings, starImport };
+  const rebound = mapRebound(raw.rebound, where);
+  if (rebound === "too-large") return { parsed: false, reason: "too-large" };
+  return { parsed: true, definitions, bindings, starImport, rebound };
 }
 
 // ../core/src/testIndex/pythonRaw.ts
@@ -50901,7 +50994,7 @@ var BLOCK_KINDS = ["describe", "test", "hook"];
 var REFUSAL_REASONS2 = ["syntax-error", "too-deep", "too-large", "parser-threw"];
 var REFUSED_KEYS2 = ["id", "parsed", "reason"];
 var PARSED_KEYS2 = ["id", "parsed", "normalized", "tests", "mocks"];
-var OPTIONAL_PARSED_KEYS = ["imports", "aliases"];
+var OPTIONAL_PARSED_KEYS2 = ["imports", "aliases"];
 var BLOCK_KEYS = [
   "kind",
   "name",
@@ -51030,7 +51123,7 @@ function mapEntry(value, index) {
       aliases: void 0
     };
   }
-  const raw = checkKeys(value, PARSED_KEYS2, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
+  const raw = checkKeys(value, PARSED_KEYS2, where, "a parsed entry", OPTIONAL_PARSED_KEYS2);
   if (raw.id !== index) return bad(where, "id is not its position");
   if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
   const normalized = checkString(raw.normalized, where, "normalized");
@@ -52017,6 +52110,8 @@ MAX_IMPORTS = 1000
 MAX_OUTPUT_BYTES = 67108864
 # The most definitions, and the most bindings, a source entry may hold, as core's MAX_PYTHON_RAW_ARRAY.
 MAX_SOURCE_ENTRIES = 524288
+# The most names a source entry may hold in its rebound list, as core's MAX_PYTHON_REBOUND_NAMES.
+MAX_REBOUND = 65536
 # Of the parent's 30 s (PYTHON_INDEX_TIMEOUT_MS) the 20 s from the start of main bound when a source parse may start; the
 # 10 s left cover the stdin decode, the test items, the last source parse started, serialization and the write. A
 # parent timeout change should move it. Best effort: nothing guaranteed rests on it.
@@ -52846,8 +52941,21 @@ def too_long(*names):
     return False
 
 
-def source_definitions(tree):
-    """The top-level def, async def and class statements and the members of every class body, in source order."""
+def definition_start(node, lines):
+    """The first line of a def or class statement: the line of its first decorator's at-sign, else its own line. The
+    decorator expression starts after the at-sign, which may sit on an earlier line (a backslash continuation or an
+    opening parenthesis), so the start moves up to the nearest line that begins with an at-sign."""
+    if not node.decorator_list:
+        return node.lineno
+    start = node.decorator_list[0].lineno
+    while start > 1 and not lines[start - 1].lstrip().startswith("@"):
+        start -= 1
+    return start
+
+
+def source_definitions(tree, lines):
+    """The top-level def, async def and class statements and the members of every class body, in source order. A
+    definition's line is its first decorator line, so a changed decorator is a change to the definition."""
     defs = []
     stack = [(statement, None) for statement in reversed(tree.body)]
     while stack:
@@ -52861,7 +52969,7 @@ def source_definitions(tree):
         defs.append({
             "name": node.name,
             "kind": "class" if is_class else "def",
-            "line": node.lineno,
+            "line": definition_start(node, lines),
             "endLine": node.end_lineno,
             "parent": parent,
         })
@@ -52874,7 +52982,8 @@ def source_definitions(tree):
 
 
 def source_bindings(tree):
-    """The names the module's top-level import statements bind, in source order, and whether one is a star import."""
+    """The names the module's top-level import statements bind, in source order, and whether one is a top-level star
+    import (source_rebound finds the nested ones)."""
     binds = []
     star = False
     for node in tree.body:
@@ -52910,6 +53019,104 @@ def source_bindings(tree):
     return binds, star
 
 
+BODY_FIELDS = ("body", "orelse", "finalbody", "handlers", "cases")
+
+
+def target_names(target, names):
+    """Adds the plain names an assignment, loop, with or del target binds, through tuple, list and starred unpacking."""
+    stack = [target]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Name):
+            names[node.id] = None
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            stack.extend(reversed(node.elts))
+        elif isinstance(node, ast.Starred):
+            stack.append(node.value)
+
+
+def walrus_targets(node, names):
+    """Adds the targets of every walrus in the expression fields of a statement (its body fields left out). A walrus
+    inside a lambda is added too: a name reported as bound again that is not only makes the lookup report more."""
+    for field, value in ast.iter_fields(node):
+        if field in BODY_FIELDS:
+            continue
+        for child in value if isinstance(value, list) else [value]:
+            if isinstance(child, ast.AST):
+                for inner in ast.walk(child):
+                    if isinstance(inner, ast.NamedExpr) and isinstance(inner.target, ast.Name):
+                        names[inner.target.id] = None
+
+
+def source_rebound(tree):
+    """The names the module binds at module scope by a statement other than a top-level import, def, async def or class,
+    once each in source order, and whether a star import sits under an if, try, with, for or while. That is: assignment,
+    loop, with, except and del targets, walrus targets, match captures, and every import, def and class nested under such
+    a statement. An explicit stack walks the statements of the module and of their bodies; a def or class body is never
+    entered. (None, star) when the list is longer than MAX_REBOUND or a name is over MAX_NAME UTF-16 units."""
+    names = {}
+    star = False
+    stack = [(statement, False) for statement in reversed(tree.body)]
+    while stack:
+        node, nested = stack.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if nested:
+                for item in node.names:
+                    if item.name == "*":
+                        star = True
+                    elif item.asname:
+                        names[item.asname] = None
+                    elif isinstance(node, ast.ImportFrom):
+                        names[item.name] = None
+                    else:
+                        names[item.name.split(".")[0]] = None
+        else:
+            walrus_targets(node, names)
+            if isinstance(node, FUNCTIONS + (ast.ClassDef,)):
+                if nested:
+                    names[node.name] = None
+            else:
+                if isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        target_names(target, names)
+                elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.For, ast.AsyncFor)):
+                    target_names(node.target, names)
+                elif isinstance(node, (ast.With, ast.AsyncWith)):
+                    for item in node.items:
+                        if item.optional_vars is not None:
+                            target_names(item.optional_vars, names)
+                elif isinstance(node, ast.Delete):
+                    for target in node.targets:
+                        target_names(target, names)
+                elif type(node).__name__ == "TypeAlias":
+                    target_names(node.name, names)
+                children = []
+                for field in ("body", "orelse", "finalbody"):
+                    value = getattr(node, field, None)
+                    if isinstance(value, list):
+                        children.extend(value)
+                for handler in getattr(node, "handlers", None) or ():
+                    if handler.name:
+                        names[handler.name] = None
+                    walrus_targets(handler, names)
+                    children.extend(handler.body)
+                for case in getattr(node, "cases", None) or ():
+                    walrus_targets(case, names)
+                    for inner in ast.walk(case.pattern):
+                        kind = type(inner).__name__
+                        if kind in ("MatchAs", "MatchStar") and inner.name:
+                            names[inner.name] = None
+                        elif kind == "MatchMapping" and inner.rest:
+                            names[inner.rest] = None
+                    children.extend(case.body)
+                stack.extend((child, True) for child in reversed(children))
+        if len(names) > MAX_REBOUND:
+            return None, star
+    if too_long(*names):
+        return None, star
+    return list(names), star
+
+
 def source_build(text):
     text = text.replace(CR + LF, LF).replace(CR, LF)
     if text.startswith(BOM):
@@ -52917,11 +53124,12 @@ def source_build(text):
     tree = ast.parse(text, "<pharn-ci-python-index>")
     if deeper_than_cap(tree):
         return {"parsed": False, "reason": "too-deep"}
-    defs = source_definitions(tree)
+    defs = source_definitions(tree, text.split(LF))
     binds, star = source_bindings(tree)
-    if defs is None or binds is None:
+    rebound, nested_star = source_rebound(tree)
+    if defs is None or binds is None or rebound is None:
         return {"parsed": False, "reason": "too-large"}
-    return {"parsed": True, "defs": defs, "binds": binds, "star": star}
+    return {"parsed": True, "defs": defs, "binds": binds, "star": star or nested_star, "rebound": rebound}
 
 
 def source_entry(text):

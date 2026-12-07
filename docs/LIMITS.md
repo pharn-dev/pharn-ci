@@ -871,13 +871,16 @@ the resolver of a bundler or of the interpreter.
 For Python it reads one step further: a patch counts only when the lines of the patched definition hold a changed
 line. After the module the name reaches, the rest of the dotted name is looked up in the changed source file's `HEAD`
 definitions and import bindings (parsed, never run), and a patch of a method the change leaves alone, or of a name the
-file only imports from a package the change does not touch, is not reported. A finding can go away, can name another
-file (the one that holds the patched definition), and can move to a later line or appear where none was given before.
-Everything the lookup cannot decide keeps the earlier warning.
+file only imports from a package the change does not touch, is not reported. A finding names the changed file the patch
+target's module prefix names, which is not always the file that holds the patched definition, and it can go away or move
+to a later line or appear where none was given before. Everything the lookup cannot decide keeps the earlier warning.
 
-- **A name bound by a top-level assignment, or behind a star import.** The lookup sees only the module's top-level `def`,
-  `async def`, `class`, `import` and `from` statements. A name that is a top-level assignment, or comes in through a
-  star import, or is not found there, is still reported, naming the changed file.
+- **A name bound by a top-level assignment, or behind a star import.** Besides the module's top-level `def`,
+  `async def`, `class`, `import` and `from` statements, the index lists every other name the module binds at module
+  scope: a top-level assignment, a loop, with, except or del target, a walrus target, a match capture, and every
+  definition or import under an `if`, `try`, `with`, `for` or `while`. A patch of such a name is reported, and so is
+  every name looked up in a file with a star import, at any depth, because the lookup cannot tell what the statement or
+  the star import rebinds. A name not found at all is reported too. The finding names the changed file.
 - **A changed source file that could not be read.** A file over the caps (512 KiB, 200 files, 16 MiB), not text,
   refused by the index, with a lone carriage return, left unparsed by the script's deadline or output budget, or in a
   diff that carries no hunk ranges, is still reported as before.
@@ -888,14 +891,22 @@ Everything the lookup cannot decide keeps the earlier warning.
   into `a.b` and no shorter, and a name that leaves it, as `a.c`, is looked up in the package `a`. In a package's own
   `__init__.py`, `from . import near` names the submodule; in a sibling module the same import is looked up in the
   package, and a changed `__init__.py` that does not bind the name is still reported, and named.
-- **Class attributes and inherited methods.** A class attribute and an inherited method patched through the class are
-  not reported: only a member the class body defines is looked up.
-- **Decorator lines.** A definition starts at its `def` or `class` line, so an edit to only the decorator lines above a
-  patched definition is not reported.
+- **A package under another source root.** The module search tries `P.py`, `P/__init__.py`, `src/P.py` and
+  `src/P/__init__.py` for a dotted name `P`, nothing else (the layout guess). A patch of an imported name is reported
+  when the module the import names is not found that way but a changed Python file's path ends with the imported
+  module's path (`libs/pricing/pricing/core.py` for `pricing.core`), so a project that keeps its code under another
+  source root is still read. The match is on path text, so an unrelated changed file with the same ending is reported
+  too.
+- **Class attributes and inherited methods.** A class attribute, or another member the class body does not define, is
+  reported when a changed line lies in the class outside its methods and nested classes, or when the file is added;
+  when the only changed lines are inside the methods, it is not. An inherited member (a method of a base class) is not
+  reported: only the class body is read, never the base classes.
+- **Decorator lines.** A definition's lines start at its first decorator line, so an edit to only the decorator lines
+  above a patched definition is reported.
 - **Names made at run time.** A name a decorator or an attribute assignment creates at run time is not seen.
-- **A name bound again.** A name a changed source file defines or imports at top level and binds again (a top-level
-  assignment, or a definition or import under `if` or `try`) is read through its top-level definition or import alone,
-  so a patch of it is not reported when the changed code is only what the later binding names.
+- **A name bound again.** A name a changed source file defines or imports at top level and then binds again, by a
+  top-level assignment or under an `if` or `try`, is reported, because the later binding may hold other code than the
+  one the lookup read. A class member bound again in the class body is not covered: only the lines of its `def` are compared.
 - **Context lines.** A definition inside a hunk's context lines counts as changed. The diffs pharn-ci builds
   (`git diff --unified=0`, in the CLI and the Action alike) have none.
 - **Caps and a fixed budget.** A name with more than 32 parts, or 1,000 characters, and a fourth hop keep the earlier

@@ -9,6 +9,7 @@ import {
   resolvePythonModule,
   STEP_UNITS,
 } from "./mockTargets.js";
+import { endsWithModule, type ModuleSuffixIndex, moduleSuffixIndex } from "./pythonModuleSuffixes.js";
 
 /*
  * Tables keyed by a name that comes from source text or from a mock target are `Map`s (or `Map`s of `Map`s), never plain
@@ -27,20 +28,24 @@ export { STEP_UNITS };
  *
  * Its size is an estimate, not a bound. A realistic three-hop mock (`mocker.patch("pkg.a.X.go")`) costs about 450 units:
  * the first walk about 53, each of three followed `from` bindings about 105 (cap scan, key, miss, candidate, a ten-unit
- * dotted name and its three-part walk), the last lookup about 74. The worst ordinary mock at the caps (a 32-part rest of
- * 1000 units and three hops each through a plain binding with a 500-unit imported name) costs about 17,800. So 2^25 units
- * hold about 74,000 distinct realistic mocks, or about 1,880 distinct mocks at the caps, in one call, and a repeated
- * target costs only its memo key. The size is chosen so the charged part stays a constant amount of work, on the order
- * of 10^8 primitive operations, which is estimated (not measured) at well under a second on Node 24. That an ordinary
- * change stays far below it is an estimate: a change that spends it keeps today's warning for every Python mock of the
- * call, the side that reports more.
+ * dotted name and its three-part walk), the last lookup about 74. A followed binding whose module no changed file names
+ * adds one suffix query (`endsWithModule`): at most 528 steps for a 32-part name, about 40 steps for a realistic one. A
+ * class asked for a member it does not define adds one scan of its gaps between members, once per class (the answer is
+ * kept), and one step for each later ask. The worst ordinary mock at the caps (a 32-part rest of 1000 units and three
+ * hops each through a plain binding with a 500-unit imported name) costs about 17,800, and a suffix query at the caps
+ * about 32,000 more. So 2^25 units hold about 74,000 distinct realistic mocks, or about 1,000 distinct mocks at the caps,
+ * in one call, and a repeated target costs only its memo key. The size is chosen so the charged part stays a constant
+ * amount of work, on the order of 10^8 primitive operations, which is estimated (not measured) at well under a second
+ * on Node 24. That an ordinary change stays far below it is an estimate: a change that spends it keeps today's warning
+ * for every Python mock of the call, the side that reports more.
  */
 export const LOOKUP_BUDGET_UNITS = 33_554_432;
 
 /**
  * The most parts of a rest (the dotted name after the module a mock reaches), and the most UTF-16 units of it joined
  * with dots. 1000 is twice core's 500-unit name cap; 32 is a depth well past a usual package layout, not measured.
- * Neither is a correctness bound: past either, the mock keeps today's warning (it counts, naming the file reached).
+ * Neither is a correctness bound: past either, the mock keeps today's warning (it counts, naming the file its module
+ * prefix names).
  */
 export const MAX_LOOKUP_PARTS = 32;
 export const MAX_LOOKUP_CHARS = 1000;
@@ -73,6 +78,14 @@ interface FileTables {
   members: Map<number, Map<string, Definition[]>>;
   bindings: Map<string, Binding[]>;
   lines: "all" | readonly LineInterval[];
+  /** Whether the file has a star import at any module-scope depth: any name may come from it. */
+  star: boolean;
+  /** The names the file binds at module scope by statements other than a top-level import, def or class. */
+  rebound: ReadonlySet<string>;
+  /** The direct members of each class by the class's position, ordered by start line once at build. */
+  children: Map<number, Definition[]>;
+  /** By class position: whether a changed line lies in the class but outside every direct member. Decided answers only. */
+  ownChanged: Map<number, boolean>;
   /** The directory parts of the file's path, split once when the lookup is built. */
   dir: readonly string[];
   /** `dirLength[i]` is the sum of the lengths of the first `i` directory parts, without the dots. */
@@ -83,8 +96,10 @@ interface FileTables {
 export interface PythonSourceLookup {
   /** By file id; null for a file with no readable source or no known changed lines (unread). */
   readonly tables: readonly (FileTables | null)[];
-  /** By file id, then by hop count and rest. Only a decided answer is kept. */
-  readonly memo: (Map<string, number | null> | undefined)[];
+  /** The module paths of the changed Python files by their last segments, for a followed module no layout guess names. */
+  readonly suffixes: ModuleSuffixIndex;
+  /** By file id, then by hop count and rest: whether the mock counts. Only a decided answer is kept. */
+  readonly memo: (Map<string, boolean> | undefined)[];
   /** Charged units spent so far; never above the budget. */
   spent: number;
   /** Set once a charge was refused; every later charge fails too. */
@@ -106,6 +121,7 @@ function tablesFor(
 ): FileTables {
   const defs = new Map<string, Definition[]>();
   const members = new Map<number, Map<string, Definition[]>>();
+  const children = new Map<number, Definition[]>();
   const seenDefs = new Set<string>();
   for (const [index, raw] of source.definitions.entries()) {
     const key = `${raw.parent ?? "-"}\u0000${raw.name}\u0000${raw.line}\u0000${raw.endLine}`;
@@ -121,8 +137,10 @@ function tablesFor(
         members.set(raw.parent, byName);
       }
       pushTo(byName, raw.name, definition);
+      pushTo(children, raw.parent, definition);
     }
   }
+  for (const list of children.values()) list.sort((a, b) => a.line - b.line);
   const bindings = new Map<string, Binding[]>();
   const seenBindings = new Set<string>();
   for (const raw of source.bindings) {
@@ -134,7 +152,18 @@ function tablesFor(
   const dir = path.split("/").slice(0, -1);
   const dirLength = [0];
   for (const part of dir) dirLength.push((dirLength[dirLength.length - 1] as number) + part.length);
-  return { defs, members, bindings, lines, dir, dirLength };
+  return {
+    defs,
+    members,
+    bindings,
+    lines,
+    star: source.starImport,
+    rebound: new Set(source.rebound),
+    children,
+    ownChanged: new Map(),
+    dir,
+    dirLength,
+  };
 }
 
 function bindingOf(raw: PythonSourceBinding): Binding {
@@ -158,9 +187,11 @@ function bindingOf(raw: PythonSourceBinding): Binding {
  * work is at most `budgetUnits`, whatever the input: filler sources, long changed paths, thousands of same-name
  * bindings and mocks with distinct long rests all draw on the same fixed budget.
  *
- * A name bound again: the index gives only top-level `def`, `async def` and `class` statements and top-level imports, so
- * a name also assigned at top level, or bound again under `if` or `try`, is looked up through its top-level definition
- * or import alone (docs/LIMITS.md).
+ * A name bound again: the index gives the top-level `def`, `async def` and `class` statements and top-level imports for
+ * the lookup, and, as a list, every other name the module binds at module scope (an assignment, a loop, with, except or
+ * del target, a walrus, a match capture, an import, def or class under an `if`, `try`, `with`, `for` or `while`). A file
+ * with a star import at any depth, or whose list holds the name looked up, cannot be decided from its definitions, so
+ * the mock counts (docs/LIMITS.md).
  */
 export function pythonSourceLookup(
   sources: readonly PythonSourceIndexFile[] | undefined,
@@ -186,6 +217,7 @@ export function pythonSourceLookup(
   let left = budgetUnits;
   const lookup: PythonSourceLookup = {
     tables,
+    suffixes: moduleSuffixIndex(diff),
     memo: tables.map(() => undefined),
     spent: 0,
     exhausted: false,
@@ -225,11 +257,14 @@ function capScan(parts: readonly string[], from: number, lookup: PythonSourceLoo
 
 /**
  * The file a mock of `mock` replaces, for TI12, as a file id: JavaScript and TypeScript mocks as `resolveMock` gives them;
- * a Python mock when the module search finds a changed file F and the parts left hold a changed definition. The parts
- * left after the module are looked up in F's HEAD definitions and import bindings, and the mock counts only when the
- * patched definition holds a changed line; every case the rule cannot decide keeps today's result (the mock counts,
- * with the last changed file the lookup reached): an unread file, a name not found, a name behind a star import, a rest
- * past a cap, a fourth import hop. A `"exhausted"` answer means the call's budget ran out.
+ * a Python mock when the module search finds a changed file F and the parts left hold a changed definition. The result
+ * is F, the file the patch target's module prefix names, never a file the lookup went on to. The parts left after the
+ * module are looked up in F's HEAD definitions and import bindings, and the mock counts only when the patched definition
+ * holds a changed line (a decorator line included); otherwise the result is null. Every case the rule cannot decide
+ * counts: an unread file, a name not found, a name behind a star import or bound again by another statement, a class
+ * attribute (a changed line in the class outside its methods), a rest past a cap, a fourth import hop, and an imported
+ * module that no layout guess finds but that a changed Python file's path ends with. A `"exhausted"` answer means the
+ * call's budget ran out.
  */
 export function resolveMockTarget(
   testPath: string,
@@ -248,7 +283,9 @@ export function resolveMockTarget(
   const capped = capScan(parts, hit.k, lookup);
   if (capped === "exhausted") return "exhausted";
   if (capped === "capped") return hit.id;
-  return lookupIn(hit.id, parts.slice(hit.k), 0, lookup, files);
+  const counts = lookupIn(hit.id, parts.slice(hit.k), 0, lookup, files);
+  if (counts === "exhausted") return "exhausted";
+  return counts ? hit.id : null;
 }
 
 function memoKeyLength(rest: readonly string[]): number {
@@ -257,7 +294,45 @@ function memoKeyLength(rest: readonly string[]): number {
   return length;
 }
 
-/** Whether the definition, or a member path under it that `rest` names from part `i`, holds a changed line. */
+/**
+ * Whether a changed line lies in the class but outside the lines of every direct member (a class attribute, a member
+ * under an `if` of the class body, the class header): the gaps from the class start to the first member, between
+ * members, and from the last member to the class end. Each gap scanned is charged `STEP_UNITS`, and so is an answer
+ * read from the file's tables, where a decided answer is kept per class.
+ */
+function classOwnChanged(
+  tables: FileTables,
+  definition: Definition,
+  lookup: PythonSourceLookup,
+): boolean | "exhausted" {
+  if (!lookup.charge(STEP_UNITS)) return "exhausted";
+  const known = tables.ownChanged.get(definition.index);
+  if (known !== undefined) return known;
+  let from = definition.line;
+  let answer = false;
+  for (const member of tables.children.get(definition.index) ?? []) {
+    if (member.line > from) {
+      if (!lookup.charge(STEP_UNITS)) return "exhausted";
+      if (holdsChangedLine(tables.lines, from, member.line - 1)) {
+        answer = true;
+        break;
+      }
+    }
+    from = Math.max(from, member.endLine + 1);
+  }
+  if (!answer && from <= definition.endLine) {
+    if (!lookup.charge(STEP_UNITS)) return "exhausted";
+    answer = holdsChangedLine(tables.lines, from, definition.endLine);
+  }
+  tables.ownChanged.set(definition.index, answer);
+  return answer;
+}
+
+/**
+ * Whether the definition, or a member path under it that `rest` names from part `i`, holds a changed line. A class that
+ * does not define the member `rest[i]` counts when a changed line lies in the class outside its members (a class
+ * attribute); a member found and unchanged does not.
+ */
 function definitionCounts(
   tables: FileTables,
   definition: Definition,
@@ -270,7 +345,7 @@ function definitionCounts(
     return holdsChangedLine(tables.lines, definition.line, definition.endLine);
   }
   const candidates = tables.members.get(definition.index)?.get(rest[i] as string);
-  if (candidates === undefined) return false;
+  if (candidates === undefined) return classOwnChanged(tables, definition, lookup);
   for (const member of candidates) {
     if (!lookup.charge(STEP_UNITS)) return "exhausted";
     const counted = definitionCounts(tables, member, rest, i + 1, lookup);
@@ -286,7 +361,11 @@ function sharedParts(a: readonly string[], b: readonly string[]): number {
   return shared;
 }
 
-/** Follows one import binding of the file `file`; the answer is a file id, null, or `"exhausted"`. */
+/**
+ * Follows one import binding of the file `file`; whether the mock counts through it: true, false (proven unchanged, or
+ * outside the changed code), or `"exhausted"`. A followed module that no layout guess finds counts when some changed
+ * Python file's path ends with the module's path under another source root (`endsWithModule`).
+ */
 function followBinding(
   file: number,
   tables: FileTables,
@@ -295,10 +374,10 @@ function followBinding(
   hops: number,
   lookup: PythonSourceLookup,
   files: ChangedFileIndex,
-): MockTarget {
-  if (hops >= MAX_HOPS) return file;
+): boolean | "exhausted" {
+  if (hops >= MAX_HOPS) return true;
   const drop = binding.level === 0 ? 0 : binding.level - 1;
-  if (drop > tables.dir.length) return null;
+  if (drop > tables.dir.length) return false;
   const keptDir = binding.level === 0 ? 0 : tables.dir.length - drop;
   // M is the directory parts kept, then the module's parts; only its size is known until the caps are applied.
   const moduleCount = keptDir + binding.parts.length;
@@ -315,7 +394,7 @@ function followBinding(
     const total = moduleCount + (binding.attr === null ? 0 : 1) + restTail;
     let chars = (tables.dirLength[keptDir] as number) + binding.partsLength + (binding.attr?.length ?? 0);
     for (let i = 1; i < rest.length; i++) chars += (rest[i] as string).length;
-    if (total > MAX_LOOKUP_PARTS || chars + total - 1 > MAX_LOOKUP_CHARS) return file;
+    if (total > MAX_LOOKUP_PARTS || chars + total - 1 > MAX_LOOKUP_CHARS) return true;
     if (!lookup.charge(chars + total)) return "exhausted";
     target = [...tables.dir.slice(0, keptDir), ...binding.parts];
     if (binding.attr !== null) target.push(binding.attr);
@@ -323,25 +402,29 @@ function followBinding(
     shortest = Math.max(moduleCount, 1);
   }
   const hit = resolvePythonModule(target, files, target.length, shortest, lookup.charge);
-  if (hit === null || hit === "exhausted") return hit;
+  if (hit === "exhausted") return hit;
+  // No layout guess names a changed file: the module may sit under another source root (`libs/x/x/core.py` for
+  // `x.core`), which the guess does not try, so a changed path that ends with the module's path counts.
+  if (hit === null) return endsWithModule(lookup.suffixes, target, shortest, lookup.charge);
   // `from . import near` in `pkg/__init__.py` (or `from pkg import near`): the name stands for the submodule, which the
   // longer prefixes already tried and found unchanged, so it never leads back into the same file.
-  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) return null;
-  if (hit.k === target.length) return hit.id;
+  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) return false;
+  if (hit.k === target.length) return true;
   return lookupIn(hit.id, target.slice(hit.k), hops + 1, lookup, files);
 }
 
+/** Whether the mock of `rest` in the file `file` counts: true, false, or `"exhausted"`; a decided answer is memoized. */
 function lookupIn(
   file: number,
   rest: readonly string[],
   hops: number,
   lookup: PythonSourceLookup,
   files: ChangedFileIndex,
-): MockTarget {
+): boolean | "exhausted" {
   if (lookup.exhausted) return "exhausted";
   if (!lookup.charge(memoKeyLength(rest))) return "exhausted";
   const key = `${hops}:${rest.join(".")}`;
-  const memo = lookup.memo[file] ?? new Map<string, number | null>();
+  const memo = lookup.memo[file] ?? new Map<string, boolean>();
   lookup.memo[file] = memo;
   const memoized = memo.get(key);
   if (memoized !== undefined) return memoized;
@@ -351,29 +434,33 @@ function lookupIn(
   return answer;
 }
 
+/**
+ * Whether the mock of `rest` in the file `file` counts. Every case the file's tables cannot decide counts: an unread
+ * file, a star import, a name the module binds by another statement, a name not found.
+ */
 function decide(
   file: number,
   rest: readonly string[],
   hops: number,
   lookup: PythonSourceLookup,
   files: ChangedFileIndex,
-): MockTarget {
+): boolean | "exhausted" {
   const tables = lookup.tables[file];
-  if (tables === null || tables === undefined) return file;
+  if (tables === null || tables === undefined) return true;
   const name = rest[0] as string;
+  if (tables.star || tables.rebound.has(name)) return true;
   const defs = tables.defs.get(name) ?? [];
   const bindings = tables.bindings.get(name) ?? [];
-  if (defs.length === 0 && bindings.length === 0) return file;
+  if (defs.length === 0 && bindings.length === 0) return true;
   for (const definition of defs) {
     if (!lookup.charge(STEP_UNITS)) return "exhausted";
     const counted = definitionCounts(tables, definition, rest, 1, lookup);
-    if (counted === "exhausted") return "exhausted";
-    if (counted) return file;
+    if (counted !== false) return counted;
   }
   for (const binding of bindings) {
     if (!lookup.charge(STEP_UNITS)) return "exhausted";
     const followed = followBinding(file, tables, binding, rest, hops, lookup, files);
-    if (followed !== null) return followed;
+    if (followed !== false) return followed;
   }
-  return null;
+  return false;
 }

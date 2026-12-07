@@ -1,0 +1,20 @@
+diff --git a/tests/test_cart.py b/tests/test_cart.py
+index 1111111..2222222 100644
+--- a/tests/test_cart.py
++++ b/tests/test_cart.py
+@@ -2,0 +3 @@ def test_cart(mocker):
++    mocker.patch("app.cart.compute")
+diff --git a/app/cart.py b/app/cart.py
+index 3333333..4444444 100644
+--- a/app/cart.py
++++ b/app/cart.py
+@@ -5 +5 @@ def total(xs):
+-    return compute(xs)
++    return compute(sum(xs))
+diff --git a/libs/pricing/pricing/core.py b/libs/pricing/pricing/core.py
+index 5555555..6666666 100644
+--- a/libs/pricing/pricing/core.py
++++ b/libs/pricing/pricing/core.py
+@@ -2 +2 @@ def compute(value):
+-    return value
++    return round(value, 2)

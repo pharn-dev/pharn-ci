@@ -1,0 +1,9 @@
+from requests import get
+
+from pkg.retry import wrap
+
+get = wrap(get)
+
+
+def fetch(url):
+    return get(url, timeout=5)

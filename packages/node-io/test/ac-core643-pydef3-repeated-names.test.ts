@@ -286,7 +286,7 @@ describe("TI12 on Python names defined more than once, bound again, or named lik
   );
 
   it(
-    "AC-16: a name bound again at top level, under a conditional or under try is read through its top-level definition or import alone",
+    "AC-16: a name bound again at top level, under a conditional or under try counts, and a run of two such mocks gives one finding at the first call",
     async () => {
       const untouched = ["pkg/near.py"];
       const variants: Array<{ line: number; target: string }> = [
@@ -295,20 +295,21 @@ describe("TI12 on Python names defined more than once, bound again, or named lik
         { line: 26, target: "pkg.dup.total" },
       ];
       for (const { line, target } of variants) {
+        const call = mocker(target);
         const report = await exampleRun({
-          added: [mocker(target)],
+          added: [call],
           changed: [editLine("pkg/dup.py", DUP, line)],
           untouched,
         });
-        expectNoTi12(report, `line ${line}, ${target}`);
+        expectOneTi12(report, `line ${line}, ${target}`, addedLine(0), [named(call), "pkg/dup.py"], []);
       }
-      const helper = mocker("pkg.dup.helper");
+      const far = mocker("pkg.dup.far");
       const four = await exampleRun({
-        added: [mocker("pkg.dup.far"), helper],
+        added: [far, mocker("pkg.dup.helper")],
         changed: [editLine("pkg/dup.py", DUP, 12)],
         untouched,
       });
-      expectOneTi12(four, "line 12, far then helper", addedLine(1), [named(helper), "pkg/dup.py"], ["pkg.dup.far"]);
+      expectOneTi12(four, "line 12, far then helper", addedLine(0), [named(far), "pkg/dup.py"], ["pkg.dup.helper"]);
     },
     SLOW,
   );

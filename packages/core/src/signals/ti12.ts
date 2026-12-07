@@ -89,9 +89,10 @@ function changedOrDeletedSources(diff: readonly DiffFile[], changed: ReadonlyMap
  * callee, the sanitized specifier (cut to 120 code units) and the target path; no test name or body text reaches it.
  *
  * A Python mock counts only when the patched definition is changed (`resolveMockTarget`, over the changed Python
- * sources the index gives, `sources`): the finding names the file that holds the patched definition (the last changed
- * file reached), and a mock the rule cannot decide keeps today's warning (a source that was not read, a name not found,
- * a lookup past a cap). With no `sources` every Python target is unread, so the result equals the module search alone.
+ * sources the index gives, `sources`): the finding names the changed file the patch target's module prefix names, which
+ * is also the target base and head are compared by, and a mock the rule cannot decide keeps today's warning (a source
+ * that was not read, a name not found, a star import or a name bound again, a lookup past a cap). With no `sources`
+ * every Python target is unread, so the result equals the module search alone.
  * Base and head mocks go through the same rule. The lookup spends at most a fixed budget of charged units per call; a
  * call that spends it is resolved again as a whole by the module search alone, which costs one walk per Python mock, at
  * most the code units of its specifier. Files are integer ids in every table, so no lookup hashes a path.

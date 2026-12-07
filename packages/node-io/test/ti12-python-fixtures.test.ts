@@ -70,7 +70,7 @@ async function ti12(name: string) {
 const CASES: [string, string][] = [
   ["warn-py-changed-function", "pkg/mod.py"],
   ["warn-py-changed-method", "pkg/mod.py"],
-  ["warn-py-import-hop", "pkg/core.py"],
+  ["warn-py-import-hop", "pkg/__init__.py"],
   ["warn-py-source-unread", "pkg/mod.py"],
   ["warn-py-patch", "app/cart.py"],
   ["warn-py-mocker-src", "src/pkg/prices.py"],

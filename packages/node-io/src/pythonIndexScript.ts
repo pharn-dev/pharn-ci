@@ -24,8 +24,11 @@ exec(compile(sys.argv[1], "<pharn-ci-python-index>", "exec"), {"__name__": "__ph
  * parses (ast.parse); nothing in a file is run.
  *
  * An item flagged "source": true (a changed Python source file, after every test item) gets a source entry instead: its
- * top-level definitions with their class members (`defs`), its top-level import bindings (`binds`) and whether it has a
- * star import (`star`), or a refusal. A source name longer than 500 UTF-16 units is refused as too-large, never cut.
+ * top-level definitions with their class members (`defs`, each starting at its first decorator line), its top-level
+ * import bindings (`binds`), whether it has a star import at any module-scope depth (`star`) and the other names it
+ * binds at module scope (`rebound`: assignment, loop, with, except and del targets, walrus targets, match captures, and
+ * every import, def and class under an if, try, with, for or while), or a refusal. A source name longer than 500 UTF-16
+ * units, or a rebound list longer than 65,536 names, is refused as too-large, never cut.
  * Two budgets, both best effort, turn a source into a too-large refusal without parsing it: the output budget (in UTF-8
  * bytes, as core's cap and the parent's output buffer are) and a start deadline. A test entry is never refused for
  * either.
@@ -80,6 +83,8 @@ MAX_IMPORTS = 1000
 MAX_OUTPUT_BYTES = 67108864
 # The most definitions, and the most bindings, a source entry may hold, as core's MAX_PYTHON_RAW_ARRAY.
 MAX_SOURCE_ENTRIES = 524288
+# The most names a source entry may hold in its rebound list, as core's MAX_PYTHON_REBOUND_NAMES.
+MAX_REBOUND = 65536
 # Of the parent's 30 s (PYTHON_INDEX_TIMEOUT_MS) the 20 s from the start of main bound when a source parse may start; the
 # 10 s left cover the stdin decode, the test items, the last source parse started, serialization and the write. A
 # parent timeout change should move it. Best effort: nothing guaranteed rests on it.
@@ -909,8 +914,21 @@ def too_long(*names):
     return False
 
 
-def source_definitions(tree):
-    """The top-level def, async def and class statements and the members of every class body, in source order."""
+def definition_start(node, lines):
+    """The first line of a def or class statement: the line of its first decorator's at-sign, else its own line. The
+    decorator expression starts after the at-sign, which may sit on an earlier line (a backslash continuation or an
+    opening parenthesis), so the start moves up to the nearest line that begins with an at-sign."""
+    if not node.decorator_list:
+        return node.lineno
+    start = node.decorator_list[0].lineno
+    while start > 1 and not lines[start - 1].lstrip().startswith("@"):
+        start -= 1
+    return start
+
+
+def source_definitions(tree, lines):
+    """The top-level def, async def and class statements and the members of every class body, in source order. A
+    definition's line is its first decorator line, so a changed decorator is a change to the definition."""
     defs = []
     stack = [(statement, None) for statement in reversed(tree.body)]
     while stack:
@@ -924,7 +942,7 @@ def source_definitions(tree):
         defs.append({
             "name": node.name,
             "kind": "class" if is_class else "def",
-            "line": node.lineno,
+            "line": definition_start(node, lines),
             "endLine": node.end_lineno,
             "parent": parent,
         })
@@ -937,7 +955,8 @@ def source_definitions(tree):
 
 
 def source_bindings(tree):
-    """The names the module's top-level import statements bind, in source order, and whether one is a star import."""
+    """The names the module's top-level import statements bind, in source order, and whether one is a top-level star
+    import (source_rebound finds the nested ones)."""
     binds = []
     star = False
     for node in tree.body:
@@ -973,6 +992,104 @@ def source_bindings(tree):
     return binds, star
 
 
+BODY_FIELDS = ("body", "orelse", "finalbody", "handlers", "cases")
+
+
+def target_names(target, names):
+    """Adds the plain names an assignment, loop, with or del target binds, through tuple, list and starred unpacking."""
+    stack = [target]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Name):
+            names[node.id] = None
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            stack.extend(reversed(node.elts))
+        elif isinstance(node, ast.Starred):
+            stack.append(node.value)
+
+
+def walrus_targets(node, names):
+    """Adds the targets of every walrus in the expression fields of a statement (its body fields left out). A walrus
+    inside a lambda is added too: a name reported as bound again that is not only makes the lookup report more."""
+    for field, value in ast.iter_fields(node):
+        if field in BODY_FIELDS:
+            continue
+        for child in value if isinstance(value, list) else [value]:
+            if isinstance(child, ast.AST):
+                for inner in ast.walk(child):
+                    if isinstance(inner, ast.NamedExpr) and isinstance(inner.target, ast.Name):
+                        names[inner.target.id] = None
+
+
+def source_rebound(tree):
+    """The names the module binds at module scope by a statement other than a top-level import, def, async def or class,
+    once each in source order, and whether a star import sits under an if, try, with, for or while. That is: assignment,
+    loop, with, except and del targets, walrus targets, match captures, and every import, def and class nested under such
+    a statement. An explicit stack walks the statements of the module and of their bodies; a def or class body is never
+    entered. (None, star) when the list is longer than MAX_REBOUND or a name is over MAX_NAME UTF-16 units."""
+    names = {}
+    star = False
+    stack = [(statement, False) for statement in reversed(tree.body)]
+    while stack:
+        node, nested = stack.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if nested:
+                for item in node.names:
+                    if item.name == "*":
+                        star = True
+                    elif item.asname:
+                        names[item.asname] = None
+                    elif isinstance(node, ast.ImportFrom):
+                        names[item.name] = None
+                    else:
+                        names[item.name.split(".")[0]] = None
+        else:
+            walrus_targets(node, names)
+            if isinstance(node, FUNCTIONS + (ast.ClassDef,)):
+                if nested:
+                    names[node.name] = None
+            else:
+                if isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        target_names(target, names)
+                elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.For, ast.AsyncFor)):
+                    target_names(node.target, names)
+                elif isinstance(node, (ast.With, ast.AsyncWith)):
+                    for item in node.items:
+                        if item.optional_vars is not None:
+                            target_names(item.optional_vars, names)
+                elif isinstance(node, ast.Delete):
+                    for target in node.targets:
+                        target_names(target, names)
+                elif type(node).__name__ == "TypeAlias":
+                    target_names(node.name, names)
+                children = []
+                for field in ("body", "orelse", "finalbody"):
+                    value = getattr(node, field, None)
+                    if isinstance(value, list):
+                        children.extend(value)
+                for handler in getattr(node, "handlers", None) or ():
+                    if handler.name:
+                        names[handler.name] = None
+                    walrus_targets(handler, names)
+                    children.extend(handler.body)
+                for case in getattr(node, "cases", None) or ():
+                    walrus_targets(case, names)
+                    for inner in ast.walk(case.pattern):
+                        kind = type(inner).__name__
+                        if kind in ("MatchAs", "MatchStar") and inner.name:
+                            names[inner.name] = None
+                        elif kind == "MatchMapping" and inner.rest:
+                            names[inner.rest] = None
+                    children.extend(case.body)
+                stack.extend((child, True) for child in reversed(children))
+        if len(names) > MAX_REBOUND:
+            return None, star
+    if too_long(*names):
+        return None, star
+    return list(names), star
+
+
 def source_build(text):
     text = text.replace(CR + LF, LF).replace(CR, LF)
     if text.startswith(BOM):
@@ -980,11 +1097,12 @@ def source_build(text):
     tree = ast.parse(text, "<pharn-ci-python-index>")
     if deeper_than_cap(tree):
         return {"parsed": False, "reason": "too-deep"}
-    defs = source_definitions(tree)
+    defs = source_definitions(tree, text.split(LF))
     binds, star = source_bindings(tree)
-    if defs is None or binds is None:
+    rebound, nested_star = source_rebound(tree)
+    if defs is None or binds is None or rebound is None:
         return {"parsed": False, "reason": "too-large"}
-    return {"parsed": True, "defs": defs, "binds": binds, "star": star}
+    return {"parsed": True, "defs": defs, "binds": binds, "star": star or nested_star, "rebound": rebound}
 
 
 def source_entry(text):

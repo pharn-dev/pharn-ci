@@ -6,6 +6,8 @@ export const PYTHON_INDEX_TIMEOUT_MS = 30_000;
 export const PYTHON_INDEX_MAX_STDOUT_BYTES = 67_108_864;
 /** The longest array the interpreter's raw output may hold, at the top level or inside an entry. */
 export const MAX_PYTHON_RAW_ARRAY = 524_288;
+/** The most names the `rebound` list of one changed source file may hold; the script's `MAX_REBOUND` is the same number. */
+export const MAX_PYTHON_REBOUND_NAMES = 65_536;
 /** The longest `detail` of an unavailable run, in UTF-16 code units. */
 export const MAX_PYTHON_DETAIL_CHARS = 300;
 
@@ -59,7 +61,7 @@ export interface PythonIndexUnavailable {
 export interface PythonSourceDefinition {
   name: string;
   kind: "def" | "class";
-  /** The line of the `def` or `class` keyword (decorator lines above it are not part of the definition). */
+  /** The first line of the definition: the line of its first decorator's at-sign, else the `def` or `class` line. */
   line: number;
   /** The last line of the definition. */
   endLine: number;
@@ -87,13 +89,22 @@ export interface PythonSourceBinding {
 /**
  * The index of one changed Python source file: refused (`lone-cr` is a source text holding a carriage return not
  * followed by a line feed, which Python counts as a line end and git does not, so the definition lines could not be
- * matched to the diff), or its top-level definitions with their class members, its top-level bindings, and whether it
- * has a star import. `starImport` is carried because the index is specified to give it; no TI12 decision reads it (a
- * name not found counts with or without a star import).
+ * matched to the diff), or its top-level definitions with their class members, its top-level bindings, whether it has a
+ * star import at module scope (a nested one included: TI12 counts a mock of any name of such a file), and the other
+ * names it binds at module scope. `rebound` holds, once each, the names bound by a statement other than a top-level
+ * `import`, `from ... import`, `def`, `async def` or `class` (assignments, loop, with, except and del targets, walrus
+ * targets, match captures, and every import, def and class under an `if`, `try`, `with`, `for` or `while`); TI12 counts a
+ * mock of such a name. It is absent when the interpreter's output did not carry the key, which reads as no such name.
  */
 export type PythonSourceIndexResult =
   | { parsed: false; reason: TestIndexRefusalReason | "lone-cr" }
-  | { parsed: true; definitions: PythonSourceDefinition[]; bindings: PythonSourceBinding[]; starImport: boolean };
+  | {
+      parsed: true;
+      definitions: PythonSourceDefinition[];
+      bindings: PythonSourceBinding[];
+      starImport: boolean;
+      rebound?: string[];
+    };
 
 /** The index result of one changed Python source file. */
 export interface PythonSourceIndexFile {

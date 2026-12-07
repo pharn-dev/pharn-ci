@@ -342,7 +342,9 @@ and the tests cite them.
     budgets of its own (an output budget counted in UTF-8 bytes, as core's cap is, and a start deadline) that turn a
     source into a refusal, and a parse already started is not stopped, so a hostile source can still cost the run its
     test index. A source name is measured in UTF-16 units on both sides, and a source the script cannot give within
-    core's caps is refused alone and never cut.
+    core's caps is refused alone and never cut. The script also gives, per changed source file, the other names bound at
+    module scope; core caps that list at 65,536 names of at most 500 UTF-16 units, checks it strictly, and reads a
+    source whose list is over a cap as not read.
     **Residual:** the caps, the 30 s timeout and
     the 64 MiB output limit bound the cost of one run, not what a hostile interpreter on `PATH` does inside it.
 21. **A policy document's duplicate keys are invisible to validation** (A4). `parsePolicyJson` reads the text with
