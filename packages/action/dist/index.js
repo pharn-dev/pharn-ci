@@ -36757,18 +36757,18 @@ function hasBlockArguments(args) {
   const first = args[0];
   return first !== void 0 && (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first) || ts.isTemplateExpression(first));
 }
-function finish(kind, hookWord, modifiers, args, sourceFile, emptyTable = false) {
+function finish(kind, hookWord, modifiers, args, sourceFile, emptyTable = false, contextParam = 0) {
   if (!hasBlockArguments(args)) return null;
   const callback = args.find(isFunctionLiteral) ?? null;
   if (hookWord !== null) {
     const ordered2 = TEST_MODIFIER_ORDER.filter((m) => modifiers.has(m));
-    return { kind, name: hookWord, nameDynamic: false, modifiers: ordered2, callback, emptyTable };
+    return { kind, name: hookWord, nameDynamic: false, modifiers: ordered2, callback, emptyTable, contextParam };
   }
   for (const modifier of optionModifiers(args)) modifiers.add(modifier);
   const ordered = TEST_MODIFIER_ORDER.filter((m) => modifiers.has(m));
   const first = args[0];
   const { name, nameDynamic } = nameFromArgument(first, modifiers.has("each"), sourceFile);
-  return { kind, name, nameDynamic, modifiers: ordered, callback, emptyTable };
+  return { kind, name, nameDynamic, modifiers: ordered, callback, emptyTable, contextParam };
 }
 function blockCall(call, sourceFile, subtestParam, aliases) {
   const callee = call.expression;
@@ -36821,10 +36821,13 @@ function blockCall(call, sourceFile, subtestParam, aliases) {
   }
   let previous = null;
   let emptyTable = false;
+  let contextParam = 0;
   for (let i = from; i < links.length; i++) {
     const link = links[i];
     if (link.type === "prop") {
       if (!MEMBER_MODIFIERS.has(link.name)) return null;
+      if (link.name === "each") contextParam = null;
+      else if (link.name === "for" && contextParam !== null) contextParam = 1;
       const added = MEMBER_MODIFIERS.get(link.name);
       if (added !== void 0 && added !== null) modifiers.add(added);
       previous = link.name;
@@ -36837,7 +36840,7 @@ function blockCall(call, sourceFile, subtestParam, aliases) {
       previous = null;
     }
   }
-  return finish(kind, null, modifiers, call.arguments, sourceFile, emptyTable);
+  return finish(kind, null, modifiers, call.arguments, sourceFile, emptyTable, contextParam);
 }
 
 // ../core/src/testIndex/constAliases.ts
@@ -37367,6 +37370,7 @@ function walkTestFile(sourceFile, aliases) {
       if (found2 !== null) {
         const callbackFunction = found2.callback;
         const first = callbackFunction?.parameters[0]?.name;
+        const context3 = found2.contextParam === null ? void 0 : callbackFunction?.parameters[found2.contextParam]?.name;
         let bodyStart = -1;
         let bodyEnd = -1;
         if (callbackFunction !== null) {
@@ -37396,7 +37400,7 @@ function walkTestFile(sourceFile, aliases) {
           emptyTable: found2.emptyTable,
           bodySkip: found2.kind === "test" && callbackFunction !== null ? bodySkipLine(
             callbackFunction,
-            first !== void 0 && ts.isIdentifier(first) ? first.text : null,
+            context3 !== void 0 && ts.isIdentifier(context3) ? context3.text : null,
             sourceFile
           ) : null
         };

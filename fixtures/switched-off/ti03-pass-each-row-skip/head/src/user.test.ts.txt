@@ -1,0 +1,18 @@
+import { expect, it, test } from "vitest";
+
+const rows = [{ name: "x", skip: () => undefined }];
+
+test.each(rows)("a $name", (row) => {
+  row.skip();
+  expect(row.name).toBe("x");
+});
+
+it.each([[rows[0], rows[0]]])("b %#", (first, second) => {
+  second.skip();
+  expect(first).toBe(second);
+});
+
+test.for(rows)("c $name", (row) => {
+  row.skip();
+  expect(row.name).toBe("x");
+});

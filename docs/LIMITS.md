@@ -539,7 +539,9 @@ Both readings give one finding per line, the stronger one kept.
   missed:
   - A destructured parameter, `({ skip }) => skip()`, and any receiver that is not the callback's first parameter nor
     `this` (`this` in an arrow function is not read either): `t` renamed in an inner function, an outer variable, a
-    result stored in a variable.
+    result stored in a variable. Data-driven tests differ: under Vitest's `.for` the context is the second parameter
+    (the row comes first), and under Jest's or Vitest's `.each` no parameter is read, since that callback receives only
+    table data, so `row.skip()` on a table row is not read as a skip.
   - `self.skipTest()` and the other Python body forms the Python index does not give a body skip line: this form is
     JS/TS only.
   - A skip built through a helper (`skipIfCi(ctx)`), and a skip in a `beforeEach` or other hook.

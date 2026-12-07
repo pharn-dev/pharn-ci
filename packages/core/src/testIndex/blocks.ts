@@ -71,6 +71,11 @@ export interface BlockCall {
   callback: ts.ArrowFunction | ts.FunctionExpression | null;
   /** The `.each` or `.for` table is an empty array literal. */
   emptyTable: boolean;
+  /**
+   * The index of the callback parameter that is the test context: 0, or 1 under Vitest's `.for` (a table row comes
+   * first), or `null` under `.each`, whose callback receives only table data.
+   */
+  contextParam: number | null;
 }
 
 /** The callee as its root identifier (and that node) and the links after it, or `null` when it is any other shape. */
@@ -133,18 +138,19 @@ function finish(
   args: readonly ts.Expression[],
   sourceFile: ts.SourceFile,
   emptyTable = false,
+  contextParam: number | null = 0,
 ): BlockCall | null {
   if (!hasBlockArguments(args)) return null;
   const callback = args.find(isFunctionLiteral) ?? null;
   if (hookWord !== null) {
     const ordered = TEST_MODIFIER_ORDER.filter((m) => modifiers.has(m));
-    return { kind, name: hookWord, nameDynamic: false, modifiers: ordered, callback, emptyTable };
+    return { kind, name: hookWord, nameDynamic: false, modifiers: ordered, callback, emptyTable, contextParam };
   }
   for (const modifier of optionModifiers(args)) modifiers.add(modifier);
   const ordered = TEST_MODIFIER_ORDER.filter((m) => modifiers.has(m));
   const first = args[0] as ts.Expression;
   const { name, nameDynamic } = nameFromArgument(first, modifiers.has("each"), sourceFile);
-  return { kind, name, nameDynamic, modifiers: ordered, callback, emptyTable };
+  return { kind, name, nameDynamic, modifiers: ordered, callback, emptyTable, contextParam };
 }
 
 /**
@@ -224,10 +230,13 @@ export function blockCall(
 
   let previous: string | null = null;
   let emptyTable = false;
+  let contextParam: number | null = 0;
   for (let i = from; i < links.length; i++) {
     const link = links[i] as Link;
     if (link.type === "prop") {
       if (!MEMBER_MODIFIERS.has(link.name)) return null;
+      if (link.name === "each") contextParam = null;
+      else if (link.name === "for" && contextParam !== null) contextParam = 1;
       const added = MEMBER_MODIFIERS.get(link.name);
       if (added !== undefined && added !== null) modifiers.add(added);
       previous = link.name;
@@ -240,5 +249,5 @@ export function blockCall(
       previous = null;
     }
   }
-  return finish(kind, null, modifiers, call.arguments, sourceFile, emptyTable);
+  return finish(kind, null, modifiers, call.arguments, sourceFile, emptyTable, contextParam);
 }

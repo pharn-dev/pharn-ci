@@ -146,6 +146,22 @@ describe("TI03: an unconditional ctx.skip() / this.skip() at the top of a test b
     }
   });
 
+  it("ctx.skip() on the second parameter of a Vitest .for callback gives body-existing, next to a plain ctx.skip()", () => {
+    for (const mode of MODES) {
+      const found = signalsOf(run("ti03-ctx-skip-for-existing", mode), "TI03");
+      expect(found, mode).toEqual([
+        { path: "src/user.test.ts", line: 4, severity: mode, detail: BODY_EXISTING },
+        { path: "src/user.test.ts", line: 9, severity: mode, detail: BODY_EXISTING },
+      ]);
+    }
+  });
+
+  it("a skip call on a table parameter of a .each callback, or on the row of a .for callback, is no context skip", () => {
+    for (const mode of MODES) {
+      expect(signalsOf(run("ti03-pass-each-row-skip", mode), "TI03"), mode).toEqual([]);
+    }
+  });
+
   it("a skip at the top of a test no removed line opens gives the adds sentence", () => {
     for (const mode of MODES) {
       const found = signalsOf(run("ti03-ctx-skip-new-test", mode), "TI03");
@@ -262,7 +278,12 @@ describe("N1.12: the switched-off forms in mode block with no policy", () => {
   });
 
   it("an unconditional skip call at the top of an existing test's body fails the check in mode block and only warns in mode warn", () => {
-    for (const name of ["ti03-ctx-skip-existing", "ti03-ctx-skip-args", "ti03-mocha-this-skip-existing"]) {
+    for (const name of [
+      "ti03-ctx-skip-existing",
+      "ti03-ctx-skip-args",
+      "ti03-mocha-this-skip-existing",
+      "ti03-ctx-skip-for-existing",
+    ]) {
       const inBlock = run(name, "block");
       expect(inBlock.testIntegrity.verdict, `${name} block`).toBe("fail");
       expect(levelOf(inBlock, "TEST_INTEGRITY_TI03"), `${name} block`).toEqual(["error"]);
@@ -286,6 +307,8 @@ describe("N1.12: the switched-off forms in mode block with no policy", () => {
     const ti06 = signalsOf(run("ti06-pass-if-platform", "block"), "TI06");
     expect(ti06.filter((s) => s.severity === "block" || s.detail.includes(REASON))).toEqual([]);
     expect(signalsOf(run("ti03-pass-ctx-skip-conditional", "block"), "TI03")).toEqual([]);
+    expect(signalsOf(run("ti03-pass-each-row-skip", "block"), "TI03")).toEqual([]);
+    expect(run("ti03-pass-each-row-skip", "block").testIntegrity.verdict).not.toBe("fail");
     expect(signalsOf(run("ti03-exit-not-flagged", "block"), "TI03")).toEqual([]);
     const thisSkip = signalsOf(run("ti03-pass-this-skip-conditional", "block"), "TI03");
     expect(thisSkip).toEqual([{ path: "src/user.test.js", line: 10, severity: "warn", detail: CANNOT_PLACE }]);

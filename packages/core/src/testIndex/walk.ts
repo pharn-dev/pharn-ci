@@ -204,6 +204,8 @@ export function walkTestFile(
       if (found !== null) {
         const callbackFunction = found.callback;
         const first = callbackFunction?.parameters[0]?.name;
+        const context =
+          found.contextParam === null ? undefined : callbackFunction?.parameters[found.contextParam]?.name;
         let bodyStart = -1;
         let bodyEnd = -1;
         if (callbackFunction !== null) {
@@ -235,7 +237,7 @@ export function walkTestFile(
             found.kind === "test" && callbackFunction !== null
               ? bodySkipLine(
                   callbackFunction,
-                  first !== undefined && ts.isIdentifier(first) ? first.text : null,
+                  context !== undefined && ts.isIdentifier(context) ? context.text : null,
                   sourceFile,
                 )
               : null,
