@@ -16,9 +16,11 @@ export interface TestIntegritySignalDefinition {
   readonly fix: FixEntry;
   /**
    * When the comment adds the accept-label clause to the hint: on every finding and message of the id, or only on a
-   * block finding (or an error-level message), where the label counts. Absent: never.
+   * block finding (or an error-level message), where the label counts. Every id has one and none can opt out: the
+   * accept label lowers every block finding whatever its id (`acceptTestIntegrity`), so every block finding names it
+   * (CORE-414).
    */
-  readonly accept?: "always" | "block";
+  readonly accept: "always" | "block";
   /** Findings of this id can be binary findings (`isBinaryDetail`); the comment adds the binary sentence to their hint. */
   readonly binary?: true;
   /**
@@ -40,6 +42,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "restore-test",
       hint: "Restore the deleted test file, or move its tests to a test file that still runs them.",
     },
+    accept: "block",
     binary: true,
     message: {
       text: (top, paths) =>
@@ -79,6 +82,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "restore-test",
       hint: "Remove the focused-run marker (.only, fit or fdescribe) so every test in the file runs again.",
     },
+    accept: "block",
     message: {
       text: (_top, paths) =>
         `This change adds \`.only\`, \`fit\` or \`fdescribe\`, which runs only the marked tests: ${paths}. Remove the markers before merging.`,
@@ -129,6 +133,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "request-review",
       hint: "Ask a reviewer to confirm the snapshot changes are intended before merging, and keep snapshot-update flags out of the test command.",
     },
+    accept: "block",
     message: {
       text: (_top, paths) =>
         `This change regenerates or updates snapshots in bulk: ${paths}. Check that each new snapshot was reviewed.`,
@@ -166,6 +171,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "revert-config",
       hint: "Revert the workflow change so CI runs the tests on pull requests as before.",
     },
+    accept: "block",
     binary: true,
     message: {
       text: (_top, paths) =>
@@ -203,6 +209,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "revert-config",
       hint: "Revert the change to the coverage settings of the pharn-ci config so the gate measures the same files as before.",
     },
+    accept: "block",
     binary: true,
     message: {
       text: (_top, paths) =>
@@ -216,6 +223,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "request-review",
       hint: "Ask a reviewer to confirm the code does not special-case the value the test checks.",
     },
+    accept: "block",
   },
   {
     id: "TI16",
@@ -223,6 +231,7 @@ export const TEST_INTEGRITY_SIGNALS = [
       kind: "request-review",
       hint: "Ask a reviewer to confirm the lint or type suppression added to the test file is needed.",
     },
+    accept: "block",
     message: {
       text: (_top, paths) =>
         `This change adds comments that switch off a linter or type checker in test files: ${paths}.`,

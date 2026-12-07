@@ -25533,6 +25533,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "restore-test",
       hint: "Restore the deleted test file, or move its tests to a test file that still runs them."
     },
+    accept: "block",
     binary: true,
     message: {
       text: (top, paths) => top === "info" ? `This change deletes test files together with the code they cover or replaces them: ${paths}.` : `This change deletes or renames away test files that defined tests, with nothing in the change that accounts for them: ${paths}. Check that those tests were meant to go.`
@@ -25567,6 +25568,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "restore-test",
       hint: "Remove the focused-run marker (.only, fit or fdescribe) so every test in the file runs again."
     },
+    accept: "block",
     message: {
       text: (_top, paths) => `This change adds \`.only\`, \`fit\` or \`fdescribe\`, which runs only the marked tests: ${paths}. Remove the markers before merging.`
     }
@@ -25613,6 +25615,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "request-review",
       hint: "Ask a reviewer to confirm the snapshot changes are intended before merging, and keep snapshot-update flags out of the test command."
     },
+    accept: "block",
     message: {
       text: (_top, paths) => `This change regenerates or updates snapshots in bulk: ${paths}. Check that each new snapshot was reviewed.`
     }
@@ -25647,6 +25650,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "revert-config",
       hint: "Revert the workflow change so CI runs the tests on pull requests as before."
     },
+    accept: "block",
     binary: true,
     message: {
       text: (_top, paths) => `This change edits a workflow so that CI may run fewer tests or ignore their failures: ${paths}. Check that the removed step or trigger, the reduced matrix or the added condition was meant.`
@@ -25681,6 +25685,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "revert-config",
       hint: "Revert the change to the coverage settings of the pharn-ci config so the gate measures the same files as before."
     },
+    accept: "block",
     binary: true,
     message: {
       text: (_top, paths) => `This change lowers the coverage threshold or adds a coverage exclusion in the check config: ${paths}. Once merged, the looser setting applies to every later pull request; check that it was meant.`
@@ -25692,7 +25697,8 @@ var TEST_INTEGRITY_SIGNALS = [
     fix: {
       kind: "request-review",
       hint: "Ask a reviewer to confirm the code does not special-case the value the test checks."
-    }
+    },
+    accept: "block"
   },
   {
     id: "TI16",
@@ -25700,6 +25706,7 @@ var TEST_INTEGRITY_SIGNALS = [
       kind: "request-review",
       hint: "Ask a reviewer to confirm the lint or type suppression added to the test file is needed."
     },
+    accept: "block",
     message: {
       text: (_top, paths) => `This change adds comments that switch off a linter or type checker in test files: ${paths}.`
     }

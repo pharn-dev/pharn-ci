@@ -285,7 +285,10 @@ const ADDED_AFTER_BASE: ReadonlySet<string> = new Set([
 ]);
 
 /** The TI01, TI04, TI11 and TI14 hints as renderMarkdown() gave them at the base commit a1089fd. */
-// CORE-140: each hint is its code's fix.hint now, on purpose; these four still name no accept label.
+// CORE-140: each hint is its code's fix.hint now, on purpose. CORE-414: under a block finding or an error message the
+// accept label lowers, each ends with the accept-label clause (ACCEPT_CLAUSE) in place of its full stop.
+const ACCEPT_CLAUSE =
+  "; a reviewer who is not the PR author can record that sign-off by applying the accept label `pharn/accepted`.";
 const UNCHANGED_HINTS: Record<string, string> = {
   TI01: "  - Hint: Restore the deleted test file, or move its tests to a test file that still runs them.",
   TI04: "  - Hint: Remove the focused-run marker (.only, fit or fdescribe) so every test in the file runs again.",
@@ -429,11 +432,13 @@ describe("the accept label leaves the existing signals, hints, golden outputs an
             messages: binaryNow ? messages.filter((m) => m.code !== "TEST_INTEGRITY_TI01") : messages,
           });
 
-          // The TI01, TI04, TI11 and TI14 hints under each finding and each message are the text they were.
+          // The TI01, TI04, TI11 and TI14 hints under each finding and each message are the text they were, with the
+          // accept-label clause under a block finding or an error message (❌), which the label lowers (CORE-414).
           const lines = renderMarkdown(report).split("\n");
           lines.forEach((line, i) => {
             const id = /^- \S+ \*\*(TI\d\d)\*\* /.exec(line)?.[1] ?? /`TEST_INTEGRITY_(TI\d\d)`/.exec(line)?.[1];
-            const hint = id === undefined ? undefined : UNCHANGED_HINTS[id];
+            const text = id === undefined ? undefined : UNCHANGED_HINTS[id];
+            const hint = text !== undefined && line.startsWith("- ❌ ") ? `${text.slice(0, -1)}${ACCEPT_CLAUSE}` : text;
             const expected = binaryNow && id === "TI01" ? `${hint} ${BINARY_HINT_SENTENCE}` : hint;
             if (expected !== undefined) expect(lines[i + 1], `${key} ${mode} ${id}`).toBe(expected);
           });

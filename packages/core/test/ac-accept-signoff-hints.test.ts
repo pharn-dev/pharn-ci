@@ -13,13 +13,15 @@ const CUSTOM = "team/tests-ok";
 const HOSTILE = "a`b <!-- @x |";
 
 /** The TI01, TI04, TI11 and TI14 hints as renderMarkdown() gave them at the base commit a1089fd. */
-// CORE-140: each hint is its code's fix.hint now, on purpose; these four still name no accept label.
+// CORE-140: each hint is its code's fix.hint now, on purpose. CORE-414: the label lowers these four block findings too,
+// so their block hints now end with the accept-label clause, as the TI03, TI10 and TI13 hints do.
 const UNCHANGED: Record<string, string> = {
   TI01: "  - Hint: Restore the deleted test file, or move its tests to a test file that still runs them.",
   TI04: "  - Hint: Remove the focused-run marker (.only, fit or fdescribe) so every test in the file runs again.",
   TI11: "  - Hint: Revert the workflow change so CI runs the tests on pull requests as before.",
   TI14: "  - Hint: Revert the change to the coverage settings of the pharn-ci config so the gate measures the same files as before.",
 };
+const CLAUSE_LEAD = "; a reviewer who is not the PR author can record that sign-off by applying the accept label ";
 
 /** The words the existing render tests look for in each hint. */
 const KEPT_WORDS: Record<string, RegExp[]> = {
@@ -133,12 +135,20 @@ describe("the TI03, TI10 and TI13 hints name the accept label", () => {
     for (const id of NAMING)
       for (const hint of hintsOf(hostile, id)) expect(inOneCodeSpan(hint, HOSTILE), id).toBe(true);
 
-    // The TI01, TI04, TI11 and TI14 hints are the text they were, with no accept label.
-    for (const markdown of [custom, plain, hostile]) {
+    // The TI01, TI04, TI11 and TI14 block hints are the text they were, then the accept-label clause naming the
+    // report's label in one code span (CORE-414).
+    const spans: [string, string][] = [
+      [custom, `\`${CUSTOM}\``],
+      [plain, "`pharn/accepted`"],
+      [hostile, `\`\`${HOSTILE}\`\``],
+    ];
+    for (const [markdown, span] of spans) {
       for (const [id, text] of Object.entries(UNCHANGED)) {
-        expect(hintsOf(markdown, id), id).toEqual([text]);
         expect(text).not.toMatch(/accept/i);
+        expect(hintsOf(markdown, id), id).toEqual([`${text.slice(0, -1)}${CLAUSE_LEAD}${span}.`]);
       }
     }
+    for (const id of Object.keys(UNCHANGED))
+      for (const hint of hintsOf(hostile, id)) expect(inOneCodeSpan(hint, HOSTILE), id).toBe(true);
   });
 });
