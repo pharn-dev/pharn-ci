@@ -262,12 +262,14 @@ path-filter rule (below) also reads both copies of each changed workflow.
     and bare `pnpm` or `yarn` before a runner), and so are `python -m pytest`, `python -m unittest`, `uv run` and
     `poetry run`. A root script is read at HEAD (`npm test`, `npm run <name>`, `pnpm test:coverage`, `yarn run <name>`)
     through at most four scripts, so `npm test` to `npm run test:coverage` passes when the script is
-    `vitest run --coverage`. A pair that passes gives no finding, and its added line is not judged as a new step that runs named
-    test files.
+    `vitest run --coverage`. A `vitest` with no subcommand (nothing after it, or a flag first) reads as `vitest run`,
+    because vitest runs once and does not watch when `CI` is set, so `npm test` with the script `vitest` to
+    `npx vitest run --coverage` passes; `vitest watch`, `vitest dev` and a filter do not. A pair that passes gives no
+    finding, and its added line is not judged as a new step that runs named test files.
   - **What still blocks.** `make test`, `tox` or `nox` in place of another runner, a task runner or a script file
     (`./scripts/test.sh`), a command that gains an argument (`-t`, `-k`, a path, `--grep`, `--passWithNoTests`), a
     shell operator (`&&`, `;`, `|`, `||`), a dropped report flag or a changed report flag value, a command that
-    narrows coverage (`--coverage.exclude=src`), `vitest` against `vitest run`, a multi-line `run:` block, a step with
+    narrows coverage (`--coverage.exclude=src`), `vitest watch` against `vitest run`, a multi-line `run:` block, a step with
     a `working-directory` (the step's own key or a `defaults.run` of the job or workflow), a line inserted before the
     new command (the pair shifts), a file cut at the diff reader's line bounds, and a changed block that also adds
     `continue-on-error: true` or a disabling `if:`. With the diff from the compare API (the compare-API fallback) no
@@ -277,20 +279,24 @@ path-filter rule (below) also reads both copies of each changed workflow.
     (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `pnpm-workspace.yaml`, anything under `.yarn/`) or whose
     workflow names an `npm_config_`, `yarn_` or `pnpm_config_` setting, because those change what the script runs. A
     bare `pnpm` or `yarn` before a runner is read only when the root scripts can be read and none is named after the
-    runner. A `uv run`, `poetry run` or `python -m` respelling blocks in a pull request that also touches a
-    `pyproject.toml`, `setup.py` or `setup.cfg`, or a file named like the module it runs (`pytest.py`,
-    `unittest.py`, a `pytest/` or `unittest/` directory). Each is a known false block on an honest respelling, which the
-    accept label clears.
+    runner. A `uv run`, `poetry run` or `python -m` respelling blocks in a pull request that also touches, at any
+    depth, a `pyproject.toml`, `setup.py`, `setup.cfg`, `uv.lock`, `uv.toml`, `poetry.lock` or `poetry.toml`, or a file
+    named like the module it runs (`pytest.py`, `unittest.py`, a `pytest/` or `unittest/` directory), or that adds,
+    modifies or renames into any root-level `.py`, `.pyc`, `.so` or `.pyd` file or a root-level `<dir>/__init__.py`:
+    `python -m` puts the working directory first on `sys.path`, so such a file can shadow any module pytest or a plugin
+    imports (`json.py`, `conftest.py`). Each is a known false block on an honest respelling, which the accept label
+    clears.
   - **Residuals.** The scripts read are the pull request's own, at HEAD: a respelling to a script whose name does not
     start with `test` is no longer watched by TI10 when a later pull request edits that script, and an edit of the
     `test` script in the same change is not compared with the old body. The value of a report flag is not read, so a
     `--reporter=<value>` or `--coverage.reporter=<value>` can name a package or a file the pull request supplies, which
     the runner then loads. A package-manager setting from outside the lists above and the workflow text is not seen: a
     config file elsewhere, an environment set by an action, a script or a repository variable (such a setting already
-    reaches an unchanged `npm test` today). The Python environment that `uv run` and `poetry run` build is not read
-    beyond those file names: a dependency that installs a console script named `pytest` through an unchanged project
-    file, an earlier install step, or a module on `sys.path` from outside the diff (an unchanged `pytest` step after an
-    install step is open to the same today). `npm test -- --coverage` is not resolved (an argument after a script
+    reaches an unchanged `npm test` today). The Python environment that `uv run`, `poetry run` and `python -m` use is
+    not read beyond those paths: a console script named `pytest` installed by an unchanged project or lock file or an
+    earlier install step, a module the pull request adds below the root (`src/json.py`, `pkg/sub/__init__.py`) that
+    reaches `sys.path` through a `.pth` file, `PYTHONPATH` or the project's own install, and a file outside the diff (an
+    unchanged `pytest` step after an install step is open to the same today). `npm test -- --coverage` is not resolved (an argument after a script
     name), so its respelling to `npx vitest run --coverage` is a false block.
 - **Coverage scope flags.** A narrowed coverage flag on a command that switched coverage on is reported as a narrowed
   scope (`vitest run --coverage` to `vitest run --coverage --coverage.include=src/other.ts`, `pytest --cov` to

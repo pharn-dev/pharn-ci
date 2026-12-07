@@ -168,7 +168,19 @@ function runOf(tokens: readonly string[], bareOk: BareLauncherCheck): CanonicalR
   const args: string[] = [];
   const flags: string[] = [];
   for (const token of start.rest) (isReportFlag(token) ? flags : args).push(token);
+  if (start.family === "vitest" && bareVitest(args)) args.unshift("run");
   return { family: start.family, args, flags, python: start.python };
+}
+
+/**
+ * Whether a vitest command names no subcommand: no argument left after the report flags, or a first argument that is a
+ * flag. Such a `vitest` reads as `vitest run`, because with `CI` set (GitHub Actions sets it) vitest runs the suite once
+ * and does not watch. A first argument that is a word (`watch`, `dev`, a filter) is left as it is, so only an exact
+ * `vitest run` matches.
+ */
+function bareVitest(args: readonly string[]): boolean {
+  const first = args[0];
+  return first === undefined || first.startsWith("-");
 }
 
 function plainTokens(command: string): string[] | null {

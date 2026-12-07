@@ -45643,7 +45643,16 @@ var PACKAGE_MANAGER_CONFIG = /* @__PURE__ */ new Set([
 ]);
 var PACKAGE_MANAGER_CONFIG_DIR = ".yarn/";
 var PACKAGE_MANAGER_ENV = ["npm_config_", "yarn_", "pnpm_config_"];
-var PYTHON_PROJECT_FILES = /* @__PURE__ */ new Set(["pyproject.toml", "setup.py", "setup.cfg"]);
+var PYTHON_PROJECT_FILES = /* @__PURE__ */ new Set([
+  "pyproject.toml",
+  "setup.py",
+  "setup.cfg",
+  "uv.lock",
+  "uv.toml",
+  "poetry.lock",
+  "poetry.toml"
+]);
+var ROOT_PYTHON_MODULE_SUFFIXES = [".py", ".pyc", ".so", ".pyd"];
 var PYTHON_MODULE_SHADOWS = /* @__PURE__ */ new Set(["pytest", "unittest"]);
 function inPlacePairs(hunks) {
   const partners = /* @__PURE__ */ new Map();
@@ -45707,6 +45716,16 @@ function isPythonGatePath(path) {
   if (last.endsWith(".py") && PYTHON_MODULE_SHADOWS.has(last.slice(0, -3))) return true;
   return segments.slice(0, -1).some((segment) => PYTHON_MODULE_SHADOWS.has(segment));
 }
+function isRootPythonModule(path) {
+  if (!path.includes("/")) return ROOT_PYTHON_MODULE_SUFFIXES.some((suffix) => path.endsWith(suffix));
+  const segments = path.split("/");
+  return segments.length === 2 && segments[1] === "__init__.py";
+}
+function touchesPythonGate(diff) {
+  return diff.some(
+    (entry) => isPythonGatePath(entry.path) || isPythonGatePath(entry.oldPath) || entry.status !== "deleted" && isRootPythonModule(entry.path)
+  );
+}
 function inPlaceContexts(diff, sources) {
   let configTouched;
   let table;
@@ -45737,7 +45756,7 @@ function inPlaceContexts(diff, sources) {
       return rootTable();
     },
     pythonTouched: () => {
-      python ??= diff.some((entry) => isPythonGatePath(entry.path) || isPythonGatePath(entry.oldPath));
+      python ??= touchesPythonGate(diff);
       return python;
     }
   });
@@ -45902,7 +45921,12 @@ function runOf(tokens2, bareOk) {
   const args = [];
   const flags = [];
   for (const token of start.rest) (isReportFlag(token) ? flags : args).push(token);
+  if (start.family === "vitest" && bareVitest(args)) args.unshift("run");
   return { family: start.family, args, flags, python: start.python };
+}
+function bareVitest(args) {
+  const first = args[0];
+  return first === void 0 || first.startsWith("-");
 }
 function plainTokens(command) {
   const tokens2 = command.trim().split(/\s+/);
@@ -45929,8 +45953,8 @@ function readStep(table, name) {
   return run2 === null ? null : { run: run2 };
 }
 function resolveScript(table, name) {
-  const memo = table.resolved.get(name);
-  if (memo !== void 0) return memo === null ? null : memo.run;
+  const memo2 = table.resolved.get(name);
+  if (memo2 !== void 0) return memo2 === null ? null : memo2.run;
   const path = [];
   let current = name;
   for (; ; ) {

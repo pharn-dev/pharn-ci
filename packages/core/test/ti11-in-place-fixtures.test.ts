@@ -24,7 +24,9 @@ const BLOCK: Record<string, { line: number; detail: string }> = {
   "block-inplace-echo-script": { line: 9, detail: CHANGED },
   "block-inplace-make-test": { line: 9, detail: CHANGED },
   "block-inplace-npmrc-touched": { line: 9, detail: CHANGED },
+  "block-inplace-root-module": { line: 9, detail: CHANGED },
   "block-inplace-step-deleted": { line: 9, detail: REMOVED },
+  "block-inplace-uv-lock": { line: 9, detail: CHANGED },
   "block-inplace-working-directory": { line: 9, detail: CHANGED },
 };
 
@@ -32,6 +34,7 @@ const PASS: readonly string[] = [
   "pass-inplace-npm-run-coverage",
   "pass-inplace-python-m-pytest",
   "pass-inplace-readme-vitest",
+  "pass-inplace-vitest-script",
 ];
 
 interface Side {
@@ -98,6 +101,18 @@ describe("TI11 in-place fixtures (CORE-412)", () => {
           detail: expected.detail,
         });
       }
+    });
+  }
+
+  for (const [name, cut] of [
+    ["block-inplace-root-module", "diff --git a/json.py"],
+    ["block-inplace-uv-lock", "diff --git a/uv.lock"],
+  ] as const) {
+    it(`${name}: the same pair without the ${cut.slice("diff --git a/".length)} section is excused, so the Python gate decides`, () => {
+      const text = readFileSync(join(TI11, name, "change.diff"), "utf8");
+      const at = text.indexOf(cut);
+      expect(at, `the diff touches ${cut}`).toBeGreaterThan(0);
+      for (const mode of ["block", "warn"] as const) expect(ti11(run(name, mode, text.slice(0, at))), mode).toEqual([]);
     });
   }
 

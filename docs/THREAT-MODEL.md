@@ -201,9 +201,13 @@ and the tests cite them.
     touches a root package-manager config file (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`,
     `pnpm-workspace.yaml`, anything under `.yarn/`) or the workflow names an `npm_config_`, `yarn_` or
     `pnpm_config_` setting. It reads bare `pnpm` and `yarn` before a runner only when no script takes the runner's
-    name, and gives no Python excuse when the diff touches a Python project file or a file that can shadow the module.
+    name, and gives no Python excuse when the diff touches a Python project, lock or tool config file (`pyproject.toml`,
+    `setup.py`, `setup.cfg`, `uv.lock`, `uv.toml`, `poetry.lock`, `poetry.toml`), a file named like the module, or any
+    root-level `.py`, `.pyc`, `.so`, `.pyd` or `<dir>/__init__.py` it adds, modifies or renames into.
     **Residual:** a package-manager setting from outside those lists (a config file elsewhere, an environment set by an
-    action or a repository variable); the Python environment `uv run` and `poetry run` build beyond those file names; a
+    action or a repository variable); the Python environment `uv run`, `poetry run` and `python -m` use beyond those
+    paths, a whole class (an installed console script, a module below the root that reaches `sys.path` through a `.pth`
+    file, `PYTHONPATH` or the project's own install, a file outside the diff); a
     respelling to a script that does not start with `test`, which TI10 no longer watches; a report flag's value (a
     `--reporter=<value>` can name a package or a file the pull request supplies); and that the scripts read are the pull
     request's own, at HEAD (TI10 judges only the `test*` scripts). `docs/LIMITS.md` names each.

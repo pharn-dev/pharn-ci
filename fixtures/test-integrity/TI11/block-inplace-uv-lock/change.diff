@@ -1,0 +1,14 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1111111..2222222 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -9 +9 @@ jobs:
+-      - run: pytest --cov=src --cov-report=xml
++      - run: uv run pytest --cov=src --cov-report=xml
+diff --git a/uv.lock b/uv.lock
+index 4444444..5555555 100644
+--- a/uv.lock
++++ b/uv.lock
+@@ -1 +1 @@
+-version = 1
++version = 2

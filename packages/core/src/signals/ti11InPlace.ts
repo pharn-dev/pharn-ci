@@ -34,9 +34,25 @@ export const PACKAGE_MANAGER_ENV: readonly string[] = ["npm_config_", "yarn_", "
 /**
  * The Python project files: they declare the project's console scripts (`[project.scripts]`,
  * `[tool.poetry.scripts]`, `entry_points`), and `uv run` and `poetry run` build and run the project's own environment,
- * where such a script can take the name `pytest`. Matched on the last path segment, at any depth.
+ * where such a script can take the name `pytest`. The lock and tool config files of uv and poetry are here too: they
+ * decide what that environment installs. Matched on the last path segment, at any depth, whatever the diff did to it.
  */
-export const PYTHON_PROJECT_FILES: ReadonlySet<string> = new Set(["pyproject.toml", "setup.py", "setup.cfg"]);
+export const PYTHON_PROJECT_FILES: ReadonlySet<string> = new Set([
+  "pyproject.toml",
+  "setup.py",
+  "setup.cfg",
+  "uv.lock",
+  "uv.toml",
+  "poetry.lock",
+  "poetry.toml",
+]);
+
+/**
+ * The suffixes of a root-level file `python` can import as a module (source, bytecode, extension). `python -m` puts the
+ * working directory first on `sys.path`, so such a file added, modified or renamed in shadows any import of its name,
+ * pytest's own and its plugins' included. Matched on a path with no `/`.
+ */
+export const ROOT_PYTHON_MODULE_SUFFIXES: readonly string[] = [".py", ".pyc", ".so", ".pyd"];
 
 /**
  * The module names `python -m` imports, which a file of the pull request can shadow because `python -m` puts the
@@ -136,6 +152,29 @@ function isPythonGatePath(path: string): boolean {
 }
 
 /**
+ * Whether a path the diff leaves in the tree is a module the working directory supplies to any import: a root-level
+ * file with a suffix of `ROOT_PYTHON_MODULE_SUFFIXES`, or the `__init__.py` of a root-level package (`<dir>/__init__.py`).
+ */
+function isRootPythonModule(path: string): boolean {
+  if (!path.includes("/")) return ROOT_PYTHON_MODULE_SUFFIXES.some((suffix) => path.endsWith(suffix));
+  const segments = path.split("/");
+  return segments.length === 2 && segments[1] === "__init__.py";
+}
+
+/**
+ * Whether the diff opens the Python gate: it touches a path of `isPythonGatePath` (either side, any status), or adds,
+ * modifies or renames into a root-level module (`isRootPythonModule`, the new path only; a deleted file shadows nothing).
+ */
+function touchesPythonGate(diff: readonly DiffFile[]): boolean {
+  return diff.some(
+    (entry) =>
+      isPythonGatePath(entry.path) ||
+      isPythonGatePath(entry.oldPath) ||
+      (entry.status !== "deleted" && isRootPythonModule(entry.path)),
+  );
+}
+
+/**
  * The context the in-place rule reads for each workflow file. Every part is computed lazily, on first need, and at
  * most once: the config gate and the root scripts once per call (the root `package.json` is the same for every file),
  * the file gate once per workflow file, the Python gate once per call.
@@ -184,7 +223,7 @@ export function inPlaceContexts(
       return rootTable();
     },
     pythonTouched: () => {
-      python ??= diff.some((entry) => isPythonGatePath(entry.path) || isPythonGatePath(entry.oldPath));
+      python ??= touchesPythonGate(diff);
       return python;
     },
   });

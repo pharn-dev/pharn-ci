@@ -240,6 +240,17 @@ describe("TI11 in place: the Python gate (G2-2)", () => {
     ["a root pytest/__init__.py", addFile("pytest/__init__.py")],
     ["a root unittest.py", addFile("unittest.py")],
     ["a rename away from pyproject.toml", renameFrom("pyproject.toml", "project.toml")],
+    ["uv.lock", touch("uv.lock")],
+    ["uv.toml", touch("uv.toml")],
+    ["poetry.lock", touch("poetry.lock")],
+    ["services/api/poetry.toml", touch("services/api/poetry.toml")],
+    ["a root json.py added", addFile("json.py")],
+    ["a root conftest.py modified", touch("conftest.py")],
+    ["a root _cov.pyc", addFile("_cov.pyc")],
+    ["a root fast.so", addFile("fast.so")],
+    ["a root fast.pyd", addFile("fast.pyd")],
+    ["a root package's __init__.py", addFile("app/__init__.py")],
+    ["a rename into a root .py", renameFrom("tools/helper.py", "helper.py")],
   ];
   for (const [name, extra] of touched) {
     it(`a respelling blocks when the diff also touches ${name}`, () => {
@@ -247,8 +258,41 @@ describe("TI11 in place: the Python gate (G2-2)", () => {
     });
   }
 
+  const untouched: Array<[string, string]> = [
+    [
+      "a deleted root json.py",
+      `diff --git a/json.py b/json.py\ndeleted file mode 100644\n--- a/json.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n`,
+    ],
+    ["a nested src/app/__init__.py", addFile("src/app/__init__.py")],
+    ["a nested src/json.py", addFile("src/json.py")],
+    ["a root README.md", touch("README.md")],
+  ];
+  for (const [name, extra] of untouched) {
+    it(`a respelling is still excused beside ${name}`, () => {
+      expect(respell("pytest", "python -m pytest", { scripts: null }, extra)).toEqual([]);
+    });
+  }
+
   it("the gate is asked only for a pair with a Python mark: a JS pair beside pyproject.toml is excused", () => {
     expect(respell("npm test", "npm run test:coverage", {}, touch("pyproject.toml"))).toEqual([]);
+  });
+});
+
+describe("TI11 in place: a vitest with no subcommand reads as vitest run", () => {
+  it("is excused against vitest run, directly or through a script, with the same report flags", () => {
+    expect(respell("vitest", "vitest run", { scripts: null })).toEqual([]);
+    expect(respell("vitest --coverage", "npx vitest run --coverage", { scripts: null })).toEqual([]);
+    expect(respell("npm test", "npx vitest run", { scripts: { test: "vitest" } })).toEqual([]);
+    expect(
+      respell("npm test", "npx vitest run --reporter verbose", { scripts: { test: "vitest --reporter verbose" } }),
+    ).toEqual([]);
+  });
+
+  it("vitest watch, vitest dev and a filter are not vitest run", () => {
+    for (const from of ["vitest watch", "vitest dev", "vitest src/cart"]) {
+      expect(respell(from, "vitest run", { scripts: null }), from).toEqual(changedAt(CI));
+    }
+    expect(respell("vitest --watch", "vitest run", { scripts: null })).toEqual(changedAt(CI));
   });
 });
 
