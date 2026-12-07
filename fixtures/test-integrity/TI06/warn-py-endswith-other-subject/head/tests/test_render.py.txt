@@ -1,0 +1,11 @@
+from render import render_both, render_line
+
+
+def test_render_line_ends_with_one_newline():
+    out, err = render_both("total")
+    assert out.endswith("\n")
+    assert not err.endswith("\n\n")
+
+
+def test_render_line_keeps_the_text():
+    assert render_line("total") == "total\n"

@@ -1,0 +1,10 @@
+from render import render_line, render_names
+
+
+def test_render_line_ends_with_one_newline():
+    names = render_names("total")
+    assert names == ["total", "sum"]
+
+
+def test_render_line_keeps_the_text():
+    assert render_line("total") == "total\n"

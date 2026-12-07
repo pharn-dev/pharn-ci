@@ -2,6 +2,7 @@ import type { TestIntegritySignal } from "../report.js";
 import type { TestBlock } from "../testIndex/types.js";
 import { byCodeUnit, cutCodeUnits } from "../text.js";
 import { type Labelled, labelledAssertions } from "./matcherStrength.js";
+import { withAffixPairs } from "./pyAffixPairs.js";
 import { countTautologies } from "./tautology.js";
 import type { TestMatch } from "./testMatch.js";
 
@@ -109,7 +110,11 @@ function movedInto(
 /** The weakening reasons of a head test, in the fixed order, each as a function of how many labels the matcher reason names. */
 function reasonsOf(base: TestBlock, head: TestBlock, language: "js" | "py"): Array<(cut: number) => string> {
   const reasons: Array<(cut: number) => string> = [];
-  const matcher = matcherReason(labelledAssertions(base, language), labelledAssertions(head, language));
+  const labelsOf = (block: TestBlock) => {
+    const labels = labelledAssertions(block, language);
+    return language === "py" ? withAffixPairs(labels, block.body) : labels;
+  };
+  const matcher = matcherReason(labelsOf(base), labelsOf(head));
   if (matcher !== null) reasons.push(matcher);
   const guard = guardReason(base, head);
   if (guard !== null) reasons.push(() => guard);
@@ -139,6 +144,8 @@ function detailOf(reasons: ReadonlyArray<(cut: number) => string>): string {
  * with itself was added, an assertion moved into a try block that has a catch, an assertion moved after an early return,
  * an assertion moved under an `if` whose condition is a literal falsy value. A move is counted, not traced: the head
  * has more assertions with the flag and fewer without it than the base, so another assertion added outside hides it.
+ * In a Python test, `assert S.endswith(A)` with `assert not S.endswith(AA)` (or the same with `startswith`) counts as
+ * one strong assertion, not two weak ones (`pyAffixPairs.ts`; CORE-645).
  * One finding per pair, at the head path and the head line. It takes the mode's level (`block` in mode `block`, `warn`
  * in mode `warn`) when an assertion moved under a literal falsy `if` is among its reasons (N1.12: an assertion that can
  * never run has no use in a test that existed, and the form gave no finding in 1,200 corpus PRs forced to block); with

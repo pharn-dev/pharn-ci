@@ -732,6 +732,16 @@ reads the normalized text of the test body, never the type of a value.
   `expect(x).toBe(5)` → `toBeTypeOf('number')`.
 - **Weak to weak.** `expect(typeof x).toBe('function')` → `expect(x).toBeTruthy()` is a weaker check by meaning, but
   `toBeTypeOf` and `toBeTruthy()` are both weak, so TI06 gives nothing.
+- **Python forms of one exact assertion.** In a Python test, four rewrites of one exact assertion give no finding: the
+  `endswith` pair (`assert s.endswith(x)` with `assert not s.endswith(xx)`), the `startswith` pair, `>= n` with `<= n`,
+  and `len(x) == n` with a membership check per item. Each of the two pairs reads as one exact assertion only when both
+  statements name the same subject (a plain dotted name, no call or subscript), the literals are plain strings with the
+  same quotes and no prefix (`f`, `r`, `b`, `u` or triple quotes refuse), the second literal is the first written twice
+  (compared as written, escapes not decoded) and the first is not empty, neither statement has an assertion message or
+  is part of a longer expression, and the body is not cut at 4000 characters. `>=` and `<=` are neutral, and
+  `len(x) == n` and `in` are strong, so the other two forms give no finding. Every other combination of looser
+  assertions stays a finding: a single `endswith`, two subjects, `"\n"` with `"\r\n"`, or a pair with a call as its
+  subject.
 - **The subject is read by its text, not parsed.** The subject of `expect(…)` is read as its first 64 and last 96
   characters (the head and the tail), one left-to-right pass with a bracket stack that skips string literals, and the
   call must follow the `expect(…)` directly (a space is allowed): `expect(x).resolves.toBe(…)` keeps its strong label.

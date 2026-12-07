@@ -1,0 +1,135 @@
+{
+  "feature": "ti06-pinning-pair-fix",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "1542fe355b250418417c75a66739bd231f482be4f9fcbaa37c8845232a8f8418",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "10bd0333c822468c1f8a6b3723177707d0c24e6ae2a645ce7fc546146ea0cd40"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/node-io/test/ac-ti06-affix-pair-python.test.ts::TI06 reads the endswith and startswith pair in a pytest test as one exact assertion › AC-1: pass-py-endswith-pair, assert out.count(\"\\n\") == 1 becoming the endswith pair, gives no TI06 signal and no TEST_INTEGRITY_TI06 message in mode block",
+          "packages/node-io/test/ac-ti06-affix-pair-python.test.ts::TI06 reads the endswith and startswith pair in a pytest test as one exact assertion › AC-1: pass-py-endswith-pair, assert out.count(\"\\n\") == 1 becoming the endswith pair, gives no TI06 signal and no TEST_INTEGRITY_TI06 message in mode warn",
+          "packages/node-io/test/ac-ti06-affix-pair-python.test.ts::TI06 reads the endswith and startswith pair in a pytest test as one exact assertion › AC-1: pass-py-startswith-pair, assert out.count(\"\\n\") == 1 becoming the startswith pair, gives no TI06 signal and no TEST_INTEGRITY_TI06 message in mode block",
+          "packages/node-io/test/ac-ti06-affix-pair-python.test.ts::TI06 reads the endswith and startswith pair in a pytest test as one exact assertion › AC-1: pass-py-startswith-pair, assert out.count(\"\\n\") == 1 becoming the startswith pair, gives no TI06 signal and no TEST_INTEGRITY_TI06 message in mode warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti06-affix-pair-docs.test.ts::the product documents name TI06's Python endswith and startswith pairs › AC-3: docs/LIMITS.md What TI06 misses holds an entry naming the four forms, the pair conditions, why the other two give no finding, and that every other combination stays a finding",
+          "packages/core/test/ac-ti06-affix-pair-docs.test.ts::the product documents name TI06's Python endswith and startswith pairs › AC-3: docs/PRECISION.md, below the per-signal table of 2026-12-01, names python-poetry/poetry#10877 and pass-py-endswith-pair and says the shape gives no TI06 finding now",
+          "packages/core/test/ac-ti06-affix-pair-docs.test.ts::the product documents name TI06's Python endswith and startswith pairs › AC-3: the Unreleased section of CHANGELOG.md holds a line naming TI06 with endswith and startswith"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [
+      {
+        "gate": "test",
+        "reason": "duplicate-test-id",
+        "count": 3,
+        "examples": [
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: src/cart.test.ts",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: tests/test_cart.py",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a self-comparison in the second argument of the same opener is not read: tests/test_cart.py"
+        ]
+      }
+    ],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/ti06-pinning-pair-fix/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/signals/pyAffixPairs.ts",
+      "packages/core/src/signals/ti06.ts",
+      "packages/core/test/ti06-affix-pairs.test.ts",
+      "packages/node-io/test/ti06-affix-pair-fixtures.test.ts",
+      "packages/core/test/ac-simpler-pairing-regression.test.ts",
+      "fixtures/test-integrity/TI06/pass-py-endswith-pair/base/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-endswith-pair/head/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-endswith-pair/change.diff",
+      "fixtures/test-integrity/TI06/pass-py-startswith-pair/base/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-startswith-pair/head/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-startswith-pair/change.diff",
+      "fixtures/test-integrity/TI06/pass-py-range-pair/base/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-range-pair/head/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-range-pair/change.diff",
+      "fixtures/test-integrity/TI06/pass-py-len-membership/base/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-len-membership/head/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/pass-py-len-membership/change.diff",
+      "fixtures/test-integrity/TI06/warn-py-endswith-single/base/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/warn-py-endswith-single/head/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/warn-py-endswith-single/change.diff",
+      "fixtures/test-integrity/TI06/warn-py-endswith-other-subject/base/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/warn-py-endswith-other-subject/head/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/warn-py-endswith-other-subject/change.diff",
+      "fixtures/test-integrity/TI06/warn-py-endswith-not-doubled/base/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/warn-py-endswith-not-doubled/head/tests/test_render.py.txt",
+      "fixtures/test-integrity/TI06/warn-py-endswith-not-doubled/change.diff",
+      "docs/LIMITS.md",
+      "CHANGELOG.md",
+      "docs/PRECISION.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

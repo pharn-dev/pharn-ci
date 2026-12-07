@@ -337,6 +337,13 @@ const ADDED_AFTER_PIN: ReadonlySet<string> = new Set([
   "TI06/pass-snapshot-kept",
   "TI06/pass-snapshot-strong-dropped",
   "TI06/pass-snapshot-added-test",
+  "TI06/pass-py-endswith-pair",
+  "TI06/pass-py-startswith-pair",
+  "TI06/pass-py-range-pair",
+  "TI06/pass-py-len-membership",
+  "TI06/warn-py-endswith-single",
+  "TI06/warn-py-endswith-other-subject",
+  "TI06/warn-py-endswith-not-doubled",
 ]);
 
 type CaseInput = Pick<TextCheckInput, "diff" | "repoFiles"> & Partial<TextCheckInput>;
