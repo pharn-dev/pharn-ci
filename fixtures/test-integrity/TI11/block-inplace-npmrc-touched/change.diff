@@ -1,0 +1,14 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1111111..2222222 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -9 +9 @@ jobs:
+-      - run: npx vitest run
++      - run: npm run test:coverage
+diff --git a/.npmrc b/.npmrc
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/.npmrc
+@@ -0,0 +1 @@
++script-shell=./scripts/shell.sh

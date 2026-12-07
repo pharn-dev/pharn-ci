@@ -8,6 +8,8 @@ import { fixture } from "./helpers.js";
 
 const CI = ".github/workflows/ci.yml";
 const TEST_STEP = "A step that runs tests was removed from a workflow.";
+// CORE-412: a test command changed in place (an added line at its position) gets the changed-command sentence.
+const CHANGED_COMMAND = "A step's test command was changed to one pharn-ci cannot read as the same test run.";
 const TRIGGER = "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.";
 const CONTINUE = "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.";
 const IF = "An if: condition was added in a workflow that disables a step or job, or skips pull requests.";
@@ -106,7 +108,9 @@ const ti11 = (report: Report) =>
     line: s.line,
     detail: s.detail,
   }));
-const stepAt = (path: string, line: number) => [{ id: "TI11", severity: "block", path, line, detail: TEST_STEP }];
+const stepAt = (path: string, line: number, detail = TEST_STEP) => [
+  { id: "TI11", severity: "block", path, line, detail },
+];
 
 describe("TI11: test commands compared by key", () => {
   it("AC-1: equivalent package-manager and launcher forms give no TI11, a dropped or narrowed test run gives one block test-step signal at its removed line, and the earlier TI11 fixtures give their base-commit signals", async () => {
@@ -134,7 +138,7 @@ describe("TI11: test commands compared by key", () => {
     ];
     for (const [from, to] of narrowed) {
       const diff = edit(CI, [[14, [`      - run: ${from}`], [`      - run: ${to}`]]]);
-      expect(ti11(await runDiff(diff, "block")), `${from} → ${to}`).toEqual(stepAt(CI, 14));
+      expect(ti11(await runDiff(diff, "block")), `${from} → ${to}`).toEqual(stepAt(CI, 14, CHANGED_COMMAND));
     }
 
     // hono 5433: bun run test and bun run test:bun swapped for pnpm.
@@ -150,7 +154,9 @@ describe("TI11: test commands compared by key", () => {
     const removed = removedLines(drop).find((r) => /\bbun run test\b/.test(r.text));
     expect(removed, "the drop fixture removes bun run test").toBeDefined();
     const at = removed as { path: string; line: number };
-    expect(ti11(await runDiff(drop, "block")), "block-swap-drops-test.diff").toEqual(stepAt(at.path, at.line));
+    expect(ti11(await runDiff(drop, "block")), "block-swap-drops-test.diff").toEqual(
+      stepAt(at.path, at.line, CHANGED_COMMAND),
+    );
 
     // Every TI11 fixture of the base commit gives what it gave there.
     for (const [name, expected] of EARLIER) {

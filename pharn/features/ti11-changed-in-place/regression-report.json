@@ -1,0 +1,143 @@
+{
+  "base": "41bd614f24c463a161ebe6336ec82c192ec900be",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/THREAT-MODEL.md",
+    "docs/checks/test-integrity.md",
+    "packages/action/dist/index.js",
+    "packages/core/src/check.ts",
+    "packages/core/src/index.ts",
+    "packages/core/src/signals/ti11.ts",
+    "packages/core/src/workflowSources.ts",
+    "packages/core/test/ac-cfn4-ti11.test.ts",
+    "packages/core/test/ac-core71-ti11-flags.test.ts",
+    "packages/core/test/ac-n1f3-ti11-keys-once.test.ts",
+    "packages/core/test/ac-signal-precision-ti11-keys.test.ts",
+    "packages/core/test/ac-ti11pos-modified-step.test.ts",
+    "packages/node-io/src/gatherSources.ts",
+    "fixtures/test-integrity/TI11/block-inplace-coverage-exclude/change.diff",
+    "fixtures/test-integrity/TI11/block-inplace-echo-script/change.diff",
+    "fixtures/test-integrity/TI11/block-inplace-echo-script/head/.github/workflows/ci.yml.txt",
+    "fixtures/test-integrity/TI11/block-inplace-echo-script/head/package.json.txt",
+    "fixtures/test-integrity/TI11/block-inplace-make-test/change.diff",
+    "fixtures/test-integrity/TI11/block-inplace-make-test/head/.github/workflows/ci.yml.txt",
+    "fixtures/test-integrity/TI11/block-inplace-make-test/head/package.json.txt",
+    "fixtures/test-integrity/TI11/block-inplace-npmrc-touched/change.diff",
+    "fixtures/test-integrity/TI11/block-inplace-npmrc-touched/head/.github/workflows/ci.yml.txt",
+    "fixtures/test-integrity/TI11/block-inplace-npmrc-touched/head/package.json.txt",
+    "fixtures/test-integrity/TI11/block-inplace-step-deleted/change.diff",
+    "fixtures/test-integrity/TI11/block-inplace-working-directory/change.diff",
+    "fixtures/test-integrity/TI11/block-inplace-working-directory/head/.github/workflows/ci.yml.txt",
+    "fixtures/test-integrity/TI11/block-inplace-working-directory/head/package.json.txt",
+    "fixtures/test-integrity/TI11/pass-inplace-npm-run-coverage/change.diff",
+    "fixtures/test-integrity/TI11/pass-inplace-npm-run-coverage/head/.github/workflows/ci.yml.txt",
+    "fixtures/test-integrity/TI11/pass-inplace-npm-run-coverage/head/package.json.txt",
+    "fixtures/test-integrity/TI11/pass-inplace-python-m-pytest/change.diff",
+    "fixtures/test-integrity/TI11/pass-inplace-readme-vitest/change.diff",
+    "fixtures/test-integrity/TI11/pass-inplace-readme-vitest/head/.github/workflows/ci.yml.txt",
+    "fixtures/test-integrity/TI11/pass-inplace-readme-vitest/head/package.json.txt",
+    "packages/cli/test/ac-ti11cip-cli.test.ts",
+    "packages/core/src/signals/ti11InPlace.ts",
+    "packages/core/src/signals/ti11SameRun.ts",
+    "packages/core/test/ac-ti11cip-changed.test.ts",
+    "packages/core/test/ac-ti11cip-docs.test.ts",
+    "packages/core/test/ac-ti11cip-readme.test.ts",
+    "packages/core/test/ac-ti11cip-respell.test.ts",
+    "packages/core/test/ac-ti11cip-scripts.test.ts",
+    "packages/core/test/ti11-in-place-bounds.test.ts",
+    "packages/core/test/ti11-in-place-fixtures.test.ts",
+    "packages/core/test/ti11-workflow-read-paths.test.ts",
+    "packages/node-io/test/ti11-workflow-package-json-gather.test.ts",
+    "pharn/features/ti11-changed-in-place/AC-TESTS.lock.json",
+    "pharn/features/ti11-changed-in-place/AC-TESTS.md",
+    "pharn/features/ti11-changed-in-place/BUILD.md",
+    "pharn/features/ti11-changed-in-place/GRILL.md",
+    "pharn/features/ti11-changed-in-place/GRILL.r1.md",
+    "pharn/features/ti11-changed-in-place/GRILL.r2.md",
+    "pharn/features/ti11-changed-in-place/PLAN.md",
+    "pharn/features/ti11-changed-in-place/PLAN.r1.md",
+    "pharn/features/ti11-changed-in-place/PLAN.r2.md",
+    "pharn/features/ti11-changed-in-place/SPEC.md",
+    "pharn/features/ti11-changed-in-place/SUPERVISOR.json",
+    "pharn/features/ti11-changed-in-place/grill-findings.json",
+    "pharn/features/ti11-changed-in-place/grill-findings.r1.json",
+    "pharn/features/ti11-changed-in-place/grill-findings.r2.json",
+    "pharn/features/ti11-changed-in-place/grill-triage.json",
+    "pharn/features/ti11-changed-in-place/grill-triage.r1.json",
+    "pharn/features/ti11-changed-in-place/grill-triage.r2.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "235fc3b51b430ec8ea2656a759e868e506e65eb31bed9f653aeac4afcb168156",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "806b0a1f889f24e070f0ad401c5327ca40c62952da326907dfe35d488f71b08e"
+      }
+    },
+    "head": {
+      "stamp_sha256": "dd62a445c2966d0b92015291a12e735d754b7911ea2410e230b2b84b7d7c1789",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "274f17ba59669b462cc6e037fc11664e58ea1d65b17867abac3a06db44aec68e"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "0971b13e50416f6a489d0650608e216cc7484d5b1bf0a34af9828ebbb670d363",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "shape-mismatch",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "96baa64ba50a0c6a842028ed9a0bea5dc47a02d37c879f2b17aa7362cbbe6490"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

@@ -108,6 +108,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- TI11 judges a test command changed in place as a pair (CORE-412): a removed test command with an added line at its
+  position in the same changed block is no finding when both read as the same test run (`npm test` to
+  `npx vitest run --coverage`, `pytest` to `python -m pytest`, `npm test` to `npm run test:coverage` through the root
+  `package.json` at HEAD), and otherwise one finding at the mode's level with a sentence of its own, "A step's test
+  command was changed to one pharn-ci cannot read as the same test run." A command removed with nothing at its position
+  keeps the removed-step sentence. The workflow read now also takes the root `package.json` at HEAD. No new message
+  code, field or input; `docs/LIMITS.md` lists what passes, what still blocks and the gates.
 - An assertion moved under a condition that is always false (TI06: `if (false) { expect(...) }`, `if 0:`) and an
   unconditional `ctx.skip()` or `this.skip()` at the top of the body of a test that existed (TI03) now fail the check
   in `test-integrity: block` (CORE-400); before, they warned in every mode unless an org policy raised them. Forced to

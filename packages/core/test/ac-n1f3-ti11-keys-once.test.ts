@@ -22,7 +22,8 @@ vi.mock("../src/signals/ti11Keys.ts", async (importOriginal) => {
 
 const NAMED_TEST_FILES =
   "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
-const TEST_STEP = "A step that runs tests was removed from a workflow.";
+// CORE-412: a test command changed in place (an added line at its position) gets the changed-command sentence.
+const CHANGED_COMMAND = "A step's test command was changed to one pharn-ci cannot read as the same test run.";
 
 /** A modified workflow with one hunk that removes `removed` and adds `added`. */
 function section(path: string, removed: readonly string[], added: readonly string[]): string {
@@ -96,7 +97,7 @@ describe("CORE-400 follow-up 3: TI11 keys each workflow line once per call", () 
       const f = Number(/w(\d+)\.yml$/.exec(signal.path)?.[1]);
       expect(signal, signal.path).toEqual(
         f % 2 === 0
-          ? { id: "TI11", severity: "block", path: signal.path, line: 9, detail: TEST_STEP }
+          ? { id: "TI11", severity: "block", path: signal.path, line: 9, detail: CHANGED_COMMAND }
           : { id: "TI11", severity: "warn", path: signal.path, line: 9, detail: NAMED_TEST_FILES },
       );
     }

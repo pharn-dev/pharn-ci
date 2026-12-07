@@ -8,7 +8,8 @@ import { expectValidReport } from "./schema.js";
 const REPO_ROOT = "/home/runner/work/demo/demo";
 const NAMED_TEST_FILES =
   "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
-const REMOVED_STEP = "A step that runs tests was removed from a workflow.";
+// CORE-412: the modified step is a test command changed in place, so it gets the changed-command sentence.
+const REMOVED_STEP = "A step's test command was changed to one pharn-ci cannot read as the same test run.";
 
 async function ti11(diff: string) {
   const { check } = await import("./text-coverage.js");

@@ -25,7 +25,7 @@ import {
   selectDependencyPaths,
   selectSelfModificationPaths,
   selectSubjectSourcePaths,
-  selectWorkflowSourcePaths,
+  selectWorkflowReadPaths,
   type TestIntegrityModeSettings,
   type TestSources,
   unavailableTestSources,
@@ -100,7 +100,8 @@ export interface GatheredSources {
  * - `repoFileBytes` (empty agent setup files): `git ls-tree` of HEAD, unless HEAD is not the head (PR-number mode).
  * - `testSources` and `pythonTestIndex` (test integrity): unless the mode is off; read at the base and at HEAD from a
  *   local diff only, otherwise an unavailable marker that says why. The changed workflow files are read too, for TI11's
- *   path-filter rule, in a read of their own with a budget of their own, and merged into the test sources.
+ *   path-filter rule, in a read of their own with a budget of their own, and merged into the test sources. That read also
+ *   takes the root `package.json` at HEAD when it selects a workflow, for TI11's in-place rule.
  * - `subjectSources` (TI02's subject-gone rule): unless the mode is off, the JS/TS source modules the change modifies
  *   beside a JS/TS test file it removes a line of (`selectSubjectSourcePaths`), read at the base and at HEAD from a local
  *   diff only, in a read of their own with a budget of their own; absent otherwise, which softens nothing.
@@ -260,9 +261,10 @@ async function gatherTestSources(
     return sources;
   }
   // The changed workflow files are read in a read of their own, with the same caps, so a change that touches many test
-  // files cannot use up the budget of the workflow copies TI11's path-filter rule reads.
+  // files cannot use up the budget of the workflow copies TI11's path-filter rule reads. The root `package.json` at HEAD
+  // rides in this read when a workflow is selected, for TI11's in-place rule (the scripts a respelled command names).
   const workflows = await readChangedSources(deps, options, {
-    select: selectWorkflowSourcePaths,
+    select: (files) => selectWorkflowReadPaths(files, options.repoFiles),
     what: "the changed workflow files",
     effect: "TI11 judged their path filters from the diff alone",
   });

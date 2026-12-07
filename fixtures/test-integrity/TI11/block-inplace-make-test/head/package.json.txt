@@ -1,0 +1,9 @@
+{
+  "name": "demo",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "coverage": "vitest run --coverage"
+  }
+}

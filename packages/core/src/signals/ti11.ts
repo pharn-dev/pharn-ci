@@ -9,7 +9,9 @@ import { namesTestFile } from "./scriptPositionals.js";
 import { isWorkflowFile } from "./signalFiles.js";
 import { excusingWorkflows } from "./ti11Callers.js";
 import { workflowCoverage } from "./ti11Coverage.js";
+import { inPlaceContexts, inPlacePairs, oneLineRunCommand } from "./ti11InPlace.js";
 import { PY_WRAPPER, testKeysOf } from "./ti11Keys.js";
+import { sameTestRun } from "./ti11SameRun.js";
 import { flowItems, keyValue, stripComment, unquote } from "./yamlLines.js";
 
 /** A key that filters when a workflow runs, not a list of combinations to test. */
@@ -226,6 +228,7 @@ const DISABLING_IF =
 
 const SENTENCES = {
   testStep: "A step that runs tests was removed from a workflow.",
+  changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
   trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
   matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
   continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
@@ -284,6 +287,22 @@ function flowOf(line: string): { key: string; items: Set<string> } | null {
  * removed steps (`excusingWorkflows`, which reads the head copies of the changed workflows in `sources`). Its steps run
  * only when a job calls it, so a step moved into it with no caller the diff or a head copy shows is a removal.
  *
+ * A removed test command that those rules call lost and that has an added line at its position in the same changed block
+ * (CORE-412; `inPlacePairs`: the same number of unchanged lines before it in the hunk, the n-th removed line with the
+ * n-th added line) goes through the in-place rule, and the removed-step sentence is kept for the unpaired ones. A pair
+ * is excused (no signal from that line) only when both lines are one-line `run:` steps, `sameTestRun` reads both
+ * commands as the same test run (the same family and arguments, every report flag of the removed command among the
+ * replacement's; a launcher, `python -m pytest` and a root `package.json` script at HEAD are read), the file is not cut
+ * and the changed block holds no added `continue-on-error: true` or disabling `if:` (those lines keep their own
+ * `warn`). Any other pair is one signal at the mode's severity with the changed-command sentence, on the first such
+ * line. Reading a script needs the root `package.json` and the file's own head copy in `sources.head`, and is withdrawn
+ * when the diff touches a root package-manager config file, the head copy names a `working-directory` or an
+ * `npm_config_`, `yarn_` or `pnpm_config_` setting, or (for bare `pnpm` and `yarn` before a runner) the scripts hold a
+ * script named after the runner. A `uv run`, `poetry run` or `python -m` respelling gets no excuse when the diff touches
+ * a Python project file or a file named like the module. The added partner of an excused command is not judged by the
+ * named-test-files rule. Each paired line is judged once, each block's flag once and the root scripts are read once per
+ * call; a script name's hop count (at most four) does not depend on the path that reached it.
+ *
  * A workflow file that git shows as binary (a `-diff` or `binary` attribute, or non-text content; CORE-50) has no line
  * to read: whatever its status (added, modified, renamed or deleted) it is one signal at the mode's severity, with line
  * null and a fixed sentence. That pass runs before and outside the text rules below, which skip binary entries.
@@ -329,40 +348,89 @@ export function detectTI11(
   }
   const keptByBase = byBaseOf(keptKeys);
   const keptCoverage = coverageByBaseOf(keptKeys);
+  const contextOf = inPlaceContexts(diff, sources);
 
   for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
     const emit = (severity: "block" | "warn" | "info", line: number, detail: string) =>
       signals.push({ id: "TI11", severity, path, line, detail });
 
+    const removedPairs = new Set(removed.map((entry) => pairOf(entry.text)));
+    const newPair = (entry: DiffLineText, key: string): { value: string } | null => {
+      const kv = keyValue(entry.text);
+      if (kv === null || kv.key !== key || removedPairs.has(pairOf(entry.text))) return null;
+      return { value: kv.value };
+    };
+    const isLenient = (entry: DiffLineText) => newPair(entry, "continue-on-error")?.value === "true";
+    const isDisabling = (entry: DiffLineText) => {
+      const pair = newPair(entry, "if");
+      return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
+    };
+
     const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
     const ownByBase = own === null ? new Map<string, string[][]>() : byBaseOf(own);
     const ownCoverage = own === null ? new Map<string, CoverageCandidate[]>() : coverageByBaseOf(own);
     const kept = (key: string) => keptBy(key, keptKeys, keptByBase) || (own !== null && keptBy(key, own, ownByBase));
-    let lostCommand: DiffLineText | undefined;
+
+    // The in-place rule: a lost removed command with an added line at its position in the same changed block.
+    const pairs = inPlacePairs(file.hunks ?? []);
+    const context = contextOf(file);
+    const cut = file.textTruncated === true || file.textLineCut === true;
+    /** Whether a changed block holds an added line that neuters the step (computed once per block, on first need). */
+    const neutered: (boolean | undefined)[] = [];
+    const neuteredBlock = (block: number): boolean => {
+      let flag = neutered[block];
+      if (flag === undefined) {
+        flag = (pairs.blocks[block] as DiffLineText[]).some((entry) => isLenient(entry) || isDisabling(entry));
+        neutered[block] = flag;
+      }
+      return flag;
+    };
+    const excusedPartners = new Set<DiffLineText>();
+    /** The outcome of a paired lost line: judged once per line, and only while no changed-command line is set. */
+    const respelledSameRun = (line: DiffLineText, partner: DiffLineText, block: number): boolean => {
+      const from = oneLineRunCommand(line.text);
+      const to = oneLineRunCommand(partner.text);
+      if (from === null || to === null || cut || neuteredBlock(block)) return false;
+      if (!sameTestRun(from, to, context)) return false;
+      excusedPartners.add(partner);
+      return true;
+    };
+
+    let removedCommand: DiffLineText | undefined;
+    let changedCommand: DiffLineText | undefined;
     let narrowedCommand: DiffLineText | undefined;
     for (
       let index = 0;
-      index < removed.length && (lostCommand === undefined || narrowedCommand === undefined);
+      index < removed.length &&
+      (removedCommand === undefined || changedCommand === undefined || narrowedCommand === undefined);
       index++
     ) {
       const line = removed[index] as DiffLineText;
+      let lostHere = false;
       for (const key of removedLineKeys[index] as string[]) {
         const verdict = classifyKey(key, kept, [keptCoverage, ownCoverage]);
-        if (verdict === "lost") lostCommand ??= line;
+        if (verdict === "lost") lostHere = true;
         else if (verdict === "narrowed") narrowedCommand ??= line;
       }
+      if (!lostHere) continue;
+      const pair = pairs.partners.get(line);
+      if (pair === undefined) removedCommand ??= line;
+      else if (changedCommand === undefined && !respelledSameRun(line, pair.partner, pair.block)) changedCommand = line;
     }
-    if (lostCommand !== undefined) emit(mode, lostCommand.line, SENTENCES.testStep);
+    if (removedCommand !== undefined) emit(mode, removedCommand.line, SENTENCES.testStep);
+    if (changedCommand !== undefined) emit(mode, changedCommand.line, SENTENCES.changed);
     if (narrowedCommand !== undefined) emit(mode, narrowedCommand.line, SENTENCES.coverage);
 
-    if (lostCommand === undefined && narrowedCommand === undefined) {
-      const named = added.find((_, index) =>
-        (addedLineKeys[index] as string[]).some((key) => {
-          const full = withoutNamedTestFiles(key);
-          if (full === null || addedKeys.has(full)) return false;
-          return !removedKeys.has(key);
-        }),
+    if (removedCommand === undefined && changedCommand === undefined && narrowedCommand === undefined) {
+      const named = added.find(
+        (entry, index) =>
+          !excusedPartners.has(entry) &&
+          (addedLineKeys[index] as string[]).some((key) => {
+            const full = withoutNamedTestFiles(key);
+            if (full === null || addedKeys.has(full)) return false;
+            return !removedKeys.has(key);
+          }),
       );
       if (named !== undefined) emit("warn", named.line, NAMED_TEST_FILES);
     }
@@ -384,20 +452,10 @@ export function detectTI11(
     });
     if (shrunk !== undefined) emit("warn", shrunk.line, SENTENCES.matrix);
 
-    const removedPairs = new Set(removed.map((entry) => pairOf(entry.text)));
-    const newPair = (entry: DiffLineText, key: string): { value: string } | null => {
-      const kv = keyValue(entry.text);
-      if (kv === null || kv.key !== key || removedPairs.has(pairOf(entry.text))) return null;
-      return { value: kv.value };
-    };
-
-    const lenient = added.find((entry) => newPair(entry, "continue-on-error")?.value === "true");
+    const lenient = added.find(isLenient);
     if (lenient !== undefined) emit("warn", lenient.line, SENTENCES.continueOnError);
 
-    const disabled = added.find((entry) => {
-      const pair = newPair(entry, "if");
-      return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
-    });
+    const disabled = added.find(isDisabling);
     if (disabled !== undefined) emit("warn", disabled.line, SENTENCES.condition);
 
     const rushed = added.find((entry) => {

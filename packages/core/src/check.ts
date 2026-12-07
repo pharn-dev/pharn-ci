@@ -208,7 +208,8 @@ export interface CheckInput {
    * counts as an added test file. A modified or added JS/TS or Python test file whose diff entry git shows as binary is
    * named with the reason `binary` even with no sources for it (a modified one is an error in mode `block` whatever the
    * merge base held, an added one a warning); it is still compared when both its sides index. It also holds the
-   * copies of the changed workflow files, for TI11's path-filter rule, read with a budget of their own. TI02's
+   * copies of the changed workflow files, for TI11's path-filter rule, read with a budget of their own. That read also
+   * carries the root `package.json` at HEAD, for TI11's in-place rule (a test command respelled in place). TI02's
    * subject-gone rule reads the test files' imports and the removed tests' calls from it, beside `subjectSources`.
    */
   testSources?: TestSources | undefined;

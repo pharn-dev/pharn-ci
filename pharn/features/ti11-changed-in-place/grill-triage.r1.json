@@ -1,0 +1,52 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "b50560b3c8f4d467e6ce50860db010d63bda6d8a06e7e86b8cd4a46086f05a2c",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "The SPEC Constraints require that the comparison reads each line a bounded number of times, and Steps 2 and 3 as written do not meet it: inPlacePartners hands every paired removed line the whole added block, and the neutered-block test runs inside the per-line verdict, so N lost commands in one block scan N added lines N times; excused lines set none of the three first-lines, so the early exit never fires on an all-honest block. The plan must say the continue-on-error / disabling-if test is computed once per changed block (a flag stored with the block), say when the in-place verdict is skipped (a line whose only possible outcomes are already recorded), and give the Step 9 bounds test a growth case that would fail on a per-pair scan, as the existing keys-once tests do for today's rules."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "Step 2 gives scriptContext a per-file signature but Step 3 never says where it is called, and the only stated unit is a verdict computed once per line; called there it repeats the files lookup, the package.json parse and the working-directory text scan for every lost line, which is the unbounded reading the SPEC Constraints rule out. The plan must state that the script context is computed at most once per workflow file (lazily, only when a file has a paired lost line that is a script form), and add a bounds case in Step 9 that pins it, for example many script respellings in one file with one read of the scripts."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "Checked against the tree: today's key for a direct runner and for a script run differ, so a direct-runner step respelled to a script run blocks today and would be excused by Approach 3, while what a script run executes also depends on package-manager config the same pull request can add (npm script-shell, yarn's own config, pnpm settings). The SPEC intent and its Constraint that nothing the pull request carries lowers the finding point to failing closed, and the plan can do that without a SPEC change: detectTI11 already receives the whole signal diff, so it can refuse to resolve a script-form side when the diff touches a root package-manager config file; that adds blocks only and breaks no criterion. The re-plan must take one of two written positions: add that fail-closed condition with a named file list, a must-trigger case and the docs line, or keep the excuse and add the residual by name to the THREAT-MODEL and LIMITS items of Step 11. As written the plan does neither. If the planner judges the choice needs the SPEC's fail-closed list extended, it should say so for the supervisor."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "Confirmed in ti11.ts and ti11Keys.ts: a pytest key is not normalised across python -m or a wrapper, so after an excuse the added line of an honest respelling that names test files has a key the removed side does not hold, neither named-test-files excuse applies, and Step 3's condition (all three unset) lets the warn fire with a sentence about a stand-in step that is not true of a respelled step. No criterion covers it (AC-5 uses a directory), and the SPEC reads either way on whether an excused pair may still carry a warn, so I cannot tell that the plan stands. The plan must decide it in Step 3, either the in-place partner of an excused removed command is not judged by the named-test-files rule, or the warn is kept on purpose and documented, and add one case for the chosen behaviour to the Step 9 tests."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "A tidy-up the build does not need. The launcher tables differ on purpose: the SPEC Assumptions limit the in-place rule to uv run and poetry run and exclude the other Python wrappers that ti11Keys.ts PY_WRAPPER accepts, and the plan's Launcher scope risk explains the narrower JS stripping, so reusing the recogniser's tables would change behaviour. Only the plain-token class is a true copy (identical to the unexported PLAIN_TOKEN in ti11.ts); sharing it means moving it out of ti11.ts to avoid an import cycle, which Step 1's per-constant doc comments can note instead. No criterion or constraint depends on it."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "proceed",
+      "reason": "An accepted bound the SPEC states: its Assumptions decide that both sides resolve through the head package.json and that a pull request which also narrows the script it respells is judged by TI10, so the stricter reading is outside the SPEC and the plan rightly does not add it. The point about wording is right (editing the script alone already gets only TI10 today, so the respelling opens nothing new), but Step 11 already words the residual as the scripts read being the pull request's own with TI10 as their judge, and the SPEC Constraint that the documents claim no more than the code does governs the build's text. The plan's steps stand; only its Risks paragraph overstates."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "proceed",
+      "reason": "Checked on the tree this run, so the plan stands: the readers of a sources side that I found index it by path and look up a diff entry's path (ti10.ts scriptsOf, ti09Shared.ts, testPairs.ts, ti03Pairs.ts, ti03Aliases.ts, ti11Filters.ts), and testIndex/pythonSides.ts, the one that walks a side, keeps only Python test files, so a head-only root package.json with no diff entry is read by none of them as an added file. When package.json is itself in the diff the test read already holds it and mergeWorkflowSources keeps that entry. Step 10's gather test and the full pnpm test the SPEC requires before the lock cover a reader this check missed; recording the check in the plan is not something the build needs."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "proceed",
+      "reason": "An accepted bound the SPEC states: AC-11 requires the changed-command sentence for every fail-closed setting, and the Constraints forbid a new message code or report field and require a fixed detail that never quotes the workflow or a script, so a per-reason sentence is not available to the plan. The reasons a script respelling still blocks are named for the maintainer in docs/LIMITS.md (AC-16, Step 11), and the plan's Risks state on purpose that the node-io log line is left as it is to keep log pins stable. A clearer log line is a possible follow-up, not a change this build needs."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "proceed",
+      "reason": "A minor improvement the build does not need: the SPEC asks only for a small fixed depth or no resolution, and both ways of counting the first lookup satisfy it; the Step 9 cases at 3 and 5 hops hold under either count, and a chain of exactly 4 passing or blocking breaks no criterion. Since the plan is going back for other findings, stating the count and adding the boundary case is cheap, but on its own this would not send the plan back."
+    }
+  ]
+}

@@ -45633,6 +45633,116 @@ function workflowCoverage(key) {
   return { stripped: kept.join(" "), scope };
 }
 
+// ../core/src/signals/ti11InPlace.ts
+var PACKAGE_MANAGER_CONFIG = /* @__PURE__ */ new Set([
+  ".npmrc",
+  ".yarnrc",
+  ".yarnrc.yml",
+  ".pnpmfile.cjs",
+  "pnpm-workspace.yaml"
+]);
+var PACKAGE_MANAGER_CONFIG_DIR = ".yarn/";
+var PACKAGE_MANAGER_ENV = ["npm_config_", "yarn_", "pnpm_config_"];
+var PYTHON_PROJECT_FILES = /* @__PURE__ */ new Set(["pyproject.toml", "setup.py", "setup.cfg"]);
+var PYTHON_MODULE_SHADOWS = /* @__PURE__ */ new Set(["pytest", "unittest"]);
+function inPlacePairs(hunks) {
+  const partners = /* @__PURE__ */ new Map();
+  const blocks = [];
+  for (const hunk of hunks) {
+    const removedAt = blockNumbers(hunk.removed, hunk.oldStart);
+    const addedAt = blockNumbers(hunk.added, hunk.newStart);
+    if (removedAt === null || addedAt === null) continue;
+    let r = 0;
+    let a = 0;
+    while (r < removedAt.length && a < addedAt.length) {
+      const at = removedAt[r];
+      const other = addedAt[a];
+      if (at < other) {
+        r++;
+      } else if (at > other) {
+        a++;
+      } else {
+        let rEnd = r;
+        while (rEnd < removedAt.length && removedAt[rEnd] === at) rEnd++;
+        let aEnd = a;
+        while (aEnd < addedAt.length && addedAt[aEnd] === at) aEnd++;
+        const block = blocks.length;
+        blocks.push(hunk.added.slice(a, aEnd));
+        for (let k = 0; k < Math.min(rEnd - r, aEnd - a); k++) {
+          partners.set(hunk.removed[r + k], { partner: hunk.added[a + k], block });
+        }
+        r = rEnd;
+        a = aEnd;
+      }
+    }
+  }
+  return { partners, blocks };
+}
+function blockNumbers(lines, start) {
+  const numbers = [];
+  let previous = 0;
+  for (const [index, entry] of lines.entries()) {
+    const number = entry.line - start - index;
+    if (!Number.isInteger(number) || number < previous) return null;
+    numbers.push(number);
+    previous = number;
+  }
+  return numbers;
+}
+var BLOCK_SCALAR2 = /^[|>][+-]?\d*[+-]?$/;
+function oneLineRunCommand(text) {
+  const match = /^(?:-\s+)?run\s*:\s*(.+)$/.exec(stripComment(text));
+  if (match === null) return null;
+  const value = match[1].trim();
+  return value === "" || BLOCK_SCALAR2.test(value) ? null : value;
+}
+function touchesPackageManagerConfig(diff) {
+  const isConfig = (path) => PACKAGE_MANAGER_CONFIG.has(path) || path.startsWith(PACKAGE_MANAGER_CONFIG_DIR);
+  return diff.some((file) => isConfig(file.path) || isConfig(file.oldPath));
+}
+function isPythonGatePath(path) {
+  const segments = path.split("/");
+  const last = segments[segments.length - 1];
+  if (PYTHON_PROJECT_FILES.has(last)) return true;
+  if (last.endsWith(".py") && PYTHON_MODULE_SHADOWS.has(last.slice(0, -3))) return true;
+  return segments.slice(0, -1).some((segment) => PYTHON_MODULE_SHADOWS.has(segment));
+}
+function inPlaceContexts(diff, sources) {
+  let configTouched;
+  let table;
+  let python;
+  const fileGate = /* @__PURE__ */ new Map();
+  const headFiles = () => sources !== void 0 && "files" in sources.head ? sources.head.files : null;
+  const rootTable = () => {
+    if (table !== void 0) return table;
+    table = null;
+    const text = headFiles()?.find((file) => file.path === "package.json")?.text;
+    const scripts = text === void 0 ? null : readPackageScripts(text);
+    if (scripts !== null) table = { scripts, step: /* @__PURE__ */ new Map(), resolved: /* @__PURE__ */ new Map() };
+    return table;
+  };
+  const fileAllowed = (path) => {
+    const held = fileGate.get(path);
+    if (held !== void 0) return held;
+    const text = headFiles()?.find((file) => file.path === path)?.text;
+    const lower = text?.toLowerCase();
+    const allowed = text !== void 0 && lower !== void 0 && !text.includes("working-directory") && !PACKAGE_MANAGER_ENV.some((name) => lower.includes(name));
+    fileGate.set(path, allowed);
+    return allowed;
+  };
+  return (file) => ({
+    scripts: () => {
+      configTouched ??= touchesPackageManagerConfig(diff);
+      if (configTouched || !fileAllowed(file.path)) return null;
+      return rootTable();
+    },
+    pythonTouched: () => {
+      python ??= diff.some((entry) => isPythonGatePath(entry.path) || isPythonGatePath(entry.oldPath));
+      return python;
+    }
+  });
+}
+
 // ../core/src/signals/ti11Keys.ts
 var JS_LAUNCHER = String.raw`(?:(?:npx|bunx|yarn|pnpm${PM_FLAGS}(?:\s+(?:exec|dlx))?|bun\s+x|npm\s+exec)\s+)?`;
 var PY_WRAPPER = String.raw`(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?`;
@@ -45711,6 +45821,170 @@ function testKeysOf(line) {
   return text.split(/\s*(?:&&|;)\s*/).filter((part) => TEST_COMMAND.test(part)).map(keyOf2);
 }
 
+// ../core/src/signals/ti11SameRun.ts
+var PLAIN_TOKEN = /^[\w.,:=/@+-]+$/;
+var MAX_SCRIPT_HOPS = 4;
+var JS_FAMILIES = /* @__PURE__ */ new Set(["vitest", "jest", "mocha", "playwright"]);
+var PY_FAMILIES = /* @__PURE__ */ new Set(["pytest", "tox", "nox"]);
+var PY_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry"]);
+var SCRIPT_RUNNING_LAUNCHERS = /* @__PURE__ */ new Set(["pnpm", "yarn"]);
+var SCRIPT_MANAGERS = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn"]);
+var REPORT_SWITCHES = /* @__PURE__ */ new Set(["--coverage", "--cov"]);
+var REPORT_VALUE_PREFIXES = [
+  "--coverage.reporter=",
+  "--cov=",
+  "--cov-report=",
+  "--junitxml=",
+  "--reporter="
+];
+function scriptForm(tokens2) {
+  const manager = tokens2[0];
+  const second = tokens2[1];
+  if (!SCRIPT_MANAGERS.has(manager) || second === void 0) return null;
+  const isForm = second === "run" || second === "run-script" || second === "test" || second === "t" || second.includes(":");
+  if (!isForm) return null;
+  if (tokens2.length === 2) {
+    if (manager === "npm" && (second === "test" || second === "t")) return { name: "test" };
+    if ((manager === "pnpm" || manager === "yarn") && (second === "test" || second.includes(":"))) {
+      return { name: second };
+    }
+    return "invalid";
+  }
+  if (tokens2.length === 3) {
+    const name = tokens2[2];
+    if (second === "run" || manager === "npm" && second === "run-script") return { name };
+  }
+  return "invalid";
+}
+function startOf(tokens2, bareOk) {
+  const first = tokens2[0];
+  let at = -1;
+  let bare = false;
+  if (first === "npx" || first === "bunx") at = 1;
+  else if (first === "bun" && tokens2[1] === "x") at = 2;
+  else if (first === "npm" && tokens2[1] === "exec") at = 2;
+  else if (first === "pnpm" && (tokens2[1] === "exec" || tokens2[1] === "dlx")) at = 2;
+  else if (SCRIPT_RUNNING_LAUNCHERS.has(first)) {
+    at = 1;
+    bare = true;
+  }
+  if (at >= 0) {
+    const runner = tokens2[at];
+    if (runner === void 0 || !JS_FAMILIES.has(runner)) return null;
+    if (bare && !bareOk(runner)) return null;
+    return { family: runner, rest: tokens2.slice(at + 1), python: false };
+  }
+  let python = false;
+  let from = 0;
+  if (PY_WRAPPERS.has(first) && tokens2[1] === "run") {
+    python = true;
+    from = 2;
+  }
+  const head = tokens2[from];
+  if (head === void 0) return null;
+  if (head === "python" || head === "python3") {
+    if (tokens2[from + 1] !== "-m") return null;
+    const module = tokens2[from + 2];
+    if (module !== "pytest" && module !== "unittest") return null;
+    return { family: module, rest: tokens2.slice(from + 3), python: true };
+  }
+  if (PY_FAMILIES.has(head)) return { family: head, rest: tokens2.slice(from + 1), python };
+  if (from === 0 && JS_FAMILIES.has(head)) return { family: head, rest: tokens2.slice(1), python: false };
+  return null;
+}
+function isReportFlag(token) {
+  if (REPORT_SWITCHES.has(token)) return true;
+  return REPORT_VALUE_PREFIXES.some((prefix) => token.startsWith(prefix) && token.length > prefix.length);
+}
+function runOf(tokens2, bareOk) {
+  const start = startOf(tokens2, bareOk);
+  if (start === null) return null;
+  const args = [];
+  const flags = [];
+  for (const token of start.rest) (isReportFlag(token) ? flags : args).push(token);
+  return { family: start.family, args, flags, python: start.python };
+}
+function plainTokens(command) {
+  const tokens2 = command.trim().split(/\s+/);
+  if (tokens2.length === 0 || tokens2[0] === "") return null;
+  return tokens2.every((token) => PLAIN_TOKEN.test(token)) ? tokens2 : null;
+}
+function stepOf(table, name) {
+  if (table.step.has(name)) return table.step.get(name) ?? null;
+  const read = readStep(table, name);
+  table.step.set(name, read);
+  return read;
+}
+function readStep(table, name) {
+  const { scripts } = table;
+  if (scripts.lines.has(`pre${name}`) || scripts.lines.has(`post${name}`)) return null;
+  const body = scripts.values.get(name);
+  if (body === void 0) return null;
+  const tokens2 = plainTokens(body);
+  if (tokens2 === null) return null;
+  const form = scriptForm(tokens2);
+  if (form === "invalid") return null;
+  if (form !== null) return { next: form.name };
+  const run2 = runOf(tokens2, (runner) => !scripts.lines.has(runner));
+  return run2 === null ? null : { run: run2 };
+}
+function resolveScript(table, name) {
+  const memo = table.resolved.get(name);
+  if (memo !== void 0) return memo === null ? null : memo.run;
+  const path = [];
+  let current = name;
+  for (; ; ) {
+    if (path.length >= MAX_SCRIPT_HOPS || path.includes(current)) break;
+    path.push(current);
+    const read = stepOf(table, current);
+    if (read === null) break;
+    if ("run" in read) {
+      for (const [index, passed] of path.entries()) {
+        table.resolved.set(passed, { run: read.run, hops: path.length - index });
+      }
+      return read.run;
+    }
+    current = read.next;
+  }
+  table.resolved.set(name, null);
+  return null;
+}
+function canonicalOf(command, context3) {
+  const tokens2 = plainTokens(command);
+  if (tokens2 === null) return null;
+  const form = scriptForm(tokens2);
+  if (form === "invalid") return null;
+  if (form !== null) {
+    const table = context3.scripts();
+    return table === null ? null : resolveScript(table, form.name);
+  }
+  return runOf(tokens2, (runner) => {
+    const table = context3.scripts();
+    return table !== null && !table.scripts.lines.has(runner);
+  });
+}
+function carriesReportFlags(added, removed) {
+  const left = /* @__PURE__ */ new Map();
+  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
+  for (const flag of removed) {
+    const count2 = left.get(flag) ?? 0;
+    if (count2 === 0) return false;
+    left.set(flag, count2 - 1);
+  }
+  return true;
+}
+function sameTestRun(removed, added, context3) {
+  const from = canonicalOf(removed, context3);
+  if (from === null) return false;
+  const to = canonicalOf(added, context3);
+  if (to === null) return false;
+  if (from.family !== to.family) return false;
+  if (from.args.length !== to.args.length || from.args.some((arg, index) => arg !== to.args[index])) return false;
+  if (!carriesReportFlags(to.flags, from.flags)) return false;
+  if ((from.python || to.python) && context3.pythonTouched()) return false;
+  return true;
+}
+
 // ../core/src/signals/ti11.ts
 var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
   "on",
@@ -45739,7 +46013,7 @@ var REPORT_VALUE_NAMES = [
   "--reporters",
   "--junitxml"
 ];
-function isReportFlag(token) {
+function isReportFlag2(token) {
   if (REPORT_FLAGS.has(token)) return true;
   if (token.startsWith(`${COV_FLAG}=`) && token.length > COV_FLAG.length + 1) return true;
   return REPORT_VALUE_NAMES.some(
@@ -45751,7 +46025,7 @@ var VERBOSITY_RUNNER = new RegExp(
   `^${PY_WRAPPER}(?:(?:python3?\\s+-m\\s+)?pytest|python3?\\s+-m\\s+unittest|tox|go\\s+test)(?:\\s|$)`
 );
 var MAX_FLAG_CANDIDATES = 16;
-var PLAIN_TOKEN = /^[\w.,:=/@+-]+$/;
+var PLAIN_TOKEN2 = /^[\w.,:=/@+-]+$/;
 function splitFlags(key) {
   const tokens2 = key.split(" ");
   const verbosity = VERBOSITY_RUNNER.test(key);
@@ -45761,9 +46035,9 @@ function splitFlags(key) {
     const token = tokens2[i];
     if (verbosity && (token === "-v" || token === "-q")) {
       flags.push(token);
-    } else if (PLAIN_TOKEN.test(token) && isReportFlag(token)) {
+    } else if (PLAIN_TOKEN2.test(token) && isReportFlag2(token)) {
       const value = tokens2[i + 1];
-      if (REPORT_VALUE_FLAGS.has(token) && value !== void 0 && !value.startsWith("-") && PLAIN_TOKEN.test(value)) {
+      if (REPORT_VALUE_FLAGS.has(token) && value !== void 0 && !value.startsWith("-") && PLAIN_TOKEN2.test(value)) {
         flags.push(`${token} ${value}`);
         i += 1;
       } else {
@@ -45850,6 +46124,7 @@ function ifExpression(value) {
 var DISABLING_IF = /^(?:false|github\.event_name\s*(?:!=\s*['"]pull_request['"]|==\s*['"](?:push|schedule|workflow_dispatch)['"]))$/i;
 var SENTENCES2 = {
   testStep: "A step that runs tests was removed from a workflow.",
+  changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
   trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
   matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
   continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
@@ -45902,28 +46177,68 @@ function detectTI11(diff, mode, sources) {
   }
   const keptByBase = byBaseOf(keptKeys);
   const keptCoverage = coverageByBaseOf(keptKeys);
+  const contextOf = inPlaceContexts(diff, sources);
   for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
     const path = file.path;
     const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
+    const removedPairs = new Set(removed.map((entry) => pairOf2(entry.text)));
+    const newPair = (entry, key) => {
+      const kv = keyValue(entry.text);
+      if (kv === null || kv.key !== key || removedPairs.has(pairOf2(entry.text))) return null;
+      return { value: kv.value };
+    };
+    const isLenient = (entry) => newPair(entry, "continue-on-error")?.value === "true";
+    const isDisabling = (entry) => {
+      const pair = newPair(entry, "if");
+      return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
+    };
     const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
     const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
     const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
     const kept = (key) => keptBy(key, keptKeys, keptByBase) || own !== null && keptBy(key, own, ownByBase);
-    let lostCommand;
+    const pairs = inPlacePairs(file.hunks ?? []);
+    const context3 = contextOf(file);
+    const cut2 = file.textTruncated === true || file.textLineCut === true;
+    const neutered = [];
+    const neuteredBlock = (block) => {
+      let flag = neutered[block];
+      if (flag === void 0) {
+        flag = pairs.blocks[block].some((entry) => isLenient(entry) || isDisabling(entry));
+        neutered[block] = flag;
+      }
+      return flag;
+    };
+    const excusedPartners = /* @__PURE__ */ new Set();
+    const respelledSameRun = (line, partner, block) => {
+      const from = oneLineRunCommand(line.text);
+      const to = oneLineRunCommand(partner.text);
+      if (from === null || to === null || cut2 || neuteredBlock(block)) return false;
+      if (!sameTestRun(from, to, context3)) return false;
+      excusedPartners.add(partner);
+      return true;
+    };
+    let removedCommand;
+    let changedCommand;
     let narrowedCommand;
-    for (let index = 0; index < removed.length && (lostCommand === void 0 || narrowedCommand === void 0); index++) {
+    for (let index = 0; index < removed.length && (removedCommand === void 0 || changedCommand === void 0 || narrowedCommand === void 0); index++) {
       const line = removed[index];
+      let lostHere = false;
       for (const key of removedLineKeys[index]) {
         const verdict = classifyKey(key, kept, [keptCoverage, ownCoverage]);
-        if (verdict === "lost") lostCommand ??= line;
+        if (verdict === "lost") lostHere = true;
         else if (verdict === "narrowed") narrowedCommand ??= line;
       }
+      if (!lostHere) continue;
+      const pair = pairs.partners.get(line);
+      if (pair === void 0) removedCommand ??= line;
+      else if (changedCommand === void 0 && !respelledSameRun(line, pair.partner, pair.block)) changedCommand = line;
     }
-    if (lostCommand !== void 0) emit(mode, lostCommand.line, SENTENCES2.testStep);
+    if (removedCommand !== void 0) emit(mode, removedCommand.line, SENTENCES2.testStep);
+    if (changedCommand !== void 0) emit(mode, changedCommand.line, SENTENCES2.changed);
     if (narrowedCommand !== void 0) emit(mode, narrowedCommand.line, SENTENCES2.coverage);
-    if (lostCommand === void 0 && narrowedCommand === void 0) {
+    if (removedCommand === void 0 && changedCommand === void 0 && narrowedCommand === void 0) {
       const named = added.find(
-        (_, index) => addedLineKeys[index].some((key) => {
+        (entry, index) => !excusedPartners.has(entry) && addedLineKeys[index].some((key) => {
           const full = withoutNamedTestFiles(key);
           if (full === null || addedKeys.has(full)) return false;
           return !removedKeys.has(key);
@@ -45946,18 +46261,9 @@ function detectTI11(diff, mode, sources) {
       return flow !== null && before !== void 0 && flow.items.size < before.size;
     });
     if (shrunk !== void 0) emit("warn", shrunk.line, SENTENCES2.matrix);
-    const removedPairs = new Set(removed.map((entry) => pairOf2(entry.text)));
-    const newPair = (entry, key) => {
-      const kv = keyValue(entry.text);
-      if (kv === null || kv.key !== key || removedPairs.has(pairOf2(entry.text))) return null;
-      return { value: kv.value };
-    };
-    const lenient = added.find((entry) => newPair(entry, "continue-on-error")?.value === "true");
+    const lenient = added.find(isLenient);
     if (lenient !== void 0) emit("warn", lenient.line, SENTENCES2.continueOnError);
-    const disabled = added.find((entry) => {
-      const pair = newPair(entry, "if");
-      return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
-    });
+    const disabled = added.find(isDisabling);
     if (disabled !== void 0) emit("warn", disabled.line, SENTENCES2.condition);
     const rushed = added.find((entry) => {
       const pair = newPair(entry, "timeout-minutes");
@@ -50748,6 +51054,13 @@ function selectWorkflowSourcePaths(diff) {
   }
   return { base: [...base].sort(byCodeUnit), head: [...head].sort(byCodeUnit) };
 }
+var ROOT_PACKAGE_JSON = "package.json";
+function selectWorkflowReadPaths(diff, repoFiles) {
+  const selected = selectWorkflowSourcePaths(diff);
+  if (selected.head.length === 0 || !repoFiles.includes(ROOT_PACKAGE_JSON)) return selected;
+  const head = /* @__PURE__ */ new Set([...selected.head, ROOT_PACKAGE_JSON]);
+  return { base: selected.base, head: [...head].sort(byCodeUnit) };
+}
 function mergeSide(tests, workflows) {
   if ("unavailable" in tests || "unavailable" in workflows) return tests;
   const held = /* @__PURE__ */ new Set([...tests.files.map((file) => file.path), ...tests.dropped.map((drop) => drop.path)]);
@@ -52420,7 +52733,7 @@ async function gatherTestSources(deps, options) {
     return sources;
   }
   const workflows = await readChangedSources(deps, options, {
-    select: selectWorkflowSourcePaths,
+    select: (files) => selectWorkflowReadPaths(files, options.repoFiles),
     what: "the changed workflow files",
     effect: "TI11 judged their path filters from the diff alone"
   });
