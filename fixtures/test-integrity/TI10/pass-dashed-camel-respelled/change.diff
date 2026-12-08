@@ -1,0 +1,9 @@
+diff --git a/package.json b/package.json
+index 1111111..2222222 100644
+--- a/package.json
++++ b/package.json
+@@ -7,2 +7,2 @@
+-    "test": "jest --testPathIgnorePatterns src/cart",
+-    "test:unit": "vitest run --test-name-pattern=unit",
++    "test": "jest --test-path-ignore-patterns src/cart",
++    "test:unit": "vitest run --testNamePattern=unit",

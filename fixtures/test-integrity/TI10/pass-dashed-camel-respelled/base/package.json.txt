@@ -1,0 +1,11 @@
+{
+  "name": "a",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "test": "jest --testPathIgnorePatterns src/cart",
+    "test:unit": "vitest run --test-name-pattern=unit",
+    "typecheck": "tsc --noEmit"
+  }
+}

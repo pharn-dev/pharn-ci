@@ -1285,13 +1285,15 @@ and no JSON parser.
   coverage wrapper's own flag (`c8 --exclude dist vitest run`, `nyc --exclude …`). Two fixtures pin both
   (`block-pipe-after-and-upload`, `block-coverage-wrapper-exclude`). The accept label is the way through.
 - **Still missed after the subshell reading.** A brace group after `||` (`|| { true; }`) and an absolute-path `true`
-  (`|| /bin/true`) are not read. The kebab-case flags `--test-path-ignore-patterns`, `--test-path-pattern` and
-  `--test-name-pattern` (`node --test`) are not read either.
+  (`|| /bin/true`) are not read. A flag TI10 names counts in its dashed spelling as in its camelCase one
+  (`--pass-with-no-tests`, `--test-path-ignore-patterns`, `--test-path-pattern`, `--test-name-pattern`), but a
+  spelling with an upper-case letter after a dash (`--Pass-With-No-Tests`, `--test-Path-Pattern`) or with
+  underscores (`--test_name_pattern`) is not read.
 - **An added or deleted `package.json` gives nothing.** A new file has no earlier script to compare with, and a deleted
   one has no added line; only a modified or renamed `package.json` is read.
 - **Other weakening forms are not named.** `|| true`, `|| :`, `; true`, `; :`, `echo` or `exit 0` as a command,
   `--passWithNoTests`, `--testPathPattern`, `-t` and `--testNamePattern` are caught; `--bail 0`, `--silent`,
-  `--if-present`, a wrapper script that swallows the exit code, `--test-name-pattern` of `node --test`, a changed `test`
+  `--if-present`, a wrapper script that swallows the exit code, a changed `test`
   command in `pyproject.toml`, a Makefile or tox are not; neither are `node -e "process.exit(0)"` or any other program
   that exits 0 without running the tests, `--dir` or `--project`. A lone `true` or `:` as the whole script, or before
   `||`, is read as `exit 0`. `exit 0` counts only as a command at the start, after `||`, after `;` or after a line feed. `echo` counts there too, and only when no `&&`, `|`,
