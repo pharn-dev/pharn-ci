@@ -1319,8 +1319,8 @@ and no JSON parser.
   (`|| (true)`, `; (exit 0)`) reads like the command inside it. `--exclude` and `--testPathIgnorePatterns`, alone or
   with `=`, added to a test script count as skipping test files. All of these are found only when added: a pipe or flag
   that already counted at base is excused by key, but a pipe at base that is not counted (inside quotes, or in the
-  pipeline after the run) excuses no pipe at head, and a flag written in quotes at base excuses that flag at head only
-  when it is written in quotes there too (the bullet on a weakening already there).
+  pipeline after the run) excuses no pipe at head, and a flag that only the quote reading finds at base (`'--exclude'`)
+  excuses that flag at head only when the head writes it in quotes too (the bullet on a weakening already there).
 - **A false block.** Outside the `&` rule, the pipe exception and the positional reading, the weakening kinds do not
   know which command is the test runner, so an honest script blocks when it adds a coverage wrapper's own flag
   (`c8 --exclude dist vitest run`, `nyc --exclude …`). The fixture `block-coverage-wrapper-exclude` pins this false

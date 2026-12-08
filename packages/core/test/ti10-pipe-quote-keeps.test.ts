@@ -160,6 +160,10 @@ const PIPE_CASES: Case[] = [
   plain("cat coverage/lcov.info | coveralls", PIPE),
   plain("tsc && cat coverage/lcov.info | coveralls", PIPE),
   plain("vitest run && cat a | npm test", PIPE),
+  // A pipeline whose first command runs tests is not excused (G3-1).
+  plain("vitest run && vitest run --coverage | coveralls", PIPE),
+  plain("npm test && npm run test:cov | coveralls", PIPE),
+  plain("vitest run && npm test | tee log", PIPE),
   plain("vitest run && cat list.txt | xargs node", PIPE),
   plain("vitest run && cat list.txt | /usr/bin/xargs node", PIPE),
   plain("vitest run && cat list.txt | env xargs node", PIPE),
@@ -266,6 +270,7 @@ run("CORE-591: kinds kept from the old reading inside quotes", [
   plain("vitest run && echo 'filter with --testNamePattern=x'", NAME_PATTERN),
   plain("sh -c 'vitest run || true; tsc'", IGNORED_STATUS),
   plain("sh -c 'vitest run || echo failed'", ECHO),
+  plain("echo 'a || b' && vitest run", ECHO),
   plain("sh -c 'vitest run || exit 0; tsc'", FORCED_EXIT),
   plain("sh -c 'vitest run --exclude lib'", null, "sh -c 'vitest run --exclude dist'"),
 ]);
