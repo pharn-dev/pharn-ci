@@ -28314,6 +28314,23 @@ function normalisePositional(word) {
   if (text.endsWith("/")) text = text.slice(0, -1);
   return text;
 }
+function flagName(word) {
+  if (!word.startsWith("--")) return word;
+  const equals = word.indexOf("=");
+  const raw = equals === -1 ? word : word.slice(0, equals);
+  let name = "--";
+  for (let i = 2; i < raw.length; i++) {
+    const c = raw.charAt(i);
+    const next = raw.charAt(i + 1);
+    if (c === "-" && next >= "a" && next <= "z") {
+      name += next.toUpperCase();
+      i++;
+    } else {
+      name += c;
+    }
+  }
+  return name;
+}
 function isTestName(path) {
   return !path.includes("*") && hasTestBasename(path);
 }
@@ -28402,7 +28419,7 @@ function narrowsByPositionals(value, tests) {
         if (word === COV_FLAG) {
           const next = words[i + 1];
           if (next !== void 0 && !namesTestFile(next)) i += 1;
-        } else if (!word.includes("=") && RUNNER_VALUE_FLAGS.has(word)) {
+        } else if (!word.includes("=") && RUNNER_VALUE_FLAGS.has(flagName(word))) {
           i += 1;
         }
         continue;
@@ -28547,7 +28564,13 @@ function parseScriptLine(text) {
   skip();
   return i === text.length ? { key: key.value, value: value.value } : null;
 }
-var IGNORE_FLAGS = /* @__PURE__ */ new Set(["--exclude", "--testPathIgnorePatterns"]);
+var NAMED_FLAGS = [
+  { name: "--passWithNoTests", kind: "pass-with-no-tests", prefix: false },
+  { name: "--testPathPattern", kind: "path-filter", prefix: true },
+  { name: "--testNamePattern", kind: "name-filter", prefix: true },
+  { name: "--exclude", kind: "ignore-filter", prefix: false },
+  { name: "--testPathIgnorePatterns", kind: "ignore-filter", prefix: false }
+];
 var TEST_RUNNERS = /* @__PURE__ */ new Set([
   "vitest",
   "jest",
@@ -28593,10 +28616,11 @@ function scanKinds(value) {
       found2.add("or-true");
     }
     for (const token of words) {
-      if (token === "--passWithNoTests" || token.startsWith("--passWithNoTests=")) found2.add("pass-with-no-tests");
-      if (token.startsWith("--testPathPattern")) found2.add("path-filter");
-      if (token === "-t" && !mocha || token.startsWith("--testNamePattern")) found2.add("name-filter");
-      if (IGNORE_FLAGS.has(token.split("=", 1)[0])) found2.add("ignore-filter");
+      if (token === "-t" && !mocha) found2.add("name-filter");
+      const name = flagName(token);
+      for (const flag of NAMED_FLAGS) {
+        if (name === flag.name || flag.prefix && name.startsWith(flag.name)) found2.add(flag.kind);
+      }
     }
     if (next === "&" && runsTests(words)) found2.add("status-lost");
     words = [];

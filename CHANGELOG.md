@@ -225,6 +225,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Fixed
 
+- TI10 reads the dashed spelling of the flags it names (CORE-590): `--pass-with-no-tests`,
+  `--test-path-pattern`, `--test-name-pattern` and `--test-path-ignore-patterns` (alone or with `=`), which jest and
+  vitest accept, count like `--passWithNoTests`, `--testPathPattern`, `--testNamePattern` and
+  `--testPathIgnorePatterns`, so `jest --pass-with-no-tests` now blocks in mode `block` as
+  `jest --passWithNoTests` did. A flag already in the script at base is excused in either spelling, and a dashed value
+  flag's separate value (`--test-path-ignore-patterns src/cart`) is no longer read as a positional test path. No new
+  message code or field; `docs/LIMITS.md` names the spellings still missed.
 - Every test-integrity finding the accept label lowers now names it (CORE-414): the hint under a block TI01, TI04,
   TI11 or TI14 finding (and a TI08 or TI16 finding an org policy raises to `block`) ends with the sentence that a
   reviewer who is not the PR author can apply `pharn/accepted`, as TI02 and TI03 did. The clause now appears where

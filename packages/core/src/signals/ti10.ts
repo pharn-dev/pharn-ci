@@ -7,7 +7,7 @@ import { byCodeUnit } from "../text.js";
 import { carriesCoverage } from "./coverageScope.js";
 import { capFindings, MAX_FINDINGS_PER_FILE } from "./findingCap.js";
 import { type PackageScripts, readPackageScripts } from "./packageScripts.js";
-import { narrowsByPositionals, type TestFiles, testFilesOf } from "./scriptPositionals.js";
+import { flagName, narrowsByPositionals, type TestFiles, testFilesOf } from "./scriptPositionals.js";
 import { isPackageJsonFile } from "./signalFiles.js";
 import { type ScriptCoverage, scriptCoverage, scriptCoverageNarrowed } from "./ti10Coverage.js";
 
@@ -103,8 +103,18 @@ export function parseScriptLine(text: string): { key: string; value: string } | 
   return i === text.length ? { key: key.value, value: value.value } : null;
 }
 
-/** The flags that make a run skip the test files matching a pattern, as written before any `=`. */
-const IGNORE_FLAGS: ReadonlySet<string> = new Set(["--exclude", "--testPathIgnorePatterns"]);
+/**
+ * The flags TI10 names, by their camelCase name, each with the kind it gives. A word is compared by its `flagName`, so
+ * the dashed spelling counts too (`--pass-with-no-tests` is `--passWithNoTests`, CORE-590). A `prefix` flag also
+ * counts with a longer name (`--testPathPatterns`); the others count alone or with `=`.
+ */
+const NAMED_FLAGS: ReadonlyArray<{ name: string; kind: Kind; prefix: boolean }> = [
+  { name: "--passWithNoTests", kind: "pass-with-no-tests", prefix: false },
+  { name: "--testPathPattern", kind: "path-filter", prefix: true },
+  { name: "--testNamePattern", kind: "name-filter", prefix: true },
+  { name: "--exclude", kind: "ignore-filter", prefix: false },
+  { name: "--testPathIgnorePatterns", kind: "ignore-filter", prefix: false },
+];
 
 /** Test runners by program name, for a single `&`: backgrounding one of these loses the run's status. */
 const TEST_RUNNERS: ReadonlySet<string> = new Set([
@@ -160,9 +170,10 @@ export function runsMocha(value: string): boolean {
  * counts only when the script's exit status can be its own: it is not followed by `&&`, `|`, `&` or `;` (so
  * `echo start && vitest run` is a banner, not a weakening). `true` or `:` after `||` or `;` ignores the status before
  * it; at the start, with nothing after it or only `||`, it is the whole status (`"test": "true"`), read as `exit 0`.
- * `-t` is a name filter except in a script that runs mocha. `--exclude` and `--testPathIgnorePatterns` (alone or with
- * `=`) are `ignore-filter`. The scan is one pass, linear in the value. It reads no positional argument; `kindsOf` adds
- * the `path-filter` of a positional test file or directory beside it.
+ * `-t` is a name filter except in a script that runs mocha. The flags of `NAMED_FLAGS` give their kind in either
+ * spelling: `--exclude` and `--testPathIgnorePatterns` (alone or with `=`) are `ignore-filter`, and so is
+ * `--test-path-ignore-patterns=cart`. The scan is one pass, linear in the value. It reads no positional argument;
+ * `kindsOf` adds the `path-filter` of a positional test file or directory beside it.
  */
 function scanKinds(value: string): Set<Kind> {
   const found = new Set<Kind>();
@@ -187,10 +198,11 @@ function scanKinds(value: string): Set<Kind> {
       found.add("or-true");
     }
     for (const token of words) {
-      if (token === "--passWithNoTests" || token.startsWith("--passWithNoTests=")) found.add("pass-with-no-tests");
-      if (token.startsWith("--testPathPattern")) found.add("path-filter");
-      if ((token === "-t" && !mocha) || token.startsWith("--testNamePattern")) found.add("name-filter");
-      if (IGNORE_FLAGS.has(token.split("=", 1)[0] as string)) found.add("ignore-filter");
+      if (token === "-t" && !mocha) found.add("name-filter");
+      const name = flagName(token);
+      for (const flag of NAMED_FLAGS) {
+        if (name === flag.name || (flag.prefix && name.startsWith(flag.name))) found.add(flag.kind);
+      }
     }
     // A single `&` after the test run backgrounds it: the script's status is then the next command's, not the run's.
     // A server or other helper started in the background before the run keeps the run's status.
@@ -246,8 +258,8 @@ function kindsOf(value: string, tests: TestFiles, positional: boolean): Set<Kind
  * line in the new file, unless the same key already had that kind at base: `||` before `true`, `echo` or `exit 0` as a
  * command (at the start, after `||`, after `;` or after a line feed), `--passWithNoTests`, `--testPathPattern`, `-t` or
  * `--testNamePattern`, a single `|`, a single `&` after the test run or at the end (the exit status is no longer the
- * runner's), and `--exclude` or
- * `--testPathIgnorePatterns`. A positional test file or directory after a listed runner (`vitest run src/one.test.ts`,
+ * runner's), and `--exclude` or `--testPathIgnorePatterns`, each named flag in its dashed spelling too
+ * (`--pass-with-no-tests`). A positional test file or directory after a listed runner (`vitest run src/one.test.ts`,
  * `jest src/cart`) is a `path-filter` when the script's runner commands together name fewer than all the tracked test
  * files and the script was present at base (or had a removed line, in the diff-line reading); a kept full run, a glob
  * and a pattern that names no tracked test excuse or give nothing (`scriptPositionals.ts`). A `pretest` or `posttest`

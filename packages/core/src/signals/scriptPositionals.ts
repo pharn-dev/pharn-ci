@@ -29,7 +29,7 @@ const VITEST_SUBCOMMANDS: ReadonlySet<string> = new Set([
 ]);
 const TEST_SCRIPT = /^test(?::\S+)?$/;
 
-/** Runner flags whose next word is their value, never a positional. A closed list. */
+/** Runner flags whose next word is their value, never a positional. A closed list, matched by `flagName`. */
 const RUNNER_VALUE_FLAGS: ReadonlySet<string> = new Set([
   "-c",
   "--config",
@@ -102,6 +102,30 @@ export function normalisePositional(word: string): string {
   if (end < text.length && end > 0 && text.charAt(end - 1) === ":") text = text.slice(0, end - 1);
   if (text.endsWith("/")) text = text.slice(0, -1);
   return text;
+}
+
+/**
+ * The name of a flag as jest and vitest read it (CORE-590). For a word that starts with `--`: the text before any `=`,
+ * with each `-` that is followed by a lower-case letter, past the leading `--`, dropped and the letter turned
+ * upper-case, so `--pass-with-no-tests=x` is `--passWithNoTests` and a camelCase name is unchanged. Nothing else is
+ * case-folded. Any other word is returned as it is. One pass, linear in the word.
+ */
+export function flagName(word: string): string {
+  if (!word.startsWith("--")) return word;
+  const equals = word.indexOf("=");
+  const raw = equals === -1 ? word : word.slice(0, equals);
+  let name = "--";
+  for (let i = 2; i < raw.length; i++) {
+    const c = raw.charAt(i);
+    const next = raw.charAt(i + 1);
+    if (c === "-" && next >= "a" && next <= "z") {
+      name += next.toUpperCase();
+      i++;
+    } else {
+      name += c;
+    }
+  }
+  return name;
 }
 
 /** Whether a normalised path is a plain test file name: no `*` and a test basename. */
@@ -216,7 +240,7 @@ export function narrowsByPositionals(value: string, tests: TestFiles): boolean {
         if (word === COV_FLAG) {
           const next = words[i + 1];
           if (next !== undefined && !namesTestFile(next)) i += 1;
-        } else if (!word.includes("=") && RUNNER_VALUE_FLAGS.has(word)) {
+        } else if (!word.includes("=") && RUNNER_VALUE_FLAGS.has(flagName(word))) {
           i += 1;
         }
         continue;
