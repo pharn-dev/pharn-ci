@@ -125,6 +125,27 @@ describe("codexMcpServersOf: refusals", () => {
     }
   });
 
+  it("refuses a date or time that is not a real one, and reads leap days, leap seconds and seconds-optional forms", () => {
+    const impossible = [
+      "2026-02-30",
+      "2025-02-29",
+      "1900-02-29",
+      "2026-13-01",
+      "2026-00-10",
+      "2026-04-31",
+      "2026-01-00",
+    ];
+    impossible.push("99:99:99", "24:00:00", "23:60", "23:59:61", "2026-01-01T10:00:00+25:00", "2026-01-01T10:00-07:60");
+    impossible.push("2026-01-01T24:00Z", "2026-02-30T10:00:00Z");
+    for (const bad of impossible) {
+      expect(refused(lines("[mcp_servers.ok]", `stamp = ${bad}`)), bad).toBe(true);
+    }
+    const real = ["2024-02-29", "2000-02-29", "23:59:60", "2026-01-01T10:00Z", "2026-12-31T23:59:60.5-23:59", "00:00"];
+    for (const ok of real) {
+      expect(names(lines("[mcp_servers.ok]", `stamp = ${ok}`)), ok).toEqual([["ok", 1]]);
+    }
+  });
+
   it("refuses nesting past 32", () => {
     expect(refused(lines(`a = ${"[".repeat(40)}${"]".repeat(40)}`))).toBe(true);
   });

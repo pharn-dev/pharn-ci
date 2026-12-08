@@ -37444,11 +37444,30 @@ var BARE_SCALARS = [
   /^[+-]?(?:inf|nan)$/,
   /^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$/,
   /^0o[0-7](?:_?[0-7])*$/,
-  /^0b[01](?:_?[01])*$/,
-  /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?)?$/,
-  /^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/
+  /^0b[01](?:_?[01])*$/
 ];
-var isBareScalar = (raw) => BARE_SCALARS.some((pattern) => pattern.test(raw));
+var DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2}):(\d{2}))?)?$/;
+var LOCAL_TIME = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+var DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+var isLeapYear = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
+function isClock(hour, minute, second) {
+  return Number(hour) <= 23 && Number(minute) <= 59 && (second === void 0 || Number(second) <= 60);
+}
+function isDateOrTime(raw) {
+  const time = LOCAL_TIME.exec(raw);
+  if (time !== null) return isClock(time[1], time[2], time[3]);
+  const stamp = DATE_TIME.exec(raw);
+  if (stamp === null) return false;
+  const [, year, month, day, hour, minute, second, offsetHour, offsetMinute] = stamp;
+  const m = Number(month);
+  if (m < 1 || m > 12) return false;
+  const days = m === 2 && isLeapYear(Number(year)) ? 29 : DAYS_IN_MONTH[m - 1];
+  const d = Number(day);
+  if (d < 1 || d > days) return false;
+  if (hour !== void 0 && !isClock(hour, minute, second)) return false;
+  return offsetHour === void 0 || Number(offsetHour) <= 23 && Number(offsetMinute) <= 59;
+}
+var isBareScalar = (raw) => BARE_SCALARS.some((pattern) => pattern.test(raw)) || isDateOrTime(raw);
 var isBare2 = (c) => c >= "A" && c <= "Z" || c >= "a" && c <= "z" || c >= "0" && c <= "9" || c === "_" || c === "-";
 function namesMcpTable(line) {
   let i = 0;

@@ -15,7 +15,9 @@ const MCP_TABLE = "mcp_servers";
 // The bare scalars TOML allows: booleans, decimal, hex, octal and binary integers, floats (with inf and nan), and
 // offset or local date-times, dates and times. The shared reader keeps any other bare token as `other`, so this reader
 // checks each one itself and refuses the file on a token TOML would not read (`command = tru`). Seconds are optional in
-// a time (TOML 1.1), so a file Codex reads is never refused for that.
+// a time (TOML 1.1), so a file Codex reads is never refused for that. A date or time must also be a real one: a month
+// 01-12, a day within that month (Gregorian leap years), an hour 00-23, a minute 00-59, a second 00-60 (TOML allows a
+// leap second) and an offset of at most 23:59.
 const DIGITS = "[0-9](?:_?[0-9])*";
 const BARE_SCALARS: readonly RegExp[] = [
   /^(?:true|false)$/,
@@ -24,10 +26,37 @@ const BARE_SCALARS: readonly RegExp[] = [
   /^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$/,
   /^0o[0-7](?:_?[0-7])*$/,
   /^0b[01](?:_?[01])*$/,
-  /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?)?$/,
-  /^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/,
 ];
-const isBareScalar = (raw: string) => BARE_SCALARS.some((pattern) => pattern.test(raw));
+// Groups: year, month, day, then hour, minute, second, offset hour, offset minute (each absent when not written).
+const DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2}):(\d{2}))?)?$/;
+// Groups: hour, minute, second.
+const LOCAL_TIME = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const isLeapYear = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+
+/** Whether a clock reading is real: hour 00-23, minute 00-59, and a second (when written) 00-60. */
+function isClock(hour: string, minute: string, second: string | undefined): boolean {
+  return Number(hour) <= 23 && Number(minute) <= 59 && (second === undefined || Number(second) <= 60);
+}
+
+function isDateOrTime(raw: string): boolean {
+  const time = LOCAL_TIME.exec(raw);
+  if (time !== null) return isClock(time[1] as string, time[2] as string, time[3]);
+  const stamp = DATE_TIME.exec(raw);
+  if (stamp === null) return false;
+  const [, year, month, day, hour, minute, second, offsetHour, offsetMinute] = stamp;
+  const m = Number(month);
+  if (m < 1 || m > 12) return false;
+  const days = m === 2 && isLeapYear(Number(year)) ? 29 : (DAYS_IN_MONTH[m - 1] as number);
+  const d = Number(day);
+  if (d < 1 || d > days) return false;
+  if (hour !== undefined && !isClock(hour, minute as string, second)) return false;
+  return offsetHour === undefined || (Number(offsetHour) <= 23 && Number(offsetMinute) <= 59);
+}
+
+const isBareScalar = (raw: string) => BARE_SCALARS.some((pattern) => pattern.test(raw)) || isDateOrTime(raw);
 
 const isBare = (c: string) =>
   (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || (c >= "0" && c <= "9") || c === "_" || c === "-";
