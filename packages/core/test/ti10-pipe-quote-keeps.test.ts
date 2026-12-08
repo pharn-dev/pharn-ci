@@ -287,3 +287,21 @@ run("CORE-591: values that keep today's skip-files, quote and pipe results", [
   plain("vitest run '--exclude' lib", null, "vitest run '--exclude' dist"),
   plain("vitest run --reporter=dot | tee log", null, "vitest run | tee log"),
 ]);
+
+/** The command before `&&` must start the test run (its program is a runner), not merely name one (review of PR 343). */
+run("CORE-591: only a command whose program is a test runner grants the pipe exception", [
+  plain("printf vitest && false | cat", PIPE),
+  plain("echo jest && false | cat", PIPE),
+  plain("echo vitest && cat coverage/lcov.info | coveralls", PIPE),
+  plain("dotenv -- vitest run && cat coverage/lcov.info | coveralls", PIPE),
+  plain("npx vitest run --coverage && cat coverage/lcov.info | coveralls", null, "npx vitest run --coverage"),
+  plain("npx --yes vitest run && cat lcov | coveralls", null, "npx --yes vitest run"),
+  plain("NODE_ENV=test vitest run && cat lcov | coveralls", null, "NODE_ENV=test vitest run"),
+  plain("cross-env CI=1 vitest run && cat lcov | coveralls", null, "cross-env CI=1 vitest run"),
+  plain("pnpm test && cat lcov | coveralls", null, "pnpm test"),
+  plain("npm run test:unit && cat lcov | coveralls", null, "npm run test:unit"),
+  plain("pnpm exec jest && cat lcov | coveralls", null, "pnpm exec jest"),
+  plain("yarn vitest run && cat lcov | coveralls", null, "yarn vitest run"),
+  plain("./node_modules/.bin/vitest run && cat lcov | coveralls", null, "./node_modules/.bin/vitest run"),
+  plain("node --test && cat lcov | coveralls", null, "node --test"),
+]);

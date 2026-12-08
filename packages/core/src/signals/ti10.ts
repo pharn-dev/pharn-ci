@@ -7,7 +7,14 @@ import { byCodeUnit } from "../text.js";
 import { carriesCoverage } from "./coverageScope.js";
 import { capFindings, MAX_FINDINGS_PER_FILE } from "./findingCap.js";
 import { type PackageScripts, readPackageScripts } from "./packageScripts.js";
-import { flagName, narrowsByPositionals, type TestFiles, testFilesOf } from "./scriptPositionals.js";
+import {
+  executableStart,
+  flagName,
+  narrowsByPositionals,
+  scriptStart,
+  type TestFiles,
+  testFilesOf,
+} from "./scriptPositionals.js";
 import { isPackageJsonFile } from "./signalFiles.js";
 import { type ScriptCoverage, scriptCoverage, scriptCoverageNarrowed } from "./ti10Coverage.js";
 
@@ -146,6 +153,21 @@ function runsTests(words: readonly string[]): boolean {
       (first === "node" && word === "--test") ||
       (PACKAGE_MANAGERS.has(first) && /^test(?::\S+)?$/.test(word)),
   );
+}
+
+/**
+ * Whether a command starts a test run: its program (`executableStart`: after `VAR=value` assignments and one launcher)
+ * is a runner above by its last path segment, `node` with `--test`, or a package manager running a script named `test`
+ * or `test:<name>`. Stricter than `runsTests`, which matches a runner name at any word: only this grants the pipe
+ * exception, so a command that merely names a runner (`printf vitest`, `echo jest`) grants nothing.
+ */
+function startsTestRun(words: readonly string[]): boolean {
+  const rest = words.slice(executableStart(words));
+  const program = rest[0];
+  if (program === undefined) return false;
+  if (scriptStart(rest) >= 0) return true;
+  const name = program.slice(program.lastIndexOf("/") + 1);
+  return TEST_RUNNERS.has(name) || (name === "node" && rest.includes("--test"));
 }
 
 /** Whether a script runs mocha, where `-t` is `--timeout`, not a name filter. */
@@ -361,7 +383,8 @@ function scan(value: string, model: { shellForms: boolean } | null): { kinds: Se
     // A single `&` after the test run backgrounds it: the script's status is then the next command's, not the run's.
     // A server or other helper started in the background before the run keeps the run's status.
     if (next === "&" && tests) found.add("status-lost");
-    lastTestReached = tests && (operator === "" || operator === "&&" || operator === ";");
+    // Only a command whose program starts the test run grants the exception; `tests` stays the liberal reading above.
+    lastTestReached = startsTestRun(words) && (operator === "" || operator === "&&" || operator === ";");
     words = [];
   };
 

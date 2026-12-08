@@ -1,0 +1,10 @@
+{
+  "name": "a",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "test": "npx vitest run --coverage && cat coverage/lcov.info | coveralls",
+    "typecheck": "tsc --noEmit"
+  }
+}

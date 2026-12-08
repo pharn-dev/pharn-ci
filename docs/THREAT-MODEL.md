@@ -244,7 +244,12 @@ and the tests cite them.
     files makes the reader hold more kept text in memory than before; there is still no cap on the input size
     (`docs/LIMITS.md` section 8). TI10 and TI13 match each kept line with a hand-written left-to-right scan or an anchored
     pattern with no nested quantifier, so the time is linear in the line, and at most 20 signals are given per file.
-    Nothing from that text reaches the report: every detail is one fixed sentence per kind or family, with no script
+    TI10's quote reading of a `package.json` script value (CORE-591) is one more left-to-right pass over the value, with
+    no backtracking (`packages/core/test/ti10-pipe-quote-growth.test.ts` checks that its time grows linearly). It reads
+    POSIX `sh` quoting only and fails closed: a value whose quotes do not balance, or that holds a backslash outside
+    quotes, a backslash followed by the letter u, `$'`, `$(`, `${`, `$[`, a backtick, a here-document or a comment, is
+    read the old way, where every pipe counts; the gap for scripts run by `cmd.exe`, another `script-shell` or yarn 2
+    and later is named in `docs/LIMITS.md`. Nothing from that text reaches the report: every detail is one fixed sentence per kind or family, with no script
     key, command, flag or comment text, and the message holds paths only. A PR cannot use these findings to lower its
     own gate: they only add findings, and the mode rules of residual 12 still apply. **Residual:** a PR can weaken a
     test script or exclude code from coverage in a form the scans do not read, or keep a matching line on the removed

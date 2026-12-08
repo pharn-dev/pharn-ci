@@ -1294,8 +1294,13 @@ and no JSON parser.
   (`… | coveralls & wait` sends the test run to the background and still counts); and the value must be read with the
   quote reading (the Quotes bullet) and hold no round brackets and no shell control word outside quotes (`!`, `{`, `}`,
   `if`, `then`, `elif`, `else`, `fi`, `for`, `while`, `until`, `do`, `done`, `case`, `esac`, `select`, `function`,
-  `coproc`, at any position). A command counts as a test run by its words alone, by the word test of the `&` rule below,
-  so a command that only names a runner (`echo vitest && cat a | tee b`) opens the exception too, and a command of the
+  `coproc`, at any position). The command before the `&&` must start the test run: its program, after any `VAR=value`
+  words and one launcher (`npx`, `bunx`, `bun x`, `npm exec`, `pnpm exec`, `pnpm dlx`, `yarn`, `yarn exec`, `env`,
+  `cross-env`), is a runner TI10 names, by name or by path (`./node_modules/.bin/vitest`), `node --test`, or a package
+  manager running a test script (`pnpm test`, `npm run test:unit`). A command that only names a runner
+  (`printf vitest && false | cat`, `echo jest && …`) does not open the exception, and neither does a launcher TI10
+  does not know (`dotenv -- vitest run && cat coverage/lcov.info | coveralls`), a false block. A command inside the
+  pipeline counts as a test run by its words alone, by the word test of the `&` rule below, so a command of the
   pipeline that runs tests through a variable or a shell string (`$RUNNER`, `sh -c 'vitest run'`) does not close it.
   Every other single `|` counts, an honest one too, and those are false blocks: a pipe after `;`, after `||` or after a
   line feed (`vitest run; cat coverage/lcov.info | coveralls`), a second upload pipeline

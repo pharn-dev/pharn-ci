@@ -28419,6 +28419,28 @@ function scriptStart(words) {
   const script = words[i];
   return script !== void 0 && TEST_SCRIPT.test(script) ? i + 1 : -1;
 }
+var ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+function executableStart(words) {
+  let i = 0;
+  while (words[i] !== void 0 && ASSIGNMENT.test(words[i])) i += 1;
+  if (words[i] === "env" || words[i] === "cross-env") {
+    i += 1;
+    while (words[i] !== void 0 && ASSIGNMENT.test(words[i])) i += 1;
+  }
+  const first = words[i];
+  const second = words[i + 1];
+  if (first === "npx" || first === "bunx") {
+    i += 1;
+    while (words[i]?.startsWith("-") === true) i += 1;
+  } else if (first === "bun" && second === "x") i += 2;
+  else if (first === "npm" && second === "exec") i += 2;
+  else if (first === "pnpm" && (second === "exec" || second === "dlx")) i += 2;
+  else if (first === "yarn" && second === "exec") i += 2;
+  else if (first === "yarn" && second !== void 0 && !second.startsWith("-") && second !== "run") {
+    if (!TEST_SCRIPT.test(second)) i += 1;
+  }
+  return i;
+}
 function runnerStart(words) {
   const script = scriptStart(words);
   if (script >= 0) return script;
@@ -28624,6 +28646,14 @@ function runsTests(words) {
     (word) => TEST_RUNNERS.has(word.slice(word.lastIndexOf("/") + 1)) || first === "node" && word === "--test" || PACKAGE_MANAGERS2.has(first) && /^test(?::\S+)?$/.test(word)
   );
 }
+function startsTestRun(words) {
+  const rest = words.slice(executableStart(words));
+  const program = rest[0];
+  if (program === void 0) return false;
+  if (scriptStart(rest) >= 0) return true;
+  const name = program.slice(program.lastIndexOf("/") + 1);
+  return TEST_RUNNERS.has(name) || name === "node" && rest.includes("--test");
+}
 var RUNS_MOCHA = /(?:^|[\s/])mocha(?:\s|$)/;
 function runsMocha(value) {
   return RUNS_MOCHA.test(value);
@@ -28754,7 +28784,7 @@ function scan(value, model) {
     if (next === "&" && listExcused) found2.add("status-lost");
     if (next === "&" || next === ";" || next === "") listExcused = false;
     if (next === "&" && tests) found2.add("status-lost");
-    lastTestReached = tests && (operator === "" || operator === "&&" || operator === ";");
+    lastTestReached = startsTestRun(words) && (operator === "" || operator === "&&" || operator === ";");
     words = [];
   };
   for (let i = 0; i < value.length; i++) {

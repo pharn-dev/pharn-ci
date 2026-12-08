@@ -246,8 +246,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   dependency check and the pytest and coverage config readers now reads a line of many single-quoted strings in linear
   time. No new message code, report field or schema change.
 - TI10 no longer blocks the upload piped after the run or the pipe inside quotes (CORE-591). A pipeline right after
-  `&&` that follows a command that runs tests, with no command that runs tests and no `xargs` in it, keeps the run's
-  status and is not counted (`vitest run --coverage && cat coverage/lcov.info | coveralls`), unless its list is sent to
+  `&&` that follows a command that starts a test runner (its program, after `VAR=value` words and one launcher such as
+  `npx`, is a runner TI10 names, `node --test` or `pnpm test`; `echo vitest` is not one), with no command that runs
+  tests and no `xargs` in it, keeps the run's status and is not counted
+  (`vitest run --coverage && cat coverage/lcov.info | coveralls`), unless its list is sent to
   the background by a single `&` or the value holds round brackets or a shell control word. A script value whose quotes
   balance is read as `sh` reads it, with its quoted text as part of the word (`vitest run && echo 'ok | done'`), so a
   flag or command word written in quotes now counts (`vitest run '--test-path-pattern=x'`), the flags TI10 names and an
