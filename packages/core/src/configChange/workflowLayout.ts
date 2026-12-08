@@ -14,7 +14,15 @@ export type WorkflowLineLocation =
   | { kind: "guarded" }
   | { kind: "workflow" }
   | { kind: "job"; job: string }
-  | { kind: "step"; job: string; step: number };
+  | {
+      kind: "step";
+      job: string;
+      step: number;
+      /** The step-level key the line belongs to (`uses`, `with`, `run`, ...). */
+      key: string;
+      /** The line is that key's own line, not a line nested under it. */
+      header: boolean;
+    };
 
 /** One step of a job: its first line, the line of a one-line `run:`, and whether it runs tests or uses pharn-ci. */
 export interface WorkflowStep {
@@ -27,6 +35,14 @@ export interface WorkflowStep {
   test: boolean;
   /** The step's `uses:` names a local copy of the pharn-ci action or a repository called `pharn-ci`. */
   pharnCi: boolean;
+  /** The step's `uses:` is `actions/setup-<name>@<ref>` (see `setupAction`), else null. */
+  setup: SetupAction | null;
+}
+
+/** A GitHub-owned setup action a step uses: `action` is `actions/setup-<name>`, `ref` what follows the `@`. */
+export interface SetupAction {
+  action: string;
+  ref: string;
 }
 
 /** One job: whether it calls a reusable workflow (a job-level `uses:`) and its steps in order. */
@@ -59,6 +75,16 @@ export function usesPharnCi(value: string): boolean {
   const rest = text.slice(slash + 1);
   const end = rest.search(/[@/]/);
   return (end === -1 ? rest : rest.slice(0, end)) === "pharn-ci";
+}
+
+/**
+ * The setup action a `uses:` value (unquoted) names: owner exactly `actions`, a repository whose name starts `setup-`,
+ * no path inside it, and a ref after `@`. Anything else is null.
+ */
+export function setupAction(value: string): SetupAction | null {
+  const match = /^(actions\/setup-[A-Za-z0-9._-]+)@([A-Za-z0-9._/-]+)$/.exec(value.trim());
+  if (match === null) return null;
+  return { action: match[1] as string, ref: match[2] as string };
 }
 
 /** Whether a value's quotes and brackets close on its line (a multi-line scalar or collection is not read). */
@@ -121,6 +147,7 @@ function read(text: string): WorkflowLayout | null {
   let step: WorkflowStep | null = null;
   let stepKeys = new Set<string>();
   let stepKeyCol = 0;
+  let stepKey = "";
   let block: BlockScalar | null = null;
   let current: WorkflowLineLocation = WORKFLOW;
 
@@ -268,7 +295,7 @@ function read(text: string): WorkflowLayout | null {
     if (isDash && indent === stepsDashCol) {
       // A new step, which must be a mapping written as `- key: value`.
       if (kv === null) return null;
-      step = { firstLine: lineNo, runLine: null, runBlock: false, test: false, pharnCi: false };
+      step = { firstLine: lineNo, runLine: null, runBlock: false, test: false, pharnCi: false, setup: null };
       job.steps.push(step);
       stepKeys = new Set();
       stepKeyCol = kv.indent;
@@ -278,7 +305,14 @@ function read(text: string): WorkflowLayout | null {
       if (!isDash && indent === stepKeyCol) stepKv = kv;
     }
 
-    const loc: WorkflowLineLocation = { kind: "step", job: job.id, step: job.steps.length - 1 };
+    if (stepKv !== null) stepKey = stepKv.key;
+    const loc: WorkflowLineLocation = {
+      kind: "step",
+      job: job.id,
+      step: job.steps.length - 1,
+      key: stepKey,
+      header: stepKv !== null,
+    };
     let runStep: WorkflowStep | null = null;
     if (stepKv !== null) {
       if (stepKeys.has(stepKv.key)) return null;
@@ -296,7 +330,9 @@ function read(text: string): WorkflowLayout | null {
         if (stepKv.value === "" || isBlockScalarHeader(stepKv.value)) return null;
         // YAML's escapes are wider than the JSON decoding `scalarText` uses.
         if (stepKv.value.startsWith('"') && stepKv.value.includes("\\")) return null;
-        step.pharnCi = usesPharnCi(scalarText(stepKv.value));
+        const used = scalarText(stepKv.value);
+        step.pharnCi = usesPharnCi(used);
+        step.setup = setupAction(used);
       }
     }
     place(loc);

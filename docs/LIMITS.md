@@ -2614,11 +2614,14 @@ run. What it does not do:
   command followed by report flags (`--coverage`, `--cov`, `--coverage.reporter=`, `--cov=`, `--cov-report=`,
   `--junitxml=`, `--reporter=`, each with a value where it takes one). The job lines of a job that runs tests or holds a
   pharn-ci step, a job that calls a reusable workflow, and the workflow-level keys of a workflow that has such a job
-  stay guarded too. The run must also have no TI10, TI11 or TI14 finding, read before an org policy changes it.
-  What `info` does not look into: what a step outside the test steps and the pharn-ci step runs, **in any job, the
-  test-running job included**. So a step added between the test step and the pharn-ci step that overwrites the
-  coverage file, and a changed `ref:` on that job's checkout step, can each give `info` with the verdict `pass`. Nor
-  does it look into a secret such a step references, links between jobs (`needs:`, an artifact, a cache), a reusable
+  stay guarded too. **In a job that runs tests or holds a pharn-ci step, a pull request cannot drop its own warning by
+  changing what the job runs:** there a changed line outside the test steps qualifies only inside a step that uses
+  `actions/setup-<name>@<ref>` (owner exactly `actions`) in both copies, and only as a changed `with:` value or a
+  changed ref on that `uses:` line. An added or removed step, a changed `run:` step, a checkout `ref:`, an `env:` line
+  and any other `uses:` step keep the warning. The run must also have no TI10, TI11 or TI14 finding, read before an
+  org policy changes it. What `info` does not look into: what a step runs in a job that neither runs tests nor holds a
+  pharn-ci step (a step there that builds an artifact or a cache the test job later uses, say), and the values a setup
+  action's `with:` passes. Nor does it look into a secret such a step references, links between jobs (`needs:`, an artifact, a cache), a reusable
   workflow in another file, a trigger the workflow already has, a test command in a multi-line `run:` block,
   `npm test -- --coverage` and any other word appended outside the seven report flags (those keep the warning), a test
   command TI11 does not recognise (its step counts as any other step), or a pharn-ci step copied under another
@@ -2638,7 +2641,9 @@ run. What it does not do:
   not read in full (not supplied, dropped as too large, or on an unavailable side, as with a diff from the compare
   API); copies that do not agree with the diff; a layout the reader does not follow; and a changed line under `on:` or
   a `permissions:` key, in a pharn-ci step, in a job that calls a reusable workflow, among the job-level lines of a
-  job that runs tests or holds a pharn-ci step, or among the workflow-level keys of a workflow that has such a job; a
+  job that runs tests or holds a pharn-ci step, or among the workflow-level keys of a workflow that has such a job; in
+  such a job, a changed line other than a `with:` value or the `uses:` ref of a step that uses the same
+  `actions/setup-<name>` action in both copies, each replaced in place; a
   changed line in a step that runs tests other than its one-line `run:` line replaced in place by the same command
   followed by flags of the list, with plain words only. The layout shapes named here are examples: any layout the
   reader does not read with certainty keeps the warning. They are a character U+0085, U+2028 or U+2029, or a line

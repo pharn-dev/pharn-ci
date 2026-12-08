@@ -1,7 +1,7 @@
 import type { DiffFile, DiffLineText } from "../diff/unified.js";
 import { inPlacePairs, oneLineRunCommand } from "../signals/ti11InPlace.js";
 import { isPlainToken, isReportFlag } from "../signals/ti11SameRun.js";
-import { findComment } from "../signals/yamlLines.js";
+import { findComment, keyValue } from "../signals/yamlLines.js";
 import { readWorkflowLayout, type WorkflowLayout, type WorkflowLineLocation } from "./workflowLayout.js";
 
 // The location rules of the level of CONFIG_CHANGED_IN_DIFF for a workflow edit (CORE-415): each changed line is placed
@@ -55,11 +55,11 @@ export function workflowEditIsHarmless(entry: DiffFile, baseText: string, headTe
         if (reusableJobs.has(loc.job)) return false;
         const step = layout.jobs.get(loc.job)?.steps[loc.step];
         if (step === undefined || step.pharnCi) return false;
-        if (!step.test) return true;
+        if (!step.test && !guardedJobs.has(loc.job)) return true;
         const pair = removed ? partners.get(line)?.partner : addedPartner.get(line);
         if (pair === undefined) return false;
         const [r, a] = removed ? [line, pair] : [pair, line];
-        return isFlagAppend(base, head, r, a);
+        return step.test ? isFlagAppend(base, head, r, a) : isSetupValueEdit(base, head, r, a);
       }
     }
   };
@@ -73,6 +73,33 @@ export function workflowEditIsHarmless(entry: DiffFile, baseText: string, headTe
     }
   }
   return true;
+}
+
+/**
+ * Whether the removed line `r` and the added line `a` (partners in TI11's own in-place pairing) are an edit a guarded job
+ * allows outside its test steps: both sit in the same step of the same job, a step that uses a setup action
+ * (`actions/setup-<name>@<ref>`, `setupAction`) in both copies and neither runs tests nor uses pharn-ci; and either both
+ * are a value line nested under `with:` with the same key at the same column, or both are the `uses:` line and only the
+ * ref after `@` differs. An added or removed step, a `run:` step, a checkout `ref:`, an `env:` line and every other step
+ * keep the message a warning: a pull request must not drop its own warning by changing what the test job runs.
+ */
+function isSetupValueEdit(base: WorkflowLayout, head: WorkflowLayout, r: DiffLineText, a: DiffLineText): boolean {
+  const before = base.locations[r.line - 1];
+  const after = head.locations[a.line - 1];
+  if (before === undefined || after === undefined || before.kind !== "step" || after.kind !== "step") return false;
+  if (before.job !== after.job || before.step !== after.step) return false;
+  const oldStep = base.jobs.get(before.job)?.steps[before.step];
+  const newStep = head.jobs.get(after.job)?.steps[after.step];
+  if (oldStep === undefined || newStep === undefined) return false;
+  if (oldStep.test || newStep.test || oldStep.pharnCi || newStep.pharnCi) return false;
+  if (oldStep.setup === null || newStep.setup === null || oldStep.setup.action !== newStep.setup.action) return false;
+  if (before.key !== after.key || before.header !== after.header) return false;
+  if (before.key === "uses") return before.header;
+  if (before.key !== "with" || before.header) return false;
+  const oldKv = keyValue(r.text);
+  const newKv = keyValue(a.text);
+  if (oldKv === null || newKv === null) return false;
+  return oldKv.key === newKv.key && oldKv.indent === newKv.indent && !r.text.trimStart().startsWith("-");
 }
 
 /**

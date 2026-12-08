@@ -68,10 +68,10 @@ describe("readWorkflowLayout", () => {
     expect(at(6)).toEqual({ kind: "workflow" });
     expect(at(7)).toEqual({ kind: "job", job: "lint" });
     expect(at(9)).toEqual({ kind: "job", job: "lint" });
-    expect(at(12)).toEqual({ kind: "step", job: "lint", step: 1 });
+    expect(at(12)).toEqual({ kind: "step", job: "lint", step: 1, key: "run", header: true });
     expect(at(15)).toEqual({ kind: "job", job: "test" });
-    expect(at(20)).toEqual({ kind: "step", job: "test", step: 1 });
-    expect(at(26)).toEqual({ kind: "step", job: "test", step: 4 });
+    expect(at(20)).toEqual({ kind: "step", job: "test", step: 1, key: "with", header: false });
+    expect(at(26)).toEqual({ kind: "step", job: "test", step: 4, key: "with", header: false });
     const steps = layout?.jobs.get("test")?.steps ?? [];
     expect(steps.map((s) => s.test)).toEqual([false, false, false, true, false]);
     expect(steps.map((s) => s.pharnCi)).toEqual([false, false, false, false, true]);
@@ -137,7 +137,7 @@ describe("readWorkflowLayout", () => {
     const steps = layout?.jobs.get("a")?.steps ?? [];
     expect(steps).toHaveLength(2);
     expect(steps[0]).toMatchObject({ runBlock: true, runLine: null, test: true });
-    expect(layout?.locations[4]).toEqual({ kind: "step", job: "a", step: 0 });
+    expect(layout?.locations[4]).toEqual({ kind: "step", job: "a", step: 0, key: "run", header: true });
     expect(layout?.locations[7]).toEqual({ kind: "job", job: "a" });
   });
 
@@ -269,6 +269,8 @@ describe("two separated edits of one workflow file (git's --unified=0 form and w
         kind: "step",
         job: "test",
         step: 1,
+        key: "with",
+        header: false,
       });
       expect(workflowEditIsHarmless(entry, text(W), text(edited)), `${label}: harmless`).toBe(true);
     }

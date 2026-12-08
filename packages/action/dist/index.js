@@ -32639,6 +32639,11 @@ function usesPharnCi(value) {
   const end = rest.search(/[@/]/);
   return (end === -1 ? rest : rest.slice(0, end)) === "pharn-ci";
 }
+function setupAction(value) {
+  const match = /^(actions\/setup-[A-Za-z0-9._-]+)@([A-Za-z0-9._/-]+)$/.exec(value.trim());
+  if (match === null) return null;
+  return { action: match[1], ref: match[2] };
+}
 function valueCloses(value) {
   const first = value[0];
   if (first === "[") return value.endsWith("]");
@@ -32678,6 +32683,7 @@ function read(text) {
   let step = null;
   let stepKeys = /* @__PURE__ */ new Set();
   let stepKeyCol = 0;
+  let stepKey = "";
   let block = null;
   let current = WORKFLOW;
   const place = (loc) => {
@@ -32806,7 +32812,7 @@ function read(text) {
     let stepKv = null;
     if (isDash && indent === stepsDashCol) {
       if (kv === null) return null;
-      step = { firstLine: lineNo, runLine: null, runBlock: false, test: false, pharnCi: false };
+      step = { firstLine: lineNo, runLine: null, runBlock: false, test: false, pharnCi: false, setup: null };
       job.steps.push(step);
       stepKeys = /* @__PURE__ */ new Set();
       stepKeyCol = kv.indent;
@@ -32815,7 +32821,14 @@ function read(text) {
       if (step === null || indent < stepKeyCol) return null;
       if (!isDash && indent === stepKeyCol) stepKv = kv;
     }
-    const loc = { kind: "step", job: job.id, step: job.steps.length - 1 };
+    if (stepKv !== null) stepKey = stepKv.key;
+    const loc = {
+      kind: "step",
+      job: job.id,
+      step: job.steps.length - 1,
+      key: stepKey,
+      header: stepKv !== null
+    };
     let runStep = null;
     if (stepKv !== null) {
       if (stepKeys.has(stepKv.key)) return null;
@@ -32832,7 +32845,9 @@ function read(text) {
       } else if (stepKv.key === "uses") {
         if (stepKv.value === "" || isBlockScalarHeader(stepKv.value)) return null;
         if (stepKv.value.startsWith('"') && stepKv.value.includes("\\")) return null;
-        step.pharnCi = usesPharnCi(scalarText(stepKv.value));
+        const used = scalarText(stepKv.value);
+        step.pharnCi = usesPharnCi(used);
+        step.setup = setupAction(used);
       }
     }
     place(loc);
@@ -32873,11 +32888,11 @@ function workflowEditIsHarmless(entry, baseText, headText) {
         if (reusableJobs.has(loc.job)) return false;
         const step = layout.jobs.get(loc.job)?.steps[loc.step];
         if (step === void 0 || step.pharnCi) return false;
-        if (!step.test) return true;
+        if (!step.test && !guardedJobs.has(loc.job)) return true;
         const pair = removed ? partners.get(line)?.partner : addedPartner.get(line);
         if (pair === void 0) return false;
         const [r, a] = removed ? [line, pair] : [pair, line];
-        return isFlagAppend(base, head, r, a);
+        return step.test ? isFlagAppend(base, head, r, a) : isSetupValueEdit(base, head, r, a);
       }
     }
   };
@@ -32890,6 +32905,24 @@ function workflowEditIsHarmless(entry, baseText, headText) {
     }
   }
   return true;
+}
+function isSetupValueEdit(base, head, r, a) {
+  const before = base.locations[r.line - 1];
+  const after = head.locations[a.line - 1];
+  if (before === void 0 || after === void 0 || before.kind !== "step" || after.kind !== "step") return false;
+  if (before.job !== after.job || before.step !== after.step) return false;
+  const oldStep = base.jobs.get(before.job)?.steps[before.step];
+  const newStep = head.jobs.get(after.job)?.steps[after.step];
+  if (oldStep === void 0 || newStep === void 0) return false;
+  if (oldStep.test || newStep.test || oldStep.pharnCi || newStep.pharnCi) return false;
+  if (oldStep.setup === null || newStep.setup === null || oldStep.setup.action !== newStep.setup.action) return false;
+  if (before.key !== after.key || before.header !== after.header) return false;
+  if (before.key === "uses") return before.header;
+  if (before.key !== "with" || before.header) return false;
+  const oldKv = keyValue(r.text);
+  const newKv = keyValue(a.text);
+  if (oldKv === null || newKv === null) return false;
+  return oldKv.key === newKv.key && oldKv.indent === newKv.indent && !r.text.trimStart().startsWith("-");
 }
 function isFlagAppend(base, head, r, a) {
   const before = base.locations[r.line - 1];

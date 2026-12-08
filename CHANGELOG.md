@@ -119,9 +119,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   a config edit that only tightens (a threshold raised, exclusions removed, `test_integrity.mode` moved toward
   `block`, run with the merge-base copy), and a workflow edit outside `on:`, every `permissions:` key, the pharn-ci
   step and the test steps, or one that only appends report flags to the test command, with no TI10, TI11 or TI14
-  finding in the run. A job-level line of a job that runs tests or holds the pharn-ci step, and a workflow-level line
-  of a workflow with such a job, keep the warning; a job-level line of any other job (its `timeout-minutes`, say) is
-  `info`. Every other case keeps its level, including `error` for an unreadable merge-base copy. No new
+  finding in the run. In a job that runs tests or holds the pharn-ci step, only a `with:` value or the ref of a step
+  that uses `actions/setup-<name>` in both copies may change (a `node-version` bump); an added or removed step, a
+  changed `run:` step, a checkout `ref:`, an `env:` line or another action keeps the warning, and so do that job's
+  job-level lines and the workflow-level lines of its workflow. A job-level line or a step of any other job (its
+  `timeout-minutes`, say) is `info`. Every other case keeps its level, including `error` for an unreadable merge-base
+  copy. No new
   message code, field or input; `docs/LIMITS.md` lists what `info` does not look into and every condition that keeps
   the warning.
 - TI11 judges a test command changed in place as a pair (CORE-412): a removed test command with an added line at its

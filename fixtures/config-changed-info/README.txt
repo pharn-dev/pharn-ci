@@ -6,7 +6,10 @@ threshold-lowered loosens it (the message stays a warning).
 
 workflow/w.yml is the workflow .github/workflows/ci.yml at the merge base (workflow W). The other files in workflow/
 are the copy the change leaves: w-node-24 and w-coverage are edits outside the guarded places (`info`); w-threshold-10,
-w-contents-write, w-push-trigger and w-coverage-exclude edit a guarded place (`warn`).
+w-contents-write, w-push-trigger and w-coverage-exclude edit a guarded place (`warn`). w-coverage-overwrite (a step added
+to the test job that writes the coverage file before the pharn-ci step), w-checkout-ref (a checkout `ref:` in the test
+job) and w-setup-owner (`actions/setup-node` swapped for `someone/setup-node`) change what the test job runs (`warn`):
+in a job that runs tests only a setup action's `with:` values or ref may change.
 
 Every edit is one contiguous block against its base file, so the test builds the diff of a pair in git's
 `--unified=0` form (one hunk, no context lines). coverage.info is the one lcov record of src/a.ts; files.txt lists the

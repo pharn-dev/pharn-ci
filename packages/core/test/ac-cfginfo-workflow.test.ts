@@ -208,10 +208,9 @@ function expectOneMessage(report: Report, level: string, label: string): void {
 }
 
 describe("CONFIG_CHANGED_IN_DIFF is a note for a workflow edit outside the guarded places (CORE-415)", () => {
-  it("AC-5: node-version in the setup step, the install command, a job's timeout on lint and a step added to lint give one info message naming the workflow and the verdict pass, in mode warn and block", async () => {
+  it("AC-5: node-version in the setup step, a job's timeout on lint and a step added to lint give one info message naming the workflow and the verdict pass, in mode warn and block", async () => {
     const edits: Edit[] = [
       ["node-version 22 → 24 in job test", W, NODE_24],
-      ["npm ci → npm ci --ignore-scripts in job test", W, testCommand(W, "npm ci", "npm ci --ignore-scripts")],
       [
         "timeout-minutes 30 → 20 on job lint",
         W,
@@ -281,7 +280,7 @@ describe("CONFIG_CHANGED_IN_DIFF is a note for a workflow edit outside the guard
     }
   });
 
-  it("AC-8: node-version alone is info; permissions, a trigger, a line of the pharn-ci step, a job line of the test job or a workflow-level key keeps one warn message and the verdict warn", async () => {
+  it("AC-8: node-version alone is info; permissions, a trigger, a line of the pharn-ci step, a job line of the test job, a changed run: step in the test job or a workflow-level key keeps one warn message and the verdict warn", async () => {
     const control = await run(W, NODE_24, "warn");
     expectOneMessage(control, "info", "W: node-version 22 → 24");
 
@@ -309,6 +308,9 @@ describe("CONFIG_CHANGED_IN_DIFF is a note for a workflow edit outside the guard
         W,
         replaceLine(W, "    timeout-minutes: 30", ["    timeout-minutes: 20"], 1),
       ],
+      // The owner's decision on PR 337 (G1-1): in a job that runs tests, only a setup action's `with:` values or ref
+      // may change; the install command was `info` in the pinned SPEC and is `warn` now.
+      ["W: npm ci → npm ci --ignore-scripts in job test", W, testCommand(W, "npm ci", "npm ci --ignore-scripts")],
       ["W: workflow-level env: added", W, insertAfter(W, "  contents: read", ["env:", '  FORCE_COLOR: "1"'])],
       [
         "L: uses: ./ input threshold 80 → 90",

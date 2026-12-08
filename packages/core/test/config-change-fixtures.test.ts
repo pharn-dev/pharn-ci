@@ -124,17 +124,87 @@ describe("CONFIG_CHANGED_IN_DIFF level for the fixture edits (CORE-415)", () => 
     expect(lowered.verdict).toBe("warn");
   });
 
-  it("a node-version bump and a report flag on the test command are a note; a guarded edit stays a warning", () => {
+  it("a node-version bump and a report flag on the test command are a note; a guarded edit or a test-job edit stays a warning", () => {
     for (const name of ["w-node-24", "w-coverage"]) {
       const report = workflowEdit(name);
       expect(levelOf(report), name).toBe("info");
       expect(report.verdict, name).toBe("pass");
     }
-    for (const name of ["w-threshold-10", "w-contents-write", "w-push-trigger", "w-coverage-exclude"]) {
+    for (const name of [
+      "w-threshold-10",
+      "w-contents-write",
+      "w-push-trigger",
+      "w-coverage-exclude",
+      "w-coverage-overwrite",
+      "w-checkout-ref",
+      "w-setup-owner",
+    ]) {
       expect(levelOf(workflowEdit("w-node-24")), `control beside ${name}`).toBe("info");
       const report = workflowEdit(name);
       expect(levelOf(report), name).toBe("warn");
       expect(report.verdict, name).toBe("warn");
+    }
+  });
+});
+
+/** check() over a change that edits only the workflow from `base` to `head` (text, one contiguous block). */
+function workflowTextEdit(base: string, head: string): Report {
+  return run({
+    diff: { text: oneHunkDiff(CI, base, head) },
+    testIntegrityMode: { input: "warn" },
+    testSources: sources(base, head),
+  });
+}
+
+describe("in a job that runs tests, only a setup action's with: values or ref may change (CORE-415, PR 337)", () => {
+  const W = read("workflow/w.yml");
+  const swap = (from: string, to: string) => {
+    expect(W.split(from), from).toHaveLength(2);
+    return W.replace(from, to);
+  };
+  const withRef = swap(
+    "      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4",
+    [
+      "      - uses: actions/checkout@v4",
+      "        with:",
+      "          ref: refs/heads/main",
+      "      - uses: actions/setup-node@v4",
+    ].join("\n"),
+  );
+
+  it("the setup action's ref is a note", () => {
+    const report = workflowTextEdit(W, swap("actions/setup-node@v4", "actions/setup-node@v5"));
+    expect(levelOf(report)).toBe("info");
+    expect(report.verdict).toBe("pass");
+  });
+
+  it("another setup action, a renamed with: key, an env: line, a removed setup step or a changed checkout ref stays a warning", () => {
+    const edits: [string, string, string][] = [
+      ["setup-node → setup-python", W, swap("actions/setup-node@v4", "actions/setup-python@v4")],
+      ["node-version → node-version-file", W, swap("node-version: 22", "node-version-file: .nvmrc")],
+      [
+        "env: added to the setup step",
+        W,
+        swap(
+          "        with:\n          node-version: 22\n",
+          "        env:\n          A: b\n        with:\n          node-version: 22\n",
+        ),
+      ],
+      [
+        "setup step removed",
+        W,
+        swap("      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n", ""),
+      ],
+      ["checkout ref changed", withRef, withRef.replace("ref: refs/heads/main", "ref: refs/heads/other")],
+    ];
+    for (const [label, base, head] of edits) {
+      expect(
+        levelOf(workflowTextEdit(W, swap("node-version: 22", "node-version: 24"))),
+        `control beside ${label}`,
+      ).toBe("info");
+      const report = workflowTextEdit(base, head);
+      expect(levelOf(report), label).toBe("warn");
+      expect(report.verdict, label).toBe("warn");
     }
   });
 });

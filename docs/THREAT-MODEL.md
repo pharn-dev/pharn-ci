@@ -598,11 +598,14 @@ and the tests cite them.
 49. **A PR can turn `CONFIG_CHANGED_IN_DIFF` into a note by editing a part of a workflow the rule does not read.**
     (A12) The message is `info`, not `warn`, when every file it names is edited in a way the owner treats as harmless
     (CORE-415): a config edit that only tightens, or a workflow edit outside `on:`, every `permissions:` key, the pharn-ci
-    step and the test steps, with no TI10, TI11 or TI14 finding in the run. What a step outside those runs is not read,
-    in any job, the test-running job included. So a step added to the test job between the test step and the pharn-ci
-    step that overwrites the coverage file the pharn-ci step reads, or a changed `ref:` on that job's checkout step,
-    moves the verdict from `warn` to `pass` when no TI10, TI11 or TI14 finding is raised. This is the owner's decision.
-    The message still names the file and asks for review, and the diff-coverage gate itself still reads the coverage
+    step and the test steps, with no TI10, TI11 or TI14 finding in the run. A PR cannot drop its own warning by adding
+    a step to the job that runs its tests: in a job that runs tests or holds a pharn-ci step, only a `with:` value or
+    the ref of a step that uses `actions/setup-<name>` in both copies may change (the owner's decision, PR 337), so an
+    added step that overwrites the coverage file, a changed checkout `ref:`, an `env:` line or another action keeps the
+    warning. What a step runs in any other job is not read: a step added to a job that neither runs tests nor holds the
+    pharn-ci step, building an artifact or a cache the test job later uses, can still move the verdict from `warn` to
+    `pass` when no TI10, TI11 or TI14 finding is raised, and so can a setup action's changed `with:` value. The message
+    still names the file and asks for review, and the diff-coverage gate itself still reads the coverage
     file it is given. `docs/LIMITS.md`, "When `CONFIG_CHANGED_IN_DIFF` is a note", lists what is read and what is not,
     and every condition that keeps the warning. This also narrows row E1: E1 counts the flag on an edit of the config in
     use or a workflow as a mitigation and calls the message a warning except when the merge-base copy cannot be read.
