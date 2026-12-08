@@ -1,0 +1,47 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "8883e9de7060159c5477f20895a29d2777e11a98c23af42c2009bc2fcfb13207",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Checked against today's scan in ti10.ts: the white-space split makes --exclude its own word in sh -c 'vitest run --exclude dist', so today it blocks, while the planned quote reading compares the whole quoted run as one word and flagName returns it unchanged, so the flag, a -t, an || true or an echo written inside a quoted command string is no longer found. The SPEC accepts that loss (a word break inside balanced quotes) but also requires docs/LIMITS.md to name what is still missed, and the plan's 'What gets looser inside the two forms' section and its Quotes bullet name only a pipe, ; and & there. The plan must change in one of two ways, both inside the SPEC (its Constraints let the plan excuse fewer values, never more): either name the missed kinds in that section, in the Quotes bullet of step 6 and with a pinning value in the keeps test (launchers such as sh -c, eval and concurrently with a quoted command), or keep counting the old reading's named-flag kinds for the head value so that only operators and word breaks get looser, and then show that AC-6 still holds. The grill frames the choice as one for the owner; the re-plan should take the smaller change (naming it) unless it can show the stricter one keeps every criterion, and record which it took in Risks & open questions."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "Checked in git and docs/PRECISION.md: the n1-rerun baseline is commit 4d4e37a, and ti10.ts changed after it in PR 318, PR 319 and PR 338. The finding is narrower than stated for the TypeScript corpus, because the F7 tail-scan run (base ad105d9, which holds PR 318 and PR 319) records that no row was added or removed there; but PR 338 (CORE-590, the dashed flags) has no corpus record on either corpus, and the Python corpus has none for PR 318 and PR 319. Step 9 calls every TI10 row missing from the baseline new, so a row caused by the dashed-flag reading would be credited to CORE-591 in docs/precision/core-591/TI10.md and in the old/new split of the PRECISION.md section. Step 9 must say how a new row is attributed before it is called a CORE-591 row: for example run the built CLI of the parent commit 3019cf9f on the pull requests of the new rows only (cheaper than a second full corpus run under the host-load limit), or name the baseline gap as a limit of the run in the new PRECISION.md section. The total TI10 false-block rate is not affected, only the split."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "proceed",
+      "reason": "A wording improvement the build does not need. The planned LIMITS sentence already says the excused pipeline must come right after the && that follows a command that runs tests, that a command counts as a test run by its words alone, that every other single pipe counts and is a false block when honest, and it lists the control words (done among them) as counted at any position. Both shapes the finding adds follow from those sentences, both block today as well, and AC-8's required list is covered. If a re-plan round runs for other findings it may add the two examples, but nothing depends on them."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "Accepted as the SPEC states it: the positional reading and the coverage-flag reading are out of scope and must not change, so unifying the three quote readers is not this change's work, and the one value they read differently is the subject of AC-7, which asks only that the skip-files sentence is present. The planned Quotes bullet of docs/LIMITS.md already says the other two readings group quoted words in their own way. A pointer in the doc comment of quoteModel is a small improvement that step 1's comment rewrite can carry without a plan change."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "The gap is real but harmless for what the check protects. The rule against a backslash before a u exists so that the JSON-escape test values and the docs that describe them are not silently decoded; the three precision files hold corpus rows with fixed detail sentences, verdicts and counts, are written only when the corpus runs, and assemble no escape. The SPEC's decision 10 constrains how such a check reads (added lines only), not which files it must cover. The build can carry out step 8 and step 9 as written."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "Checked against pharn-build.md and apply-plan-deletions.mjs: the build stage deletes only through apply-plan-deletions.mjs, run last in its Step 3, and that tool unlinks regular files only and refuses a directory, so the emptied fixture directory stays unless the build runs a shell line that carries a path taken from the plan, which the stage's rules do not provide for. If the directory stays, AC-1 (no directory of the old name left) and ti10-case-fixtures.test.ts (a case with no change.diff) fail in the build's own gate, locally only, and the plan gives no order and no fallback. Step 2 and the Files item must say that the directory is removed after apply-plan-deletions.mjs and before the Step 4 gate, and what the build does when it will not or cannot run the rmdir: stop and report that the empty untracked directory must be removed by the orchestrator, and that the two local failures come from it alone (git tracks no empty directory, so CI is not affected)."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "replan",
+      "reason": "The plan says its keeps test pins the plan's own stricter spellings, and its Files entry repeats that, but the list in step 4 covers only some of them. Unpinned: a dollar sign before a single quote inside double quotes, the old arithmetic form outside quotes, a here-string, a comment that starts right after a redirection character, an empty quoted run counting as no word, and a quoted mocha no longer suspending the -t rule. Each is a declared behaviour of the scan with no planned test, so the build can leave one out or get it wrong and nothing fails; this ticket's first run was stopped by exactly this class of unread spelling. Step 4 must add one value per unpinned choice, each built so that it would be excused or silent but for the choice (as the existing five are), or the plan must drop a choice it does not want to pin."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "proceed",
+      "reason": "Read line 561 of the plan: the match is the vendor's no-reply address inside the commit co-author trailer that the shared brief prescribes, quoted in the delivery step. It names no person, is published in every such commit, and nothing the change builds reads or stores it, so it is not personal data and needs no plan change."
+    }
+  ]
+}

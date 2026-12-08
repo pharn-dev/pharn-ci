@@ -7,7 +7,14 @@ import { byCodeUnit } from "../text.js";
 import { carriesCoverage } from "./coverageScope.js";
 import { capFindings, MAX_FINDINGS_PER_FILE } from "./findingCap.js";
 import { type PackageScripts, readPackageScripts } from "./packageScripts.js";
-import { flagName, narrowsByPositionals, type TestFiles, testFilesOf } from "./scriptPositionals.js";
+import {
+  executableStart,
+  flagName,
+  narrowsByPositionals,
+  scriptStart,
+  type TestFiles,
+  testFilesOf,
+} from "./scriptPositionals.js";
 import { isPackageJsonFile } from "./signalFiles.js";
 import { type ScriptCoverage, scriptCoverage, scriptCoverageNarrowed } from "./ti10Coverage.js";
 
@@ -148,6 +155,21 @@ function runsTests(words: readonly string[]): boolean {
   );
 }
 
+/**
+ * Whether a command starts a test run: its program (`executableStart`: after `VAR=value` assignments and one launcher)
+ * is a runner above by its last path segment, `node` with `--test`, or a package manager running a script named `test`
+ * or `test:<name>`. Stricter than `runsTests`, which matches a runner name at any word: only this grants the pipe
+ * exception, so a command that merely names a runner (`printf vitest`, `echo jest`) grants nothing.
+ */
+function startsTestRun(words: readonly string[]): boolean {
+  const rest = words.slice(executableStart(words));
+  const program = rest[0];
+  if (program === undefined) return false;
+  if (scriptStart(rest) >= 0) return true;
+  const name = program.slice(program.lastIndexOf("/") + 1);
+  return TEST_RUNNERS.has(name) || (name === "node" && rest.includes("--test"));
+}
+
 /** Whether a script runs mocha, where `-t` is `--timeout`, not a name filter. */
 const RUNS_MOCHA = /(?:^|[\s/])mocha(?:\s|$)/;
 
@@ -156,31 +178,163 @@ export function runsMocha(value: string): boolean {
   return RUNS_MOCHA.test(value);
 }
 
+/** A backslash, held in a constant so that no source line of this file writes one right before a `u`. */
+const BACKSLASH = "\\";
+
 /**
- * The weakening kinds in the value of a test script. The value is read left to right: white space, `(` and `)` end a
- * word, and the shell operators `;`, `|`, `||`, `&` and `&&` end a command. A line feed (a decoded `\n` of a JSON
- * string) ends a command like `;` when the command has a word, and is a line break read as white space when it has none
- * (after `&&`, `|`, `;` or at the start). A command position is the start of the value, the text after `||` or `;`, and
- * the text after a line feed (not after `&&`, which keeps the runner's status). A single `|` loses the runner's status,
- * because npm scripts run without `pipefail`. A single `|` is `status-lost`. A single `&` is `status-lost` when the
- * command before it runs tests (`vitest run & wait`) or when it ends the script (`vitest run &`); a server started in
- * the background before the run (`start-server & vitest run`) keeps the run's status and gives nothing. An `&` right
- * after `>` or `<` (`2>&1`, `>&2`) is a redirection; an `&` before `>` (`&>log`) is a single `&`, which `sh` reads as a
- * background run. An `echo`
- * counts only when the script's exit status can be its own: it is not followed by `&&`, `|`, `&` or `;` (so
- * `echo start && vitest run` is a banner, not a weakening). `true` or `:` after `||` or `;` ignores the status before
- * it; at the start, with nothing after it or only `||`, it is the whole status (`"test": "true"`), read as `exit 0`.
- * `-t` is a name filter except in a script that runs mocha. The flags of `NAMED_FLAGS` give their kind in either
- * spelling: `--exclude` and `--testPathIgnorePatterns` (alone or with `=`) are `ignore-filter`, and so is
- * `--test-path-ignore-patterns=cart`. The scan is one pass, linear in the value. It reads no positional argument;
- * `kindsOf` adds the `path-filter` of a positional test file or directory beside it.
+ * The words that open or close a shell compound command, or turn the status of a run around. A value that holds one as
+ * a whole word outside quotes gets no excused pipe, wherever it stands (`quoteModel`).
  */
-function scanKinds(value: string): Set<Kind> {
+const CONTROL_WORDS: ReadonlySet<string> = new Set([
+  "!",
+  "{",
+  "}",
+  "if",
+  "then",
+  "elif",
+  "else",
+  "fi",
+  "for",
+  "while",
+  "until",
+  "do",
+  "done",
+  "case",
+  "esac",
+  "select",
+  "function",
+  "coproc",
+]);
+
+/** Where a `#` that follows one of these characters starts a word, so a comment. */
+const COMMENT_BEFORE = new Set([" ", "\t", "\n", ";", "|", "&", "(", ")", "<", ">"]);
+
+/** The characters that end a word outside quotes, for the control-word test. */
+const WORD_BREAKS = new Set([" ", "\t", "\n", ";", "|", "&", "(", ")", "<", ">"]);
+
+/**
+ * Reads the quotes of a script value as a POSIX `sh` reads them, once, left to right. It gives null (read the value
+ * without the quote model, with no excused pipe: the old reading) when the quotes do not balance, or when the value
+ * holds a spelling in which a quote character may not be a quote for the shell: a backslash outside quotes, a backslash
+ * followed by the letter u anywhere (on the diff-line reading a JSON escape other than the quote, the backslash and the
+ * slash is kept as written, so a quote or a pipe spelled that way cannot be told from text), a `$` before a `'`, `(`, `{`
+ * or `[` (outside quotes, and inside double quotes too), a backtick outside single quotes, a here-document (`<<`) or a
+ * comment (a `#` that starts a word). Otherwise it gives `shellForms`: whether the value holds a round bracket outside
+ * quotes or a control word as a whole unquoted word, which switch the excused pipe off but keep the reading of quotes.
+ *
+ * Two other readers group the quoted words of a script value in their own way and are not changed: the positional
+ * reading (`scriptPositionals.ts`) and the coverage-flag reading (`ti10Coverage.ts`). So one value can read differently
+ * there (`vitest run '--exclude=src/a.test.ts'` is a positional test file to the positional reading and the skip-files
+ * flag to this scan).
+ */
+function quoteModel(value: string): { shellForms: boolean } | null {
+  if (value.includes(`${BACKSLASH}u`)) return null;
+  let quote = "";
+  let shellForms = false;
+  let bare = "";
+  let begun = false;
+  let quoted = false;
+  const endWord = () => {
+    if (begun && !quoted && CONTROL_WORDS.has(bare)) shellForms = true;
+    bare = "";
+    begun = false;
+    quoted = false;
+  };
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charAt(i);
+    const next = value.charAt(i + 1);
+    const expands = c === "$" && (next === "(" || next === "{" || next === "[" || next === "'");
+    if (quote === "'") {
+      if (c === "'") quote = "";
+    } else if (quote === '"') {
+      if (c === BACKSLASH) i++;
+      else if (c === "`" || expands) return null;
+      else if (c === '"') quote = "";
+    } else if (c === BACKSLASH || c === "`" || expands || (c === "<" && next === "<")) {
+      return null;
+    } else if (c === "#" && (i === 0 || COMMENT_BEFORE.has(value.charAt(i - 1)))) {
+      return null;
+    } else if (c === "'" || c === '"') {
+      quote = c;
+      begun = true;
+      quoted = true;
+    } else if (WORD_BREAKS.has(c)) {
+      endWord();
+      if (c === "(" || c === ")") shellForms = true;
+    } else {
+      bare += c;
+      begun = true;
+    }
+  }
+  if (quote !== "") return null;
+  endWord();
+  return { shellForms };
+}
+
+/**
+ * The weakening kinds in the value of a test script, in two readings, `now` and `old`. The value is read left to
+ * right: white space, `(` and `)` end a word, and the shell operators `;`, `|`, `||`, `&` and `&&` end a command. A
+ * line feed (a decoded `\n` of a JSON string) ends a command like `;` when the command has a word, and is a line break
+ * read as white space when it has none (after `&&`, `|`, `;` or at the start). A command position is the start of the
+ * value, the text after `||` or `;`, and the text after a line feed (not after `&&`, which keeps the runner's status).
+ * A single `|` loses the runner's status, because npm scripts run without `pipefail`, and is `status-lost`, with one
+ * exception: a pipeline right after `&&` that follows a command that runs tests (reached from the start, `&&`, `;` or a
+ * line feed), with no command that runs tests and no `xargs` word in it, no empty command, no `>|` or `|&`, and no round
+ * bracket or control word outside quotes, in a list that does not end at a single `&`. `&&` keeps the run's status and
+ * the pipe only joins the commands after it (`vitest run --coverage && cat coverage/lcov.info | coveralls`).
+ *
+ * Quotes are read as `sh` reads them (`quoteModel`): inside balanced quotes `|`, `&`, `;`, `(`, `)`, white space and a
+ * line feed are part of the word, and a word is compared without its quotes (`'--exclude'` is the flag `--exclude`). The
+ * quote reading is off, so every `|` counts and the words keep their quotes, when the quotes do not balance, or the value
+ * holds a backslash outside quotes, a backslash followed by u, a `$` before a `'`, a `$(`, `${`, `$[` or a backtick
+ * outside single quotes, a here-document or a comment. `old` is that reading always, as before the quote model. `now` is
+ * the quote reading plus the kinds the old reading finds in quoted text that the quote reading would not: a named flag
+ * at any word, and an `echo`, `true`, `:` or `exit 0` at the start or after `||`.
+ *
+ * A single `&` is `status-lost` when the command before it runs tests (`vitest run & wait`) or when it ends the script
+ * (`vitest run &`); a server started in the background before the run (`start-server & vitest run`) keeps the run's
+ * status and gives nothing. An `&` right after `>` or `<` (`2>&1`, `>&2`) is a redirection; an `&` before `>` (`&>log`)
+ * is a single `&`, which `sh` reads as a background run. An `echo` counts only when the script's exit status can be its
+ * own: it is not followed by `&&`, `|`, `&` or `;` (so `echo start && vitest run` is a banner, not a weakening). `true`
+ * or `:` after `||` or `;` ignores the status before it; at the start, with nothing after it or only `||`, it is the
+ * whole status (`"test": "true"`), read as `exit 0`. `-t` is a name filter except in a script that runs mocha (tested
+ * on the raw value). The flags of `NAMED_FLAGS` give their kind in either spelling: `--exclude` and
+ * `--testPathIgnorePatterns` (alone or with `=`) are `ignore-filter`, and so is `--test-path-ignore-patterns=cart`. The
+ * scan is one pass, linear in the value. It reads no positional argument; `kindsOf` adds the `path-filter` of a
+ * positional test file or directory beside it.
+ */
+function scanKinds(value: string): KindReadings {
+  const old = scan(value, null);
+  const model = quoteModel(value);
+  const now = model === null ? new Set(old.kinds) : scan(value, model).kinds;
+  for (const kind of old.kept) now.add(kind);
+  return { now, old: old.kinds };
+}
+
+/** The kinds of a value under the quote reading (`now`) and under the reading without quotes (`old`). */
+interface KindReadings {
+  now: Set<Kind>;
+  old: Set<Kind>;
+}
+
+/**
+ * One scan of a value. With `model` null this is the old reading (no quote model, every single `|` counts) and `kept`
+ * collects the kinds the quote reading adds back from it. With a model the quotes are read and one pipeline shape is
+ * excused (`scanKinds`).
+ */
+function scan(value: string, model: { shellForms: boolean } | null): { kinds: Set<Kind>; kept: Set<Kind> } {
   const found = new Set<Kind>();
+  const kept = new Set<Kind>();
   const mocha = RUNS_MOCHA.test(value);
+  const excusable = model !== null && !model.shellForms;
   let operator = "";
   let words: string[] = [];
   let word = "";
+  let quote = "";
+  let lastTestReached = false;
+  let pipelineExcusable = false;
+  let pipelinePiped = false;
+  let listExcused = false;
 
   const endWord = () => {
     if (word !== "") words.push(word);
@@ -188,37 +342,83 @@ function scanKinds(value: string): Set<Kind> {
   };
   const endCommand = (next: string) => {
     endWord();
-    const atCommandPosition = operator === "" || operator === "||" || operator === ";";
-    if (atCommandPosition && words[0] === "echo" && (next === "" || next === "||")) found.add("echo");
-    if (atCommandPosition && words[0] === "exit" && words[1] === "0") found.add("exit-0");
+    const tests = runsTests(words);
+    const xargs = words.some((w) => w.slice(w.lastIndexOf("/") + 1) === "xargs");
+    // The old reading keeps the named flags at any word, and an echo, true, `:` or `exit 0` at the start or after `||`.
+    const give = (kind: Kind, keep: boolean) => {
+      found.add(kind);
+      if (keep && model === null) kept.add(kind);
+    };
+    const fromStartOrOr = operator === "" || operator === "||";
+    const atCommandPosition = fromStartOrOr || operator === ";";
+    if (atCommandPosition && words[0] === "echo" && (next === "" || next === "||")) give("echo", fromStartOrOr);
+    if (atCommandPosition && words[0] === "exit" && words[1] === "0") give("exit-0", fromStartOrOr);
     // A lone `true` or `:` as the whole script, or before `||`, is the script's status: nothing runs the tests.
     const noop = words.length === 1 && (words[0] === "true" || words[0] === ":");
-    if (operator === "" && noop && (next === "" || next === "||")) found.add("exit-0");
-    if ((operator === "||" || operator === ";") && words.length === 1 && (words[0] === "true" || words[0] === ":")) {
-      found.add("or-true");
-    }
+    if (operator === "" && noop && (next === "" || next === "||")) give("exit-0", true);
+    if ((operator === "||" || operator === ";") && noop) give("or-true", operator === "||");
     for (const token of words) {
       if (token === "-t" && !mocha) found.add("name-filter");
       const name = flagName(token);
       for (const flag of NAMED_FLAGS) {
-        if (name === flag.name || (flag.prefix && name.startsWith(flag.name))) found.add(flag.kind);
+        if (name === flag.name || (flag.prefix && name.startsWith(flag.name))) give(flag.kind, true);
       }
     }
+    // A pipeline right after `&&` that follows a test run reached from the start, `&&`, `;` or a line feed keeps the run's
+    // status. Each command of it is judged once; its pipes count unless the whole pipeline and its list qualify.
+    if (operator !== "|") {
+      pipelineExcusable = excusable && operator === "&&" && lastTestReached;
+      pipelinePiped = false;
+    }
+    pipelineExcusable &&= words.length > 0 && !tests && !xargs;
+    if (next === "|") {
+      pipelinePiped = true;
+    } else if (pipelinePiped) {
+      if (pipelineExcusable && next !== "&") listExcused = true;
+      else found.add("status-lost");
+    }
+    // The list that holds an excused pipeline is sent to the background by a single `&`, the test run included.
+    if (next === "&" && listExcused) found.add("status-lost");
+    if (next === "&" || next === ";" || next === "") listExcused = false;
     // A single `&` after the test run backgrounds it: the script's status is then the next command's, not the run's.
     // A server or other helper started in the background before the run keeps the run's status.
-    if (next === "&" && runsTests(words)) found.add("status-lost");
+    if (next === "&" && tests) found.add("status-lost");
+    // Only a command whose program starts the test run grants the exception; `tests` stays the liberal reading above.
+    lastTestReached = startsTestRun(words) && (operator === "" || operator === "&&" || operator === ";");
     words = [];
   };
 
   for (let i = 0; i < value.length; i++) {
     const c = value.charAt(i);
+    if (model !== null && quote === "'") {
+      if (c === "'") quote = "";
+      else word += c;
+      continue;
+    }
+    if (model !== null && quote === '"') {
+      if (c === '"') {
+        quote = "";
+      } else if (c === BACKSLASH) {
+        const escaped = value.charAt(i + 1);
+        if (escaped === '"' || escaped === BACKSLASH || escaped === "$" || escaped === "`") word += escaped;
+        else if (escaped !== "\n") word += c + escaped;
+        i++;
+      } else {
+        word += c;
+      }
+      continue;
+    }
+    if (model !== null && (c === "'" || c === '"')) {
+      quote = c;
+      continue;
+    }
     const redirection = c === "&" && (value.charAt(i - 1) === ">" || value.charAt(i - 1) === "<");
     if (c === ";" || c === "|" || (c === "&" && !redirection)) {
       let op = c;
       if ((c === "|" || c === "&") && value.charAt(i + 1) === c) {
         op = c + c;
         i++;
-      } else if (c === "|") {
+      } else if (c === "|" && (!excusable || value.charAt(i - 1) === ">" || value.charAt(i + 1) === "&")) {
         found.add("status-lost");
       }
       endCommand(op);
@@ -238,18 +438,32 @@ function scanKinds(value: string): Set<Kind> {
   // A script that ends with a single `&` backgrounds its last command and exits 0 at once, whatever that command is.
   if (operator === "&" && word === "" && words.length === 0) found.add("status-lost");
   endCommand("");
-  return found;
+  return { kinds: found, kept };
 }
 
 /**
- * The kinds of a script value: those of `scanKinds`, plus `path-filter` when `positional` is true and the runner
- * commands of the value name only some of the tracked test files (a positional test file or directory, CORE-621).
- * `positional` is false for a script that has no base value: a new key gives no positional finding.
+ * The kinds of a script value in both readings: those of `scanKinds`, plus `path-filter` when `positional` is true and
+ * the runner commands of the value name only some of the tracked test files (a positional test file or directory,
+ * CORE-621). `positional` is false for a script that has no base value: a new key gives no positional finding.
  */
-function kindsOf(value: string, tests: TestFiles, positional: boolean): Set<Kind> {
+function kindsOf(value: string, tests: TestFiles, positional: boolean): KindReadings {
   const found = scanKinds(value);
-  if (positional && narrowsByPositionals(value, tests)) found.add("path-filter");
+  if (positional && narrowsByPositionals(value, tests)) {
+    found.now.add("path-filter");
+    found.old.add("path-filter");
+  }
   return found;
+}
+
+const NO_KINDS = (): KindReadings => ({ now: new Set(), old: new Set() });
+
+/**
+ * Whether a kind of the head value is reported over its base: it is in the head's quote reading and either the base's
+ * quote reading lacks it, or the head's old reading has it and the base's old reading lacks it (so no signal today's
+ * comparison gives is lost for another reason than the pipe exception and the quote reading of the head value).
+ */
+function reported(kind: Kind, head: KindReadings, base: KindReadings): boolean {
+  return head.now.has(kind) && (!base.now.has(kind) || (head.old.has(kind) && !base.old.has(kind)));
 }
 
 /**
@@ -257,7 +471,8 @@ function kindsOf(value: string, tests: TestFiles, positional: boolean): Set<Kind
  * script is one whose key starts with `test`. A test script gives one signal per weakening kind in its value, at its
  * line in the new file, unless the same key already had that kind at base: `||` before `true`, `echo` or `exit 0` as a
  * command (at the start, after `||`, after `;` or after a line feed), `--passWithNoTests`, `--testPathPattern`, `-t` or
- * `--testNamePattern`, a single `|`, a single `&` after the test run or at the end (the exit status is no longer the
+ * `--testNamePattern`, a single `|` outside the excused pipeline (a pipeline right after `&&` that follows the test
+ * run, such as a coverage upload), a single `&` after the test run or at the end (the exit status is no longer the
  * runner's), and `--exclude` or `--testPathIgnorePatterns`, each named flag in its dashed spelling too
  * (`--pass-with-no-tests`). A positional test file or directory after a listed runner (`vitest run src/one.test.ts`,
  * `jest src/cart`) is a `path-filter` when the script's runner commands together name fewer than all the tracked test
@@ -265,7 +480,10 @@ function kindsOf(value: string, tests: TestFiles, positional: boolean): Set<Kind
  * and a pattern that names no tracked test excuse or give nothing (`scriptPositionals.ts`). A `pretest` or `posttest`
  * script removed is a signal at its old line. A test script that carried coverage flags at base and now narrows what
  * coverage measures or no longer switches coverage on is a `coverage-narrowed` signal (`ti10Coverage.ts`); in the
- * diff-line reading a removed key is compared with at most 16 distinct removed values, and past that it reports.
+ * diff-line reading a removed key is compared with at most 16 distinct removed values, and past that it reports. The
+ * base value is read by the same rules as the head value, in both readings (`reported`): a pipe that is excused or
+ * quoted at base accounts for no pipe at head, and a flag that only the quote reading finds at base (`'--exclude'`)
+ * accounts for that flag at head only when the head writes it in quotes too.
  *
  * When `options.sources` holds both the base text and the head text of the file and both parse as JSON, the `scripts`
  * objects are compared, so the layout of the file does not matter. Otherwise (no sources, a side unavailable, a text
@@ -348,9 +566,10 @@ function scriptsObjectFindings(
   for (const [key, value] of head.values) {
     if (!key.startsWith("test")) continue;
     const baseValue = base.values.get(key);
-    const before = baseValue === undefined ? new Set<Kind>() : kindsOf(baseValue, tests, true);
-    for (const kind of kindsOf(value, tests, baseValue !== undefined)) {
-      if (before.has(kind)) continue;
+    const before = baseValue === undefined ? NO_KINDS() : kindsOf(baseValue, tests, true);
+    const now = kindsOf(value, tests, baseValue !== undefined);
+    for (const kind of now.now) {
+      if (!reported(kind, now, before)) continue;
       if (kind === "pass-with-no-tests" && noTestFiles) continue;
       add(head.lines.get(key) ?? null, kind);
     }
@@ -373,7 +592,7 @@ function diffLineFindings(
   noTestFiles: boolean,
   tests: TestFiles,
 ): Array<{ line: number | null; kind: Kind }> {
-  const removedKinds = new Map<string, Set<Kind>>();
+  const removedKinds = new Map<string, KindReadings>();
   const removedCoverage = new Map<string, { scopes: Map<string, ScriptCoverage>; overflow: boolean }>();
   const removedHooks: Array<{ key: string; line: number }> = [];
   const addedKeys = new Set<string>();
@@ -384,8 +603,10 @@ function diffLineFindings(
       const script = parseScriptLine(entry.text);
       if (script === null) continue;
       if (script.key.startsWith("test")) {
-        const kinds = removedKinds.get(script.key) ?? new Set<Kind>();
-        for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
+        const kinds = removedKinds.get(script.key) ?? NO_KINDS();
+        const read = kindsOf(script.value, tests, true);
+        for (const kind of read.now) kinds.now.add(kind);
+        for (const kind of read.old) kinds.old.add(kind);
         removedKinds.set(script.key, kinds);
         const scope = scriptCoverage(script.value);
         if (carriesCoverage(scope.merged)) {
@@ -408,8 +629,9 @@ function diffLineFindings(
       addedKeys.add(script.key);
       if (!script.key.startsWith("test")) continue;
       const before = removedKinds.get(script.key);
-      for (const kind of kindsOf(script.value, tests, before !== undefined)) {
-        if (before?.has(kind)) continue;
+      const readings = kindsOf(script.value, tests, before !== undefined);
+      for (const kind of readings.now) {
+        if (!reported(kind, readings, before ?? NO_KINDS())) continue;
         if (kind === "pass-with-no-tests" && noTestFiles) continue;
         found.push({ line: entry.line, kind });
       }

@@ -179,7 +179,7 @@ const lastSegment = (word: string): string => word.slice(word.lastIndexOf("/") +
  * The index of the first word after a package manager's `test` script word, or -1 when the command has none. The
  * workspace flags before the script word are the list TI11 reads (`packageManagerFlags.ts`).
  */
-function scriptStart(words: readonly string[]): number {
+export function scriptStart(words: readonly string[]): number {
   if (!PACKAGE_MANAGERS.has(words[0] as string)) return -1;
   let i = 1;
   for (;;) {
@@ -193,6 +193,37 @@ function scriptStart(words: readonly string[]): number {
   if (words[i] === "run") i += 1;
   const script = words[i];
   return script !== undefined && TEST_SCRIPT.test(script) ? i + 1 : -1;
+}
+
+/** A shell assignment word before a command (`NODE_ENV=test`). */
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+
+/**
+ * The index of the program word of a command: after its `VAR=value` assignments, an `env` or `cross-env` with the
+ * assignments after it, and one launcher that runs the next word as a program (`npx`, `bunx`, `bun x`, `npm exec`,
+ * `pnpm exec`, `pnpm dlx`, `yarn exec`, and `yarn` before a word that is no script it runs itself). Flags of `npx` and
+ * `bunx` (`--yes`) are skipped; a launcher not listed here is the program. The index can be `words.length`.
+ */
+export function executableStart(words: readonly string[]): number {
+  let i = 0;
+  while (words[i] !== undefined && ASSIGNMENT.test(words[i] as string)) i += 1;
+  if (words[i] === "env" || words[i] === "cross-env") {
+    i += 1;
+    while (words[i] !== undefined && ASSIGNMENT.test(words[i] as string)) i += 1;
+  }
+  const first = words[i];
+  const second = words[i + 1];
+  if (first === "npx" || first === "bunx") {
+    i += 1;
+    while (words[i]?.startsWith("-") === true) i += 1;
+  } else if (first === "bun" && second === "x") i += 2;
+  else if (first === "npm" && second === "exec") i += 2;
+  else if (first === "pnpm" && (second === "exec" || second === "dlx")) i += 2;
+  else if (first === "yarn" && second === "exec") i += 2;
+  else if (first === "yarn" && second !== undefined && !second.startsWith("-") && second !== "run") {
+    if (!TEST_SCRIPT.test(second)) i += 1;
+  }
+  return i;
 }
 
 /** The index of the first word after the runner word of a command, or -1 when the command runs no listed runner. */

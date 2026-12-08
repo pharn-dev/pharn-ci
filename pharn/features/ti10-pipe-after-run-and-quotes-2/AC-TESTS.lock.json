@@ -1,0 +1,145 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "ti10-pipe-after-run-and-quotes-2",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "ti10-pipe-after-run-and-quotes-2",
+    "spec_content_hash": "0b000ee25941092bed0c97f6fd24aede827a2befe87033c66b86a5d22e8ba4d2"
+  },
+  "mapping": {
+    "path": "pharn/features/ti10-pipe-after-run-and-quotes-2/AC-TESTS.md",
+    "sha256": "dba463a3addaabf7c5392f0d5d21daa20a6e87302cbfb1093dd8b9da60e930f0"
+  },
+  "files": [
+    {
+      "path": "packages/core/test/ac-ti10pq2-docs.test.ts",
+      "sha256": "2ea95c6f458b39594f132bba949917e59130ae7cdfb44c2621cf967af70d1767"
+    },
+    {
+      "path": "packages/core/test/ac-ti10pq2-fixtures.test.ts",
+      "sha256": "dc1b2da6b9136ca934ebec446cd9bcffff8e796acca9d4c8cc51565b8e6c5e4b"
+    },
+    {
+      "path": "packages/core/test/ac-ti10pq2-pipe-after-run.test.ts",
+      "sha256": "3a80929248e8b98be61bf5c3d409e4801e0e8e7bf8f425d887e9433c68a44288"
+    },
+    {
+      "path": "packages/core/test/ac-ti10pq2-quotes.test.ts",
+      "sha256": "415562c3b497f3de8514ed22bd61ac6277e40db9979f46e3bf89182e9d2791c0"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "63f90cdb7be45008c11992e024d285f9f1d673592e56a0c9a71341ab6d80c4ff",
+    "files_sha256": "ac7813c2f3d3d58d621c5630cf2318804bb764e6a596c4dd0f8a3a4773a1fb8c",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "f067ff5ea1c6eda69a4bf7f7f56b79f137dd9098bc5f230ed8f9887d52bc1f63"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-fixtures.test.ts::CORE-591: the upload piped after the run passes TI10 › AC-1: no directory named block-pipe-after-and-upload is left in fixtures/test-integrity/TI10",
+          "packages/core/test/ac-ti10pq2-fixtures.test.ts::CORE-591: the upload piped after the run passes TI10 › AC-1: pass-pipe-after-and-upload, read on the diff lines alone, gives no TI10",
+          "packages/core/test/ac-ti10pq2-fixtures.test.ts::CORE-591: the upload piped after the run passes TI10 › AC-1: pass-pipe-after-and-upload-sources, with both package.json texts in the test sources, gives no TI10"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-pipe-after-run.test.ts::CORE-591: a pipe after the run (Rule 1) › AC-2: an upload pipeline right after `&&` that follows the test run gives no TI10 (diff lines)",
+          "packages/core/test/ac-ti10pq2-pipe-after-run.test.ts::CORE-591: a pipe after the run (Rule 1) › AC-2: an upload pipeline right after `&&` that follows the test run gives no TI10 (scripts objects)"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-pipe-after-run.test.ts::CORE-591: a pipe after the run (Rule 1) › AC-3: an excused upload followed by `|| true` gives only the ignored-status sentence (diff lines)",
+          "packages/core/test/ac-ti10pq2-pipe-after-run.test.ts::CORE-591: a pipe after the run (Rule 1) › AC-3: an excused upload followed by `|| true` gives only the ignored-status sentence (scripts objects)"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-pipe-after-run.test.ts::CORE-591: a pipe after the run (Rule 1) › AC-4: a pipe excused or quoted in the base value does not excuse a pipe that counts in the head value (diff lines)",
+          "packages/core/test/ac-ti10pq2-pipe-after-run.test.ts::CORE-591: a pipe after the run (Rule 1) › AC-4: a pipe excused or quoted in the base value does not excuse a pipe that counts in the head value (scripts objects)"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-fixtures.test.ts::CORE-591: a pipe inside balanced quotes passes TI10 › AC-5: pass-quoted-pipe, read on the diff lines alone, gives no TI10",
+          "packages/core/test/ac-ti10pq2-fixtures.test.ts::CORE-591: a pipe inside balanced quotes passes TI10 › AC-5: pass-quoted-pipe-sources, with both package.json texts in the test sources, gives no TI10"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-quotes.test.ts::CORE-591: operators and word breaks inside balanced quotes (Rule 2) › AC-6: an operator, a word break or a line feed inside balanced quotes gives no TI10 (diff lines)",
+          "packages/core/test/ac-ti10pq2-quotes.test.ts::CORE-591: operators and word breaks inside balanced quotes (Rule 2) › AC-6: an operator, a word break or a line feed inside balanced quotes gives no TI10 (scripts objects)"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-quotes.test.ts::CORE-591: operators and word breaks inside balanced quotes (Rule 2) › AC-7: a flag or command word written in quotes counts, and quoted text is one word (diff lines)",
+          "packages/core/test/ac-ti10pq2-quotes.test.ts::CORE-591: operators and word breaks inside balanced quotes (Rule 2) › AC-7: a flag or command word written in quotes counts, and quoted text is one word (scripts objects)"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-docs.test.ts::CORE-591: docs/LIMITS.md, What TI10 misses › AC-8: names the excused pipe, the honest pipes that still block, the values read without quotes and the quote gaps"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti10pq2-docs.test.ts::CORE-591: docs/checks/test-integrity.md and CHANGELOG.md › AC-9: the TI10 row and one Unreleased line of the changelog say what is no longer counted"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

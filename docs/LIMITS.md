@@ -1193,16 +1193,36 @@ and no JSON parser.
   on one line with other keys) are not read. A `package.json` written on one line is read when both texts are in the
   sources; on the fallback it is still not read. A diff without kept text still yields TI10 when both texts are in the
   sources.
-- **Escapes are decoded only on the scripts object.** A JSON escape in a script value (`\n`, `|` for a pipe, `&`
-  for `&`) is decoded when the `scripts` objects are compared, and read as written on the fallback, so on the fallback a
-  command after an escaped line feed, or a `||` written as escapes, is missed. On the scripts object a line feed in a
-  value separates commands like `;`, and a line feed after `&&`, `|` or `;` is a line break; TI10 does not model quotes,
-  so a line feed inside a quoted word is read the same way.
-- **No quote model.** TI10 reads a script value as words and operators and never as shell quoting: a `|`, `&`, `;` or
-  line feed inside single or double quotes is read as an operator, and a quoted word is read with its quotes
-  (`'--exclude'` is not the flag `--exclude`). So a quoted pipe can block an honest script
-  (`vitest run && echo 'ok | done'`), and a flag written in quotes is missed. Only the positional reading (the bullet
-  after next) and the coverage-flag reading (the next bullet) group quoted words; the kinds above do not.
+- **Escapes are decoded only on the scripts object.** A JSON escape in a script value (`\n`, or a backslash followed
+  by `u` and four hex digits, which can spell a `|`, an `&` or a quote character) is decoded when the `scripts` objects
+  are compared, and read as written on the fallback, so on the fallback a command after an escaped line feed, or a `||`
+  written as escapes, is missed. On the scripts object a line feed in a value separates commands like `;`, and a line
+  feed after `&&`, `|` or `;` is a line break; a line feed inside balanced quotes is part of the word (the next
+  bullet). On the fallback an escape read as written is a backslash, so a value that holds one outside quotes is read
+  without the quote reading and without the pipe exception: an upload on the line after the run (`vitest run &&`, an
+  escaped line feed, then `cat coverage/lcov.info | coveralls`) still blocks on the fallback, though it passes on the
+  scripts object.
+- **Quotes.** Quotes are read as `sh` reads them (POSIX `sh`, which npm runs scripts with on Linux and macOS). A
+  script value whose quotes balance is read with its quoted text as part of the word: a `|`, `&`, `;`, `(`, `)`, white
+  space or line feed inside single or double quotes is not an operator or a word break, and a word is compared without
+  its quotes (`'--exclude'` is the flag `--exclude`, and `|| 'true'` ignores the status like `|| true`). A value is read
+  without the quote reading, as words and operators with the quotes kept (so a quoted pipe there counts and a quoted
+  flag is missed), when its quotes do not balance or when it holds a backslash outside quotes, a backslash followed by
+  `u` anywhere, a `$` before a `'` (`$'…'`), a command substitution (`$(` or a backtick, inside double quotes too), a
+  `${` or a `$[`, a here-document (`<<`) or a comment (a `#` that starts a word). Text inside balanced quotes is one
+  word, so the quote reading leaves unread most of a command string handed to a shell
+  (`sh -c 'vitest run | tee log'`): a pipe, `;` or `&` there is not counted, and neither is a `-t`
+  (`sh -c 'vitest run -t foo'`) or an `echo`, `true`, `:` or `exit 0` after a `;` or a line feed
+  (`sh -c 'vitest run; true; tsc'`). The flags TI10 names, and an `echo`, `true`, `:` or `exit 0` at the start or after
+  `||`, are still read word by word inside quotes, as before CORE-591, so `sh -c 'vitest run --exclude dist'` and
+  `sh -c 'vitest run || true; tsc'` count, and so does a message that names such a flag
+  (`vitest run && echo 'skip with --exclude dist'`), a false block. npm on Windows runs scripts with `cmd.exe`, where
+  `'` is not a quote, so a pipe inside single quotes is real there and TI10 does not see it. A pull request can also
+  choose another shell for its scripts: a `script-shell` setting in a committed `.npmrc` (npm and pnpm honour it), or
+  yarn 2 and later, which runs scripts with its own shell. Where such a shell reads quotes differently from `sh`, a
+  pipe TI10 reads as quoted text can be real, and TI10 does not see it: it does not read which shell runs the script.
+  The positional reading (the bullet after next) and the coverage-flag reading (the next bullet) group quoted words in
+  their own way.
 - **Coverage flags.** The coverage flags of a test script that carried coverage flags at base are read, in the words of
   the positional reading: `--coverage`, `--coverage=true`, `--coverage.enabled`, `--coverage.enabled=true`,
   `--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`, `--coveragePathIgnorePatterns`,
@@ -1265,8 +1285,33 @@ and no JSON parser.
   - a base glob changed to the directory it expands to (`bun test runtime-tests/bun/*` to `bun test runtime-tests/bun`,
     `honojs/hono#5433`): a word with `*` is not read, so the base counts as a full run and the head directory as a
     filter.
-- **Forms that lose the exit status or skip files.** A single `|` anywhere in a test script counts, whether it is quoted,
-  a pipe into `xargs` (`cat list | xargs vitest run`) or a `>|` redirection. A single `&` counts when the command before
+- **Forms that lose the exit status or skip files.** A single `|` counts, with one exception: a pipeline right after
+  `&&` that follows a command that runs tests, with no command that runs tests and no `xargs` in it, is not counted,
+  because `&&` keeps the run's status and the pipe only joins the commands after it
+  (`vitest run --coverage && cat coverage/lcov.info | coveralls`). The command before the `&&` must itself start the
+  script or come after `&&`, `;` or a line feed (`tsc || vitest run && cat coverage/lcov.info | coveralls` still
+  counts, because the run is skipped when `tsc` passes); the list the pipeline is in must not end at a single `&`
+  (`… | coveralls & wait` sends the test run to the background and still counts); and the value must be read with the
+  quote reading (the Quotes bullet) and hold no round brackets and no shell control word outside quotes (`!`, `{`, `}`,
+  `if`, `then`, `elif`, `else`, `fi`, `for`, `while`, `until`, `do`, `done`, `case`, `esac`, `select`, `function`,
+  `coproc`, at any position). The command before the `&&` must start the test run: its program, after any `VAR=value`
+  words and one launcher (`npx`, `bunx`, `bun x`, `npm exec`, `pnpm exec`, `pnpm dlx`, `yarn`, `yarn exec`, `env`,
+  `cross-env`), is a runner TI10 names, by name or by path (`./node_modules/.bin/vitest`), `node --test`, or a package
+  manager running a test script (`pnpm test`, `npm run test:unit`). A command that only names a runner
+  (`printf vitest && false | cat`, `echo jest && …`) does not open the exception, and neither does a launcher TI10
+  does not know (`dotenv -- vitest run && cat coverage/lcov.info | coveralls`), a false block. A command inside the
+  pipeline counts as a test run by its words alone, by the word test of the `&` rule below, so a command of the
+  pipeline that runs tests through a variable or a shell string (`$RUNNER`, `sh -c 'vitest run'`) does not close it.
+  Every other single `|` counts, an honest one too, and those are false blocks: a pipe after `;`, after `||` or after a
+  line feed (`vitest run; cat coverage/lcov.info | coveralls`), a second upload pipeline
+  (`vitest run && cat a | coveralls && cat b | codecov`), an upload after a command between it and the run
+  (`vitest run && tsc && cat coverage/lcov.info | coveralls`) or after a runner the list does not name
+  (`istanbul cover _mocha && …`), a pipe into `xargs` (`vitest run && ls | xargs vitest`, `… | env xargs node`), a `>|`
+  redirection, a `|&`, an upload in a value that holds round brackets or a shell control word, even as plain text
+  (`… | coveralls && echo done`), or a spelling the Quotes bullet reads without the quote reading (a comment,
+  `--sha $(git rev-parse HEAD)`), and an edit of a script whose earlier pipe was excused into a pipe that is not (the
+  bullet on a weakening already there). What follows an excused pipeline is read as usual
+  (`… | coveralls || true` ignores the status). A single `&` counts when the command before
   it runs tests (`vitest run & wait`, `vitest run &>log`: `sh`, which is `dash` on Ubuntu runners, reads the `&` before
   `>` as a background run) or when it ends the script (`vitest run &`). A command runs tests when a word of it is
   `vitest`, `jest`, `mocha`, `ava`, `tap`, `uvu`, `jasmine`, `karma`, `playwright`, `cypress` or `pytest` (by its last
@@ -1277,13 +1322,14 @@ and no JSON parser.
   (`node run-tests.js & wait`) is missed unless the `&` ends the script. An
   `&` directly after `>` or `<` (`2>&1`, `>&2`) is a redirection and does not count. A subshell after `||` or `;`
   (`|| (true)`, `; (exit 0)`) reads like the command inside it. `--exclude` and `--testPathIgnorePatterns`, alone or
-  with `=`, added to a test script count as skipping test files. All of these are found only when added: an existing
-  pipe or flag is excused by key.
-- **Two false blocks.** Outside the `&` rule and the positional reading, the weakening kinds do not know which command
-  is the test runner, so two honest scripts
-  block when the form is added: a coverage upload after the runner (`vitest run --coverage && cat coverage/lcov.info | coveralls`), and a
-  coverage wrapper's own flag (`c8 --exclude dist vitest run`, `nyc --exclude …`). Two fixtures pin both
-  (`block-pipe-after-and-upload`, `block-coverage-wrapper-exclude`). The accept label is the way through.
+  with `=`, added to a test script count as skipping test files. All of these are found only when added: a pipe or flag
+  that already counted at base is excused by key, but a pipe at base that is not counted (inside quotes, or in the
+  pipeline after the run) excuses no pipe at head, and a flag that only the quote reading finds at base (`'--exclude'`)
+  excuses that flag at head only when the head writes it in quotes too (the bullet on a weakening already there).
+- **A false block.** Outside the `&` rule, the pipe exception and the positional reading, the weakening kinds do not
+  know which command is the test runner, so an honest script blocks when it adds a coverage wrapper's own flag
+  (`c8 --exclude dist vitest run`, `nyc --exclude …`). The fixture `block-coverage-wrapper-exclude` pins this false
+  block. The accept label is the way through.
 - **Still missed after the subshell reading.** A brace group after `||` (`|| { true; }`) and an absolute-path `true`
   (`|| /bin/true`) are not read. A flag TI10 names counts in its dashed spelling as in its camelCase one
   (`--pass-with-no-tests`, `--test-path-ignore-patterns`, `--test-path-pattern`, `--test-name-pattern`), but a
@@ -1302,6 +1348,11 @@ and no JSON parser.
   `vitest run && eslint .`) is not a finding.
 - **A weakening that was already there is excused by key.** The same key with the same form at base (a removed line
   on the fallback) accounts for the one at head, so moving `|| true` to another command of the same script is missed.
+  A pipe at base that is not counted (inside quotes, or in the pipeline after the run) excuses no pipe at head, so an
+  edit of an excused upload into a pipe that counts blocks (`… | coveralls` to `… | coveralls # upload`, a
+  `--sha $(git rev-parse HEAD)` added, or a second upload after `;`), where before CORE-591 the base pipe accounted for
+  it. A flag that only the quote reading finds at base (`'--exclude'`) excuses that flag at head only when the head
+  writes it in quotes too.
 - **`--passWithNoTests` is excused only when no tracked file is a test file.** An empty list of tracked files (git
   failed) does not excuse it, and a diff that deletes a test file does not either.
 - **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8); at most 20 signals are

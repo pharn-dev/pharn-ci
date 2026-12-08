@@ -1,0 +1,78 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:292",
+      "problem": "The plan's list of what gets looser, and its LIMITS Quotes bullet, name only a pipe, `;` or `&` inside a quoted command string, but the quote reading also stops counting a named flag, `-t`, `|| true` or `echo` written inside one (`sh -c 'vitest run --exclude dist'`, `eval '...'`, `concurrently \"vitest run --passWithNoTests\"`), each of which today's whitespace split counts; the SPEC accepts this as a word break inside balanced quotes, but neither the plan nor the planned docs say it, so the recall loss is unlabeled (the corpus run measures false blocks, not misses). Question for the human: name it in docs/LIMITS.md, or keep the old reading's named-flag kinds in the head reading so only operators and word breaks get looser.",
+      "evidence": "A command string handed to a shell is one quoted word (`sh -c 'vitest run | tee log'`). ... Text inside balanced quotes is one word, so the quote reading leaves unread a command string handed to a shell (`sh -c 'vitest run | tee log'`): a pipe, `;` or `&` there is not counted."
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "important",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:543",
+      "problem": "The corpus baseline is the N1 re-run at commit 4d4e37a (PR 315), which predates three TI10 changes with no corpus record (PR 318 and PR 319 coverage-narrowed, PR 338 CORE-590 dashed flags), so a TI10 row the CORE-591 run finds and the baseline lacks may come from those changes and be misattributed to this one in docs/precision/core-591/TI10.md and the PRECISION.md old/new split; the plan should also run the corpus at the parent commit 3019cf9f (or otherwise attribute each new row) before calling a row new.",
+      "evidence": "Compare every TI10 row with the TI10 rows of `docs/precision/n1-rerun/review-ts.csv` and `review-py.csv` (today one: the `honojs/hono#5433` positional false block); a row there that is gone is a removed finding, a row not there is new"
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:492",
+      "problem": "The planned LIMITS list of honest pipes that still block omits two plausible shapes the rules block: a command between the run and the upload (`vitest run && tsc && cat coverage/lcov.info | coveralls`, or `istanbul cover _mocha && cat ... | coveralls`, where `_mocha` is no listed runner) and an unquoted control word used as plain text (`... | coveralls && echo done`); the exception sentence implies them, but naming them would save a maintainer a confused accept label.",
+      "evidence": "Every other single `|` counts, an honest one too, and those are false blocks: a pipe after `;`, after `||` or after a line feed (`vitest run; cat coverage/lcov.info | coveralls`), a second upload pipeline"
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P3",
+      "severity": "minor",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:109",
+      "problem": "The plan adds a third, module-private quote reader to the same script value beside the ones in scriptPositionals.ts and ti10Coverage.ts, and the readers already disagree on one value (`'--exclude=src/a.test.ts'` is a positional to one and a flag to the other, AC-7), so a maintainer changing one has no pointer to the others; the doc comment of `quoteModel` should name the other two readers and how they differ, or the plan should record a follow-up to unify them.",
+      "evidence": "A new module-private function `quoteModel(value: string): { shellForms: boolean } | null` reads the value once, left to right. ... The positional reading (`scriptPositionals.ts`) and the coverage-flag reading (`ti10Coverage.ts`) already group quoted words in their own way and are not touched."
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:526",
+      "problem": "The escape check of step 8 runs before step 9 writes docs/PRECISION.md and docs/precision/core-591/, and its file lists (the five tracked files, untracked files under fixtures/test-integrity/TI10 and packages/core/test) cover none of them, so the decision-10 check never reads the precision files this change adds.",
+      "evidence": "const tracked=[\"packages/core/src/signals/ti10.ts\",\"packages/core/test/ti10-case-fixtures.test.ts\",\"docs/LIMITS.md\",\"docs/checks/test-integrity.md\",\"CHANGELOG.md\"]; ... \"--\",\"fixtures/test-integrity/TI10\",\"packages/core/test\"]"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:342",
+      "problem": "The plan has the build run `rmdir` on a plan-named path through Bash, which is neither a line of the build stage nor a project tool, while apply-plan-deletions.mjs exists so that no plan path rides a shell line; the plan should say that the rmdir runs after apply-plan-deletions.mjs in the build's Step 3 and what the build does if it is refused (AC-1 and ti10-case-fixtures.test.ts then fail locally only, since git tracks no empty directory).",
+      "evidence": "`pharn/floor/apply-plan-deletions.mjs` removes only the file, so the build then removes the emptied directory with `rmdir fixtures/test-integrity/TI10/block-pipe-after-and-upload`"
+    },
+    {
+      "id": "G1-7",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:126",
+      "problem": "Some of the plan's own stricter choices have no pinning test: `$'` inside double quotes, `$[` outside quotes, `<<<`, a `#` comment after `<` or `>`, an empty quoted run counting as no word and a quoted `'mocha'` no longer suspending `-t`; the keeps test pins only `$'` outside quotes, `\"$[1]\"`, `${F}`, a backtick and `$(date)` inside double quotes, so a later edit could drop the others silently.",
+      "evidence": "`$[` and `$'` inside double quotes are this plan's additions, each only stricter."
+    },
+    {
+      "id": "G1-8",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "important",
+      "file": "pharn/features/ti10-pipe-after-run-and-quotes-2/PLAN.md:561",
+      "problem": "a PII-shaped pattern appears in the plan (scan-plan-pii, privacy griller's deterministic half)",
+      "evidence": "scan-plan-pii matched kind email-literal on line 561"
+    }
+  ]
+}

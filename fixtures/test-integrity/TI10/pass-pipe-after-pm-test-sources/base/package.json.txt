@@ -1,0 +1,10 @@
+{
+  "name": "a",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "test": "pnpm test",
+    "typecheck": "tsc --noEmit"
+  }
+}

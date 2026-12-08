@@ -1,0 +1,10 @@
+{
+  "name": "a",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "test": "NODE_ENV=test vitest run && cat lcov | coveralls",
+    "typecheck": "tsc --noEmit"
+  }
+}
