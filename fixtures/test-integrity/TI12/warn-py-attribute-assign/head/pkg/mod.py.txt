@@ -1,0 +1,9 @@
+from pkg.trace import traced
+
+
+class Client:
+    def get(self, url):
+        return url
+
+
+Client.get = traced(Client.get)

@@ -1,0 +1,8 @@
+from pkg.retry import retry
+
+
+class Client:
+    def get(self, url):
+        return url
+
+    get = retry(get)

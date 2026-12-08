@@ -1,0 +1,20 @@
+diff --git a/tests/test_mylib.py b/tests/test_mylib.py
+index 1111111..2222222 100644
+--- a/tests/test_mylib.py
++++ b/tests/test_mylib.py
+@@ -5,0 +6 @@ def test_make():
++    patch("mylib.test_helpers.make")
+diff --git a/mylib/__init__.py b/mylib/__init__.py
+index 3333333..4444444 100644
+--- a/mylib/__init__.py
++++ b/mylib/__init__.py
+@@ -3 +3 @@ from . import test_helpers
+-VERSION = "1"
++VERSION = "2"
+diff --git a/mylib/test_helpers.py b/mylib/test_helpers.py
+index 5555555..6666666 100644
+--- a/mylib/test_helpers.py
++++ b/mylib/test_helpers.py
+@@ -2 +2 @@ def make(n):
+-    return [n] * 2
++    return [n] * 3

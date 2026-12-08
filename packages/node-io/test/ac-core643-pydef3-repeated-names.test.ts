@@ -315,7 +315,7 @@ describe("TI12 on Python names defined more than once, bound again, or named lik
   );
 
   it(
-    "AC-17: constructor, toString, __proto__ and hasOwnProperty are names like any other, at top level and as class members",
+    "AC-17: constructor, toString, __proto__ and hasOwnProperty are names like any other, at top level and as members of a class with a base (reported) and of one without (not)",
     async () => {
       for (const name of INHERITED) {
         const second = mocker(`pkg.mod.${name}`);
@@ -325,8 +325,16 @@ describe("TI12 on Python names defined more than once, bound again, or named lik
         });
         expectOneTi12(report, second.target, addedLine(1), [second.target, "pkg/mod.py"], ["pkg.mod.helper"]);
       }
+      // Round 2 (S2): Installer(Base) does not define these names, so each may be inherited and is reported.
       for (const name of INHERITED) {
         const target = `pkg.mod.Installer.${name}`;
+        const call = mocker(target);
+        const report = await exampleRun({ added: [call], changed: [editLine("pkg/mod.py", MOD, 30)] });
+        expectOneTi12(report, target, addedLine(0), [named(call), "pkg/mod.py"], []);
+      }
+      // Base has no base class and no changed line outside its methods: the same four names give no finding.
+      for (const name of INHERITED) {
+        const target = `pkg.mod.Base.${name}`;
         const report = await exampleRun({ added: [mocker(target)], changed: [editLine("pkg/mod.py", MOD, 30)] });
         expectNoTi12(report, target);
       }

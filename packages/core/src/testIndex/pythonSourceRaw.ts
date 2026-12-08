@@ -10,11 +10,11 @@ import { MAX_TEST_NAME_CHARS, type TestIndexRefusalReason } from "./types.js";
 /** The reasons the interpreter gives for refusing one source file. */
 const REFUSAL_REASONS: readonly string[] = ["syntax-error", "too-deep", "too-large", "parser-threw"];
 const REFUSED_KEYS: readonly string[] = ["id", "parsed", "reason"];
-const PARSED_KEYS: readonly string[] = ["id", "parsed", "defs", "binds", "star"];
+const PARSED_KEYS: readonly string[] = ["id", "parsed", "defs", "binds", "star", "rebound", "reboundAttrs"];
 const DEF_KEYS: readonly string[] = ["name", "kind", "line", "endLine", "parent"];
+/** A class definition carries its `DEF_KEYS` and these two. */
+const CLASS_DEF_KEYS: readonly string[] = [...DEF_KEYS, "hasBases", "rebound"];
 const BIND_KEYS: readonly string[] = ["name", "level", "module", "attr", "plain"];
-/** Keys a parsed source entry may carry beyond `PARSED_KEYS`. */
-const OPTIONAL_PARSED_KEYS: readonly string[] = ["rebound"];
 
 /**
  * A name checked: 1 to `MAX_TEST_NAME_CHARS` UTF-16 code units (JavaScript `length`). Every length of a source entry is
@@ -45,11 +45,22 @@ function firstPartOf(module: string): string | null {
   return first;
 }
 
-function mapDef(value: unknown, position: number, defs: readonly PythonSourceDefinition[], where: string) {
-  const raw = checkKeys(value, DEF_KEYS, where, "a definition");
-  const name = checkName(raw.name, where, "definition name");
-  const kind = checkString(raw.kind, where, "definition kind");
+/**
+ * One definition, checked strictly. Its `kind` is read first (the entry must be an object and the kind a known string),
+ * because a `def` has exactly `DEF_KEYS` and a `class` also `hasBases` and `rebound`. `tooLarge` is set when a class's
+ * `rebound` list is past a cap; the refusal is decided by the caller after every other field has passed its check.
+ */
+function mapDef(
+  value: unknown,
+  position: number,
+  defs: readonly PythonSourceDefinition[],
+  where: string,
+): { definition: PythonSourceDefinition; tooLarge: boolean } {
+  if (!isObject(value)) return bad(where, "a definition is not an object");
+  const kind = checkString(value.kind, where, "definition kind");
   if (kind !== "def" && kind !== "class") return bad(where, "definition kind is unknown");
+  const raw = checkKeys(value, kind === "class" ? CLASS_DEF_KEYS : DEF_KEYS, where, "a definition");
+  const name = checkName(raw.name, where, "definition name");
   const line = checkInt(raw.line, where, "definition line", 1);
   const endLine = checkInt(raw.endLine, where, "definition endLine", line);
   let parent: number | null = null;
@@ -59,8 +70,12 @@ function mapDef(value: unknown, position: number, defs: readonly PythonSourceDef
     if ((defs[parent] as PythonSourceDefinition).kind !== "class")
       return bad(where, "definition parent is not a class");
   }
-  const definition: PythonSourceDefinition = { name, kind, line, endLine, parent };
-  return definition;
+  if (kind === "def") return { definition: { name, kind, line, endLine, parent }, tooLarge: false };
+  const hasBases = checkBool(raw.hasBases, where, "definition hasBases");
+  const rebound = mapRebound(raw.rebound, where);
+  if (rebound === "too-large")
+    return { definition: { name, kind, line, endLine, parent, hasBases, rebound: [] }, tooLarge: true };
+  return { definition: { name, kind, line, endLine, parent, hasBases, rebound }, tooLarge: false };
 }
 
 function mapBind(value: unknown, where: string): PythonSourceBinding {
@@ -105,6 +120,35 @@ function mapRebound(value: unknown, where: string): string[] | "too-large" {
 }
 
 /**
+ * The `reboundAttrs` list of a parsed entry, checked strictly, in the order `mapRebound` checks its list: an array (else
+ * bad); over `MAX_PYTHON_REBOUND_NAMES` entries is `"too-large"`, decided before any entry is read; each entry a string
+ * of at least two non-empty dotted parts (one scan, no regular expression; else bad); after the scan, an entry over
+ * `MAX_TEST_NAME_CHARS` UTF-16 units is `"too-large"`, never cut, so a malformed entry still fails first.
+ */
+function mapReboundAttrs(value: unknown, where: string): string[] | "too-large" {
+  if (!Array.isArray(value)) return bad(where, "reboundAttrs is not an array");
+  if (value.length > MAX_PYTHON_REBOUND_NAMES) return "too-large";
+  const paths: string[] = [];
+  let long = false;
+  for (const entry of value) {
+    const path = checkString(entry, where, "reboundAttrs path");
+    let dots = 0;
+    let start = 0;
+    for (let i = 0; i <= path.length; i++) {
+      if (i === path.length || path.charCodeAt(i) === 46) {
+        if (i === start) return bad(where, "reboundAttrs path has an empty part");
+        if (i < path.length) dots++;
+        start = i + 1;
+      }
+    }
+    if (dots === 0) return bad(where, "reboundAttrs path has fewer than two parts");
+    if (path.length > MAX_TEST_NAME_CHARS) long = true;
+    paths.push(path);
+  }
+  return long ? "too-large" : paths;
+}
+
+/**
  * One entry of the source part of the interpreter's output, checked strictly: exactly its keys, every length in UTF-16
  * units, the definitions' parents earlier class definitions. A failed check throws `BadOutput` naming the entry and the
  * field, never a value. `index` is the entry's position in the whole output, which its `id` must equal.
@@ -119,17 +163,21 @@ export function mapSourceEntry(value: unknown, index: number): PythonSourceIndex
     if (!REFUSAL_REASONS.includes(reason)) return bad(where, "refusal reason is unknown");
     return { parsed: false, reason: reason as TestIndexRefusalReason };
   }
-  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
+  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry");
   if (raw.id !== index) return bad(where, "id is not its position");
   if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
   const definitions: PythonSourceDefinition[] = [];
+  let tooLarge = false;
   for (const [position, entry] of checkArray(raw.defs, where, "defs").entries()) {
-    definitions.push(mapDef(entry, position, definitions, `${where} def ${position}`));
+    const mapped = mapDef(entry, position, definitions, `${where} def ${position}`);
+    if (mapped.tooLarge) tooLarge = true;
+    definitions.push(mapped.definition);
   }
   const bindings = checkArray(raw.binds, where, "binds").map((entry, i) => mapBind(entry, `${where} bind ${i}`));
   const starImport = checkBool(raw.star, where, "star");
-  if (!Object.hasOwn(raw, "rebound")) return { parsed: true, definitions, bindings, starImport };
   const rebound = mapRebound(raw.rebound, where);
-  if (rebound === "too-large") return { parsed: false, reason: "too-large" };
-  return { parsed: true, definitions, bindings, starImport, rebound };
+  const reboundAttrs = mapReboundAttrs(raw.reboundAttrs, where);
+  if (tooLarge || rebound === "too-large" || reboundAttrs === "too-large")
+    return { parsed: false, reason: "too-large" };
+  return { parsed: true, definitions, bindings, starImport, rebound, reboundAttrs };
 }

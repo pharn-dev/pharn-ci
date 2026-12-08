@@ -1,0 +1,10 @@
+import sys
+
+
+class Client:
+    def get(self, url):
+        return url
+
+    if sys.version_info >= (3, 12):
+        def get(self, url):
+            return url.strip()

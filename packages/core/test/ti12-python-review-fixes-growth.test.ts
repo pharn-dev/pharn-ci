@@ -52,13 +52,16 @@ describe("TI12's Python lookup keeps linear growth with the review fixes", () =>
     await expectLinear(
       (n) => {
         const definitions: PythonSourceDefinition[] = [
-          { name: "C", kind: "class", line: 1, endLine: n * 2 + 2, parent: null },
+          { name: "C", kind: "class", line: 1, endLine: n * 2 + 2, parent: null, hasBases: false, rebound: [] },
         ];
         for (let i = 0; i < n; i++) {
           definitions.push({ name: "m", kind: "def", line: 2 + i * 2, endLine: 3 + i * 2, parent: 0 });
         }
         const sources: PythonSourceIndexFile[] = [
-          { path: "pkg/mod.py", result: { parsed: true, definitions, bindings: [], starImport: false } },
+          {
+            path: "pkg/mod.py",
+            result: { parsed: true, definitions, bindings: [], starImport: false, rebound: [], reboundAttrs: [] },
+          },
         ];
         const diff = [changed("pkg/mod.py", n * 2 + 2, n * 2 + 2)];
         const mocks = Array.from({ length: n }, (_, i) => `pkg.mod.C.attr${i}`);
@@ -80,7 +83,10 @@ describe("TI12's Python lookup keeps linear growth with the review fixes", () =>
           plain: false,
         }));
         const sources: PythonSourceIndexFile[] = [
-          { path: "pkg/mod.py", result: { parsed: true, definitions: [], bindings, starImport: false } },
+          {
+            path: "pkg/mod.py",
+            result: { parsed: true, definitions: [], bindings, starImport: false, rebound: [], reboundAttrs: [] },
+          },
         ];
         const longPath = (i: number) => `${Array.from({ length: 12 }, (_, j) => `d${j}x${i % 50}`).join("/")}/f${i}.py`;
         const diff = [changed("pkg/mod.py", 1, 1), ...Array.from({ length: n }, (_, i) => changed(longPath(i), 1, 1))];

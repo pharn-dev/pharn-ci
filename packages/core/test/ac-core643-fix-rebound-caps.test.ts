@@ -23,6 +23,7 @@ const entry = (id: number, rebound: string[]) => ({
   binds: [],
   star: false,
   rebound,
+  reboundAttrs: [],
 });
 
 /** Each changed source file has line 6, inside `total`, as its only changed line: no line of `helper` changed. */

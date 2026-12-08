@@ -25,6 +25,8 @@ const parsedEntry = (over: Record<string, unknown> = {}) => ({
   defs: [parsedDef()],
   binds: [parsedBind()],
   star: false,
+  rebound: [],
+  reboundAttrs: [],
   ...over,
 });
 
@@ -55,6 +57,8 @@ describe("pythonIndexFromRaw with a source part", () => {
         definitions: [{ name: "f", kind: "def", line: 1, endLine: 2, parent: null }],
         bindings: [{ name: "a", level: 0, module: "a.b", attr: null, plain: true }],
         starImport: false,
+        rebound: [],
+        reboundAttrs: [],
       },
     ]);
   });
@@ -102,7 +106,10 @@ describe("pythonIndexFromRaw with a source part", () => {
 
   it("accepts a class with a member, a relative import and `from . import n`", () => {
     const entry = parsedEntry({
-      defs: [parsedDef({ name: "C", kind: "class" }), parsedDef({ name: "m", parent: 0 })],
+      defs: [
+        parsedDef({ name: "C", kind: "class", hasBases: false, rebound: [] }),
+        parsedDef({ name: "m", parent: 0 }),
+      ],
       binds: [
         parsedBind({ level: 1, module: "", attr: "n", name: "n" }),
         parsedBind({ level: 2, module: "x.y", attr: "z", name: "z" }),

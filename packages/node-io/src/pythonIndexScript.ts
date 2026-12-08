@@ -24,11 +24,14 @@ exec(compile(sys.argv[1], "<pharn-ci-python-index>", "exec"), {"__name__": "__ph
  * parses (ast.parse); nothing in a file is run.
  *
  * An item flagged "source": true (a changed Python source file, after every test item) gets a source entry instead: its
- * top-level definitions with their class members (`defs`, each starting at its first decorator line), its top-level
- * import bindings (`binds`), whether it has a star import at any module-scope depth (`star`) and the other names it
- * binds at module scope (`rebound`: assignment, loop, with, except and del targets, walrus targets, match captures, and
- * every import, def and class under an if, try, with, for or while), or a refusal. A source name longer than 500 UTF-16
- * units, or a rebound list longer than 65,536 names, is refused as too-large, never cut.
+ * top-level definitions with their class members (`defs`, each starting at its first decorator line; a class entry also
+ * carries `hasBases`, whether the class statement has a base, a keyword or a decorator, and `rebound`, the names its body
+ * binds by a statement other than a direct def or class), its top-level import bindings (`binds`), whether it has a star
+ * import at any module-scope depth (`star`), the other names it binds at module scope (`rebound`: assignment, loop, with,
+ * except and del targets, walrus targets, match captures, every import, def and class under an if, try, with, for or
+ * while, and every name a global statement declares anywhere) and the dotted attribute paths a module-scope assignment
+ * target binds (`reboundAttrs`, as `Client.get`), or a refusal. A source name longer than 500 UTF-16 units, or any of
+ * these lists longer than 65,536 names, is refused as too-large, never cut.
  * Two budgets, both best effort, turn a source into a too-large refusal without parsing it: the output budget (in UTF-8
  * bytes, as core's cap and the parent's output buffer are) and a start deadline. A test entry is never refused for
  * either.
@@ -83,7 +86,8 @@ MAX_IMPORTS = 1000
 MAX_OUTPUT_BYTES = 67108864
 # The most definitions, and the most bindings, a source entry may hold, as core's MAX_PYTHON_RAW_ARRAY.
 MAX_SOURCE_ENTRIES = 524288
-# The most names a source entry may hold in its rebound list, as core's MAX_PYTHON_REBOUND_NAMES.
+# The most names a source entry may hold in each of its rebound lists (the module's, its attribute paths and each
+# class's), as core's MAX_PYTHON_REBOUND_NAMES.
 MAX_REBOUND = 65536
 # Of the parent's 30 s (PYTHON_INDEX_TIMEOUT_MS) the 20 s from the start of main bound when a source parse may start; the
 # 10 s left cover the stdin decode, the test items, the last source parse started, serialization and the write. A
@@ -928,7 +932,10 @@ def definition_start(node, lines):
 
 def source_definitions(tree, lines):
     """The top-level def, async def and class statements and the members of every class body, in source order. A
-    definition's line is its first decorator line, so a changed decorator is a change to the definition."""
+    definition's line is its first decorator line, so a changed decorator is a change to the definition. A class entry
+    also gives hasBases (a base, a keyword such as a metaclass, or a decorator on the class statement: the class may
+    inherit or be replaced) and rebound (the names its body binds other than by a direct def or class, see
+    scope_rebound). None when a name is over MAX_NAME UTF-16 units or a class list is past MAX_REBOUND."""
     defs = []
     stack = [(statement, None) for statement in reversed(tree.body)]
     while stack:
@@ -939,13 +946,20 @@ def source_definitions(tree, lines):
         if too_long(node.name):
             return None
         position = len(defs)
-        defs.append({
+        entry = {
             "name": node.name,
             "kind": "class" if is_class else "def",
             "line": definition_start(node, lines),
             "endLine": node.end_lineno,
             "parent": parent,
-        })
+        }
+        if is_class:
+            names, class_star, class_attrs = scope_rebound(node.body, True, False)
+            if names is None:
+                return None
+            entry["hasBases"] = bool(node.bases or node.keywords or node.decorator_list)
+            entry["rebound"] = names
+        defs.append(entry)
         if len(defs) > MAX_SOURCE_ENTRIES:
             return None
         if is_class:
@@ -956,7 +970,7 @@ def source_definitions(tree, lines):
 
 def source_bindings(tree):
     """The names the module's top-level import statements bind, in source order, and whether one is a top-level star
-    import (source_rebound finds the nested ones)."""
+    import (scope_rebound finds the nested ones)."""
     binds = []
     star = False
     for node in tree.body:
@@ -1021,19 +1035,63 @@ def walrus_targets(node, names):
                         names[inner.target.id] = None
 
 
-def source_rebound(tree):
-    """The names the module binds at module scope by a statement other than a top-level import, def, async def or class,
-    once each in source order, and whether a star import sits under an if, try, with, for or while. That is: assignment,
-    loop, with, except and del targets, walrus targets, match captures, and every import, def and class nested under such
-    a statement. An explicit stack walks the statements of the module and of their bodies; a def or class body is never
-    entered. (None, star) when the list is longer than MAX_REBOUND or a name is over MAX_NAME UTF-16 units."""
+def attr_paths(target, attrs):
+    """Adds the dotted chain of every attribute target (A.b, A.b.c) whose innermost value is a plain name, through tuple,
+    list and starred unpacking. A chain on a call or a subscript is not a path the lookup can name, and is left out."""
+    stack = [target]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Attribute):
+            parts = []
+            inner = node
+            while isinstance(inner, ast.Attribute):
+                parts.append(inner.attr)
+                inner = inner.value
+            if isinstance(inner, ast.Name):
+                parts.append(inner.id)
+                parts.reverse()
+                attrs[".".join(parts)] = None
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            stack.extend(reversed(node.elts))
+        elif isinstance(node, ast.Starred):
+            stack.append(node.value)
+
+
+def bound_targets(target, names, attrs):
+    """Adds what one assignment, loop, with or del target binds: its plain names, and, when attrs is a dict, its
+    attribute paths."""
+    target_names(target, names)
+    if attrs is not None:
+        attr_paths(target, attrs)
+
+
+def global_names(tree, names):
+    """Adds the names of every global statement of the tree, in a function, a method, a class body or the module, at any
+    depth: a function that declares a name global can rebind it at module scope when it runs. One ast.walk, which is
+    iterative and is reached only after the depth cap; the names come in its breadth-first order."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Global):
+            for name in node.names:
+                names[name] = None
+
+
+def scope_rebound(statements, top_imports, collect_attrs):
+    """The names a statement list binds other than by a direct def, async def or class, once each in source order, and
+    whether a star import sits under an if, try, with, for or while. That is: assignment, loop, with, except and del
+    targets, walrus targets, match captures, and every import, def and class nested under such a statement. The direct
+    imports of the list are added too when top_imports is true (a class body: it has no binding table; the module's are
+    its binds). An explicit stack walks the statements and their bodies; a def or class body is never entered. When
+    collect_attrs is true the dotted attribute paths of the same targets are collected as well (a module-scope walk
+    only). Returns (names, star, attrs): names is None when the names, or the attribute paths, are longer than
+    MAX_REBOUND or one is over MAX_NAME UTF-16 units; attrs is None when collect_attrs is false."""
     names = {}
+    attrs = {} if collect_attrs else None
     star = False
-    stack = [(statement, False) for statement in reversed(tree.body)]
+    stack = [(statement, False) for statement in reversed(statements)]
     while stack:
         node, nested = stack.pop()
         if isinstance(node, (ast.Import, ast.ImportFrom)):
-            if nested:
+            if nested or top_imports:
                 for item in node.names:
                     if item.name == "*":
                         star = True
@@ -1051,16 +1109,16 @@ def source_rebound(tree):
             else:
                 if isinstance(node, ast.Assign):
                     for target in node.targets:
-                        target_names(target, names)
+                        bound_targets(target, names, attrs)
                 elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.For, ast.AsyncFor)):
-                    target_names(node.target, names)
+                    bound_targets(node.target, names, attrs)
                 elif isinstance(node, (ast.With, ast.AsyncWith)):
                     for item in node.items:
                         if item.optional_vars is not None:
-                            target_names(item.optional_vars, names)
+                            bound_targets(item.optional_vars, names, attrs)
                 elif isinstance(node, ast.Delete):
                     for target in node.targets:
-                        target_names(target, names)
+                        bound_targets(target, names, attrs)
                 elif type(node).__name__ == "TypeAlias":
                     target_names(node.name, names)
                 children = []
@@ -1083,11 +1141,11 @@ def source_rebound(tree):
                             names[inner.rest] = None
                     children.extend(case.body)
                 stack.extend((child, True) for child in reversed(children))
-        if len(names) > MAX_REBOUND:
-            return None, star
-    if too_long(*names):
-        return None, star
-    return list(names), star
+        if len(names) > MAX_REBOUND or (attrs is not None and len(attrs) > MAX_REBOUND):
+            return None, star, None
+    if too_long(*names) or (attrs is not None and too_long(*attrs)):
+        return None, star, None
+    return list(names), star, (list(attrs) if attrs is not None else None)
 
 
 def source_build(text):
@@ -1099,10 +1157,22 @@ def source_build(text):
         return {"parsed": False, "reason": "too-deep"}
     defs = source_definitions(tree, text.split(LF))
     binds, star = source_bindings(tree)
-    rebound, nested_star = source_rebound(tree)
-    if defs is None or binds is None or rebound is None:
+    names, nested_star, attrs = scope_rebound(tree.body, False, True)
+    if defs is None or binds is None or names is None:
         return {"parsed": False, "reason": "too-large"}
-    return {"parsed": True, "defs": defs, "binds": binds, "star": star or nested_star, "rebound": rebound}
+    # A global statement anywhere declares a name the module may bind when a function runs: it joins the list.
+    declared = dict.fromkeys(names)
+    global_names(tree, declared)
+    if len(declared) > MAX_REBOUND or too_long(*declared):
+        return {"parsed": False, "reason": "too-large"}
+    return {
+        "parsed": True,
+        "defs": defs,
+        "binds": binds,
+        "star": star or nested_star,
+        "rebound": list(declared),
+        "reboundAttrs": attrs,
+    }
 
 
 def source_entry(text):

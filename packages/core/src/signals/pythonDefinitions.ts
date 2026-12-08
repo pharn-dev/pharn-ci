@@ -9,7 +9,12 @@ import {
   resolvePythonModule,
   STEP_UNITS,
 } from "./mockTargets.js";
-import { endsWithModule, type ModuleSuffixIndex, moduleSuffixIndex } from "./pythonModuleSuffixes.js";
+import {
+  endsWithModule,
+  holdsChangedPython,
+  type ModuleSuffixIndex,
+  moduleSuffixIndex,
+} from "./pythonModuleSuffixes.js";
 
 /*
  * Tables keyed by a name that comes from source text or from a mock target are `Map`s (or `Map`s of `Map`s), never plain
@@ -28,10 +33,13 @@ export { STEP_UNITS };
  *
  * Its size is an estimate, not a bound. A realistic three-hop mock (`mocker.patch("pkg.a.X.go")`) costs about 450 units:
  * the first walk about 53, each of three followed `from` bindings about 105 (cap scan, key, miss, candidate, a ten-unit
- * dotted name and its three-part walk), the last lookup about 74. A followed binding whose module no changed file names
- * adds one suffix query (`endsWithModule`): at most 528 steps for a 32-part name, about 40 steps for a realistic one. A
- * class asked for a member it does not define adds one scan of its gaps between members, once per class (the answer is
- * kept), and one step for each later ask. The worst ordinary mock at the caps (a 32-part rest of 1000 units and three
+ * dotted name and its three-part walk), the last lookup about 74. Each followed binding also asks whether its module is a
+ * directory holding a changed file (`holdsChangedPython`): at most 32 steps, about 3 for a realistic one; and each
+ * `decide` walks the attribute-path trie of the file along the rest: at most 32 steps, one for a file with no path. A
+ * followed binding whose module no changed file names adds one suffix query (`endsWithModule`): at most 528 steps for a
+ * 32-part name, about 40 steps for a realistic one. Each class level of a member path adds one set read, and a class
+ * asked for a member it does not define, with no base, adds one scan of its gaps between members, once per class (the
+ * answer is kept), and one step for each later ask. The worst ordinary mock at the caps (a 32-part rest of 1000 units and three
  * hops each through a plain binding with a 500-unit imported name) costs about 17,800, and a suffix query at the caps
  * about 32,000 more. So 2^25 units hold about 74,000 distinct realistic mocks, or about 1,000 distinct mocks at the caps,
  * in one call, and a repeated target costs only its memo key. The size is chosen so the charged part stays a constant
@@ -59,6 +67,17 @@ interface Definition {
   kind: "def" | "class";
   line: number;
   endLine: number;
+  /** Whether the class statement has a base class, a keyword or a decorator: a member it does not define may be inherited. False for a def. */
+  hasBases: boolean;
+  /** The names the class body binds other than by a direct def or class; null for a def. */
+  rebound: ReadonlySet<string> | null;
+}
+
+/** One node of the trie of the attribute paths a module-scope assignment binds (`Client.get`), by name part. */
+interface AttrNode {
+  children: Map<string, AttrNode>;
+  /** A recorded path ends here. */
+  end: boolean;
 }
 
 interface Binding {
@@ -82,6 +101,8 @@ interface FileTables {
   star: boolean;
   /** The names the file binds at module scope by statements other than a top-level import, def or class. */
   rebound: ReadonlySet<string>;
+  /** The attribute paths a module-scope assignment binds, as a trie of name parts. */
+  attrs: AttrNode;
   /** The direct members of each class by the class's position, ordered by start line once at build. */
   children: Map<number, Definition[]>;
   /** By class position: whether a changed line lies in the class but outside every direct member. Decided answers only. */
@@ -127,7 +148,17 @@ function tablesFor(
     const key = `${raw.parent ?? "-"}\u0000${raw.name}\u0000${raw.line}\u0000${raw.endLine}`;
     if (seenDefs.has(key)) continue;
     seenDefs.add(key);
-    const definition: Definition = { index, kind: raw.kind, line: raw.line, endLine: raw.endLine };
+    const definition: Definition =
+      raw.kind === "class"
+        ? {
+            index,
+            kind: "class",
+            line: raw.line,
+            endLine: raw.endLine,
+            hasBases: raw.hasBases,
+            rebound: new Set(raw.rebound),
+          }
+        : { index, kind: "def", line: raw.line, endLine: raw.endLine, hasBases: false, rebound: null };
     if (raw.parent === null) {
       pushTo(defs, raw.name, definition);
     } else {
@@ -149,6 +180,19 @@ function tablesFor(
     seenBindings.add(key);
     pushTo(bindings, raw.name, bindingOf(raw));
   }
+  const attrs: AttrNode = { children: new Map(), end: false };
+  for (const attrPath of source.reboundAttrs) {
+    let node = attrs;
+    for (const part of attrPath.split(".")) {
+      let child = node.children.get(part);
+      if (child === undefined) {
+        child = { children: new Map(), end: false };
+        node.children.set(part, child);
+      }
+      node = child;
+    }
+    node.end = true;
+  }
   const dir = path.split("/").slice(0, -1);
   const dirLength = [0];
   for (const part of dir) dirLength.push((dirLength[dirLength.length - 1] as number) + part.length);
@@ -159,6 +203,7 @@ function tablesFor(
     lines,
     star: source.starImport,
     rebound: new Set(source.rebound),
+    attrs,
     children,
     ownChanged: new Map(),
     dir,
@@ -189,9 +234,12 @@ function bindingOf(raw: PythonSourceBinding): Binding {
  *
  * A name bound again: the index gives the top-level `def`, `async def` and `class` statements and top-level imports for
  * the lookup, and, as a list, every other name the module binds at module scope (an assignment, a loop, with, except or
- * del target, a walrus, a match capture, an import, def or class under an `if`, `try`, `with`, `for` or `while`). A file
- * with a star import at any depth, or whose list holds the name looked up, cannot be decided from its definitions, so
- * the mock counts (docs/LIMITS.md).
+ * del target, a walrus, a match capture, an import, def or class under an `if`, `try`, `with`, `for` or `while`, and
+ * every name a `global` statement declares). It also gives the dotted attribute paths a module-scope assignment binds
+ * (`Client.get = traced(Client.get)`), and, for each class, whether its statement has a base, a keyword or a decorator and
+ * the names its body binds other than by a direct `def` or `class`. A file with a star import at any depth, or whose list
+ * holds the name looked up, or whose attribute paths start the rest, cannot be decided from its definitions, so the mock
+ * counts (docs/LIMITS.md).
  */
 export function pythonSourceLookup(
   sources: readonly PythonSourceIndexFile[] | undefined,
@@ -261,10 +309,12 @@ function capScan(parts: readonly string[], from: number, lookup: PythonSourceLoo
  * is F, the file the patch target's module prefix names, never a file the lookup went on to. The parts left after the
  * module are looked up in F's HEAD definitions and import bindings, and the mock counts only when the patched definition
  * holds a changed line (a decorator line included); otherwise the result is null. Every case the rule cannot decide
- * counts: an unread file, a name not found, a name behind a star import or bound again by another statement, a class
- * attribute (a changed line in the class outside its methods), a rest past a cap, a fourth import hop, and an imported
- * module that no layout guess finds but that a changed Python file's path ends with. A `"exhausted"` answer means the
- * call's budget ran out.
+ * counts: an unread file, a name not found, a name behind a star import or bound again by another statement (at module
+ * scope, by a `global` statement or an attribute assignment, or in a class body), a member that a class with a base
+ * class, a keyword or a decorator does not define (it may be inherited), a class attribute (a changed line in a class
+ * with none of these, outside its methods), a rest past a cap, a fourth import hop, an imported module that is a
+ * directory holding a changed Python file, and an imported module that no layout guess finds but that a changed Python
+ * file's path ends with. A `"exhausted"` answer means the call's budget ran out.
  */
 export function resolveMockTarget(
   testPath: string,
@@ -329,9 +379,11 @@ function classOwnChanged(
 }
 
 /**
- * Whether the definition, or a member path under it that `rest` names from part `i`, holds a changed line. A class that
- * does not define the member `rest[i]` counts when a changed line lies in the class outside its members (a class
- * attribute); a member found and unchanged does not.
+ * Whether the definition, or a member path under it that `rest` names from part `i`, holds a changed line. A class whose
+ * body binds `rest[i]` by another statement (a class attribute, `get = retry(get)`, a second `def` under an `if`) counts,
+ * as does a class with a base class, a keyword or a decorator that does not define the member (it may be inherited; base
+ * classes are not read). A class with none of these that does not define the member counts when a changed line lies in
+ * the class outside its members; a member found in a class whose body does not bind it again, and unchanged, does not.
  */
 function definitionCounts(
   tables: FileTables,
@@ -344,8 +396,13 @@ function definitionCounts(
     if (!lookup.charge(STEP_UNITS)) return "exhausted";
     return holdsChangedLine(tables.lines, definition.line, definition.endLine);
   }
+  if (!lookup.charge(STEP_UNITS)) return "exhausted";
+  if (definition.rebound?.has(rest[i] as string)) return true;
   const candidates = tables.members.get(definition.index)?.get(rest[i] as string);
-  if (candidates === undefined) return classOwnChanged(tables, definition, lookup);
+  if (candidates === undefined) {
+    if (definition.hasBases) return true;
+    return classOwnChanged(tables, definition, lookup);
+  }
   for (const member of candidates) {
     if (!lookup.charge(STEP_UNITS)) return "exhausted";
     const counted = definitionCounts(tables, member, rest, i + 1, lookup);
@@ -363,8 +420,11 @@ function sharedParts(a: readonly string[], b: readonly string[]): number {
 
 /**
  * Follows one import binding of the file `file`; whether the mock counts through it: true, false (proven unchanged, or
- * outside the changed code), or `"exhausted"`. A followed module that no layout guess finds counts when some changed
- * Python file's path ends with the module's path under another source root (`endsWithModule`).
+ * outside the changed code), or `"exhausted"`. It counts first when the module the statement names is a package
+ * directory that holds some changed Python file, at any depth and under any source root, the importing file included
+ * (`holdsChangedPython`): its `__init__.py` may re-export the name. A followed module that no layout guess finds counts
+ * when some changed Python file's path ends with the module's path under another source root (`endsWithModule`), and so
+ * does a package's own `__init__.py` importing a submodule the module search left out (a changed test-named one).
  */
 function followBinding(
   file: number,
@@ -401,14 +461,21 @@ function followBinding(
     for (let i = 1; i < rest.length; i++) target.push(rest[i] as string);
     shortest = Math.max(moduleCount, 1);
   }
+  // The module the statement names is a package directory that holds a changed Python file, under any source root, the
+  // importing file included: its `__init__.py` may re-export the name, whether or not that file is changed.
+  const held = holdsChangedPython(lookup.suffixes, target, binding.plain ? shortest : moduleCount, lookup.charge);
+  if (held !== false) return held;
   const hit = resolvePythonModule(target, files, target.length, shortest, lookup.charge);
   if (hit === "exhausted") return hit;
   // No layout guess names a changed file: the module may sit under another source root (`libs/x/x/core.py` for
   // `x.core`), which the guess does not try, so a changed path that ends with the module's path counts.
   if (hit === null) return endsWithModule(lookup.suffixes, target, shortest, lookup.charge);
   // `from . import near` in `pkg/__init__.py` (or `from pkg import near`): the name stands for the submodule, which the
-  // longer prefixes already tried and found unchanged, so it never leads back into the same file.
-  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) return false;
+  // longer prefixes did not find as a changed file the module search indexes. A changed test-named module is one the
+  // module search leaves out and the suffix index holds, so the submodule's path is asked of it before the answer.
+  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) {
+    return endsWithModule(lookup.suffixes, target, moduleCount + 1, lookup.charge);
+  }
   if (hit.k === target.length) return true;
   return lookupIn(hit.id, target.slice(hit.k), hops + 1, lookup, files);
 }
@@ -449,6 +516,16 @@ function decide(
   if (tables === null || tables === undefined) return true;
   const name = rest[0] as string;
   if (tables.star || tables.rebound.has(name)) return true;
+  // A module-scope assignment to an attribute chain (`Client.get = traced(Client.get)`) replaces what a patch of that
+  // path means, whether or not the patched definition holds a changed line: a rest that starts with a recorded path counts.
+  if (!lookup.charge(STEP_UNITS)) return "exhausted";
+  let attr: AttrNode | undefined = tables.attrs;
+  for (const part of rest) {
+    if (attr === undefined) break;
+    if (!lookup.charge(part.length + STEP_UNITS)) return "exhausted";
+    attr = attr.children.get(part);
+    if (attr?.end) return true;
+  }
   const defs = tables.defs.get(name) ?? [];
   const bindings = tables.bindings.get(name) ?? [];
   if (defs.length === 0 && bindings.length === 0) return true;

@@ -28,7 +28,10 @@ const def = (
   endLine: number,
   kind: "def" | "class" = "def",
   parent: number | null = null,
-): PythonSourceDefinition => ({ name, kind, line, endLine, parent });
+): PythonSourceDefinition =>
+  kind === "class"
+    ? { name, kind, line, endLine, parent, hasBases: false, rebound: [] }
+    : { name, kind, line, endLine, parent };
 const bind = (
   name: string,
   module: string,
@@ -40,7 +43,14 @@ const parsed = (
   definitions: PythonSourceDefinition[],
   bindings: PythonSourceBinding[] = [],
   starImport = false,
-): PythonSourceIndexResult => ({ parsed: true, definitions, bindings, starImport });
+): PythonSourceIndexResult => ({
+  parsed: true,
+  definitions,
+  bindings,
+  starImport,
+  rebound: [],
+  reboundAttrs: [],
+});
 const source = (path: string, result: PythonSourceIndexResult): PythonSourceIndexFile => ({ path, result });
 const changed = (path: string, ranges: Range[] | undefined, status: DiffFile["status"] = "modified"): DiffFile => ({
   path,
@@ -282,8 +292,8 @@ describe("import bindings", () => {
   it("makes `from . import near` in the package's own __init__.py name the submodule, and in a sibling look in the package", () => {
     const init = source("pkg/__init__.py", parsed([], [bind("near", "", "near", 1)]));
     const near = source("pkg/near.py", parsed([def("go", 1, 3)]));
-    // own package: pkg/near.py untouched, so nothing counts
-    expect(named(["pkg.near.go"], [lines("pkg/__init__.py", 1)], [init, near])).toEqual([]);
+    // own package: pkg/near.py is untouched, but `pkg` holds the changed __init__.py, whose import may re-export the name
+    expect(named(["pkg.near.go"], [lines("pkg/__init__.py", 1)], [init, near])).toEqual(["pkg/__init__.py"]);
     // the changed submodule counts and is named
     expect(named(["pkg.near.go"], [lines("pkg/__init__.py", 1), lines("pkg/near.py", 2)], [init, near])).toEqual([
       "pkg/near.py",

@@ -22,7 +22,10 @@ const def = (
   endLine: number,
   kind: "def" | "class" = "def",
   parent: number | null = null,
-): PythonSourceDefinition => ({ name, kind, line, endLine, parent });
+): PythonSourceDefinition =>
+  kind === "class"
+    ? { name, kind, line, endLine, parent, hasBases: false, rebound: [] }
+    : { name, kind, line, endLine, parent };
 const bind = (
   name: string,
   module: string,
@@ -39,7 +42,8 @@ const parsed = (
   definitions,
   bindings,
   starImport: extra.starImport ?? false,
-  ...(extra.rebound === undefined ? {} : { rebound: extra.rebound }),
+  rebound: extra.rebound ?? [],
+  reboundAttrs: [],
 });
 const source = (path: string, result: PythonSourceIndexResult): PythonSourceIndexFile => ({ path, result });
 const changed = (path: string, ranges: Range[], status: DiffFile["status"] = "modified"): DiffFile => ({
@@ -207,8 +211,8 @@ describe("R4: a star import and a name bound again", () => {
     expect(named(["pkg.mod.X"], diff, [mod, star])).toEqual([MOD]);
   });
 
-  it("keeps a source with no rebound key as one with no name bound again", () => {
-    const sources = [source(MOD, parsed([def("save", 1, 3)]))];
+  it("keeps a source with an empty rebound list as one with no name bound again", () => {
+    const sources = [source(MOD, parsed([def("save", 1, 3)], [], { rebound: [] }))];
     expect(named(["pkg.mod.save"], [lines(MOD, 9)], sources)).toEqual([]);
   });
 });
