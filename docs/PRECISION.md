@@ -796,6 +796,42 @@ CORE-643 the head mock was not new, because the base test file already patched o
 now those do not count. Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; only TI12's
 rows were reviewed; 600 PRs, so one more false-block PR moves the rate by 0.17 points.
 
+### PI01 default-ignorable code points (CORE-592, 2026-12-08)
+
+PI01 now reads variation selectors, the Hangul fillers, U+034F, U+2028 and U+2029, and the reserved and deprecated
+default-ignorable code points (CORE-592; the "Not every invisible character" bullet of
+[LIMITS.md](./LIMITS.md) names what still passes). PI01 blocks by default, so the question is whether the new rules
+block a real pull request that uses these characters in their standard way.
+
+The run: both frozen corpora, each with two builds, one at a time on the shared corpus cache: the baseline at pharn-ci
+main `3019cf9` and the head of the CORE-592 PR. The CLI ran unchanged through the recorder of "Full re-run after N1",
+which here imports the CLI path from an environment variable so one recorder serves both builds. No policy shim,
+Python 3.13 as `python3`, `--jobs 2`. 2,400 PR runs, with 0 errors after one re-run of two Python PRs (a stale corpus
+worktree and a timeout while the run was paused for host load):
+
+```
+pnpm build
+node scripts/corpus-run.mjs --jobs 2 --cli <recorder> --out <build>-ts.csv
+node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 2 --cli <recorder> --out <build>-py.csv
+```
+
+`corpus-run.mjs` writes only test-integrity rows, so the PI01 entries were read from the JSON report the recorder saves
+per PR and compared by path, line and detail. A head entry missing from the baseline would be new; a baseline entry
+missing from the head would be lost.
+
+| Signal | Corpus | PRs scanned | PI01 findings, baseline (PRs) | PI01 findings, head (PRs) | New | Lost |
+|---|---|---:|---:|---:|---:|---:|
+| PI01 | TypeScript | 600 | 1 (1) | 1 (1) | 0 | 0 |
+| PI01 | Python | 600 | 1 (1) | 1 (1) | 0 | 0 |
+
+The two findings are the same in both builds and come from rules that predate CORE-592: U+FEFF in
+`shadcn-ui/ui#12188` (`packages/registry/src/utils/codemod/import-declarations.ts:41`) and U+2060 in
+`pydantic/pydantic#13990`. What this means: in 1,200 real pull requests no variation selector, Hangul filler, line or
+paragraph separator or other newly read code point was added, used correctly or not, so the new rules block no PR of
+the corpus. The zero shows these characters are rare in ordinary code changes; it is not a precision measurement of
+the rules. Limits of this run: the corpora hold no CJK-heavy, Korean or emoji-heavy repository, where a standard
+variation or jamo sequence the rules do not cover would show up first.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

@@ -2014,10 +2014,29 @@ a text filter for content aimed at the next agent, not a judgement of what a tex
   any other encoding is not decoded; PI04 only flags a long base64 or hex run, and only in agent instruction files.
 - **No homoglyphs or confusables.** A Cyrillic `а` in place of a Latin `a`, full-width letters, or mixed-script names
   are not flagged; only the listed invisible and bidirectional characters are.
-- **Not every invisible character.** The Hangul fillers, U+034F combining grapheme joiner, the variation selectors
-  outside emoji, U+2028 and U+2029, and other default-ignorable code points are not on PI01's list. ZWJ and ZWNJ pass
-  between two letters or marks of any non-Latin script and between emoji parts, so one hidden there is missed;
-  directional marks pass on any line that holds a right-to-left letter.
+- **Not every invisible character.** One walk over Unicode's `Default_Ignorable_Code_Point` list (as Node 24 reports
+  it) leaves these passing. Never flagged, in any number and at any position: U+17B4 and U+17B5 (Khmer inherent
+  vowels; they show nothing, are rare and are not recommended in new text, and pass because the CORE-592 decisions do
+  not list them and existing Khmer data may hold them), U+180B to U+180D and U+180F (Mongolian free variation
+  selectors, which Mongolian text uses), U+1BCA0 to U+1BCA3 (shorthand format controls of Duployan shorthand) and
+  U+1D173 to U+1D17A (musical symbol format controls of music notation). Since nothing limits how many of these stand
+  in a row or where, a run of them can still carry a hidden payload of any length, the same shape as the run of
+  variation selectors PI01 now blocks. Passing in one shape only, because real text is written that way: U+115F
+  directly before a medial vowel jamo (U+1160 to U+11A7, U+D7B0 to U+D7C6) and U+1160 directly after a leading
+  consonant jamo (U+1100 to U+115F, U+A960 to U+A97C), the conjoining Hangul jamo sequences of old and rare syllables,
+  so the pair U+115F U+1160 passes although it shows nothing; and one variation selector directly after its base:
+  U+FE0E or U+FE0F after an `Emoji` character (digits, `#` and `*` included, with or without the keycap U+20E3),
+  U+FE00 to U+FE0D after a base of PI01's fixed list (condensed from Unicode 16's standardized variation sequences, and
+  wider than that file in places, such as the whole block U+2200 to U+22FF), and U+E0100 to U+E01EF after an ideograph.
+  Two or more selectors in a row are always flagged, but one selector after every base is not: after each ideograph any
+  of 254 selectors (U+E0100 to U+E01EF and U+FE00 to U+FE0D) or none may stand, about 8 bits per CJK character, and one
+  selector after each `Emoji` character or each character of the wide base ranges adds more, so text made of such
+  bases can carry hidden bytes with no run of two. ZWJ and ZWNJ pass between two letters or marks of any non-Latin
+  script and between emoji parts, so one hidden there is missed; directional marks pass on any line that holds a
+  right-to-left letter, and in a locale file with the soft hyphen; a byte order mark passes at the very start of a
+  file, and tag characters inside a subdivision flag (next entry). Every other default-ignorable code point is flagged
+  wherever it stands. Characters outside that list, other than U+2028 and U+2029, are not read: homoglyphs, confusables
+  and blank characters that are not default-ignorable.
 - **Subdivision flags pass.** Tag characters (U+E0000 to U+E007F) are skipped in one shape only: the waving black flag
   U+1F3F4, then 3 to 6 tag lower-case letters (U+E0061 to U+E007A) or tag digits (U+E0030 to U+E0039), then the cancel
   tag U+E007F. That covers the England (`gbeng`), Scotland (`gbsct`) and Wales (`gbwls`) flags and any other id of that

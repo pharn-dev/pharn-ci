@@ -36584,7 +36584,10 @@ function injectionMessages(signals, omitted, cut2) {
 // ../core/src/injection/unicode.ts
 var NAMES = /* @__PURE__ */ new Map([
   [173, "soft hyphen"],
+  [847, "combining grapheme joiner"],
   [1564, "Arabic letter mark"],
+  [4447, "Hangul choseong filler"],
+  [4448, "Hangul jungseong filler"],
   [6158, "Mongolian vowel separator"],
   [8203, "zero-width space"],
   [8204, "zero-width non-joiner"],
@@ -36596,6 +36599,8 @@ var NAMES = /* @__PURE__ */ new Map([
   [8236, "pop directional formatting"],
   [8237, "left-to-right override"],
   [8238, "right-to-left override"],
+  [8232, "line separator"],
+  [8233, "paragraph separator"],
   [8288, "word joiner"],
   [8289, "invisible function application"],
   [8290, "invisible times"],
@@ -36605,7 +36610,15 @@ var NAMES = /* @__PURE__ */ new Map([
   [8295, "right-to-left isolate"],
   [8296, "first strong isolate"],
   [8297, "pop directional isolate"],
-  [65279, "zero-width no-break space"]
+  [8298, "inhibit symmetric swapping"],
+  [8299, "activate symmetric swapping"],
+  [8300, "inhibit Arabic form shaping"],
+  [8301, "activate Arabic form shaping"],
+  [8302, "national digit shapes"],
+  [8303, "nominal digit shapes"],
+  [12644, "Hangul filler"],
+  [65279, "zero-width no-break space"],
+  [65440, "halfwidth Hangul filler"]
 ]);
 var TAG_FIRST = 917504;
 var TAG_LAST = 917631;
@@ -36620,6 +36633,37 @@ var LETTER = new RegExp("^\\p{L}$", "u");
 var LETTER_OR_MARK = /^[\p{L}\p{M}]$/u;
 var LATIN = new RegExp("^\\p{Script=Latin}$", "u");
 var EMOJI_PART = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}]$/u;
+var EMOJI = new RegExp("^\\p{Emoji}$", "u");
+var IDEOGRAPHIC = new RegExp("^\\p{Ideographic}$", "u");
+var STANDARDIZED_VARIANT_BASES = [
+  [48, 48],
+  [8216, 8217],
+  [8220, 8221],
+  [12289, 12290],
+  [65281, 65281],
+  [65292, 65292],
+  [65294, 65294],
+  [65296, 65296],
+  [65306, 65307],
+  [65311, 65311],
+  [8459, 8459],
+  [8464, 8464],
+  [8466, 8466],
+  [8475, 8475],
+  [8492, 8492],
+  [8496, 8497],
+  [8499, 8499],
+  [119964, 119989],
+  [8704, 8959],
+  [10752, 11007],
+  [4096, 4255],
+  [43616, 43647],
+  [6144, 6319],
+  [43072, 43127],
+  [68288, 68351],
+  [77824, 78895],
+  [78913, 78918]
+];
 function codePointName(cp) {
   return `U+${cp.toString(16).toUpperCase().padStart(4, "0")}`;
 }
@@ -36635,6 +36679,27 @@ function isNonLatinLetterOrMark(cp) {
 }
 function isEmojiPart(cp) {
   return cp === 65039 || test(EMOJI_PART, cp);
+}
+function isVariationSelector(cp) {
+  return cp !== void 0 && (cp >= 65024 && cp <= 65039 || cp >= 917760 && cp <= 917999);
+}
+function isReservedDefaultIgnorable(cp) {
+  return cp === 8293 || cp >= 65520 && cp <= 65528 || cp >= 917632 && cp <= 917759 || cp >= 918e3 && cp <= 921599;
+}
+function isStandardizedVariantBase(cp) {
+  return STANDARDIZED_VARIANT_BASES.some(([lo, hi]) => cp >= lo && cp <= hi) || test(IDEOGRAPHIC, cp);
+}
+function isMedialVowelJamo(cp) {
+  return cp !== void 0 && (cp >= 4448 && cp <= 4519 || cp >= 55216 && cp <= 55238);
+}
+function isLeadingConsonantJamo(cp) {
+  return cp !== void 0 && (cp >= 4352 && cp <= 4447 || cp >= 43360 && cp <= 43388);
+}
+function variationSelectorAllowed(prev, cp, next) {
+  if (prev === void 0 || isVariationSelector(prev) || isVariationSelector(next)) return false;
+  if (cp >= 917760) return test(IDEOGRAPHIC, prev);
+  if (cp === 65038 || cp === 65039) return test(EMOJI, prev);
+  return isStandardizedVariantBase(prev);
 }
 function joinerAllowed(prev, next) {
   if (prev === void 0 || next === void 0) return false;
@@ -36674,9 +36739,24 @@ function scanInvisible(text, options) {
       flag(`tag character ${codePointName(TAG_FIRST)}-${codePointName(TAG_LAST)}`);
       continue;
     }
+    if (isVariationSelector(cp)) {
+      if (!variationSelectorAllowed(cps[i - 1], cp, cps[i + 1])) {
+        flag(`${cp >= 917760 ? "variation selector supplement" : "variation selector"} ${codePointName(cp)}`);
+      }
+      continue;
+    }
+    if (isReservedDefaultIgnorable(cp)) {
+      flag(`reserved default-ignorable code point ${codePointName(cp)}`);
+      continue;
+    }
     const name = NAMES.get(cp);
     if (name === void 0) continue;
     if (cp === 65279 && i === 0 && options.bomAllowed) continue;
+    if (cp === 4447) {
+      if (isMedialVowelJamo(cps[i + 1])) continue;
+    } else if (cp === 4448) {
+      if (isLeadingConsonantJamo(cps[i - 1])) continue;
+    }
     if (cp === 8204 || cp === 8205) {
       if (joinerAllowed(cps[i - 1], cps[i + 1])) continue;
     } else if (cp === 8206 || cp === 8207 || cp === 1564) {

@@ -1,0 +1,22 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "04aa22dbb67c7005fa60b61f525facd659b70f19a388021899241401fb8647d0",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "Step 8 must name who runs it and say that the build stage does not. The build cannot carry it out as written: it ends in a pull request body, which no stage of the loop writes, and it means four corpus runs of hours each with clones from github.com, while /pharn-build implements what the plan's Steps require and stops to ask on an ambiguous step (pharn-build.md Step 3, read this run). The step's own text points both ways: its heading says ship time, but 8.1 starts from 'this branch after Step 7', 8.3 and 8.7 say what happens 'under /pharn-loop' as if a loop stage ran it, and Risks calls it the ship stage, which the loop does not have. So a build agent may start the runs, stop with a question, or skip the step with no one told to pick it up. Add one statement at the top of Step 8: the build stage ends after Step 7 and does not start Step 8; the session or person that opens the pull request runs it, before the pull request is marked ready. Reword the 'under /pharn-loop' clauses of 8.3 and 8.7 so they describe what that executor does. No rule, file or criterion changes."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "Step 8.4 must say how the four runs share the corpus cache. Checked against scripts/corpus-run.mjs this run: with no --cache every run uses the same default cache folder, with one clone per repository and one worktree per PR at <cache>/.worktrees/<owner>__<name>-<pr>, so a baseline run and a head run going at the same time would add and remove the same worktree paths. The plan gives each run its own --out and REPORT_DIR and reads the load before each call, but nowhere says the runs go one after another, and four runs of hours each invite starting two side by side. A collision would mostly show as error rows, which cost a rerun, and a report taken from a worktree the other run is changing could also put a wrong entry in the before/after comparison. Add one sentence: the four runs go one at a time on the shared cache (which also reuses the clones), or each build gets its own --cache. Minor on its own, and not something the build stage needs; it goes back because Step 8 is the procedure the pull request's judged list rests on and the change is one sentence in a step G2-1 already sends back."
+    },
+    {
+      "id": "G2-3",
+      "disposition": "replan",
+      "reason": "I cannot tell from the SPEC whether its 'row A8' covers residual 41, and no one can be asked at this stage, so the plan must take a stated position instead of Step 5's 'Nothing else in the row changes'. Read this run: residual 41 (docs/THREAT-MODEL.md lines 505 to 513) is tagged (A8) and describes the scan with the same 'fixed table' phrase that Step 5 replaces in the row because it no longer describes the scan; left as is, one pull request would hold the new wording in the row and the old wording in the row's own residual. The file is already in Files, and no test reads the residual's text (searched the packages' test folders this run). What must change: extend Step 5 with the smallest edit that keeps the two in step, the residual's phrase aligned with the row's new wording plus a pointer to the 'Not every invisible character' entry of docs/LIMITS.md for what still passes, and record in Risks that the plan reads the (A8) residual as part of row A8, so a reviewer can overturn it. If the re-plan instead judges the residual outside the SPEC, it must name it under Explicitly not touched and in Risks as a follow-up. The residual's list of what passes did not name invisible characters before this change either, so restating the LIMITS entry there is not needed."
+    }
+  ]
+}
