@@ -227,6 +227,15 @@ describe("configOnlyTightens", () => {
     expect(configOnlyTightens(base, `${base}future_section: null\n`)).toBe(false);
     expect(configOnlyTightens(base, edit("  threshold: 80\n", "  threshold: 90\n  future_option:\n"))).toBe(false);
   });
+
+  it("refuses an unknown null-valued key both copies carry unchanged", () => {
+    const withFuture = edit("  mode: warn\n", "  mode: warn\n  future_option: null\n");
+    expect(configOnlyTightens(withFuture, withFuture.replace("threshold: 80", "threshold: 90"))).toBe(false);
+    const coverageFuture = edit("  threshold: 80\n", "  threshold: 80\n  future_option:\n");
+    expect(configOnlyTightens(coverageFuture, coverageFuture.replace("threshold: 80", "threshold: 90"))).toBe(false);
+    const knownNull = edit("  threshold: 80\n", "  threshold: 80\n  root:\n");
+    expect(configOnlyTightens(knownNull, knownNull.replace("threshold: 80", "threshold: 90"))).toBe(true);
+  });
 });
 
 describe("two separated edits of one workflow file (git's --unified=0 form and with context)", () => {

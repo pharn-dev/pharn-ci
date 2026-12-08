@@ -35,6 +35,29 @@ function withoutTightenable(config: PharnConfig): Record<string, unknown> {
 }
 
 /**
+ * The settings each section of the config knows, as `parseConfig` reads them. `parseConfig` skips a section key whose
+ * value is null before it checks the name, so an unknown key written as `key: null` (or `key:`) parses. Kept here
+ * rather than read from the parser: a key added to the config and missed here makes an edit a warning, never a note.
+ */
+const KNOWN_SECTION_KEYS: Readonly<Record<string, readonly string[]>> = {
+  coverage: ["file", "format", "threshold", "exclude", "root"],
+  setup: ["require", "expect"],
+  test_integrity: ["mode"],
+  dependencies: ["lookup", "min_age_days", "min_weekly_downloads"],
+};
+
+/** Whether every key of the raw map is a setting the config knows, null-valued keys included. */
+function onlyKnownKeys(map: ReturnType<typeof parseYamlSubset>): boolean {
+  for (const [section, value] of Object.entries(map)) {
+    const known = KNOWN_SECTION_KEYS[section];
+    if (known === undefined) return false;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    for (const key of Object.keys(value)) if (!known.includes(key)) return false;
+  }
+  return true;
+}
+
+/**
  * The raw YAML map without the three settings the rule compares apart, and without a section left empty. Compared as
  * written, so a key `parseConfig` skips (a null value, unknown names included) still counts as a difference.
  */
@@ -57,7 +80,8 @@ function rawWithoutTightenable(map: ReturnType<typeof parseYamlSubset>): Record<
  * Whether the head copy of the config only tightens the base copy: `coverage.threshold` equal or raised,
  * `coverage.exclude` a subset of the base list (entries removed, none added), `test_integrity.mode` equal or stricter,
  * and every other setting structurally equal. A setting only one copy carries is a difference, except an exclusion
- * list that is absent on a side (read as empty). A copy that does not parse (an unknown key included) gives false.
+ * list that is absent on a side (read as empty). A copy that does not parse, or that carries a key the config does
+ * not know (one with a null value included, unchanged or not), gives false.
  */
 export function configOnlyTightens(baseText: string, headText: string): boolean {
   let base: PharnConfig;
@@ -84,8 +108,12 @@ export function configOnlyTightens(baseText: string, headText: string): boolean 
     if (baseMode === undefined || headMode === undefined || !isStricterMode(headMode, baseMode)) return false;
   }
 
+  const baseRaw = parseYamlSubset(baseText);
+  const headRaw = parseYamlSubset(headText);
   return (
+    onlyKnownKeys(baseRaw) &&
+    onlyKnownKeys(headRaw) &&
     deepEqual(withoutTightenable(base), withoutTightenable(head)) &&
-    deepEqual(rawWithoutTightenable(parseYamlSubset(baseText)), rawWithoutTightenable(parseYamlSubset(headText)))
+    deepEqual(rawWithoutTightenable(baseRaw), rawWithoutTightenable(headRaw))
   );
 }

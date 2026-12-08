@@ -31299,6 +31299,21 @@ function withoutTightenable(config) {
   }
   return out;
 }
+var KNOWN_SECTION_KEYS = {
+  coverage: ["file", "format", "threshold", "exclude", "root"],
+  setup: ["require", "expect"],
+  test_integrity: ["mode"],
+  dependencies: ["lookup", "min_age_days", "min_weekly_downloads"]
+};
+function onlyKnownKeys(map) {
+  for (const [section, value] of Object.entries(map)) {
+    const known2 = KNOWN_SECTION_KEYS[section];
+    if (known2 === void 0) return false;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    for (const key of Object.keys(value)) if (!known2.includes(key)) return false;
+  }
+  return true;
+}
 function rawWithoutTightenable(map) {
   const out = { ...map };
   const strip2 = (section, keys) => {
@@ -31334,7 +31349,9 @@ function configOnlyTightens(baseText, headText) {
   if (baseMode !== headMode) {
     if (baseMode === void 0 || headMode === void 0 || !isStricterMode(headMode, baseMode)) return false;
   }
-  return deepEqual(withoutTightenable(base), withoutTightenable(head)) && deepEqual(rawWithoutTightenable(parseYamlSubset(baseText)), rawWithoutTightenable(parseYamlSubset(headText)));
+  const baseRaw = parseYamlSubset(baseText);
+  const headRaw = parseYamlSubset(headText);
+  return onlyKnownKeys(baseRaw) && onlyKnownKeys(headRaw) && deepEqual(withoutTightenable(base), withoutTightenable(head)) && deepEqual(rawWithoutTightenable(baseRaw), rawWithoutTightenable(headRaw));
 }
 
 // ../core/src/configChange/diffCopies.ts
