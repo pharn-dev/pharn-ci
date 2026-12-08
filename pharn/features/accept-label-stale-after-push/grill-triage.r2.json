@@ -1,0 +1,22 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "125eded8ce16360e133bfa13e42d6847585c81c1b5c72c12567745dcef400883",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "proceed",
+      "reason": "Line 201 of the plan is the commit trailer the SPEC's Constraints require, and the address in it is a vendor's no-reply mailbox, not a person's; the scanner matched the shape only, as it did for the same line in round 1, so nothing in the plan has to change."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "The plan chooses to accept a fraction of one to nine digits but its Instant rule does not say how a fraction shorter than three digits becomes milliseconds, and the test list for iso-instant.test.ts asks only for a fraction, so both readings would pass. The wrong reading has a fail-open side: a label time with a two-digit fraction would compare later than a push time with a one-digit fraction that is in fact later, and the label would count. GitHub's payloads normally carry no fraction, so the exposure is small, but I cannot tell that the build picks the right reading and no planned test would show it. Change two things only: in Core step 1 say the fraction is padded on the right with zeros to three digits before it is cut (so .5 is 500 ms), and in the Steps test list name a case that pins it (.5 gives 500 ms and is later than .10 of the same second)."
+    },
+    {
+      "id": "G2-3",
+      "disposition": "replan",
+      "reason": "The sentence the plan adds to docs/LIMITS.md under AC-12 says two things the planned behaviour does not do. It says the run ignores the label as unreadable on the no-finding path too, while the plan's sweep path leaves the report as it is and logs only a removal line, so on that path nothing is reported or logged. And it says a request fails after its one retry, while a plain 403, any other 4xx and a timeout are final with no retry (checked this run in packages/action/src/request-policy.ts, and the plan's own live-state list says the same). The build would copy the sentence into user docs as written. Reword that one sentence: on both paths the label is not removed, so a later run that no push started honours it again; only the block path ignores it as unreadable in the report; and a read fails whether or not it was retried. Leave the phrases AC-12 requires and the rest of the entry as they are."
+    }
+  ]
+}

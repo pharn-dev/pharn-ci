@@ -25482,6 +25482,10 @@ function createGitHubApi(opts) {
       });
       return { events: res.data, hasNext: /\brel="next"/.test(String(res.headers.link ?? "")) };
     },
+    async removeLabel(issueNumber, name) {
+      const { octokit, owner, repo } = connect();
+      await octokit.rest.issues.removeLabel({ owner, repo, issue_number: issueNumber, name });
+    },
     async listTree(sha) {
       const { octokit, owner, repo } = connect();
       const { data } = await octokit.rest.git.getTree({ owner, repo, tree_sha: sha, recursive: "1" });
@@ -26072,6 +26076,35 @@ function withFixHints(report) {
     next.dependencies = { ...report.dependencies, signals: report.dependencies.signals.map(withFindingFix) };
   }
   return next;
+}
+
+// ../core/src/isoInstant.ts
+function daysFromCivil(year, month, day) {
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?Z$/;
+function isLeapYear(year) {
+  return year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
+}
+function daysInMonth(year, month) {
+  if (month === 2) return isLeapYear(year) ? 29 : 28;
+  return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
+}
+function parseIsoInstant(value) {
+  if (typeof value !== "string" || value.length > 40) return void 0;
+  const match = INSTANT.exec(value);
+  if (match === null) return void 0;
+  const [year, month, day, hour, minute, second] = [1, 2, 3, 4, 5, 6].map((i) => Number(match[i]));
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return void 0;
+  if (hour > 23 || minute > 59 || second > 59) return void 0;
+  const millis = Number((match[7] ?? "").padEnd(3, "0").slice(0, 3));
+  const seconds = daysFromCivil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second;
+  return seconds * 1e3 + millis;
 }
 
 // ../core/src/glob.ts
@@ -30459,7 +30492,7 @@ function carriesAcceptLabel(labels, label) {
   return found2;
 }
 function decideAcceptLabel(input) {
-  const { label, authorLogin, events } = input;
+  const { label, authorLogin, events, push: push2 } = input;
   if (!Array.isArray(events)) return { honoured: false, reason: "unreadable" };
   let newest;
   for (let i = events.length - 1; i >= 0; i--) {
@@ -30479,6 +30512,19 @@ function decideAcceptLabel(input) {
   const login = actor.login;
   if (typeof login !== "string" || !GITHUB_LOGIN.test(login)) return { honoured: false, reason: "unreadable" };
   if (sameName(login, authorLogin)) return { honoured: false, reason: "author" };
+  const forcePushes = events.filter(
+    (e) => isRecord(e) && e.event === "head_ref_force_pushed"
+  );
+  if (push2 === void 0 && forcePushes.length === 0) return { honoured: true, by: login };
+  const labelTime = parseIsoInstant(newest.created_at);
+  const pushTime = push2 === void 0 ? void 0 : parseIsoInstant(push2.at);
+  const forcePushTimes = forcePushes.map((e) => parseIsoInstant(e.created_at));
+  if (labelTime === void 0 || push2 !== void 0 && pushTime === void 0 || forcePushTimes.includes(void 0)) {
+    return { honoured: false, reason: "unreadable" };
+  }
+  if (pushTime !== void 0 && pushTime >= labelTime || forcePushTimes.some((t) => t !== void 0 && t >= labelTime)) {
+    return { honoured: false, reason: "stale" };
+  }
   return { honoured: true, by: login };
 }
 function withAcceptLabel(report, label) {
@@ -30550,7 +30596,8 @@ var IGNORED_BECAUSE = {
   author: "it was applied by the PR author, and a reviewer other than the author must apply it",
   "not-user": "it was not applied by a user account",
   "no-event": "no labeling event for it was found",
-  unreadable: "the pull request or its labeling events could not be read"
+  unreadable: "the pull request or its labeling events could not be read",
+  stale: "commits were pushed after the label was applied, so the label must be applied again"
 };
 function ignoreAcceptLabel(report, label, reason) {
   const ignored = withMessageFix({
@@ -37449,7 +37496,7 @@ var BARE_SCALARS = [
 var DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2}):(\d{2}))?)?$/;
 var LOCAL_TIME = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 var DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-var isLeapYear = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
+var isLeapYear2 = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
 function isClock(hour, minute, second) {
   return Number(hour) <= 23 && Number(minute) <= 59 && (second === void 0 || Number(second) <= 60);
 }
@@ -37461,7 +37508,7 @@ function isDateOrTime(raw) {
   const [, year, month, day, hour, minute, second, offsetHour, offsetMinute] = stamp;
   const m = Number(month);
   if (m < 1 || m > 12) return false;
-  const days = m === 2 && isLeapYear(Number(year)) ? 29 : DAYS_IN_MONTH[m - 1];
+  const days = m === 2 && isLeapYear2(Number(year)) ? 29 : DAYS_IN_MONTH[m - 1];
   const d = Number(day);
   if (d < 1 || d > days) return false;
   if (hour !== void 0 && !isClock(hour, minute, second)) return false;
@@ -49691,14 +49738,6 @@ function parseJson(body) {
 }
 var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var ISO_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?)?(Z|[+-]\d{2}:?\d{2})?$/;
-function daysFromCivil(year, month, day) {
-  const y = month <= 2 ? year - 1 : year;
-  const era = Math.floor(y / 400);
-  const yoe = y - era * 400;
-  const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
-  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-  return era * 146097 + doe - 719468;
-}
 function parseIsoTime(text) {
   if (text.length > 40) return null;
   const match = ISO_TIME.exec(text.trim());
@@ -54988,29 +55027,58 @@ function withRequestPolicy(build, opts = {}) {
 
 // src/accept-label.ts
 var MAX_EVENT_PAGES = 10;
-async function applyAcceptLabel(deps, report, label, pullNumber) {
+async function applyAcceptLabel(deps, report, label, run2) {
+  const { pullNumber, push: push2 } = run2;
   const labelled = withAcceptLabel(report, label);
   if (pullNumber === void 0) return labelled;
-  if (!acceptLabelApplies(labelled)) return labelled;
-  const ignored = (reason) => {
+  const blockPath = acceptLabelApplies(labelled);
+  if (!blockPath && !(push2 !== void 0 && labelled.testIntegrity.mode === "block")) return labelled;
+  const pushInput = push2 === void 0 ? {} : { push: { at: push2.at } };
+  const removeStale = async () => {
+    try {
+      if (deps.api.removeLabel === void 0) throw new Error("the API cannot remove a label");
+      await deps.api.removeLabel(pullNumber, label);
+      deps.info("accept label removed: stale");
+    } catch {
+      deps.info("accept label not removed: the request failed");
+    }
+  };
+  if (!blockPath && push2 !== void 0) {
+    if (carriesAcceptLabel(push2.labels, label) === false) return labelled;
+    let signoff2;
+    try {
+      signoff2 = await deps.api.getPullRequestSignoff(pullNumber);
+    } catch {
+      return labelled;
+    }
+    const author = loginOf(signoff2?.author);
+    if (author === void 0 || carriesAcceptLabel(signoff2.labels, label) !== true) return labelled;
+    const events2 = await readEvents(deps, pullNumber);
+    if (events2 === void 0) return labelled;
+    const decision2 = decideAcceptLabel({ label, authorLogin: author, events: events2, ...pushInput });
+    if (!decision2.honoured && decision2.reason === "stale") await removeStale();
+    return labelled;
+  }
+  const ignored = async (reason) => {
     deps.info(`accept label ignored: ${reason}`);
+    if (reason === "stale") await removeStale();
     return ignoreAcceptLabel(labelled, label, reason);
   };
   let signoff;
   try {
     signoff = await deps.api.getPullRequestSignoff(pullNumber);
   } catch {
-    return ignored("unreadable");
+    return await ignored("unreadable");
   }
   const authorLogin = loginOf(signoff?.author);
-  if (authorLogin === void 0) return ignored("unreadable");
+  if (authorLogin === void 0) return await ignored("unreadable");
   const carries = carriesAcceptLabel(signoff.labels, label);
-  if (carries === "unreadable") return ignored("unreadable");
+  if (carries === "unreadable") return await ignored("unreadable");
   if (!carries) return labelled;
   const events = await readEvents(deps, pullNumber);
-  if (events === void 0) return ignored("unreadable");
-  const decision = decideAcceptLabel({ label, authorLogin, events });
-  if (!decision.honoured) return ignored(decision.reason);
+  if (events === void 0) return await ignored("unreadable");
+  const decision = decideAcceptLabel({ label, authorLogin, events, ...pushInput });
+  if (!decision.honoured) return await ignored(decision.reason);
   deps.info("accept label honoured");
   return acceptTestIntegrity(labelled, { label, by: decision.by });
 }
@@ -56073,7 +56141,8 @@ async function runUnsafe(deps) {
     if (fromPolicy.ok) label = fromPolicy.label;
     else deps.warning("pharn-ci: the org policy's accept label is not usable here, so the accept-label input applies");
   }
-  const labelled = await applyAcceptLabel(deps, checked, label, signoffNumber);
+  const push2 = deps.context.eventName === "pull_request" && pr && deps.context.payload.action === "synchronize" ? { at: pr.updated_at, labels: pr.labels } : void 0;
+  const labelled = await applyAcceptLabel(deps, checked, label, { pullNumber: signoffNumber, push: push2 });
   let report = labelled;
   const issueNumber = pr?.number ?? target?.number;
   const scopeLine = commentScopeLine(deps.context.workflow ?? "", deps.context.job ?? "");

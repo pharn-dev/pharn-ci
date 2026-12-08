@@ -1,0 +1,219 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "accept-label-stale-after-push",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "accept-label-stale-after-push",
+    "spec_content_hash": "d0927a55dd82c81803d98e2c7e5e17ff8ea99f7d648f3da641c52b1ce010eb3a"
+  },
+  "mapping": {
+    "path": "pharn/features/accept-label-stale-after-push/AC-TESTS.md",
+    "sha256": "2bccb5f1c153da54eb705dd572b29ff4c729a2344a46cbf1b98abe2b405359c5"
+  },
+  "files": [
+    {
+      "path": "packages/action/test/ac-accept-stale-custom-label.test.ts",
+      "sha256": "9cde96456b60374444746f460831f93e913fd508f8eaec0bb351bab02774e227"
+    },
+    {
+      "path": "packages/action/test/ac-accept-stale-fail-closed.test.ts",
+      "sha256": "8c06f6d37b4af339756159a76796dca03835cffe460b8090f86168d998803c43"
+    },
+    {
+      "path": "packages/action/test/ac-accept-stale-labeled-pr-number.test.ts",
+      "sha256": "7ac0b61092fbdb167024ddeb263c142546ceb8323e2853e1587ae581a89d3121"
+    },
+    {
+      "path": "packages/action/test/ac-accept-stale-no-finding.test.ts",
+      "sha256": "ee0e42e046c673b0bdf003dca180a2637478b81485744b6f449d60ceecb5937b"
+    },
+    {
+      "path": "packages/action/test/ac-accept-stale-remove-api.test.ts",
+      "sha256": "83fe26c043653e7941bc5c753558c98687264628587949df412240873a768f57"
+    },
+    {
+      "path": "packages/action/test/ac-accept-stale-remove-fails.test.ts",
+      "sha256": "36115dd3b9766b703846c3b37e1eef03ea36c9467c8d745965c2bce062fcb5f2"
+    },
+    {
+      "path": "packages/action/test/ac-accept-stale-sync-run.test.ts",
+      "sha256": "813bd701222a3de934b99f97bac4d4bae5916f2d3e21b50c8b9097255a69d536"
+    },
+    {
+      "path": "packages/core/test/ac-accept-stale-docs.test.ts",
+      "sha256": "174acb73c657b62b7d774c0ac056f41e7b0081767141ed2b9a7421c5c81dedf9"
+    },
+    {
+      "path": "packages/core/test/ac-accept-stale-force-push.test.ts",
+      "sha256": "3345888084b0a89fbd2faa8f34aeb8e7ae7dc5374e4b6ab82f2781737bbbeb9c"
+    },
+    {
+      "path": "packages/core/test/ac-accept-stale-message.test.ts",
+      "sha256": "29a3c3a73b72060820ae0589c1f58ac5712ef30c27f75b09badf4ef633d74009"
+    },
+    {
+      "path": "packages/core/test/ac-accept-stale-push.test.ts",
+      "sha256": "4f89ce25c3128b6f508df404b764143beb5a466aec3f17676c591b936f3ebb06"
+    },
+    {
+      "path": "packages/core/test/ac-accept-stale-security-docs.test.ts",
+      "sha256": "6872107235de677a5445738bb7217f5f576dcf97c64060e0f159e2396fb3b301"
+    },
+    {
+      "path": "packages/core/test/ac-accept-stale-unreadable.test.ts",
+      "sha256": "ce96efae1b93a9715f48a72e1082daa4e630704fe5de2170b1239fcc56cd5862"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "653ead914a2127513a01c17c5541cbce0d300d647d8f104c365aba887fc2dc19",
+    "files_sha256": "76ffb35414e7d963df9f9d745cd468be3165d7df5a9cd6a56f5f75b185fa9e80",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "7a4e445e9c06239d470311717c735b5de872ce794e469682bd6cea336cf9dba4"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-accept-stale-push.test.ts::the push rule of the accept label › AC-1: a push at or after the newest labeling event makes the label stale, an earlier push leaves it honoured, and the author's label stays `author`"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-accept-stale-force-push.test.ts::the force-push rule of the accept label › AC-2: a force push at or after the newest labeling event makes the label stale with no push time; an earlier one leaves it honoured"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push at 13:00 and a force-push event with no `created_at` is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push at 13:00 while the newest labeling event has no `created_at` is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push at 13:00 while the newest labeling event's `created_at` is `yesterday` is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push at `not-a-time` and a force push at 12:30, later than the label is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push whose time is `not-a-time` is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push whose time is an empty string is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push whose time is missing is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: a push whose time is the number 0 is unreadable",
+          "packages/core/test/ac-accept-stale-unreadable.test.ts::a time the accept label's rules need and cannot read › AC-3: no push and a force-push event with no `created_at` is unreadable"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-accept-stale-message.test.ts::the stale reason of TEST_INTEGRITY_ACCEPT_IGNORED › AC-4: ignoring the label as stale adds one warn message that names the label and says it must be applied again; the blocks stand and the report validates"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/action/test/ac-accept-stale-sync-run.test.ts::the accept label on a synchronize run › AC-5: a push at or after the labeling event ignores the label as stale and removes it; a re-run after a later sign-off honours it"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/action/test/ac-accept-stale-custom-label.test.ts::the removal names the configured accept label › AC-6: a stale label configured as team/tests-ok, through the input or an app policy, is removed as team/tests-ok while GitHub spells it Team/Tests-OK"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/action/test/ac-accept-stale-remove-api.test.ts::removeLabel through the real Octokit › AC-7: removing `team/tests ok` from pull request 42 sends one DELETE to the URL-encoded label path and resolves on 200",
+          "packages/action/test/ac-accept-stale-remove-api.test.ts::removeLabel through the real Octokit › AC-7: the same removal answered 403 sends one DELETE to the same path and rejects"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/action/test/ac-accept-stale-labeled-pr-number.test.ts::the accept label on runs that know no push time › AC-8: a pr-number run on workflow_run ignores the label after a later force push and removes it, and honours it after an earlier one",
+          "packages/action/test/ac-accept-stale-labeled-pr-number.test.ts::the accept label on runs that know no push time › AC-8: a run the label started honours it, and the same run with a later force push ignores it as stale and removes it"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/action/test/ac-accept-stale-fail-closed.test.ts::a synchronize run that cannot read a time the push rule needs fails closed › AC-9: (a) a payload with no `pull_request.updated_at` ignores the label as unreadable and removes nothing",
+          "packages/action/test/ac-accept-stale-fail-closed.test.ts::a synchronize run that cannot read a time the push rule needs fails closed › AC-9: (b) `updated_at` `soon` ignores the label as unreadable and removes nothing",
+          "packages/action/test/ac-accept-stale-fail-closed.test.ts::a synchronize run that cannot read a time the push rule needs fails closed › AC-9: (c) `updated_at` the number 0 ignores the label as unreadable and removes nothing",
+          "packages/action/test/ac-accept-stale-fail-closed.test.ts::a synchronize run that cannot read a time the push rule needs fails closed › AC-9: (d) a newest labeling event with no `created_at` ignores the label as unreadable and removes nothing",
+          "packages/action/test/ac-accept-stale-fail-closed.test.ts::a synchronize run that cannot read a time the push rule needs fails closed › AC-9: (e) a newest labeling event whose `created_at` is `yesterday` ignores the label as unreadable and removes nothing",
+          "packages/action/test/ac-accept-stale-fail-closed.test.ts::a synchronize run that cannot read a time the push rule needs fails closed › AC-9: (f) a force-push event with no `created_at` ignores the label as unreadable, and (g) a label the author applied stays `author`; neither removes it"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/action/test/ac-accept-stale-remove-fails.test.ts::a removal of the stale accept label that fails › AC-10: a 403 on a run with no block finding logs the same line, does not fail the step and writes the report of AC-11 run (a)",
+          "packages/action/test/ac-accept-stale-remove-fails.test.ts::a removal of the stale accept label that fails › AC-10: a 403, a 404 and a network error on a run with block findings log one fixed info line, keep the stale verdict and fail the step once"
+        ]
+      },
+      {
+        "id": "AC-11",
+        "tests": [
+          "packages/action/test/ac-accept-stale-no-finding.test.ts::a synchronize run in test-integrity block with no block finding › AC-11: (a) removes the stale label with the verdict of (b); (b) a payload without the label, (c) mode warn and (g) a labeled run ask nothing; (d) an earlier push removes nothing",
+          "packages/action/test/ac-accept-stale-no-finding.test.ts::a synchronize run in test-integrity block with no block finding › AC-11: (f) mode block from an app policy over the input warn removes the stale label as (a) does; (e) block findings on a pull request without the label ask for no events and remove nothing"
+        ]
+      },
+      {
+        "id": "AC-12",
+        "tests": [
+          "packages/core/test/ac-accept-stale-docs.test.ts::the documentation of the stale accept label › AC-12: docs/LIMITS.md says what remains of `Not tied to a commit` and no longer says the label stays after a push",
+          "packages/core/test/ac-accept-stale-docs.test.ts::the documentation of the stale accept label › AC-12: docs/action.md's Accept label section says the label stops counting after a push, that the Action removes it, when it is looked at and what the removal needs",
+          "packages/core/test/ac-accept-stale-docs.test.ts::the documentation of the stale accept label › AC-12: the TEST_INTEGRITY_ACCEPT_IGNORED row of docs/output.md names the stale reason, and CHANGELOG.md has a CORE-589 line under an existing Unreleased heading"
+        ]
+      },
+      {
+        "id": "AC-13",
+        "tests": [
+          "packages/core/test/ac-accept-stale-security-docs.test.ts::the security documentation of the stale accept label's removal › AC-13: SECURITY.md's data handling and safety.md's Small token footprint name the removal of the configured accept label",
+          "packages/core/test/ac-accept-stale-security-docs.test.ts::the security documentation of the stale accept label's removal › AC-13: THREAT-MODEL row D1 names the token's new write, the removal of the configured accept label, its request and the permission that allows it",
+          "packages/core/test/ac-accept-stale-security-docs.test.ts::the security documentation of the stale accept label's removal › AC-13: THREAT-MODEL row D5 names the request, staleness after a push or a later force push, a removal that never fails the step, and the residual"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

@@ -22,7 +22,8 @@ that:
   detection on every run that has a pull request (`pull_request`, `pull_request_target` or `pr-number` mode), with `test-integrity: block` reads the pull request and its
   issue events (`GET /issues/{n}/events`) for the accept label, and in `pr-number` mode also reads the
   pull request and its git tree. It updates only a comment its own
-  login wrote for this workflow and job. When the token cannot read its login, that is a comment by
+  login wrote for this workflow and job, and it makes one more write: the removal of the configured accept label from
+  the pull request, only when that label is stale after a push. When the token cannot read its login, that is a comment by
   `github-actions[bot]`, or by another bot that did not write the pull request or any of its commits. It deletes a comment only when concurrent runs left
   duplicates of that own marker comment.
 - **Untrusted input stays data.** The lcov, Cobertura, diff and config parsers are hand-written,

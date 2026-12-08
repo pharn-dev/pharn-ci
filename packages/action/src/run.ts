@@ -103,6 +103,13 @@ export interface GitHubApi {
    * follows. Untrusted: the accept label code checks their shape. Only called after the pull request carries the label.
    */
   listIssueEvents(issueNumber: number, page: number): Promise<{ events: unknown; hasNext: boolean }>;
+  /**
+   * The one write the accept label makes: `DELETE /repos/{owner}/{repo}/issues/{n}/labels/{name}`, only for the
+   * configured accept label and only when it is stale. Needs `pull-requests: write` or `issues: write`; rejects when the
+   * token cannot. Optional in the type only so that an existing fake API without it still type-checks; the real one
+   * always has it, and a fake without it makes the removal fail like any other failed request.
+   */
+  removeLabel?(issueNumber: number, name: string): Promise<void>;
   /** Read-only: the file paths of a commit's tree, and whether GitHub cut the listing short (PR-number mode). */
   listTree(sha: string): Promise<{ paths: string[]; truncated: boolean }>;
   /**
@@ -131,6 +138,8 @@ export interface ActionContext {
   actor?: string;
   payload: {
     before?: string;
+    /** Untrusted: only compared with `synchronize`. */
+    action?: unknown;
     repository?: { full_name?: string; id?: number };
     pull_request?: {
       number: number;
@@ -139,6 +148,8 @@ export interface ActionContext {
       /** Untrusted: shape-checked by the agent PR detection (`agent-pr.ts`). */
       user?: unknown;
       labels?: unknown;
+      /** Untrusted: the push time of a `synchronize` run; the accept label code reads it as GitHub's time form only. */
+      updated_at?: unknown;
       commits?: unknown;
     };
     merge_group?: { base_sha: string; head_sha: string };
@@ -519,7 +530,13 @@ async function runUnsafe(deps: ActionDeps): Promise<Report> {
     if (fromPolicy.ok) label = fromPolicy.label;
     else deps.warning("pharn-ci: the org policy's accept label is not usable here, so the accept-label input applies");
   }
-  const labelled = await applyAcceptLabel(deps, checked, label, signoffNumber);
+  // A push started the run only for a `pull_request` event with payload action `synchronize`: its `updated_at` is the push
+  // time, and a label applied before it is stale. A `labeled` run, a pr-number run and every other event know no push.
+  const push =
+    deps.context.eventName === "pull_request" && pr && deps.context.payload.action === "synchronize"
+      ? { at: pr.updated_at, labels: pr.labels }
+      : undefined;
+  const labelled = await applyAcceptLabel(deps, checked, label, { pullNumber: signoffNumber, push });
   // The agent PR detection ran inside check() (see the facts above): its agent fields are already in `meta`.
   let report = labelled;
   // The upload is the last thing that reads the report before it is rendered and written: its outcome is part of it.

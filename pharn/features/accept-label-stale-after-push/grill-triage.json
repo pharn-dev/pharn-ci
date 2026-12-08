@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "cd9d960d26ffd8fad9c8f798f3b2ec96158e54424defbb400788306aedd8aef3",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "Line 211 of the plan is the commit trailer that the SPEC's Constraints require word for word, and the address in it is a vendor's no-reply mailbox, not a person's; the scanner matched the shape only, as it did for the same trailer in rounds 1 and 2, so nothing in the plan has to change."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "replan",
+      "reason": "The claim is wrong as the plan words it, checked this run: acceptLabelApplies in packages/core/src/acceptLabel.ts is true in block mode for a block signal or for one of the two liftable unreadable errors, and the plan's own live-state list says the same, so a push run with no block finding but one of those errors takes the block path and does write the ignored-as-unreadable message. The LIMITS sentence under AC-12 says only a run with a block finding reports it, and the instruction after it forbids saying that a run with no block finding reports anything, so a build that follows the plan cannot write the accurate sentence. Change that one sentence and its instruction: the report says the label was ignored as unreadable on a push run with a block finding or one of the two errors the Accept label section of docs/action.md names, and the ban covers only a run with neither. The scale is small: one docs sentence, an edge case, the understating side; no code, no test and no acceptance criterion changes, and the limit the entry states (the label is not removed, so a later run honours it again) is already right on both paths. I escalate it because the plan dictates user-facing text in docs/LIMITS.md that I know to be inaccurate and I cannot tell that the build would correct it against the plan's letter."
+    }
+  ]
+}

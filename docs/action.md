@@ -57,14 +57,21 @@ check are unaffected, so a run below its threshold still fails.
   and in a `file:` policy it is not applied (`POLICY_OVERRIDE_IGNORED`), because the change under review can edit
   those files.
 - **When it is looked at.** On `pull_request` runs and `pr-number` runs, in `test-integrity: block`, with at least one
-  block finding, or one of those two errors, and only when the pull request carries the label. `merge_group`, `push`, `pull_request_target` and
+  block finding, or one of those two errors, and only when the pull request carries the label. A push run
+  (`synchronize`) in `test-integrity: block` looks at the label also with no block finding, only to remove it when it is
+  stale; that never changes the report. `merge_group`, `push`, `pull_request_target` and
   `workflow_run` runs without `pr-number` never ask, so a block there stays a block. The CLI has no pull request and no
   labels and never honours the label; `--accept-label` is an unknown option.
 - **Triggers.** The label counts on a run that happens after it is applied, so list `labeled` and `unlabeled` next to
   the defaults: `on: pull_request: types: [opened, synchronize, reopened, labeled, unlabeled]`.
-- **Token.** `pull-requests: read` (or `issues: read`); the quick start's `pull-requests: write` includes it.
-- **Not tied to a commit.** The sign-off belongs to the pull request: a later push keeps the label. Remove the label
-  to have the new commits judged again. See [docs/LIMITS.md](LIMITS.md).
+- **Token.** `pull-requests: read` (or `issues: read`) reads the label; removing a stale label needs
+  `pull-requests: write` or `issues: write`, which the quick start's `pull-requests: write` has. A read-only token, such
+  as a fork pull request's, cannot remove it: the label then stays, the removal's outcome is one fixed info line, and
+  the step does not fail. A retried 5xx, rate limit or network error first logs the retry line (method, URL and
+  GitHub's error message) that every GitHub API call of the Action logs.
+- **Not tied to a commit.** The label stops counting after a push: a `synchronize` run counts it only when it was
+  applied after the push, and a force push after it makes it stale on every run. The Action removes the stale label
+  from the pull request, so a reviewer applies it again for the new commits. See [docs/LIMITS.md](LIMITS.md).
 
 ## Runs on the default branch
 
