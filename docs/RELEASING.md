@@ -129,7 +129,9 @@ that worked on the previous release. Before 1.0 the rules are:
      footer version. It then runs the same bundle a second time with the network forbidden (the OIDC variables
      point at a closed loopback port, `fetch` always fails, and a synthetic run context lets the org policy and
      the upload reach their token request) and checks that the exit code, the verdict and `report.json` match the
-     first run apart from the `meta` only the second run has. If `Release smoke` is red, do not publish
+     first run apart from the `meta` only the second run has. A third run is a `push` to the default branch whose
+     `before` is the base commit, with comments on: it must make no GitHub API call, record the event `push`, a null
+     `prNumber` and both commits in `meta`, and otherwise match the first run. If `Release smoke` is red, do not publish
      the draft or list it on the Marketplace; fix it with a new patch release (tags never move).
 4. **The Marketplace.** Publish the draft and list it in one step. Open the draft release on the Releases page, choose
    **Edit**, tick **Publish this Action to the GitHub Marketplace** (the first time, accept the
