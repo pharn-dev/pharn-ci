@@ -66,7 +66,9 @@ check are unaffected, so a run below its threshold still fails.
   the defaults: `on: pull_request: types: [opened, synchronize, reopened, labeled, unlabeled]`.
 - **Token.** `pull-requests: read` (or `issues: read`) reads the label; removing a stale label needs
   `pull-requests: write` or `issues: write`, which the quick start's `pull-requests: write` has. A read-only token, such
-  as a fork pull request's, cannot remove it: the label then stays, and the run logs one fixed line.
+  as a fork pull request's, cannot remove it: the label then stays, the removal's outcome is one fixed info line, and
+  the step does not fail. A retried 5xx, rate limit or network error first logs the retry line (method, URL and
+  GitHub's error message) that every GitHub API call of the Action logs.
 - **Not tied to a commit.** The label stops counting after a push: a `synchronize` run counts it only when it was
   applied after the push, and a force push after it makes it stale on every run. The Action removes the stale label
   from the pull request, so a reviewer applies it again for the new commits. See [docs/LIMITS.md](LIMITS.md).

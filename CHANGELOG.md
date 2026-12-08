@@ -117,8 +117,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   new message code; `docs/LIMITS.md` names the default-ignorable code points that still pass.
 - The accept label stops counting after a push (CORE-589): a `synchronize` run counts it only when it was applied after
   the push, a force push after it makes it stale, and the Action removes the stale label from the pull request
-  (`pull-requests: write` or `issues: write`; a failed removal is one log line and never fails the step). A push run in
-  `test-integrity: block` looks at the label also with no block finding. The stale reason is a new text of
+  (`pull-requests: write` or `issues: write`; the removal's outcome is one fixed log line and a failed removal never
+  fails the step; a retried 5xx, rate limit or network error first logs the retry line every GitHub API call logs). A
+  push run in `test-integrity: block` looks at the label also with no block finding. The stale reason is a new text of
   `TEST_INTEGRITY_ACCEPT_IGNORED`; no new message code or field.
 - The README quick start and the five `examples/workflows/` also run on `push` to the default branch (CORE-464).
   Their `concurrency` group falls back to `github.sha` instead of `github.ref`, and `cancel-in-progress` is

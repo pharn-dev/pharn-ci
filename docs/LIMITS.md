@@ -1399,9 +1399,10 @@ findings. It is the Action's alone; the CLI never honours it.
   that no push started; and a `pr-number` run knows no push time, only force pushes. A push run that reaches the label
   but cannot read what it needs (the pull request or its issue events, a read that fails whether or not the Action
   retried it, or a time, the push time or the labeling event's time, missing or not in GitHub's form) does not remove
-  the label, so a later run that no push started honours it again for the new commits; this holds whether or not the
-  push run has a block finding, and only a push run with a block finding also says in its report that the label was
-  ignored as unreadable.
+  the label, so a later run that no push started honours it again for the new commits. What the report says depends on
+  the path, not on the push: a run in `test-integrity: block` with a block finding (a `labeled`, `pr-number` or push
+  run alike) reports the label as ignored (unreadable) when that read fails, and the push sweep with no block finding
+  leaves the report unchanged.
 - **Over 1,000 events are not read.** The issue events are read in at most 10 pages of 100. A pull request whose event
   list does not end within them (more than 1,000 events) is not read, and the label is ignored with
   `TEST_INTEGRITY_ACCEPT_IGNORED`.

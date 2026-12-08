@@ -25,12 +25,13 @@ export type AcceptRun = { pullNumber: number | undefined; push?: { at: unknown; 
  * did-not-run error alone asks nothing). Then the pull request is read; nothing more is asked unless it carries the
  * label. Whatever cannot be read, or does not have the expected shape, counts as unreadable: the label is ignored and
  * the blocks stand. The only text taken from the API is a login that matches GitHub's login pattern, and only when the
- * label is honoured; log lines and messages are fixed.
+ * label is honoured; its own log lines and messages are fixed. A retried 5xx, rate limit or network error first logs
+ * the shared request policy's retry line (method, URL and GitHub's error message), as for every GitHub API call.
  *
  * A label applied before the push that started the run, or before a force push, is stale (`decideAcceptLabel`): it is
  * ignored, and the Action removes it from the pull request, the one write the accept label makes. A push run
  * (`run.push`) in mode block with no block finding looks at the label too (the sweep path), only to remove a stale one;
- * that path never changes the report. A failed removal is one fixed info line and never fails the step.
+ * that path never changes the report. The removal's own outcome is one fixed info line, and it never fails the step.
  */
 export async function applyAcceptLabel(deps: Reads, report: Report, label: string, run: AcceptRun): Promise<Report> {
   const { pullNumber, push } = run;
