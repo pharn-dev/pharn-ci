@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiffFile } from "../src/diff/unified.js";
 import { STEP_UNITS } from "../src/signals/mockTargets.js";
-import { endsWithModule, moduleSuffixIndex } from "../src/signals/pythonModuleSuffixes.js";
+import { endsWithModule, holdsChangedPython, moduleSuffixIndex } from "../src/signals/pythonModuleSuffixes.js";
 
 // CORE-643 review fixes, R1: the reversed trie of the changed Python module paths and its charged suffix query.
 
@@ -96,5 +96,77 @@ describe("moduleSuffixIndex and endsWithModule", () => {
     expect(ends(diff, ["toString"], 1)).toBe(false);
     expect(ends(diff, ["hasOwnProperty", "constructor"], 2)).toBe(false);
     expect(ends([entry("a/toString.py")], ["toString"], 1)).toBe(true);
+  });
+});
+
+// CORE-643 round 2, S1: the directory trie and its charged query.
+const holds = (diff: DiffFile[], parts: string[], count = parts.length) =>
+  holdsChangedPython(moduleSuffixIndex(diff), parts, count, free);
+
+describe("holdsChangedPython", () => {
+  it("finds a directory that holds a changed Python file at any depth and under any source root", () => {
+    const diff = [entry("libs/pricing/pricing/sub/core.py")];
+    expect(holds(diff, ["pricing"])).toBe(true);
+    expect(holds(diff, ["pricing", "sub"])).toBe(true);
+    expect(holds(diff, ["libs", "pricing", "pricing", "sub"])).toBe(true);
+    expect(holds(diff, ["libs"])).toBe(true);
+    expect(holds(diff, ["sub"])).toBe(true);
+    expect(holds(diff, ["pricing", "libs"])).toBe(false);
+    expect(holds(diff, ["core"])).toBe(false);
+    expect(holds(diff, ["other"])).toBe(false);
+  });
+
+  it("reads only the first `count` parts, from the last of them back", () => {
+    const diff = [entry("app/impl.py")];
+    expect(holds(diff, ["app", "helper"], 1)).toBe(true);
+    expect(holds(diff, ["app", "helper"], 2)).toBe(false);
+    // a count of zero is the root, which holds every changed file
+    expect(holds(diff, ["app"], 0)).toBe(true);
+  });
+
+  it("counts test-named paths and paths whose segments are not identifiers", () => {
+    expect(holds([entry("tests/test_x.py")], ["tests"])).toBe(true);
+    expect(holds([entry("my-libs/some pkg/core.py")], ["some pkg"])).toBe(true);
+  });
+
+  it("leaves out a deleted entry and a path that is not .py, and reads a renamed entry by its new path", () => {
+    expect(holds([entry("pkg/core.py", "deleted")], ["pkg"])).toBe(false);
+    expect(holds([entry("pkg/core.txt")], ["pkg"])).toBe(false);
+    const renamed = entry("new/core.py", "renamed", "old/core.py");
+    expect(holds([renamed], ["new"])).toBe(true);
+    expect(holds([renamed], ["old"])).toBe(false);
+  });
+
+  it("does not take the file name for a directory", () => {
+    expect(holds([entry("pkg/mod.py")], ["pkg", "mod"])).toBe(false);
+    expect(holds([entry("pkg/mod.py")], ["mod"])).toBe(false);
+  });
+
+  it("keeps only the last 32 directory segments of a prefix", () => {
+    const dirs = Array.from({ length: 40 }, (_, i) => `d${i}`);
+    const diff = [entry(`${dirs.join("/")}/mod.py`)];
+    expect(holds(diff, dirs.slice(-32))).toBe(true);
+    expect(holds(diff, dirs.slice(-33))).toBe(false);
+    // the shorter prefixes are recorded too, each with its own last 32 segments
+    expect(holds(diff, dirs.slice(0, 20))).toBe(true);
+  });
+
+  it("treats __proto__, constructor and toString as ordinary segments", () => {
+    expect(holds([entry("libs/__proto__/mod.py")], ["__proto__"])).toBe(true);
+    expect(holds([entry("libs/__proto__/mod.py")], ["constructor"])).toBe(false);
+    expect(holds([entry("libs/mod.py")], ["toString"])).toBe(false);
+    expect(holds([entry("toString/mod.py")], ["toString"])).toBe(true);
+  });
+
+  it("charges part.length + STEP_UNITS per step and answers exhausted when a charge is refused", () => {
+    const index = moduleSuffixIndex([entry("libs/pricing/core.py")]);
+    let spent = 0;
+    const found = holdsChangedPython(index, ["libs", "pricing"], 2, (units) => {
+      spent += units;
+      return true;
+    });
+    expect(found).toBe(true);
+    expect(spent).toBe("pricing".length + STEP_UNITS + "libs".length + STEP_UNITS);
+    expect(holdsChangedPython(index, ["libs", "pricing"], 2, () => false)).toBe("exhausted");
   });
 });

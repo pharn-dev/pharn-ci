@@ -1,0 +1,8 @@
+class Base:
+    def go(self):
+        return 2
+
+
+class Child(Base):
+    def stop(self):
+        return 0

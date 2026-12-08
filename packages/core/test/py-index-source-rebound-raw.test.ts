@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { pythonIndexFromRaw } from "../src/testIndex/pythonRaw.js";
 import { MAX_PYTHON_REBOUND_NAMES } from "../src/testIndex/pythonTypes.js";
 
-// CORE-643 review fixes, R4: the optional `rebound` key of a parsed source entry is checked strictly, with a count cap
-// and a UTF-16 length cap; over either cap the one source is refused as too-large and the rest of the output is used.
+// CORE-643 review fixes, R4: the `rebound` key of a parsed source entry is checked strictly, with a count cap and a
+// UTF-16 length cap; over either cap the one source is refused as too-large and the rest of the output is used. Round 2
+// (S5) makes the key required, with `reboundAttrs` beside it.
 
 const entry = (id: number, extra: Record<string, unknown> = {}) => ({
   id,
@@ -11,19 +12,17 @@ const entry = (id: number, extra: Record<string, unknown> = {}) => ({
   defs: [{ name: "f", kind: "def", line: 1, endLine: 2, parent: null }],
   binds: [],
   star: false,
+  rebound: [],
+  reboundAttrs: [],
   ...extra,
 });
 
 const run = (entries: unknown[]) => pythonIndexFromRaw(JSON.stringify(entries), 0, entries.length);
 
 describe("the rebound key of a parsed source entry", () => {
-  it("is optional: an entry without it parses and carries no rebound list", () => {
-    const result = run([entry(0)]);
-    expect(result).toMatchObject({ available: true });
-    if (!result.available) return;
-    const source = result.sources?.[0];
-    expect(source?.parsed).toBe(true);
-    expect(source !== undefined && "rebound" in source).toBe(false);
+  it("is required: an entry without it is bad-output", () => {
+    const { rebound: _omitted, ...withoutRebound } = entry(0);
+    expect(run([withoutRebound])).toMatchObject({ available: false, reason: "bad-output" });
   });
 
   it("is carried when present, empty or not", () => {

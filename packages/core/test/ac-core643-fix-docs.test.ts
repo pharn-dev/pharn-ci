@@ -46,7 +46,7 @@ const sentencesOf = (blocks: readonly string[]) => blocks.flatMap((block) => blo
 const reported = (text: string) => /(?<!\bnot )(?<!\bnever )\breported\b/.test(text);
 
 describe("docs/LIMITS.md: what TI12 reports after the review fixes", () => {
-  it("AC-3: What TI12 misses says what the five review fixes report, drops what they replace, and keeps the inherited-member and run-time misses", () => {
+  it("AC-3: What TI12 misses says what the five review fixes report, drops what they replace, and keeps the run-time misses", () => {
     const section = between(readFileSync(join(ROOT, "docs/LIMITS.md"), "utf8"), "### What TI12 misses", /^#{1,3} /);
     const blocks = blocksOf(section);
     const sentences = sentencesOf(blocks);
@@ -90,12 +90,16 @@ describe("docs/LIMITS.md: what TI12 reports after the review fixes", () => {
       .toBe(false);
     expect
       .soft(
-        someSentence(
-          (s) => s.includes("inherit") && /not reported|not followed|not seen|not looked up|missed|a miss/.test(s),
-        ),
-        "a member inherited from a base class stays a miss",
+        someBlock((b) => b.includes("base class") && b.includes("inherit") && reported(b)),
+        "a member the class body does not define is reported in a class with a base class, because it may be inherited",
       )
       .toBe(true);
+    expect
+      .soft(
+        someSentence((s) => s.includes("inherit") && /not reported|missed|a miss/.test(s)),
+        "no sentence says an inherited member is not reported or missed",
+      )
+      .toBe(false);
 
     // R4: names bound again and star imports.
     expect

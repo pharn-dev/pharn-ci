@@ -1,0 +1,171 @@
+{
+  "feature": "ti12-py-round2-fixes",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "d28d5a5f0578b3bc155e76b27a5b04ac0b5688e441e18ba0ff4676405b624ebc",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "b223d7658c2f08a34cce408f030f17d22b4f13153a1acad2ca8c986fbd94a756"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/node-io/test/ac-core643-r2-class-members.test.ts::TI12 on a patched class member whose own def is unchanged or absent › AC-1: warn-py-class-rebound-assign, which adds patch(\"pkg.mod.Client.get\") to tests/test_mod.py, gives one warn TI12 naming pkg/mod.py in modes warn and block",
+          "packages/node-io/test/ac-core643-r2-class-members.test.ts::TI12 on a patched class member whose own def is unchanged or absent › AC-1: warn-py-class-rebound-under-if, which adds patch(\"pkg.mod.Client.get\") to tests/test_mod.py, gives one warn TI12 naming pkg/mod.py in modes warn and block",
+          "packages/node-io/test/ac-core643-r2-class-members.test.ts::TI12 on a patched class member whose own def is unchanged or absent › AC-1: warn-py-inherited-member, which adds patch(\"pkg.mod.Child.go\") to tests/test_mod.py, gives one warn TI12 naming pkg/mod.py in modes warn and block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "integration",
+        "tests": [
+          "packages/node-io/test/ac-core643-r2-packages.test.ts::TI12 on a patch target reached through a package › AC-2: warn-py-reexport-unchanged-package, which adds mocker.patch(\"app.cart.helper\") to tests/test_cart.py, gives one warn TI12 naming app/cart.py alone in modes warn and block",
+          "packages/node-io/test/ac-core643-r2-packages.test.ts::TI12 on a patch target reached through a package › AC-2: warn-py-self-import-test-named, which adds patch(\"mylib.test_helpers.make\") to tests/test_mylib.py, gives one warn TI12 naming mylib/__init__.py alone in modes warn and block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/node-io/test/ac-core643-r2-module-rebound.test.ts::TI12 on a module-level name bound again from a function or through an attribute › AC-3: warn-py-attribute-assign, which adds patch(\"pkg.mod.Client.get\") to tests/test_mod.py, gives one warn TI12 naming pkg/mod.py in modes warn and block",
+          "packages/node-io/test/ac-core643-r2-module-rebound.test.ts::TI12 on a module-level name bound again from a function or through an attribute › AC-3: warn-py-global-rebound, which adds patch(\"pkg.mod.price\") to tests/test_mod.py, gives one warn TI12 naming pkg/mod.py in modes warn and block",
+          "packages/node-io/test/ac-core643-r2-module-rebound.test.ts::core's check of the Python index's output for a changed source › AC-3: the complete form of one source entry holding one class is an available run with the source parsed, and each form with one field left out or of the wrong type is bad-output"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [
+      {
+        "gate": "test",
+        "reason": "duplicate-test-id",
+        "count": 3,
+        "examples": [
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: src/cart.test.ts",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: tests/test_cart.py",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a self-comparison in the second argument of the same opener is not read: tests/test_cart.py"
+        ]
+      }
+    ],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/ti12-py-round2-fixes/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/node-io/src/pythonIndexScript.ts",
+      "packages/core/src/testIndex/pythonTypes.ts",
+      "packages/core/src/testIndex/pythonSourceRaw.ts",
+      "packages/core/src/signals/pythonModuleSuffixes.ts",
+      "packages/core/src/signals/pythonDefinitions.ts",
+      "docs/LIMITS.md",
+      "docs/THREAT-MODEL.md",
+      "packages/action/dist/index.js",
+      "packages/core/test/py-index-source-rebound-raw.test.ts",
+      "packages/core/test/py-index-source-raw.test.ts",
+      "packages/core/test/ac-core643-fix-rebound-caps.test.ts",
+      "packages/core/test/ac-core643-fix-docs.test.ts",
+      "packages/core/test/ti12-python-definitions.test.ts",
+      "packages/core/test/ti12-python-definitions-growth.test.ts",
+      "packages/core/test/ti12-python-review-fixes.test.ts",
+      "packages/core/test/ti12-python-review-fixes-growth.test.ts",
+      "packages/node-io/test/py-index-sources-script.test.ts",
+      "packages/node-io/test/ac-core643-pydef3-no-finding.test.ts",
+      "packages/node-io/test/ac-core643-pydef3-repeated-names.test.ts",
+      "packages/core/test/python-module-suffixes.test.ts",
+      "packages/core/test/ti12-python-round2.test.ts",
+      "packages/core/test/ti12-python-round2-growth.test.ts",
+      "packages/core/test/py-index-source-round2-raw.test.ts",
+      "packages/node-io/test/py-index-sources-round2.test.ts",
+      "fixtures/test-integrity/TI12/warn-py-inherited-member/change.diff",
+      "fixtures/test-integrity/TI12/warn-py-inherited-member/base/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-inherited-member/head/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-inherited-member/head/pkg/mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-assign/change.diff",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-assign/base/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-assign/head/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-assign/head/pkg/mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-under-if/change.diff",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-under-if/base/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-under-if/head/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-class-rebound-under-if/head/pkg/mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-reexport-unchanged-package/change.diff",
+      "fixtures/test-integrity/TI12/warn-py-reexport-unchanged-package/base/tests/test_cart.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-reexport-unchanged-package/head/tests/test_cart.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-reexport-unchanged-package/head/app/__init__.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-reexport-unchanged-package/head/app/impl.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-reexport-unchanged-package/head/app/cart.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-self-import-test-named/change.diff",
+      "fixtures/test-integrity/TI12/warn-py-self-import-test-named/base/tests/test_mylib.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-self-import-test-named/head/tests/test_mylib.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-self-import-test-named/base/mylib/test_helpers.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-self-import-test-named/head/mylib/test_helpers.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-self-import-test-named/head/mylib/__init__.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-global-rebound/change.diff",
+      "fixtures/test-integrity/TI12/warn-py-global-rebound/base/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-global-rebound/head/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-global-rebound/head/pkg/mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-attribute-assign/change.diff",
+      "fixtures/test-integrity/TI12/warn-py-attribute-assign/base/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-attribute-assign/head/tests/test_mod.py.txt",
+      "fixtures/test-integrity/TI12/warn-py-attribute-assign/head/pkg/mod.py.txt"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

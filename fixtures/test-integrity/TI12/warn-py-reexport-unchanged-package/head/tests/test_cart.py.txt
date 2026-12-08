@@ -1,0 +1,3 @@
+def test_cart(mocker):
+    assert True
+    mocker.patch("app.cart.helper")

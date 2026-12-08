@@ -416,7 +416,7 @@ python-poetry/poetry,10753,none,,,,,,,
 python-poetry/poetry,10757,none,,,,,,,
 python-poetry/poetry,10759,none,,,,,,,
 python-poetry/poetry,10766,none,,,,,,,
-python-poetry/poetry,10769,none,,,,,,,
+python-poetry/poetry,10769,TI12,block,,,TEST_INTEGRITY_TI12,,FP,"the test patches PublishCommand.confirm, a method the class inherits and the change only calls, to assert it is never called; the changed branch in PublishCommand.handle still runs for real, so the changed code is not replaced"
 python-poetry/poetry,10771,none,,,,,,,
 python-poetry/poetry,10772,none,,,,,,,
 python-poetry/poetry,10777,none,,,,,,,

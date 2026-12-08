@@ -54,6 +54,8 @@ describe("TI12's Python lookup grows linearly", () => {
               definitions: [{ name: "total", kind: "def", line: 1, endLine: 5, parent: null }],
               bindings: [],
               starImport: false,
+              rebound: [],
+              reboundAttrs: [],
             },
           },
         ];
@@ -68,13 +70,16 @@ describe("TI12's Python lookup grows linearly", () => {
     await expectLinear(
       (n) => {
         const definitions: PythonSourceDefinition[] = [
-          { name: "C", kind: "class", line: 1, endLine: n * 2 + 2, parent: null },
+          { name: "C", kind: "class", line: 1, endLine: n * 2 + 2, parent: null, hasBases: false, rebound: [] },
         ];
         for (let i = 0; i < n; i++) {
           definitions.push({ name: "m", kind: "def", line: 2 + i * 2, endLine: 3 + i * 2, parent: 0 });
         }
         const sources: PythonSourceIndexFile[] = [
-          { path: "pkg/mod.py", result: { parsed: true, definitions, bindings: [], starImport: false } },
+          {
+            path: "pkg/mod.py",
+            result: { parsed: true, definitions, bindings: [], starImport: false, rebound: [], reboundAttrs: [] },
+          },
         ];
         const diff = [changed("pkg/mod.py", n * 2 + 2, n * 2 + 2)];
         return () => call(["pkg.mod.C.m"], diff, sources);
@@ -114,6 +119,8 @@ describe("TI12's Python lookup grows linearly", () => {
               plain: false,
             })),
             starImport: false,
+            rebound: [],
+            reboundAttrs: [],
           },
         }));
         const diff = names.map((name) => changed(`pkg/${name}.py`, 1, 1));
@@ -138,6 +145,8 @@ describe("TI12's Python lookup grows linearly", () => {
               definitions: [{ name: "total", kind: "def", line: 1, endLine: 5, parent: null }],
               bindings: [{ name: "x", level: 1, module: "y", attr: "x", plain: false }],
               starImport: false,
+              rebound: [],
+              reboundAttrs: [],
             },
           },
         ];

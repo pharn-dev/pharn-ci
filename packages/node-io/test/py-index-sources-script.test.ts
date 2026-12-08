@@ -76,9 +76,9 @@ describe("the Python index script on changed source files", () => {
     );
     expect(result.definitions).toEqual([
       { name: "total", kind: "def", line: 3, endLine: 7, parent: null },
-      { name: "A", kind: "class", line: 9, endLine: 17, parent: null },
+      { name: "A", kind: "class", line: 9, endLine: 17, parent: null, hasBases: false, rebound: ["x"] },
       { name: "one", kind: "def", line: 11, endLine: 12, parent: 1 },
-      { name: "B", kind: "class", line: 13, endLine: 15, parent: 1 },
+      { name: "B", kind: "class", line: 13, endLine: 15, parent: 1, hasBases: false, rebound: [] },
       { name: "two", kind: "def", line: 14, endLine: 15, parent: 3 },
       { name: "three", kind: "def", line: 16, endLine: 17, parent: 1 },
       { name: "last", kind: "def", line: 23, endLine: 24, parent: null },

@@ -880,14 +880,19 @@ to a later line or appear where none was given before. Everything the lookup can
   scope: a top-level assignment, a loop, with, except or del target, a walrus target, a match capture, and every
   definition or import under an `if`, `try`, `with`, `for` or `while`. A patch of such a name is reported, and so is
   every name looked up in a file with a star import, at any depth, because the lookup cannot tell what the statement or
-  the star import rebinds. A name not found at all is reported too. The finding names the changed file.
+  the star import rebinds. A name not found at all is reported too. A name a function declares `global`, at any depth,
+  joins the list, and a module-level assignment to an attribute chain (`Client.get = traced(Client.get)`) marks its
+  dotted path, so a patch whose name starts with it is reported. The finding names the changed file.
 - **A changed source file that could not be read.** A file over the caps (512 KiB, 200 files, 16 MiB), not text,
   refused by the index, with a lone carriage return, left unparsed by the script's deadline or output budget, or in a
   diff that carries no hunk ranges, is still reported as before.
 - **Import hops.** At most three import hops are followed; a fourth is not, and the patch is reported.
-- **A name re-exported through an untouched file.** A name re-exported through a file the change leaves untouched is not
-  followed. An import is followed into the module it names and no shorter, so a changed package `__init__.py` above an
-  untouched imported module is not read for it. After a plain `import a.b`, a name that continues with `b` is followed
+- **A name re-exported through an untouched file.** When the module an import names is a package directory that holds
+  any changed Python file, at any depth and matched by the end of its path under any source root (the importing file
+  included), the patch is reported even when the package's `__init__.py` is untouched, because it may re-export the
+  name. A name re-exported through an untouched module in a package with no changed file is not followed. An import is
+  followed into the module it names and no shorter, so a changed package `__init__.py` above an untouched imported
+  module is not read for it. After a plain `import a.b`, a name that continues with `b` is followed
   into `a.b` and no shorter, and a name that leaves it, as `a.c`, is looked up in the package `a`. In a package's own
   `__init__.py`, `from . import near` names the submodule; in a sibling module the same import is looked up in the
   package, and a changed `__init__.py` that does not bind the name is still reported, and named.
@@ -897,17 +902,20 @@ to a later line or appear where none was given before. Everything the lookup can
   module's path (`libs/pricing/pricing/core.py` for `pricing.core`), so a project that keeps its code under another
   source root is still read. The match is on path text, so an unrelated changed file with the same ending is reported
   too.
-- **Class attributes and inherited methods.** A class attribute, or another member the class body does not define, is
-  reported when a changed line lies in the class outside its methods and nested classes, or when the file is added;
-  when the only changed lines are inside the methods, it is not. An inherited member (a method of a base class) is not
-  reported: only the class body is read, never the base classes.
+- **Class attributes and inherited methods.** A member the class body binds by a statement other than a `def` (a class
+  attribute, `run = deco(run)`, a second `def` under an `if`) is reported. A member the body does not define is
+  reported when the class has a base class, a keyword such as a metaclass, or a class decorator, because it may be
+  inherited; the base classes are not read. In a class with none of these, such a member is reported when a changed line
+  lies in the class outside its methods and nested classes, or when the file is added, and not when the only changed
+  lines are inside the methods.
 - **Decorator lines.** A definition's lines start at its first decorator line, so an edit to only the decorator lines
   above a patched definition is reported.
-- **Names made at run time.** A name a decorator or an attribute assignment creates at run time is not seen.
+- **Names made at run time.** A name made at run time is not seen: `setattr`, `exec`, an assignment inside a function,
+  and a decorator factory that swaps the object at import.
 - **A name bound again.** A name a changed source file defines or imports at top level and then binds again, by a
-  top-level assignment or under an `if` or `try`, is reported, because the later binding may hold other code than the
-  one the lookup read. A class member defined with `def` and bound again in the class body, as `run = deco(run)`, is not
-  covered: only the lines of its `def` are compared, so an edit to only the rebinding line is not reported.
+  top-level assignment, under an `if` or `try`, or by a `global` statement in a function, is reported, because the later
+  binding may hold other code than the one the lookup read. A class member bound again in the class body, as
+  `run = deco(run)`, is reported too.
 - **Context lines.** A definition inside a hunk's context lines counts as changed. The diffs pharn-ci builds
   (`git diff --unified=0`, in the CLI and the Action alike) have none.
 - **Caps and a fixed budget.** A name with more than 32 parts, or 1,000 characters, and a fourth hop keep the earlier

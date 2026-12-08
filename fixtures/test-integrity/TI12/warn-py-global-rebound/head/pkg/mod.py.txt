@@ -1,0 +1,11 @@
+def price(item):
+    return item.cost
+
+
+def fast_price(item):
+    return item.cost * 0.9
+
+
+def use_fast():
+    global price
+    price = fast_price

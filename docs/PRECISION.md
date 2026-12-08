@@ -772,21 +772,26 @@ pnpm build
 node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 2 --cli <shim> --out run-py.csv
 ```
 
-The run gives one TI12 row, on `python-poetry/poetry#10931`, reviewed against the real diff by the verdict rule of
-"Per-signal precision at block": a true block. The new `uninstall_distribution`, which the PR adds, is replaced by a
-mock in the Executor tests. The three PRs CORE-618 found false give no TI12 row now. Every PR is listed with the reason
-in [core-643/TI12.md](./precision/core-643/TI12.md). The CSV is `docs/precision/core-643/review.csv`: the TI12 row with
-its verdict and one `none` row for each other PR. To reproduce the rate:
+The run (re-run at the head of the round-2 PR, which also reports a member the class inherits, a name a changed package
+re-exports and a name the module rebinds) gives two TI12 rows, reviewed against the real diffs by the verdict rule of
+"Per-signal precision at block". `python-poetry/poetry#10931` is a true block: the new `uninstall_distribution`, which
+the PR adds, is replaced by a mock in the Executor tests. `python-poetry/poetry#10769` is a false block: the test
+patches `PublishCommand.confirm`, a method the class inherits, to assert the changed branch never calls it. Two of the
+three PRs CORE-618 found false give no TI12 row now. Every PR is listed with the reason in
+[core-643/TI12.md](./precision/core-643/TI12.md). The CSV is `docs/precision/core-643/review.csv`: the two TI12 rows
+with their verdicts and one `none` row for each other PR. To reproduce the rate:
 `node scripts/corpus-rate.mjs docs/precision/core-643/review.csv`.
 
 | Signal | Corpus | PRs scanned | Findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
 |---|---|---:|---:|---:|---:|---:|
 | TI12, before (CORE-618) | Python (pytest) | 600 | 3 (3) | 0 | 3 (3) | 0.5 % |
-| TI12, with CORE-643 | Python (pytest) | 600 | 1 (1) | 1 (1) | 0 | 0.0 % |
+| TI12, with CORE-643 (round 2) | Python (pytest) | 600 | 2 (2) | 1 (1) | 1 (1) | 0.2 % (0.17 %) |
 
-What this means: TI12 forced to `block` now wrongly blocks no Python PR of the corpus, and, with CORE-644, none of the
-TypeScript corpus either; its one finding in 1,200 PRs is true. One finding is not a precision measurement, so, as
-before, the zero shows the signal rarely fires, not that it is right, and TI12 stays `warn`. The true row is new: before
+What this means: TI12 forced to `block` now wrongly blocks one Python PR of the corpus (0.17 %) and, with CORE-644, none
+of the TypeScript corpus; of its two Python findings one is true. Round 2 reports the inherited, re-exported and
+rebound patch targets round 1 passed, and the corpus shows the cost: one false block, `poetry#10769`. Two findings are
+not a precision measurement, so, as before, the low rate shows the signal rarely fires, not that it is right.
+`corpus-rate.mjs` prints "ships as block" below 1 %; TI12 stays `warn`, a decision for a person. The true row is new: before
 CORE-643 the head mock was not new, because the base test file already patched other, unchanged `executor.py` targets;
 now those do not count. Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; only TI12's
 rows were reviewed; 600 PRs, so one more false-block PR moves the rate by 0.17 points.

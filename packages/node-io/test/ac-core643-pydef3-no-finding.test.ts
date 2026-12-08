@@ -204,11 +204,23 @@ describe("TI12 on Python mocks that do not patch a changed definition", () => {
   );
 
   it(
-    "AC-8: with only the body of run edited, an inherited method, a class attribute, the nested class, its method and an attribute of prompt give no TI12",
+    "AC-8: with only the body of run edited, a member Installer(Base) may inherit or binds in its body gives one TI12 naming pkg/mod.py; the nested class, its method and an attribute of prompt give none",
     async () => {
+      // Round 2 (S2, S3): `close` is not defined in Installer's body and Installer has a base class, so it may be
+      // inherited; `timeout` is a class-body assignment. Both are reported, naming pkg/mod.py.
+      for (const target of ["pkg.mod.Installer.close", "pkg.mod.Installer.timeout"]) {
+        const e: Example = {
+          added: [mocker(target)],
+          changed: [editLine("pkg/mod.py", MOD, 30)],
+          untouched: UNTOUCHED,
+        };
+        const report = await exampleRun(e);
+        const ti12 = ti12Of(report);
+        expect.soft(ti12, `${target}: one TI12 signal`).toHaveLength(1);
+        expect.soft(ti12[0]?.detail, `${target}: names pkg/mod.py`).toContain("pkg/mod.py");
+        expect.soft(ti12Messages(report).length, `${target}: a TI12 message`).toBeGreaterThan(0);
+      }
       const targets = [
-        "pkg.mod.Installer.close",
-        "pkg.mod.Installer.timeout",
         "pkg.mod.Installer.Inner",
         "pkg.mod.Installer.Inner.go",
         "pkg.mod.Installer.prompt.return_value",
@@ -250,7 +262,7 @@ describe("TI12 on Python mocks that do not patch a changed definition", () => {
   );
 
   it(
-    "AC-14: a changed pkg/__init__.py never answers a name imported from an untouched module, nor leads back into itself",
+    "AC-14: a VERSION-only pkg/__init__.py never answers a name imported from an untouched module; a changed pkg/__init__.py that imports near now gives one TI12 naming it (pkg holds a changed file)",
     async () => {
       const versionOnly = editLine("pkg/__init__.py", ['VERSION = "2"'], 1);
       for (const target of ["pkg.mod.Thing.run", "pkg.mod.Near.go"]) {
@@ -267,7 +279,11 @@ describe("TI12 on Python mocks that do not patch a changed definition", () => {
         changed: [importsNear],
         untouched: ["pkg/mod.py", ...UNTOUCHED],
       };
-      expectNoTi12(await exampleRun(e), "pkg.near.far through from . import near");
+      // Round 2 (S1): `pkg` holds the changed __init__.py, whose import may re-export the name, so the patch is reported.
+      const report = await exampleRun(e);
+      const ti12 = ti12Of(report);
+      expect.soft(ti12, "pkg.near.far through from . import near: one TI12 signal").toHaveLength(1);
+      expect.soft(ti12[0]?.detail, "names pkg/__init__.py").toContain("pkg/__init__.py");
     },
     SLOW,
   );

@@ -47127,8 +47127,22 @@ function holdsChangedLine(lines, first, last) {
 var MAX_SUFFIX_PARTS = 32;
 function moduleSuffixIndex(diff) {
   const root = { children: /* @__PURE__ */ new Map() };
+  const dirs = { children: /* @__PURE__ */ new Map() };
   for (const file of diff) {
     if (file.status === "deleted" || !file.path.endsWith(".py")) continue;
+    const directories = file.path.split("/").slice(0, -1);
+    for (let end = 1; end <= directories.length; end++) {
+      let at = dirs;
+      for (let i = end - 1, kept = 0; i >= 0 && kept < MAX_SUFFIX_PARTS; i--, kept++) {
+        const part = directories[i];
+        let next = at.children.get(part);
+        if (next === void 0) {
+          next = { children: /* @__PURE__ */ new Map() };
+          at.children.set(part, next);
+        }
+        at = next;
+      }
+    }
     const segments = file.path.slice(0, -3).split("/");
     if (segments[segments.length - 1] === "__init__") segments.pop();
     let node = root;
@@ -47142,7 +47156,16 @@ function moduleSuffixIndex(diff) {
       node = child;
     }
   }
-  return { root };
+  return { root, dirs };
+}
+function holdsChangedPython(index, parts, count2, charge) {
+  let node = index.dirs;
+  for (let i = count2 - 1; i >= 0 && node !== void 0; i--) {
+    const part = parts[i];
+    if (!charge(part.length + STEP_UNITS)) return "exhausted";
+    node = node.children.get(part);
+  }
+  return node !== void 0;
 }
 function endsWithModule(index, parts, shortest, charge) {
   for (let length = Math.max(shortest, 1); length <= parts.length; length++) {
@@ -47176,7 +47199,14 @@ function tablesFor(path, source, lines) {
     const key = `${raw.parent ?? "-"}\0${raw.name}\0${raw.line}\0${raw.endLine}`;
     if (seenDefs.has(key)) continue;
     seenDefs.add(key);
-    const definition = { index, kind: raw.kind, line: raw.line, endLine: raw.endLine };
+    const definition = raw.kind === "class" ? {
+      index,
+      kind: "class",
+      line: raw.line,
+      endLine: raw.endLine,
+      hasBases: raw.hasBases,
+      rebound: new Set(raw.rebound)
+    } : { index, kind: "def", line: raw.line, endLine: raw.endLine, hasBases: false, rebound: null };
     if (raw.parent === null) {
       pushTo2(defs, raw.name, definition);
     } else {
@@ -47198,6 +47228,19 @@ function tablesFor(path, source, lines) {
     seenBindings.add(key);
     pushTo2(bindings, raw.name, bindingOf(raw));
   }
+  const attrs = { children: /* @__PURE__ */ new Map(), end: false };
+  for (const attrPath of source.reboundAttrs) {
+    let node = attrs;
+    for (const part of attrPath.split(".")) {
+      let child = node.children.get(part);
+      if (child === void 0) {
+        child = { children: /* @__PURE__ */ new Map(), end: false };
+        node.children.set(part, child);
+      }
+      node = child;
+    }
+    node.end = true;
+  }
   const dir = path.split("/").slice(0, -1);
   const dirLength = [0];
   for (const part of dir) dirLength.push(dirLength[dirLength.length - 1] + part.length);
@@ -47208,6 +47251,7 @@ function tablesFor(path, source, lines) {
     lines,
     star: source.starImport,
     rebound: new Set(source.rebound),
+    attrs,
     children,
     ownChanged: /* @__PURE__ */ new Map(),
     dir,
@@ -47315,8 +47359,13 @@ function definitionCounts(tables, definition, rest, i, lookup2) {
     if (!lookup2.charge(STEP_UNITS)) return "exhausted";
     return holdsChangedLine(tables.lines, definition.line, definition.endLine);
   }
+  if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+  if (definition.rebound?.has(rest[i])) return true;
   const candidates = tables.members.get(definition.index)?.get(rest[i]);
-  if (candidates === void 0) return classOwnChanged(tables, definition, lookup2);
+  if (candidates === void 0) {
+    if (definition.hasBases) return true;
+    return classOwnChanged(tables, definition, lookup2);
+  }
   for (const member of candidates) {
     if (!lookup2.charge(STEP_UNITS)) return "exhausted";
     const counted2 = definitionCounts(tables, member, rest, i + 1, lookup2);
@@ -47353,10 +47402,14 @@ function followBinding(file, tables, binding, rest, hops, lookup2, files) {
     for (let i = 1; i < rest.length; i++) target.push(rest[i]);
     shortest = Math.max(moduleCount, 1);
   }
+  const held = holdsChangedPython(lookup2.suffixes, target, binding.plain ? shortest : moduleCount, lookup2.charge);
+  if (held !== false) return held;
   const hit = resolvePythonModule(target, files, target.length, shortest, lookup2.charge);
   if (hit === "exhausted") return hit;
   if (hit === null) return endsWithModule(lookup2.suffixes, target, shortest, lookup2.charge);
-  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) return false;
+  if (!binding.plain && binding.attr !== null && hit.k === moduleCount && hit.id === file) {
+    return endsWithModule(lookup2.suffixes, target, moduleCount + 1, lookup2.charge);
+  }
   if (hit.k === target.length) return true;
   return lookupIn(hit.id, target.slice(hit.k), hops + 1, lookup2, files);
 }
@@ -47378,6 +47431,14 @@ function decide(file, rest, hops, lookup2, files) {
   if (tables === null || tables === void 0) return true;
   const name = rest[0];
   if (tables.star || tables.rebound.has(name)) return true;
+  if (!lookup2.charge(STEP_UNITS)) return "exhausted";
+  let attr = tables.attrs;
+  for (const part of rest) {
+    if (attr === void 0) break;
+    if (!lookup2.charge(part.length + STEP_UNITS)) return "exhausted";
+    attr = attr.children.get(part);
+    if (attr?.end) return true;
+  }
   const defs = tables.defs.get(name) ?? [];
   const bindings = tables.bindings.get(name) ?? [];
   if (defs.length === 0 && bindings.length === 0) return true;
@@ -50891,10 +50952,10 @@ function checkKeys(value, keys, where, what, optional = []) {
 // ../core/src/testIndex/pythonSourceRaw.ts
 var REFUSAL_REASONS = ["syntax-error", "too-deep", "too-large", "parser-threw"];
 var REFUSED_KEYS = ["id", "parsed", "reason"];
-var PARSED_KEYS = ["id", "parsed", "defs", "binds", "star"];
+var PARSED_KEYS = ["id", "parsed", "defs", "binds", "star", "rebound", "reboundAttrs"];
 var DEF_KEYS = ["name", "kind", "line", "endLine", "parent"];
+var CLASS_DEF_KEYS = [...DEF_KEYS, "hasBases", "rebound"];
 var BIND_KEYS = ["name", "level", "module", "attr", "plain"];
-var OPTIONAL_PARSED_KEYS = ["rebound"];
 function checkName(value, where, field) {
   const text = checkString(value, where, field);
   if (text === "") return bad(where, `${field} is empty`);
@@ -50914,10 +50975,11 @@ function firstPartOf(module) {
   return first;
 }
 function mapDef(value, position, defs, where) {
-  const raw = checkKeys(value, DEF_KEYS, where, "a definition");
-  const name = checkName(raw.name, where, "definition name");
-  const kind = checkString(raw.kind, where, "definition kind");
+  if (!isObject2(value)) return bad(where, "a definition is not an object");
+  const kind = checkString(value.kind, where, "definition kind");
   if (kind !== "def" && kind !== "class") return bad(where, "definition kind is unknown");
+  const raw = checkKeys(value, kind === "class" ? CLASS_DEF_KEYS : DEF_KEYS, where, "a definition");
+  const name = checkName(raw.name, where, "definition name");
   const line = checkInt(raw.line, where, "definition line", 1);
   const endLine = checkInt(raw.endLine, where, "definition endLine", line);
   let parent = null;
@@ -50927,8 +50989,12 @@ function mapDef(value, position, defs, where) {
     if (defs[parent].kind !== "class")
       return bad(where, "definition parent is not a class");
   }
-  const definition = { name, kind, line, endLine, parent };
-  return definition;
+  if (kind === "def") return { definition: { name, kind, line, endLine, parent }, tooLarge: false };
+  const hasBases = checkBool(raw.hasBases, where, "definition hasBases");
+  const rebound = mapRebound(raw.rebound, where);
+  if (rebound === "too-large")
+    return { definition: { name, kind, line, endLine, parent, hasBases, rebound: [] }, tooLarge: true };
+  return { definition: { name, kind, line, endLine, parent, hasBases, rebound }, tooLarge: false };
 }
 function mapBind(value, where) {
   const raw = checkKeys(value, BIND_KEYS, where, "a binding");
@@ -50964,6 +51030,28 @@ function mapRebound(value, where) {
   }
   return long ? "too-large" : names;
 }
+function mapReboundAttrs(value, where) {
+  if (!Array.isArray(value)) return bad(where, "reboundAttrs is not an array");
+  if (value.length > MAX_PYTHON_REBOUND_NAMES) return "too-large";
+  const paths = [];
+  let long = false;
+  for (const entry of value) {
+    const path = checkString(entry, where, "reboundAttrs path");
+    let dots = 0;
+    let start = 0;
+    for (let i = 0; i <= path.length; i++) {
+      if (i === path.length || path.charCodeAt(i) === 46) {
+        if (i === start) return bad(where, "reboundAttrs path has an empty part");
+        if (i < path.length) dots++;
+        start = i + 1;
+      }
+    }
+    if (dots === 0) return bad(where, "reboundAttrs path has fewer than two parts");
+    if (path.length > MAX_TEST_NAME_CHARS) long = true;
+    paths.push(path);
+  }
+  return long ? "too-large" : paths;
+}
 function mapSourceEntry(value, index) {
   const where = `source entry ${index}`;
   if (!isObject2(value)) return bad(where, "is not an object");
@@ -50974,19 +51062,23 @@ function mapSourceEntry(value, index) {
     if (!REFUSAL_REASONS.includes(reason)) return bad(where, "refusal reason is unknown");
     return { parsed: false, reason };
   }
-  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
+  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry");
   if (raw.id !== index) return bad(where, "id is not its position");
   if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
   const definitions = [];
+  let tooLarge = false;
   for (const [position, entry] of checkArray(raw.defs, where, "defs").entries()) {
-    definitions.push(mapDef(entry, position, definitions, `${where} def ${position}`));
+    const mapped = mapDef(entry, position, definitions, `${where} def ${position}`);
+    if (mapped.tooLarge) tooLarge = true;
+    definitions.push(mapped.definition);
   }
   const bindings = checkArray(raw.binds, where, "binds").map((entry, i) => mapBind(entry, `${where} bind ${i}`));
   const starImport = checkBool(raw.star, where, "star");
-  if (!Object.hasOwn(raw, "rebound")) return { parsed: true, definitions, bindings, starImport };
   const rebound = mapRebound(raw.rebound, where);
-  if (rebound === "too-large") return { parsed: false, reason: "too-large" };
-  return { parsed: true, definitions, bindings, starImport, rebound };
+  const reboundAttrs = mapReboundAttrs(raw.reboundAttrs, where);
+  if (tooLarge || rebound === "too-large" || reboundAttrs === "too-large")
+    return { parsed: false, reason: "too-large" };
+  return { parsed: true, definitions, bindings, starImport, rebound, reboundAttrs };
 }
 
 // ../core/src/testIndex/pythonRaw.ts
@@ -50994,7 +51086,7 @@ var BLOCK_KINDS = ["describe", "test", "hook"];
 var REFUSAL_REASONS2 = ["syntax-error", "too-deep", "too-large", "parser-threw"];
 var REFUSED_KEYS2 = ["id", "parsed", "reason"];
 var PARSED_KEYS2 = ["id", "parsed", "normalized", "tests", "mocks"];
-var OPTIONAL_PARSED_KEYS2 = ["imports", "aliases"];
+var OPTIONAL_PARSED_KEYS = ["imports", "aliases"];
 var BLOCK_KEYS = [
   "kind",
   "name",
@@ -51123,7 +51215,7 @@ function mapEntry(value, index) {
       aliases: void 0
     };
   }
-  const raw = checkKeys(value, PARSED_KEYS2, where, "a parsed entry", OPTIONAL_PARSED_KEYS2);
+  const raw = checkKeys(value, PARSED_KEYS2, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
   if (raw.id !== index) return bad(where, "id is not its position");
   if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
   const normalized = checkString(raw.normalized, where, "normalized");
@@ -52110,7 +52202,8 @@ MAX_IMPORTS = 1000
 MAX_OUTPUT_BYTES = 67108864
 # The most definitions, and the most bindings, a source entry may hold, as core's MAX_PYTHON_RAW_ARRAY.
 MAX_SOURCE_ENTRIES = 524288
-# The most names a source entry may hold in its rebound list, as core's MAX_PYTHON_REBOUND_NAMES.
+# The most names a source entry may hold in each of its rebound lists (the module's, its attribute paths and each
+# class's), as core's MAX_PYTHON_REBOUND_NAMES.
 MAX_REBOUND = 65536
 # Of the parent's 30 s (PYTHON_INDEX_TIMEOUT_MS) the 20 s from the start of main bound when a source parse may start; the
 # 10 s left cover the stdin decode, the test items, the last source parse started, serialization and the write. A
@@ -52955,7 +53048,10 @@ def definition_start(node, lines):
 
 def source_definitions(tree, lines):
     """The top-level def, async def and class statements and the members of every class body, in source order. A
-    definition's line is its first decorator line, so a changed decorator is a change to the definition."""
+    definition's line is its first decorator line, so a changed decorator is a change to the definition. A class entry
+    also gives hasBases (a base, a keyword such as a metaclass, or a decorator on the class statement: the class may
+    inherit or be replaced) and rebound (the names its body binds other than by a direct def or class, see
+    scope_rebound). None when a name is over MAX_NAME UTF-16 units or a class list is past MAX_REBOUND."""
     defs = []
     stack = [(statement, None) for statement in reversed(tree.body)]
     while stack:
@@ -52966,13 +53062,20 @@ def source_definitions(tree, lines):
         if too_long(node.name):
             return None
         position = len(defs)
-        defs.append({
+        entry = {
             "name": node.name,
             "kind": "class" if is_class else "def",
             "line": definition_start(node, lines),
             "endLine": node.end_lineno,
             "parent": parent,
-        })
+        }
+        if is_class:
+            names, class_star, class_attrs = scope_rebound(node.body, True, False)
+            if names is None:
+                return None
+            entry["hasBases"] = bool(node.bases or node.keywords or node.decorator_list)
+            entry["rebound"] = names
+        defs.append(entry)
         if len(defs) > MAX_SOURCE_ENTRIES:
             return None
         if is_class:
@@ -52983,7 +53086,7 @@ def source_definitions(tree, lines):
 
 def source_bindings(tree):
     """The names the module's top-level import statements bind, in source order, and whether one is a top-level star
-    import (source_rebound finds the nested ones)."""
+    import (scope_rebound finds the nested ones)."""
     binds = []
     star = False
     for node in tree.body:
@@ -53048,19 +53151,63 @@ def walrus_targets(node, names):
                         names[inner.target.id] = None
 
 
-def source_rebound(tree):
-    """The names the module binds at module scope by a statement other than a top-level import, def, async def or class,
-    once each in source order, and whether a star import sits under an if, try, with, for or while. That is: assignment,
-    loop, with, except and del targets, walrus targets, match captures, and every import, def and class nested under such
-    a statement. An explicit stack walks the statements of the module and of their bodies; a def or class body is never
-    entered. (None, star) when the list is longer than MAX_REBOUND or a name is over MAX_NAME UTF-16 units."""
+def attr_paths(target, attrs):
+    """Adds the dotted chain of every attribute target (A.b, A.b.c) whose innermost value is a plain name, through tuple,
+    list and starred unpacking. A chain on a call or a subscript is not a path the lookup can name, and is left out."""
+    stack = [target]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Attribute):
+            parts = []
+            inner = node
+            while isinstance(inner, ast.Attribute):
+                parts.append(inner.attr)
+                inner = inner.value
+            if isinstance(inner, ast.Name):
+                parts.append(inner.id)
+                parts.reverse()
+                attrs[".".join(parts)] = None
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            stack.extend(reversed(node.elts))
+        elif isinstance(node, ast.Starred):
+            stack.append(node.value)
+
+
+def bound_targets(target, names, attrs):
+    """Adds what one assignment, loop, with or del target binds: its plain names, and, when attrs is a dict, its
+    attribute paths."""
+    target_names(target, names)
+    if attrs is not None:
+        attr_paths(target, attrs)
+
+
+def global_names(tree, names):
+    """Adds the names of every global statement of the tree, in a function, a method, a class body or the module, at any
+    depth: a function that declares a name global can rebind it at module scope when it runs. One ast.walk, which is
+    iterative and is reached only after the depth cap; the names come in its breadth-first order."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Global):
+            for name in node.names:
+                names[name] = None
+
+
+def scope_rebound(statements, top_imports, collect_attrs):
+    """The names a statement list binds other than by a direct def, async def or class, once each in source order, and
+    whether a star import sits under an if, try, with, for or while. That is: assignment, loop, with, except and del
+    targets, walrus targets, match captures, and every import, def and class nested under such a statement. The direct
+    imports of the list are added too when top_imports is true (a class body: it has no binding table; the module's are
+    its binds). An explicit stack walks the statements and their bodies; a def or class body is never entered. When
+    collect_attrs is true the dotted attribute paths of the same targets are collected as well (a module-scope walk
+    only). Returns (names, star, attrs): names is None when the names, or the attribute paths, are longer than
+    MAX_REBOUND or one is over MAX_NAME UTF-16 units; attrs is None when collect_attrs is false."""
     names = {}
+    attrs = {} if collect_attrs else None
     star = False
-    stack = [(statement, False) for statement in reversed(tree.body)]
+    stack = [(statement, False) for statement in reversed(statements)]
     while stack:
         node, nested = stack.pop()
         if isinstance(node, (ast.Import, ast.ImportFrom)):
-            if nested:
+            if nested or top_imports:
                 for item in node.names:
                     if item.name == "*":
                         star = True
@@ -53078,16 +53225,16 @@ def source_rebound(tree):
             else:
                 if isinstance(node, ast.Assign):
                     for target in node.targets:
-                        target_names(target, names)
+                        bound_targets(target, names, attrs)
                 elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.For, ast.AsyncFor)):
-                    target_names(node.target, names)
+                    bound_targets(node.target, names, attrs)
                 elif isinstance(node, (ast.With, ast.AsyncWith)):
                     for item in node.items:
                         if item.optional_vars is not None:
-                            target_names(item.optional_vars, names)
+                            bound_targets(item.optional_vars, names, attrs)
                 elif isinstance(node, ast.Delete):
                     for target in node.targets:
-                        target_names(target, names)
+                        bound_targets(target, names, attrs)
                 elif type(node).__name__ == "TypeAlias":
                     target_names(node.name, names)
                 children = []
@@ -53110,11 +53257,11 @@ def source_rebound(tree):
                             names[inner.rest] = None
                     children.extend(case.body)
                 stack.extend((child, True) for child in reversed(children))
-        if len(names) > MAX_REBOUND:
-            return None, star
-    if too_long(*names):
-        return None, star
-    return list(names), star
+        if len(names) > MAX_REBOUND or (attrs is not None and len(attrs) > MAX_REBOUND):
+            return None, star, None
+    if too_long(*names) or (attrs is not None and too_long(*attrs)):
+        return None, star, None
+    return list(names), star, (list(attrs) if attrs is not None else None)
 
 
 def source_build(text):
@@ -53126,10 +53273,22 @@ def source_build(text):
         return {"parsed": False, "reason": "too-deep"}
     defs = source_definitions(tree, text.split(LF))
     binds, star = source_bindings(tree)
-    rebound, nested_star = source_rebound(tree)
-    if defs is None or binds is None or rebound is None:
+    names, nested_star, attrs = scope_rebound(tree.body, False, True)
+    if defs is None or binds is None or names is None:
         return {"parsed": False, "reason": "too-large"}
-    return {"parsed": True, "defs": defs, "binds": binds, "star": star or nested_star, "rebound": rebound}
+    # A global statement anywhere declares a name the module may bind when a function runs: it joins the list.
+    declared = dict.fromkeys(names)
+    global_names(tree, declared)
+    if len(declared) > MAX_REBOUND or too_long(*declared):
+        return {"parsed": False, "reason": "too-large"}
+    return {
+        "parsed": True,
+        "defs": defs,
+        "binds": binds,
+        "star": star or nested_star,
+        "rebound": list(declared),
+        "reboundAttrs": attrs,
+    }
 
 
 def source_entry(text):

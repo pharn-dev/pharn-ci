@@ -1,0 +1,5 @@
+from app import helper
+
+
+def total(xs):
+    return helper(sum(xs))
