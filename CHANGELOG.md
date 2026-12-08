@@ -122,8 +122,8 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   finding in the run. In a job that runs tests or holds the pharn-ci step, only a `with:` value or the ref of a step
   that uses `actions/setup-<name>` in both copies may change (a `node-version` bump); an added or removed step, a
   changed `run:` step, a checkout `ref:`, an `env:` line or another action keeps the warning, and so do that job's
-  job-level lines and the workflow-level lines of its workflow. A job-level line or a step of any other job (its
-  `timeout-minutes`, say) is `info`. Every other case keeps its level, including `error` for an unreadable merge-base
+  job-level lines and the workflow-level lines of its workflow. A job that calls a reusable workflow keeps the warning
+  for any of its lines; a job-level line or a step of any other job (a lint job's `timeout-minutes`, say) is `info`. Every other case keeps its level, including `error` for an unreadable merge-base
   copy. No new
   message code, field or input; `docs/LIMITS.md` lists what `info` does not look into and every condition that keeps
   the warning.

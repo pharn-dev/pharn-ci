@@ -31320,7 +31320,7 @@ function rawWithoutTightenable(map) {
     const value = out[section];
     if (typeof value !== "object" || value === null || Array.isArray(value)) return;
     const rest = { ...value };
-    for (const key of keys) delete rest[key];
+    for (const key of keys) if (rest[key] !== null) delete rest[key];
     if (Object.keys(rest).length > 0) out[section] = rest;
     else delete out[section];
   };

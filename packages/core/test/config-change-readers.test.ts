@@ -233,6 +233,12 @@ describe("configOnlyTightens", () => {
     expect(configOnlyTightens(withFuture, withFuture.replace("threshold: 80", "threshold: 90"))).toBe(false);
     const coverageFuture = edit("  threshold: 80\n", "  threshold: 80\n  future_option:\n");
     expect(configOnlyTightens(coverageFuture, coverageFuture.replace("threshold: 80", "threshold: 90"))).toBe(false);
+    const noMode = "coverage:\n  threshold: 80\n";
+    expect(configOnlyTightens(noMode, "coverage:\n  threshold: 90\ntest_integrity:\n  mode: null\n")).toBe(false);
+    expect(configOnlyTightens(noMode, "coverage:\n  threshold: 90\n  exclude:\n")).toBe(false);
+    expect(configOnlyTightens(`${noMode}  exclude: null\n`, "coverage:\n  threshold: 90\n")).toBe(false);
+    const nullMode = `${noMode}test_integrity:\n  mode: null\n`;
+    expect(configOnlyTightens(nullMode, nullMode.replace("threshold: 80", "threshold: 90"))).toBe(true);
     const knownNull = edit("  threshold: 80\n", "  threshold: 80\n  root:\n");
     expect(configOnlyTightens(knownNull, knownNull.replace("threshold: 80", "threshold: 90"))).toBe(true);
   });

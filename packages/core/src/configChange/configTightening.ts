@@ -59,7 +59,8 @@ function onlyKnownKeys(map: ReturnType<typeof parseYamlSubset>): boolean {
 
 /**
  * The raw YAML map without the three settings the rule compares apart, and without a section left empty. Compared as
- * written, so a key `parseConfig` skips (a null value, unknown names included) still counts as a difference.
+ * written, so a key `parseConfig` skips (a null value, unknown names and the three settings themselves included) still
+ * counts as a difference.
  */
 function rawWithoutTightenable(map: ReturnType<typeof parseYamlSubset>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...map };
@@ -67,7 +68,8 @@ function rawWithoutTightenable(map: ReturnType<typeof parseYamlSubset>): Record<
     const value = out[section];
     if (typeof value !== "object" || value === null || Array.isArray(value)) return;
     const rest: Record<string, unknown> = { ...value };
-    for (const key of keys) delete rest[key];
+    // A null value stays: `parseConfig` reads it as unset, so stripping it would hide a key one copy adds or drops.
+    for (const key of keys) if (rest[key] !== null) delete rest[key];
     if (Object.keys(rest).length > 0) out[section] = rest;
     else delete out[section];
   };
