@@ -12,6 +12,23 @@ export type CodexMcpRead = { ok: true; servers: CodexServerRead[]; wrongType: nu
 
 const MCP_TABLE = "mcp_servers";
 
+// The bare scalars TOML allows: booleans, decimal, hex, octal and binary integers, floats (with inf and nan), and
+// offset or local date-times, dates and times. The shared reader keeps any other bare token as `other`, so this reader
+// checks each one itself and refuses the file on a token TOML would not read (`command = tru`). Seconds are optional in
+// a time (TOML 1.1), so a file Codex reads is never refused for that.
+const DIGITS = "[0-9](?:_?[0-9])*";
+const BARE_SCALARS: readonly RegExp[] = [
+  /^(?:true|false)$/,
+  new RegExp(`^[+-]?(?:0|[1-9](?:_?[0-9])*)(?:\\.${DIGITS})?(?:[eE][+-]?${DIGITS})?$`),
+  /^[+-]?(?:inf|nan)$/,
+  /^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$/,
+  /^0o[0-7](?:_?[0-7])*$/,
+  /^0b[01](?:_?[01])*$/,
+  /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?)?$/,
+  /^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/,
+];
+const isBareScalar = (raw: string) => BARE_SCALARS.some((pattern) => pattern.test(raw));
+
 const isBare = (c: string) =>
   (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || (c >= "0" && c <= "9") || c === "_" || c === "-";
 
@@ -78,7 +95,7 @@ function namesMcpTable(line: string): boolean {
  * A server is named by `[mcp_servers.<key>]`, `[mcp_servers.<key>.<sub>]`, under `[mcp_servers]` an inline table
  * `<key> = { … }` or a dotted key `<key>.<field> = …`, or at the root `mcp_servers.<key>.<field> = …`; `<key>` is bare or
  * basic or literal quoted, a basic string's escapes decoded. The file is unreadable (`ok: false`) when it is not valid
- * TOML, when `mcp_servers` is not a table a header, dotted key or implicit header path made (an array of tables, a root
+ * TOML (a bare value that is no TOML boolean, number or date-time included), when `mcp_servers` is not a table a header, dotted key or implicit header path made (an array of tables, a root
  * inline table, a scalar), or when a multi-line string holds a line that would name an `mcp_servers` header or key
  * (decided on the raw lines by the first key segment as TOML decodes it).
  */
@@ -90,7 +107,12 @@ export function codexMcpServersOf(text: string): CodexMcpRead {
   // The reader's own offsets are in the text without its byte order mark.
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   for (const [value, origin] of origins) {
-    if (origin.kind !== "value" || value.type !== "string") continue;
+    if (origin.kind !== "value") continue;
+    if (value.type === "other") {
+      if (!isBareScalar(src.slice(origin.start, origin.end).trim())) return { ok: false };
+      continue;
+    }
+    if (value.type !== "string") continue;
     const raw = src.slice(origin.start, origin.end);
     if (!raw.startsWith('"""') && !raw.startsWith("'''")) continue;
     for (const line of raw.slice(3, -3).split("\n")) {

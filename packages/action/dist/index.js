@@ -37437,6 +37437,18 @@ function policyOverrideIgnoredMessage(ignored) {
 
 // ../core/src/policy/settings/codexMcp.ts
 var MCP_TABLE = "mcp_servers";
+var DIGITS2 = "[0-9](?:_?[0-9])*";
+var BARE_SCALARS = [
+  /^(?:true|false)$/,
+  new RegExp(`^[+-]?(?:0|[1-9](?:_?[0-9])*)(?:\\.${DIGITS2})?(?:[eE][+-]?${DIGITS2})?$`),
+  /^[+-]?(?:inf|nan)$/,
+  /^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$/,
+  /^0o[0-7](?:_?[0-7])*$/,
+  /^0b[01](?:_?[01])*$/,
+  /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?)?$/,
+  /^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/
+];
+var isBareScalar = (raw) => BARE_SCALARS.some((pattern) => pattern.test(raw));
 var isBare2 = (c) => c >= "A" && c <= "Z" || c >= "a" && c <= "z" || c >= "0" && c <= "9" || c === "_" || c === "-";
 function namesMcpTable(line) {
   let i = 0;
@@ -37494,7 +37506,12 @@ function codexMcpServersOf(text) {
   if (document2 === null) return { ok: false };
   const src = text.charCodeAt(0) === 65279 ? text.slice(1) : text;
   for (const [value, origin] of origins) {
-    if (origin.kind !== "value" || value.type !== "string") continue;
+    if (origin.kind !== "value") continue;
+    if (value.type === "other") {
+      if (!isBareScalar(src.slice(origin.start, origin.end).trim())) return { ok: false };
+      continue;
+    }
+    if (value.type !== "string") continue;
     const raw = src.slice(origin.start, origin.end);
     if (!raw.startsWith('"""') && !raw.startsWith("'''")) continue;
     for (const line of raw.slice(3, -3).split("\n")) {

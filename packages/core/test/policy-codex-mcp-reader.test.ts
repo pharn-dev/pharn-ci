@@ -104,6 +104,27 @@ describe("codexMcpServersOf: refusals", () => {
     expect(refused(lines("a = 1", "a = 2"))).toBe(true);
   });
 
+  it("refuses a bare value TOML would not read, anywhere in the file, and still reads every TOML scalar", () => {
+    for (const bad of ["tru", "True", "yes", "1.", "01", "0x", "1__0", "2026-12-8", "12:3", "1 2", "-inf.0"]) {
+      expect(refused(lines("[mcp_servers.ok]", `command = ${bad}`)), bad).toBe(true);
+      expect(refused(lines("[mcp_servers.ok]", `args = [1, ${bad}]`)), bad).toBe(true);
+      expect(refused(lines(`timeout = ${bad}`, "[mcp_servers.ok]")), bad).toBe(true);
+    }
+    const good = ["true", "false", "0", "-17", "+1_000", "0xDEAD_beef", "0o755", "0b1101", "3.14", "-0.01", "5e+22"];
+    good.push("6.626e-34", "1_000.5", "inf", "+inf", "-nan", "1979-05-27", "07:32:00", "07:32", "00:32:00.999999");
+    good.push(
+      "1979-05-27T07:32:00Z",
+      "1979-05-27 07:32:00-07:00",
+      "1979-05-27t00:32:00.999999+01:00",
+      "1979-05-27T07:32",
+    );
+    for (const ok of good) {
+      expect(names(lines("[mcp_servers.ok]", `startup_timeout_sec = ${ok}  # note`, `v = [${ok}, ${ok}]`)), ok).toEqual(
+        [["ok", 1]],
+      );
+    }
+  });
+
   it("refuses nesting past 32", () => {
     expect(refused(lines(`a = ${"[".repeat(40)}${"]".repeat(40)}`))).toBe(true);
   });
@@ -112,6 +133,11 @@ describe("codexMcpServersOf: refusals", () => {
     for (const q of ['"""', "'''"]) {
       expect(refused(lines("[mcp_servers.ok]", `n = ${q}`, "[mcp_servers.evil]", q)), q).toBe(true);
       expect(refused(lines("[mcp_servers.ok]", `n = ${q}`, 'mcp_servers.evil.command = "x"', q)), q).toBe(true);
+      expect(refused(lines("[mcp_servers.ok]", `n = ${q}`, "['mcp_servers'.evil]", q)), q).toBe(true);
+      expect(refused(lines("[mcp_servers.ok]", `n = ${q}`, '"mcp_servers".evil = 1', q)), q).toBe(true);
+      expect(names(lines("[mcp_servers.ok]", `n = ${q}`, "['mcp_servers", "'mcp_servers_x'.evil = 1", q))).toEqual([
+        ["ok", 1],
+      ]);
     }
   });
 
