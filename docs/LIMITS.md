@@ -1391,9 +1391,17 @@ and leave the verdict at `pass`.
 The accept label (`pharn/accepted`, or the `accept-label` input) records a reviewer's sign-off on test-integrity block
 findings. It is the Action's alone; the CLI never honours it.
 
-- **Not tied to a commit.** The sign-off is on the pull request as a whole. The label stays after a later push, so
-  findings added by a new commit are accepted too until someone removes the label. Nothing compares the commit the
-  reviewer looked at with the one that is checked.
+- **Not tied to a commit.** A label carries no commit id, so the Action compares times: a push run counts the label
+  only when it was applied after the push, a force push after it makes it stale on every run, and the Action removes a
+  stale label. What remains: a push that lands seconds before the label is applied cannot be told apart from one after
+  it; a stale label that was not removed, because the token is read-only (a fork pull request) or because no run the
+  push started reached the removal (none started, or it was skipped or cancelled), is honoured again by a later run
+  that no push started; and a `pr-number` run knows no push time, only force pushes. A push run that reaches the label
+  but cannot read what it needs (the pull request or its issue events, a read that fails whether or not the Action
+  retried it, or a time, the push time or the labeling event's time, missing or not in GitHub's form) does not remove
+  the label, so a later run that no push started honours it again for the new commits; this holds whether or not the
+  push run has a block finding, and only a push run with a block finding also says in its report that the label was
+  ignored as unreadable.
 - **Over 1,000 events are not read.** The issue events are read in at most 10 pages of 100. A pull request whose event
   list does not end within them (more than 1,000 events) is not read, and the label is ignored with
   `TEST_INTEGRITY_ACCEPT_IGNORED`.

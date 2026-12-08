@@ -100,6 +100,10 @@ export function createGitHubApi(opts: GitHubApiOptions): GitHubApi {
       });
       return { events: res.data, hasNext: /\brel="next"/.test(String(res.headers.link ?? "")) };
     },
+    async removeLabel(issueNumber, name) {
+      const { octokit, owner, repo } = connect();
+      await octokit.rest.issues.removeLabel({ owner, repo, issue_number: issueNumber, name });
+    },
     async listTree(sha) {
       const { octokit, owner, repo } = connect();
       const { data } = await octokit.rest.git.getTree({ owner, repo, tree_sha: sha, recursive: "1" });

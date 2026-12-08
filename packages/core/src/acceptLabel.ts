@@ -1,4 +1,5 @@
 import { withMessageFix } from "./fix/attach.js";
+import { parseIsoInstant } from "./isoInstant.js";
 import {
   type Message,
   type Report,
@@ -83,7 +84,7 @@ export function carriesAcceptLabel(labels: unknown, label: string): boolean | "u
 }
 
 /** Why a label was not honoured. */
-export type AcceptIgnoredReason = "author" | "not-user" | "no-event" | "unreadable";
+export type AcceptIgnoredReason = "author" | "not-user" | "no-event" | "unreadable" | "stale";
 
 export type AcceptDecision = { honoured: true; by: string } | { honoured: false; reason: AcceptIgnoredReason };
 
@@ -91,9 +92,20 @@ export type AcceptDecision = { honoured: true; by: string } | { honoured: false;
  * Decide from a pull request's issue events whether the accept label counts. The newest `labeled` event for the label
  * (compared case-insensitively; the API lists events oldest first) decides: its actor must be a user account whose
  * login is not the PR author's. Anything unreadable is not honoured.
+ *
+ * A label that would count is then judged for staleness, by two rules. `push` present means a push started this run,
+ * and `push.at` is the push time as the payload gave it: the label counts only when it was applied strictly after the
+ * push. And any `head_ref_force_pushed` event in the list at or after the label's time makes it stale. Both fail
+ * closed: a time the rules need that is not in GitHub's form (`parseIsoInstant`) is `unreadable`, and unreadable beats
+ * stale. With no `push` and no force-push event no time is read at all.
  */
-export function decideAcceptLabel(input: { label: string; authorLogin: string; events: unknown }): AcceptDecision {
-  const { label, authorLogin, events } = input;
+export function decideAcceptLabel(input: {
+  label: string;
+  authorLogin: string;
+  events: unknown;
+  push?: { at?: unknown };
+}): AcceptDecision {
+  const { label, authorLogin, events, push } = input;
   if (!Array.isArray(events)) return { honoured: false, reason: "unreadable" };
   let newest: Record<string, unknown> | undefined;
   for (let i = events.length - 1; i >= 0; i--) {
@@ -114,6 +126,23 @@ export function decideAcceptLabel(input: { label: string; authorLogin: string; e
   const login = actor.login;
   if (typeof login !== "string" || !GITHUB_LOGIN.test(login)) return { honoured: false, reason: "unreadable" };
   if (sameName(login, authorLogin)) return { honoured: false, reason: "author" };
+  const forcePushes = events.filter(
+    (e): e is Record<string, unknown> => isRecord(e) && e.event === "head_ref_force_pushed",
+  );
+  if (push === undefined && forcePushes.length === 0) return { honoured: true, by: login };
+  // Every time the rules need is read before any is judged, so an unreadable one beats stale.
+  const labelTime = parseIsoInstant(newest.created_at);
+  const pushTime = push === undefined ? undefined : parseIsoInstant(push.at);
+  const forcePushTimes = forcePushes.map((e) => parseIsoInstant(e.created_at));
+  if (labelTime === undefined || (push !== undefined && pushTime === undefined) || forcePushTimes.includes(undefined)) {
+    return { honoured: false, reason: "unreadable" };
+  }
+  if (
+    (pushTime !== undefined && pushTime >= labelTime) ||
+    forcePushTimes.some((t) => t !== undefined && t >= labelTime)
+  ) {
+    return { honoured: false, reason: "stale" };
+  }
   return { honoured: true, by: login };
 }
 
@@ -221,6 +250,7 @@ const IGNORED_BECAUSE: Record<AcceptIgnoredReason, string> = {
   "not-user": "it was not applied by a user account",
   "no-event": "no labeling event for it was found",
   unreadable: "the pull request or its labeling events could not be read",
+  stale: "commits were pushed after the label was applied, so the label must be applied again",
 };
 
 /**

@@ -1,0 +1,57 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "2ca0bfec60ac79bc9dd8e06768af246f5089a4947ee63aa17225d3f31d2aadc5",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "proceed",
+      "reason": "Line 169 of the plan is the commit trailer the SPEC's Constraints require, and the address in it is a vendor's no-reply mailbox, not a person's; the scanner matched the shape only, so nothing in the plan has to change."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "proceed",
+      "reason": "An accepted bound that both documents state: the SPEC's Assumptions record that GitHub documents only the type of updated_at and that the run goes on unless the docs contradict the rule, and the plan repeats it under Risks (Unverified GitHub behaviour). No plan text can produce the observation, and if the premise fails the label counts as it does today, so nothing gets worse than the base. Still open for a person: capture one synchronize payload (label, then push) before relying on the rule in production."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "Checked this run: packages/core/src/dependencies/registry.ts already holds parseIsoTime and a private daysFromCivil, and the plan's live-state list does not name them. The plan must name them and choose on purpose: reuse parseIsoTime behind a string guard, share daysFromCivil, or keep a separate strict parser and say why (the existing one accepts date-only values, offsets, a space separator, any day up to 31 and second 60, which the fail-closed rule may not want). The first two choices add registry.ts or a shared module to the Files list, which the build may not touch undeclared, so I cannot tell that the plan stands."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "A real remaining gap the planned docs/LIMITS.md wording leaves out: a push run whose pull request read or event read fails (for example a 5xx that survives the one retry), on the block path or the sweep path, keeps the label, and a later labeled or pr-number run with no push time then honours it for the new commits. The SPEC's Constraints say LIMITS names what is still missed, and the planned parenthesis lists only none started, skipped or cancelled. The plan must add this case to the LIMITS wording under AC-12 as its own sentence, leaving the phrases AC-12 requires intact; the D5 residual it plans already covers it."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "A deliberate choice the plan states and the SPEC backs: the SPEC names two new log lines and says the removal line is the only trace on a run with no block finding. A third fixed line for an unreadable sweep would help diagnosis, but no criterion asks for it and the build does not need it; the gap it would expose is the one G1-4 sends back for the docs."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "proceed",
+      "reason": "Handled by the SPEC's assumption that the removal is not exempt from the request policy, and by the plan's not-touched entry for request-policy.ts. Checked this run: the retry line is the policy's own info line, written today for the label check's reads too, and withRequestPolicy escapes it to one line. The accept label's own failure line stays fixed, which is what AC-10 pins. A re-plan may add a clause to row D5 saying the policy's retry line can precede it, but the build does not depend on that."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "proceed",
+      "reason": "A wording improvement, not a gap: updating the head branch from the base is a push to that branch, the stricter result is on the fail-closed side, and AC-12 does not ask for the clause. The Accept label bullet in docs/action.md would read better with a few words on the Update branch button, and a re-plan may add them, but the plan is buildable without."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "proceed",
+      "reason": "No acceptance criterion depends on these values and GitHub sends none of them; the plan's list for iso-instant.test.ts already covers a leap day, a non-leap 29 February and a 30 February. Adding 1900, 2000, 2100 and a 31 April is a small extra the build can include, and nothing in the plan has to change for it."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "proceed",
+      "reason": "Already covered where the threat lives: row D4 of docs/THREAT-MODEL.md (read this run) names a forged pr-number from the artifact and its binding to head-sha, and the finding itself gives the bound, that only the configured label, already stale by that pull request's own events, is removed. The plan updates rows D1 and D5 as AC-13 asks; a clause in D4 about the new write is optional."
+    },
+    {
+      "id": "G1-10",
+      "disposition": "proceed",
+      "reason": "A naming preference for a file-local type alias in packages/action/src/accept-label.ts; it changes no behaviour, no test and no declared file, and the build can rename it or leave it."
+    }
+  ]
+}
