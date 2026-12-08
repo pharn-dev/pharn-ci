@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "setup": {
+    "forbidden_mcp_servers": [
+      "inline-one",
+      "dotted-one",
+      "quoted basic",
+      "quoted literal",
+      "escaped",
+      "sub-only",
+      "root-dotted"
+    ]
+  }
+}

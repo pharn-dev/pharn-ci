@@ -23,6 +23,7 @@ export type SettingsProblemReason =
   | "binary"
   | "not-json"
   | "not-object"
+  | "not-toml"
   | "too-deep"
   | "unknown-rule-syntax"
   | "wrong-type"

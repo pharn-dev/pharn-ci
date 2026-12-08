@@ -1,0 +1,4 @@
+{
+  "codex/config.toml": "codex-config.toml.txt",
+  ".codex/config.toml.bak": "codex-config.toml.txt"
+}

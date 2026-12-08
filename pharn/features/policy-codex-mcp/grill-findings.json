@@ -1,0 +1,24 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:385",
+      "problem": "The violates-key-forms fixture is a static text file that must hold a literal backslash (the escaped a of the server escaped), but Step 7's run-time rule (String.fromCharCode(92)) covers only test sources, and the plan gives the build no way to write or byte-check that file, although the plan's own text shows the same write channel dropped the escape: this line's 'in code' form, labeled 'written with the backslash kept', holds no backslash; the cases-test guard would only turn red and leave the build to find a write that keeps it.",
+      "evidence": "`escaped`, in code `[mcp_servers.\"escaped\"]`, written with the backslash kept; nested file at"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:210",
+      "problem": "Every 'in code' spelling of the escaped mcp_servers inputs (lines 19, 210-211, 285, 287, 291, 342 and 344) still shows the plain, decoded text while saying 'the backslash kept' or 'built with BS', so the plan gives two different spellings of the same input; the in-words spelling and the Step 7 guard are right, but a build that copies the code span writes the no-escape case the guard then rejects.",
+      "evidence": "then a backslash, `u`, `0073`, then `ervers`, then a `\"`, then `.evil]`; in code `[\"mcp_servers\".evil]` with the"
+    }
+  ]
+}

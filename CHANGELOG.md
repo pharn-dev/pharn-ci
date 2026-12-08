@@ -232,6 +232,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Fixed
 
+- An org policy's MCP lists now also judge the servers a tracked `.codex/config.toml` sets (CORE-585, N6.5): P04 and P05
+  read the server names of `[mcp_servers.<name>]` tables, inline tables and dotted keys, at the root and nested, so a
+  forbidden or unlisted Codex server is a block instead of a pass; a file they cannot read (invalid TOML, an array of
+  tables or inline table `mcp_servers`, a multi-line string holding an `mcp_servers` header) is
+  `POLICY_SETTINGS_INVALID`. P02, P03, P06 and P13 still read nothing of Codex. The TOML reader this shares with the
+  dependency check and the pytest and coverage config readers now reads a line of many single-quoted strings in linear
+  time. No new message code, report field or schema change.
 - TI10 reads the dashed spelling of the flags it names (CORE-590): `--pass-with-no-tests`,
   `--test-path-pattern`, `--test-name-pattern` and `--test-path-ignore-patterns` (alone or with `=`), which jest and
   vitest accept, count like `--passWithNoTests`, `--testPathPattern`, `--testNamePattern` and

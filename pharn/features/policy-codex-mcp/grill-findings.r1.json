@@ -1,0 +1,60 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:439",
+      "problem": "The SPEC puts the precision-corpus count (repositories tracking a .codex/config.toml with mcp_servers, P04/P05 findings under a sample policy, how many are wrong) in scope, but no Step of the plan runs it: Step 9 lists build, lint and tests only, and the item is handed to an unnamed later session, so nothing in the pipeline owns it.",
+      "evidence": "Pull request body (for the session that opens it, not the build): (1) the precision numbers: run the precision"
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P0",
+      "severity": "minor",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:171",
+      "problem": "The literalString rewrite in the shared TOML reader is claimed to give the same accept and reject results for every input, but no step names a test pinning the boundary inputs (a newline before the closing quote, no closing quote before end of file, the closing quote only on a later line), so the equivalence rests on reasoning plus the existing suites only and should be labeled advisory or pinned.",
+      "evidence": "or a loop bounded by `close`), never by an unbounded `indexOf(\"\\n\")`. Same results as before for every input. Touch"
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:144",
+      "problem": "Decision D6 (a Codex server with enabled = false is still judged) has no test in Step 7's reader or case list, so a later reader change that skips disabled servers would turn a block into a pass with every test green.",
+      "evidence": "D6. A Codex server with `enabled = false` is still judged (`enabled` is never read), as `disabledMcpjsonServers` never"
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "minor",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:184",
+      "problem": "The D7 multi-line-string refusal matches the table name only as bare mcp_servers, \"mcp_servers\" or 'mcp_servers', so a line such as [\"mcp_\\u0073ervers\".evil] inside a multi-line string, which read alone names the mcp_servers table, is not refused although the SPEC asks for any line that would name it.",
+      "evidence": "`^[ \\t]*\\[\\[?[ \\t]*(?:mcp_servers|\"mcp_servers\"|'mcp_servers')[ \\t]*[.\\]]` (a header) or"
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:87",
+      "problem": "The new .codex/config.toml paths share the existing read caps (200 files, 16 MiB in all) with the settings and MCP JSON files, and the caps are applied in path order, so in a repository near the cap a newly read Codex file can push a JSON file it used to read to over-file-cap or over-total-cap (an error, fail closed); this contradicts the unqualified rule that the other files keep their current results and is not named in the plan or in LIMITS.",
+      "evidence": "8. The other MCP files, the Claude Code settings and every existing fixture keep their current results."
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/policy-codex-mcp/PLAN.md:291",
+      "problem": "Step 2 changes the TOML reader shared by dependency safety and the pytest and coverage config readers (a one-line run of literal strings in pyproject.toml or a lockfile is no longer quadratic), but the CHANGELOG step adds only the Codex bullet; whether that reader fix is user-visible and needs its own Fixed line is left undecided, a question for the human.",
+      "evidence": "`CHANGELOG.md`: one bullet under the existing `### Fixed` of `## [Unreleased]` (no new heading), naming"
+    }
+  ]
+}

@@ -207,8 +207,9 @@ export function parseTomlDocument(text: string, origins?: Map<TomlValue, TomlOri
       return value;
     }
     const close = src.indexOf("'", pos + 1);
-    const newline = src.indexOf("\n", pos + 1);
-    if (close === -1 || (newline !== -1 && newline < close)) fail();
+    if (close === -1) return fail();
+    // Only the string itself is scanned for a line break, so a line of many strings stays linear.
+    for (let at = pos + 1; at < close; at++) if (src[at] === "\n") fail();
     const value = src.slice(pos + 1, close);
     pos = close + 1;
     return value;
