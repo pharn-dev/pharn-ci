@@ -1,0 +1,37 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "5a5919859ba05759a02534d66ac4e8de22106088c72ef68b8509a31044beccbc",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "proceed",
+      "reason": "Accepted bound the SPEC states: its last Assumption gives the precision numbers to the session that opens the pull request, with the fallback wording when the host load never drops under 25, and its Constraints ask for them in the pull request body, which no build step can write. PLAN Risks item (1) restates the task, the load rule and the fallback for that session, and docs/PRECISION.md holds no policy-rule convention to record into (checked this run). Moving the run into a pipeline stage would change the SPEC's assignment, not repair the plan."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "D10 and Step 2 claim identical accept and reject results for the rewritten single-line literalString, but Step 7 pins only its growth ratio, and the existing TOML suites hold no single-quoted reject case (checked this run: dependencies-parse, toml-escaped-quotes, readtoml-document, toml-dotted-keys cover basic and triple-quoted strings only). Step 7 must add parseTomlDocument unit cases for the boundaries: a newline before the closing quote (rejected), no closing quote before end of file (rejected), a closing quote only on a later line (rejected), and a closed one-line literal string followed by a later line that holds a quote (accepted)."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "D6 is a fail-open direction with nothing that would fail if it regressed: neither Step 7's reader cases, its fixtures nor AC-TESTS.md names a server that sets enabled = false. Step 7 must add one must-trigger case (a reader unit case, or enabled = false on the forbidden server of an existing violates fixture) that asserts the server is still named and still gets its P04 or P05 finding."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "Step 3(b) compares the raw line text, so the D7 refusal is narrower than the SPEC's rule (any line that, read alone, would name an mcp_servers header or key): a basic quoted first segment that spells mcp_servers with a TOML escape is not refused, while the reused reader decodes that same spelling to the mcp_servers table outside a string. Step 3(b) must decide a line by its decoded first key segment (or refuse any line whose first segment is a basic quoted key holding a backslash), keep the pass linear, keep the AC-9 lines readable, and Step 7 must add a reader case for an escape-spelled header line and key line inside a multi-line string."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "Accepted bound the SPEC states: its Constraints put the file under the existing caps (files, bytes per file, bytes in all), and that budget is one capped read over one sorted path list (readPolicySettingsSources, checked this run), so sharing it is the stated design; the plan's C5 edit already says the file goes through the same reads and caps. The edge needs a repository already within a few files of 200 settings and MCP files or of 16 MiB, and its result is an error-level drop that fails closed, never a pass. The session that opens the pull request can name it with the decisions; no step of the build changes."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "The plan leaves undecided whether the shared-reader fix is logged, and this repository's CHANGELOG does record linearity fixes of readers of untrusted input (its entries on the config key pattern, PI02 link titles and Cobertura path resolution, checked this run), while AGENTS.md asks for a line per user-visible change. Step 8 must settle it in the plan: either extend the one Codex bullet with a clause on the literal-string fix (which keeps the SPEC's single line and AC-17's one bullet naming .codex/config.toml, P04 and P05) or state as a numbered decision why it is not user-visible, so the pull request body can carry it."
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "base": "3019cf9fd40543cfbac78cac541373faab0df081",
+  "inside": [
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "docs/LIMITS.md",
+    "docs/THREAT-MODEL.md",
+    "docs/policy.md",
+    "packages/action/dist/index.js",
+    "packages/core/src/dependencies/toml.ts",
+    "packages/core/src/policy/rules/p09.ts",
+    "packages/core/src/policy/settings/model.ts",
+    "packages/core/src/policy/settings/paths.ts",
+    "packages/core/src/policy/settings/types.ts",
+    "fixtures/policy-settings/codex/complies-allowed-server/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/complies-allowed-server/files.json",
+    "fixtures/policy-settings/codex/complies-allowed-server/policy.json",
+    "fixtures/policy-settings/codex/complies-lookalike-paths/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/complies-lookalike-paths/files.json",
+    "fixtures/policy-settings/codex/complies-lookalike-paths/policy.json",
+    "fixtures/policy-settings/codex/complies-no-mcp-servers/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/complies-no-mcp-servers/files.json",
+    "fixtures/policy-settings/codex/complies-no-mcp-servers/policy.json",
+    "fixtures/policy-settings/codex/unreadable-array-table/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/unreadable-array-table/edits.json",
+    "fixtures/policy-settings/codex/unreadable-array-table/files.json",
+    "fixtures/policy-settings/codex/unreadable-array-table/policy.json",
+    "fixtures/policy-settings/codex/unreadable-multiline-header/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/unreadable-multiline-header/edits.json",
+    "fixtures/policy-settings/codex/unreadable-multiline-header/files.json",
+    "fixtures/policy-settings/codex/unreadable-multiline-header/policy.json",
+    "fixtures/policy-settings/codex/violates-disabled-server/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/violates-disabled-server/files.json",
+    "fixtures/policy-settings/codex/violates-disabled-server/policy.json",
+    "fixtures/policy-settings/codex/violates-forbidden-header/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/violates-forbidden-header/edits.json",
+    "fixtures/policy-settings/codex/violates-forbidden-header/files.json",
+    "fixtures/policy-settings/codex/violates-forbidden-header/policy.json",
+    "fixtures/policy-settings/codex/violates-key-forms/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/violates-key-forms/files.json",
+    "fixtures/policy-settings/codex/violates-key-forms/nested-codex-config.toml.txt",
+    "fixtures/policy-settings/codex/violates-key-forms/policy.json",
+    "fixtures/policy-settings/codex/violates-unlisted-server/codex-config.toml.txt",
+    "fixtures/policy-settings/codex/violates-unlisted-server/files.json",
+    "fixtures/policy-settings/codex/violates-unlisted-server/policy.json",
+    "packages/cli/test/ac-codexmcp-cli.test.ts",
+    "packages/core/src/policy/settings/codexMcp.ts",
+    "packages/core/test/ac-codexmcp-claude-rules.test.ts",
+    "packages/core/test/ac-codexmcp-docs.test.ts",
+    "packages/core/test/ac-codexmcp-drops.test.ts",
+    "packages/core/test/ac-codexmcp-growth.test.ts",
+    "packages/core/test/ac-codexmcp-paths.test.ts",
+    "packages/core/test/ac-codexmcp-rules.test.ts",
+    "packages/core/test/ac-codexmcp-unreadable.test.ts",
+    "packages/core/test/policy-codex-mcp-cases.test.ts",
+    "packages/core/test/policy-codex-mcp-reader.test.ts",
+    "packages/core/test/toml-literal-strings.test.ts",
+    "pharn/features/policy-codex-mcp/AC-TESTS.lock.json",
+    "pharn/features/policy-codex-mcp/AC-TESTS.md",
+    "pharn/features/policy-codex-mcp/BUILD.md",
+    "pharn/features/policy-codex-mcp/GRILL.md",
+    "pharn/features/policy-codex-mcp/GRILL.r1.md",
+    "pharn/features/policy-codex-mcp/GRILL.r2.md",
+    "pharn/features/policy-codex-mcp/PLAN.md",
+    "pharn/features/policy-codex-mcp/PLAN.r1.md",
+    "pharn/features/policy-codex-mcp/PLAN.r2.md",
+    "pharn/features/policy-codex-mcp/SPEC.md",
+    "pharn/features/policy-codex-mcp/grill-findings.json",
+    "pharn/features/policy-codex-mcp/grill-findings.r1.json",
+    "pharn/features/policy-codex-mcp/grill-findings.r2.json",
+    "pharn/features/policy-codex-mcp/grill-triage.json",
+    "pharn/features/policy-codex-mcp/grill-triage.r1.json",
+    "pharn/features/policy-codex-mcp/grill-triage.r2.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "7825ecfbfbdb3e89420c8cf00ca6d39172d80a7279cf9ac0a717cd457b7b73bd",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256+entry-feature-dir",
+        "final": "9af5001aa01ca0fc6ba7180bb0a47315594629af90498b2453b02f7fca5c979e"
+      }
+    },
+    "head": {
+      "stamp_sha256": "188d1d518e853865eba0713cd031a5fcc0e5c8bc2d62b4f504e3bb0d11bd3bda",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "4d040981384b782dd1a04d3a29df1994a2cac90d661ec05b10cb82ed40a3a24c"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "642bdb28cd8db7d8436e954c2fc4302bf8e1ce178f319d1596fa56ee79c3fd84",
+    "recorded": false,
+    "source": "entry",
+    "entry": {
+      "used": true,
+      "miss": null,
+      "offer_sha256": "c2914b4ae5934b803754aeabf8cf21016710e53afb4ccda9ec8585bd04171e6d",
+      "entry_stamp_sha256": "b2945d6c6c72310d3eb1c87efa28ceef17888587386b077cd698fdf0e416eea7",
+      "base": "3019cf9fd40543cfbac78cac541373faab0df081",
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "519f935a4873e74856bc7d70e297e6649704ea427b4c3899a612b5e375dfb1fc"
+      },
+      "reused_ids": [
+        "test",
+        "build"
+      ],
+      "no_files_ids": [],
+      "ignored_ids": [
+        "lint",
+        "test"
+      ]
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit"
+}

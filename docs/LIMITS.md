@@ -2335,7 +2335,8 @@ applied once per run. What it does not do:
 - **What P09 sees, and what it misses.** P09 sees four kinds of edit in the diff: (1) the `file:` policy file itself,
   edited or renamed away; (2) the config in use, while `.pharn/ci.yml` holds a setting looser than the policy; (3) a
   file under `.github/workflows/`, while a workflow input is looser than the policy; (4) `.claude/settings.json` or
-  `.claude/settings.local.json` and `.mcp.json`, `.cursor/mcp.json` or `.vscode/mcp.json`, at the root or nested. It
+  `.claude/settings.local.json` and `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` or `.codex/config.toml`, at the
+  root or nested. It
   cannot see a pull request that edits the workflow to `policy: never`, removes the pharn-ci step or changes
   `app-url`: the Action then does not run or does not ask for the policy, so nothing is checked against it. TI11 and
   `CONFIG_CHANGED_IN_DIFF` flag such a workflow edit. Class 4 is judged when the files were read: a block when the
@@ -2370,6 +2371,15 @@ P02 to P06 read the committed agent settings and MCP files in policy mode. They 
   one.
 - **JSON and JSONC:** the settings files and `.mcp.json` are read as strict JSON, `.cursor/mcp.json` and
   `.vscode/mcp.json` as JSONC (comments and one trailing comma); a file that does not parse is `POLICY_SETTINGS_INVALID`.
+  `.codex/config.toml` is read as TOML by a hand-written reader of a subset.
+- **Codex.** P04 and P05 read only the name of a server in a tracked `.codex/config.toml` (root or nested), never its
+  command, arguments, URL, environment or `enabled` value, so a P05 entry that would match a command or URL does not
+  match a Codex server. Codex's approval policy, sandbox mode, `.codex/rules/` and `.codex/hooks.json` are judged by no
+  policy rule; the patterns that can guard those paths are `setup.forbidden_files` (P08) and `agents.protected_paths`
+  (P11). P02, P03 and P06 read nothing of Codex, and P13 does not compare `.codex/config.toml`. `~/.codex/config.toml`
+  and untracked files are not read. A form the reader cannot decide (an array of tables or a root inline table
+  `mcp_servers`, a multi-line string holding an `mcp_servers` header or key line, invalid TOML) is
+  `POLICY_SETTINGS_INVALID` with `not-toml`.
 - **`defaultMode`:** `bypassPermissions` and `auto` are flagged whatever the Claude Code version.
 - **Sandboxing is the boundary.** None of this stops a command from doing what a rule's text did not name.
 

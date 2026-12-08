@@ -113,8 +113,8 @@ agent settings, MCP, workflow and CODEOWNERS files an agent pull request touches
 - **P01**, required agent setup: `setup.require` or `setup.expect` set by the policy and not met; it raises `NO_AGENT_SETUP_FILES` and `AGENT_SETUP_EXPECTED_MISSING` to the rule's severity (`error` by default).
 - **P02**, forbidden permission allowed: an `allow` rule of a settings file is equal to, broader than or inside a `setup.forbidden_permissions` entry, `permissions.defaultMode` is `bypassPermissions` or `auto`, or `permissions.additionalDirectories` is not empty (`POLICY_P02`, `error`; `warn` for `additionalDirectories`).
 - **P03**, required deny missing: a settings directory has no `deny` rule equal to or broader than a `setup.required_permissions_deny` entry (`POLICY_P03`, `error`).
-- **P04**, MCP server not allowlisted: a server of an MCP file, or an `enabledMcpjsonServers` name, is not in `setup.allowed_mcp_servers`, or `enableAllProjectMcpServers` is on (`POLICY_P04`, `error`).
-- **P05**, forbidden MCP server: a server's name, command, command line or URL matches a `setup.forbidden_mcp_servers` entry (`POLICY_P05`, `error`).
+- **P04**, MCP server not allowlisted: a server of an MCP file (`.codex/config.toml` included), or an `enabledMcpjsonServers` name, is not in `setup.allowed_mcp_servers`, or `enableAllProjectMcpServers` is on (`POLICY_P04`, `error`).
+- **P05**, forbidden MCP server: a server's name, command, command line or URL (a Codex server: its name) matches a `setup.forbidden_mcp_servers` entry (`POLICY_P05`, `error`).
 - **P06**, required hook missing: a settings directory has no command hook for a `setup.required_hooks` event whose matcher covers the required one, or `disableAllHooks` is on (`POLICY_P06`, `error`).
 - **P07**, agent instruction files disagree: instruction files in one directory name different package managers or JavaScript test runners (`POLICY_P07`, `warn`; `setup.consistency` sets its severity). See [Policy mode](#policy-mode).
 - **P08**, forbidden file tracked: a tracked file matches a `setup.forbidden_files` pattern (`POLICY_P08`, `error`).
@@ -213,13 +213,26 @@ an edited file that cannot be read at the base commit fails closed. What P14 mis
 ## Policy mode
 
 With a policy in force, pharn-ci reads the tracked `.claude/settings.json` and `.claude/settings.local.json` files
-(at the root and in nested directories) and, when the policy lists MCP servers, `.mcp.json`, `.cursor/mcp.json` and
-`.vscode/mcp.json` (these too at the root and in nested directories; the last two are a cross-tool scan), all as
-committed at HEAD. For an agent pull request, P13 also reads the agent settings, MCP, workflow and CODEOWNERS files
-the diff touches, at the merge base and at HEAD ([P13](#p13-agent-self-modification)). For P02 to P06 it reads JSON only;
-P07's read of the Markdown instruction files is described in
+(at the root and in nested directories) and, when the policy lists MCP servers, `.mcp.json`, `.cursor/mcp.json`,
+`.vscode/mcp.json` and `.codex/config.toml` (these too at the root and in nested directories; the three after
+`.mcp.json` are a cross-tool scan), all as committed at HEAD. For an agent pull request, P13 also reads the agent
+settings, MCP, workflow and CODEOWNERS files the diff touches, at the merge base and at HEAD
+([P13](#p13-agent-self-modification)). P02, P03 and P06 read the JSON of the settings files; P04 and P05 also read the
+TOML of `.codex/config.toml`, its server names only. P07's read of the Markdown instruction files is described in
 [Policy mode: agent instruction files](what-it-proves.md#policy-mode-agent-instruction-files).
 A tracked symbolic link is never followed.
+
+| Rule | What it reads | Agents |
+| ---- | ------------- | ------ |
+| P02 | `.claude/settings.json` and `.claude/settings.local.json` (`allow` rules, `defaultMode`, `additionalDirectories`) | Claude Code |
+| P03 | `.claude/settings.json` and `.claude/settings.local.json` (`deny` rules) | Claude Code |
+| P04 | The Claude Code settings (`enabledMcpjsonServers`, `enableAllProjectMcpServers`), `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` and `.codex/config.toml` (the server names only) | Claude Code, Cursor, VS Code, Codex |
+| P05 | The Claude Code settings (`enabledMcpjsonServers`), `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` and `.codex/config.toml` (the server names only) | Claude Code, Cursor, VS Code, Codex |
+| P06 | `.claude/settings.json` and `.claude/settings.local.json` (`hooks`, `disableAllHooks`) | Claude Code |
+| P08 | Path patterns: `setup.forbidden_files` over the tracked files | Whatever the agent |
+| P09 | No pattern of its own: it reads the diff for edits of the policy file, the config in use, the workflows and the files P02 to P06 read (`.codex/config.toml` among them) | Whatever the agent |
+| P11 | Path patterns: `agents.protected_paths` over the paths an agent pull request changes | Whatever the agent |
+| P13 | Four classes: agent settings (`.claude/settings.json`, `.claude/settings.local.json`), MCP configs (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`), workflows and CODEOWNERS | Claude Code, Cursor, VS Code; workflows and CODEOWNERS whatever the agent |
 
 - **P02** compares each `allow` rule with `setup.forbidden_permissions`; a deny rule never excuses an allow rule. Its fixed
   checks need no list: `defaultMode` set to `bypassPermissions` or `auto`, and a non-empty `additionalDirectories`.
@@ -228,6 +241,7 @@ A tracked symbolic link is never followed.
   required one, a hook counts when it is a command hook without an `if` condition whose matcher covers the required one,
   and `disableAllHooks` is one finding in place of the missing hooks.
 - **P04** and **P05** read the MCP servers: P04 also flags `enableAllProjectMcpServers`, and P05 never reads `env` or `headers`.
+  Of `.codex/config.toml` only a server's name is read, so P05 matches a Codex server by its name.
 
 Rules are compared with rules, never with what a command does. In a rule, `/x` is relative to the settings file's
 project directory and `//x` is absolute, so a policy forbids the system `/etc` with `Edit(//etc/**)`. Nothing read from a

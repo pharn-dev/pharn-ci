@@ -1,0 +1,4 @@
+{
+  ".codex/config.toml": "codex-config.toml.txt",
+  "pkg/a/.codex/config.toml": "nested-codex-config.toml.txt"
+}

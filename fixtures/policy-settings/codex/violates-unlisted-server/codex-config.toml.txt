@@ -1,0 +1,11 @@
+[mcp_servers.docs]
+command = "docs-server"
+
+[mcp_servers.docs.env]
+MODE = "plain"
+
+[mcp_servers.search]
+command = "search-server"
+
+[mcp_servers.search.env]
+MODE = "plain"

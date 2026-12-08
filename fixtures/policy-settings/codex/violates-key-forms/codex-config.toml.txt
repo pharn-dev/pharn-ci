@@ -1,0 +1,17 @@
+model = "o3"
+
+[mcp_servers]
+inline-one = { command = "run-a" }
+dotted-one.command = "run-b"
+
+[mcp_servers."quoted basic"]
+command = "run-c"
+
+[mcp_servers.'quoted literal']
+command = "run-d"
+
+[mcp_servers."esc\U00000061ped"]
+command = "run-e"
+
+[mcp_servers.sub-only.env]
+MODE = "plain"

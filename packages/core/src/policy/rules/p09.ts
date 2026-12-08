@@ -1,6 +1,6 @@
 import { byCodeUnit } from "../../text.js";
 import type { IgnoredSetting } from "../resolved.js";
-import { isPolicyMcpPath, isPolicySettingsPath } from "../settings/paths.js";
+import { isPolicyCodexMcpPath, isPolicyMcpPath, isPolicySettingsPath } from "../settings/paths.js";
 import type { PolicyRuleId, PolicySetup } from "../types.js";
 import type { PolicyRuleInput, PolicyViolationSeverity, RuleFinding } from "./types.js";
 
@@ -95,11 +95,11 @@ export function detectP09(input: PolicyRuleInput, view: SettingsView | null): Ru
     }
   }
 
-  // 4. A file the agent-settings rules will read.
+  // 4. A settings or MCP file the agent-settings rules will read (`.codex/config.toml` included).
   const setup = policy.document.setup;
   const guarded = setup !== undefined && SETTINGS_LISTS.some((key) => (setup[key]?.length ?? 0) > 0);
   for (const path of paths) {
-    if (!isPolicySettingsPath(path) && !isPolicyMcpPath(path)) continue;
+    if (!isPolicySettingsPath(path) && !isPolicyMcpPath(path) && !isPolicyCodexMcpPath(path)) continue;
     if (view === null) {
       if (!guarded) continue;
       findings.push({

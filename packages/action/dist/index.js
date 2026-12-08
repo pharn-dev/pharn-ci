@@ -34508,8 +34508,8 @@ function parseTomlDocument(text, origins) {
       return value3;
     }
     const close = src.indexOf("'", pos + 1);
-    const newline = src.indexOf("\n", pos + 1);
-    if (close === -1 || newline !== -1 && newline < close) fail2();
+    if (close === -1) return fail2();
+    for (let at = pos + 1; at < close; at++) if (src[at] === "\n") fail2();
     const value2 = src.slice(pos + 1, close);
     pos = close + 1;
     return value2;
@@ -37435,6 +37435,129 @@ function policyOverrideIgnoredMessage(ignored) {
   };
 }
 
+// ../core/src/policy/settings/codexMcp.ts
+var MCP_TABLE = "mcp_servers";
+var DIGITS2 = "[0-9](?:_?[0-9])*";
+var BARE_SCALARS = [
+  /^(?:true|false)$/,
+  new RegExp(`^[+-]?(?:0|[1-9](?:_?[0-9])*)(?:\\.${DIGITS2})?(?:[eE][+-]?${DIGITS2})?$`),
+  /^[+-]?(?:inf|nan)$/,
+  /^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$/,
+  /^0o[0-7](?:_?[0-7])*$/,
+  /^0b[01](?:_?[01])*$/
+];
+var DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2}):(\d{2}))?)?$/;
+var LOCAL_TIME = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+var DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+var isLeapYear = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
+function isClock(hour, minute, second) {
+  return Number(hour) <= 23 && Number(minute) <= 59 && (second === void 0 || Number(second) <= 60);
+}
+function isDateOrTime(raw) {
+  const time = LOCAL_TIME.exec(raw);
+  if (time !== null) return isClock(time[1], time[2], time[3]);
+  const stamp = DATE_TIME.exec(raw);
+  if (stamp === null) return false;
+  const [, year, month, day, hour, minute, second, offsetHour, offsetMinute] = stamp;
+  const m = Number(month);
+  if (m < 1 || m > 12) return false;
+  const days = m === 2 && isLeapYear(Number(year)) ? 29 : DAYS_IN_MONTH[m - 1];
+  const d = Number(day);
+  if (d < 1 || d > days) return false;
+  if (hour !== void 0 && !isClock(hour, minute, second)) return false;
+  return offsetHour === void 0 || Number(offsetHour) <= 23 && Number(offsetMinute) <= 59;
+}
+var isBareScalar = (raw) => BARE_SCALARS.some((pattern) => pattern.test(raw)) || isDateOrTime(raw);
+var isBare2 = (c) => c >= "A" && c <= "Z" || c >= "a" && c <= "z" || c >= "0" && c <= "9" || c === "_" || c === "-";
+function namesMcpTable(line) {
+  let i = 0;
+  const skip = () => {
+    while (line[i] === " " || line[i] === "	") i++;
+  };
+  skip();
+  let header2 = false;
+  if (line[i] === "[") {
+    header2 = true;
+    i++;
+    if (line[i] === "[") i++;
+    skip();
+  }
+  let segment;
+  const first = line[i];
+  if (first === "'") {
+    const close = line.indexOf("'", i + 1);
+    if (close === -1) return false;
+    segment = line.slice(i + 1, close);
+    i = close + 1;
+  } else if (first === '"') {
+    let close = -1;
+    for (let at = i + 1; at < line.length; ) {
+      const ch = line[at];
+      if (ch === "\\") at += 2;
+      else if (ch === '"') {
+        close = at;
+        break;
+      } else at++;
+    }
+    if (close === -1) return false;
+    const quoted = line.slice(i, close + 1);
+    if (quoted.includes("\\")) {
+      const entry = parseTomlDocument(`k = ${quoted}
+`)?.root.entries.get("k");
+      if (entry === void 0 || entry.type !== "string") return false;
+      segment = entry.value;
+    } else segment = line.slice(i + 1, close);
+    i = close + 1;
+  } else {
+    const start = i;
+    while (i < line.length && isBare2(line[i])) i++;
+    if (i === start) return false;
+    segment = line.slice(start, i);
+  }
+  skip();
+  if (segment !== MCP_TABLE) return false;
+  const next = line[i];
+  return next === "." || (header2 ? next === "]" : next === "=");
+}
+function codexMcpServersOf(text) {
+  const origins = /* @__PURE__ */ new Map();
+  const document2 = parseTomlDocument(text, origins);
+  if (document2 === null) return { ok: false };
+  const src = text.charCodeAt(0) === 65279 ? text.slice(1) : text;
+  for (const [value, origin] of origins) {
+    if (origin.kind !== "value") continue;
+    if (value.type === "other") {
+      if (!isBareScalar(src.slice(origin.start, origin.end).trim())) return { ok: false };
+      continue;
+    }
+    if (value.type !== "string") continue;
+    const raw = src.slice(origin.start, origin.end);
+    if (!raw.startsWith('"""') && !raw.startsWith("'''")) continue;
+    for (const line of raw.slice(3, -3).split("\n")) {
+      if (namesMcpTable(line.endsWith("\r") ? line.slice(0, -1) : line)) return { ok: false };
+    }
+  }
+  const table = document2.root.entries.get(MCP_TABLE);
+  if (table === void 0) return { ok: true, servers: [], wrongType: [] };
+  if (table.type !== "table" || origins.get(table)?.kind === "value") return { ok: false };
+  const firstHeader = /* @__PURE__ */ new Map();
+  for (const header2 of document2.tables) {
+    const key = header2.path[1];
+    if (header2.path.length < 2 || header2.path[0] !== MCP_TABLE || key === void 0) continue;
+    const seen = firstHeader.get(key);
+    if (seen === void 0 || header2.line < seen) firstHeader.set(key, header2.line);
+  }
+  const servers = [];
+  const wrongType = [];
+  for (const [name, value] of table.entries) {
+    const line = Math.min(value.line, firstHeader.get(name) ?? Number.POSITIVE_INFINITY);
+    const isTable = value.type === "table";
+    servers.push({ name, line, isTable });
+    if (!isTable) wrongType.push(line);
+  }
+  return { ok: true, servers, wrongType };
+}
+
 // ../core/src/policy/settings/hooks.ts
 var PLAIN_LIST = /^[A-Za-z0-9_]+(\|[A-Za-z0-9_]+)*$/;
 var isUniversal = (matcher) => matcher === void 0 || matcher === "" || matcher === "*";
@@ -37542,11 +37665,15 @@ function mcpGlobMatches(entry, text) {
 var SETTINGS_PATH = /^(?:.*\/)?\.claude\/settings(?:\.local)?\.json$/;
 var MCP_PATH = /^(?:.*\/)?(?:\.mcp\.json|\.cursor\/mcp\.json|\.vscode\/mcp\.json)$/;
 var JSONC_MCP_PATH = /^(?:.*\/)?(?:\.cursor|\.vscode)\/mcp\.json$/;
+var CODEX_MCP_PATH = /^(?:.*\/)?\.codex\/config\.toml$/;
 function isPolicySettingsPath(path) {
   return SETTINGS_PATH.test(path);
 }
 function isPolicyMcpPath(path) {
   return MCP_PATH.test(path);
+}
+function isPolicyCodexMcpPath(path) {
+  return CODEX_MCP_PATH.test(path);
 }
 function isJsoncMcpPath(path) {
   return JSONC_MCP_PATH.test(path);
@@ -37556,7 +37683,7 @@ function policySettingsPaths(repoFiles, document2) {
   const mcp = (setup2?.allowed_mcp_servers?.length ?? 0) > 0 || (setup2?.forbidden_mcp_servers?.length ?? 0) > 0;
   const paths = /* @__PURE__ */ new Set();
   for (const path of repoFiles) {
-    if (isPolicySettingsPath(path) || mcp && isPolicyMcpPath(path)) paths.add(path);
+    if (isPolicySettingsPath(path) || mcp && (isPolicyMcpPath(path) || isPolicyCodexMcpPath(path))) paths.add(path);
   }
   return [...paths].sort(byCodeUnit);
 }
@@ -37845,6 +37972,7 @@ function readSettingsModel(sources, document2) {
   const mcpServers = [];
   const units = /* @__PURE__ */ new Map([["", newUnit("")]]);
   const parsed = /* @__PURE__ */ new Map();
+  const codex = /* @__PURE__ */ new Map();
   const problem = (path, line, reason, readers, problemClass) => problems.push({ path, line, reason, readers, problemClass });
   const unitOf = (path) => {
     const anchor = settingsUnitAnchor(path);
@@ -37858,7 +37986,7 @@ function readSettingsModel(sources, document2) {
   for (const drop of sources.dropped) {
     if (drop.reason === "missing") continue;
     const settings2 = isPolicySettingsPath(drop.path);
-    if (!settings2 && !isPolicyMcpPath(drop.path)) continue;
+    if (!settings2 && !isPolicyMcpPath(drop.path) && !isPolicyCodexMcpPath(drop.path)) continue;
     if (settings2) unitOf(drop.path).paths.push(drop.path);
     if (drop.reason === "binary") {
       problem(
@@ -37872,6 +38000,13 @@ function readSettingsModel(sources, document2) {
   }
   for (const file of sources.files) {
     const settings2 = isPolicySettingsPath(file.path);
+    if (!settings2 && isPolicyCodexMcpPath(file.path)) {
+      if (!readMcp) continue;
+      const read2 = codexMcpServersOf(file.text);
+      if (read2.ok) codex.set(file.path, read2);
+      else problem(file.path, null, "not-toml", MCP_READERS, "unparseable-mcp");
+      continue;
+    }
     const mcp = !settings2 && readMcp && isPolicyMcpPath(file.path);
     if (!settings2 && !mcp) continue;
     if (settings2) unitOf(file.path).paths.push(file.path);
@@ -37999,6 +38134,22 @@ function readSettingsModel(sources, document2) {
     }
   }
   for (const file of [...sources.files].sort((a, b) => byCodeUnit(a.path, b.path))) {
+    const codexRead = codex.get(file.path);
+    if (codexRead !== void 0) {
+      for (const server of codexRead.servers) {
+        mcpServers.push({
+          path: file.path,
+          line: server.line,
+          name: server.name,
+          command: null,
+          args: null,
+          url: null,
+          isObject: server.isTable
+        });
+      }
+      for (const line of codexRead.wrongType) problem(file.path, line, "wrong-type", MCP_READERS, "other");
+      continue;
+    }
     if (!readMcp || !isPolicyMcpPath(file.path) || isPolicySettingsPath(file.path)) continue;
     const root2 = parsed.get(file.path);
     if (root2 === void 0) continue;
@@ -38437,7 +38588,7 @@ function detectP09(input, view) {
   const setup2 = policy.document.setup;
   const guarded = setup2 !== void 0 && SETTINGS_LISTS.some((key) => (setup2[key]?.length ?? 0) > 0);
   for (const path of paths) {
-    if (!isPolicySettingsPath(path) && !isPolicyMcpPath(path)) continue;
+    if (!isPolicySettingsPath(path) && !isPolicyMcpPath(path) && !isPolicyCodexMcpPath(path)) continue;
     if (view === null) {
       if (!guarded) continue;
       findings.push({

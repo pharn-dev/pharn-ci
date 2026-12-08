@@ -1,10 +1,17 @@
 import type { TestSourceFile } from "../../testSources.js";
 import { byCodeUnit } from "../../text.js";
 import type { PolicyDocument } from "../types.js";
+import { type CodexMcpRead, codexMcpServersOf } from "./codexMcp.js";
 import { isCountingHandler } from "./hooks.js";
 import { type JsonMember, type JsonValue, parseSettingsJson } from "./json.js";
 import { mcpServersOf } from "./mcp.js";
-import { isJsoncMcpPath, isPolicyMcpPath, isPolicySettingsPath, settingsUnitAnchor } from "./paths.js";
+import {
+  isJsoncMcpPath,
+  isPolicyCodexMcpPath,
+  isPolicyMcpPath,
+  isPolicySettingsPath,
+  settingsUnitAnchor,
+} from "./paths.js";
 import { parsePermissionRule } from "./permissionRule.js";
 import type { PolicySettingsDrop, SettingsProblem } from "./types.js";
 
@@ -91,7 +98,10 @@ function newUnit(anchor: string): SettingsUnit {
   };
 }
 
-/** Parse each settings and MCP file once and build the per-unit model the rules P02 to P06 judge. */
+/**
+ * Parse each settings and MCP file once and build the per-unit model the rules P02 to P06 judge. A server of
+ * `.codex/config.toml` carries its name only (`command`, `args` and `url` are `null`).
+ */
 export function readSettingsModel(
   sources: { files: TestSourceFile[]; dropped: PolicySettingsDrop[] },
   document: PolicyDocument,
@@ -103,6 +113,7 @@ export function readSettingsModel(
   const mcpServers: McpServer[] = [];
   const units = new Map<string, SettingsUnit>([["", newUnit("")]]);
   const parsed = new Map<string, JsonValue>();
+  const codex = new Map<string, CodexMcpRead & { ok: true }>();
 
   const problem = (
     path: string | null,
@@ -124,7 +135,7 @@ export function readSettingsModel(
   for (const drop of sources.dropped) {
     if (drop.reason === "missing") continue;
     const settings = isPolicySettingsPath(drop.path);
-    if (!settings && !isPolicyMcpPath(drop.path)) continue;
+    if (!settings && !isPolicyMcpPath(drop.path) && !isPolicyCodexMcpPath(drop.path)) continue;
     if (settings) unitOf(drop.path).paths.push(drop.path);
     if (drop.reason === "binary") {
       problem(
@@ -139,6 +150,13 @@ export function readSettingsModel(
 
   for (const file of sources.files) {
     const settings = isPolicySettingsPath(file.path);
+    if (!settings && isPolicyCodexMcpPath(file.path)) {
+      if (!readMcp) continue;
+      const read = codexMcpServersOf(file.text);
+      if (read.ok) codex.set(file.path, read);
+      else problem(file.path, null, "not-toml", MCP_READERS, "unparseable-mcp");
+      continue;
+    }
     const mcp = !settings && readMcp && isPolicyMcpPath(file.path);
     if (!settings && !mcp) continue;
     if (settings) unitOf(file.path).paths.push(file.path);
@@ -277,6 +295,22 @@ export function readSettingsModel(
 
   // MCP servers, in path order.
   for (const file of [...sources.files].sort((a, b) => byCodeUnit(a.path, b.path))) {
+    const codexRead = codex.get(file.path);
+    if (codexRead !== undefined) {
+      for (const server of codexRead.servers) {
+        mcpServers.push({
+          path: file.path,
+          line: server.line,
+          name: server.name,
+          command: null,
+          args: null,
+          url: null,
+          isObject: server.isTable,
+        });
+      }
+      for (const line of codexRead.wrongType) problem(file.path, line, "wrong-type", MCP_READERS, "other");
+      continue;
+    }
     if (!readMcp || !isPolicyMcpPath(file.path) || isPolicySettingsPath(file.path)) continue;
     const root = parsed.get(file.path);
     if (root === undefined) continue;

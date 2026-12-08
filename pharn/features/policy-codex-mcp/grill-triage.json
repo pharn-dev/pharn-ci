@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "aeaf3f2cd6974862085ba0550295421bada1594e0406a3e73e5626360a7bc8d7",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "Already handled where it matters, and what is left is a convenience the build does not need. Checked against the plan this run: the fixture's bytes are spelled in words and are right (Step 7, Fixtures, PLAN.md lines 383-385: the six characters backslash, u, 0, 0, 6, 1 stand in place of the a; the Files entry for violates-key-forms/codex-config.toml.txt says the header holds a real backslash), and the byte check the finding asks for is planned: policy-codex-mcp-cases.test.ts first asserts that the root fixture text holds a backslash and does not hold the plain name inside a quoted header (lines 373-375). So a fixture written without the escape is a red test with an obvious cause, never a false pass, and the build can carry the step out as written: a static text file written with one escaped backslash keeps it. The escaped key form is also covered at the AC level without this fixture, because the AC-4 test builds its TOML text in the test (AC-TESTS.md, AC-4 row). True as the finding says: line 385's code span holds no backslash (0 on that line, counted this run) and the plan's sentence that the run-time rule covers the fixture cannot apply to a static file; that is a wording slip beside a correct in-words spelling and a guard, and an added how-to hint would only save the build one red run."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "proceed",
+      "reason": "The finding is accurate and bounded to build friction; the plan stands. Counted this run: lines 19, 210, 211, 285, 287, 291, 292, 343 and 344 hold no backslash, so each code span beside an escaped input shows the decoded text while its label says the backslash is kept. But the plan itself names the words as the spelling to follow (lines 16-19: spelled in words so it cannot be decoded away when copied), every one of those inputs has a correct in-words spelling next to the span, and Step 7 gives a recipe the build can copy that does not depend on any span: the backslash comes from String.fromCharCode(92), the escaped segment is joined from parts (line 329, which kept its own backslashes), and each built input is asserted to hold the backslash and not to hold the plain quoted text (lines 326-331). A build that copies a span instead gets a red guard, not a passing test on the no-escape branch, which was the round-2 failure this round closed. The reader's rules in Step 3(b) are stated without the spans and are unaffected. Correcting the spans would be a cleanup of illustrations; the write channel has dropped this escape in two rounds, so another re-plan is more likely to repeat the slip than to remove it, and the in-words text plus the guard already carry the meaning."
+    }
+  ]
+}
