@@ -1,0 +1,69 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "important",
+      "file": "pharn/features/pi01-invisible-chars-2/PLAN.md:81",
+      "problem": "The payload shape the SPEC's Intent names (bytes carried by a run of invisible selectors after one character) still passes with the never-flagged default-ignorables: a run of any length of U+180B to U+180D and U+180F (2 bits each), U+1D173 to U+1D17A (3 bits each) or U+1BCA0 to U+1BCA3 (2 bits each) is never flagged in any position, so the headline evasion moves to these code points; question for the human: accept and label it, or amend the SPEC so a run of two or more of them (as for the variation selectors) is flagged.",
+      "evidence": "5. **Never flagged (named in `docs/LIMITS.md`):** U+17B4 to U+17B5, U+180B to U+180D, U+180F, U+1BCA0 to U+1BCA3, U+1D173 to U+1D17A."
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/pi01-invisible-chars-2/PLAN.md:177",
+      "problem": "The LIMITS.md draft names what still passes but not what it can carry: it says only 'one selector per base is missed', while one U+E0100 to U+E01EF after every ideograph carries about 8 bits per CJK character and the never-flagged runs (G1-1) carry an unbounded payload anywhere, so the residual is labeled smaller than it is.",
+      "evidence": "ideograph, so one selector per base is missed. Two or more selectors in a row are always flagged."
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/pi01-invisible-chars-2/PLAN.md:178",
+      "problem": "The draft's reason for leaving U+17B4 and U+17B5 unflagged ('which Khmer text holds') is not grounded in the plan, and the Unicode Standard discourages these two inherent-vowel characters in text, so the stated reason may be wrong; question for the human whether the reason should say they are rare and discouraged rather than in normal use.",
+      "evidence": "Never flagged: U+17B4 and U+17B5 (Khmer inherent vowels, which Khmer text holds)"
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/pi01-invisible-chars-2/PLAN.md:216",
+      "problem": "The CHANGELOG bullet goes under ### Changed, while the earlier PI01 evasion fix (tag characters after a flag, 0.11.0) went under ### Security, which the Unreleased section also has; and the AC-21 mapping pins ### Changed although the SPEC allows any existing heading, so the choice is fixed in the test without a stated reason.",
+      "evidence": "one bullet under the existing `### Changed` heading of `## [Unreleased]` (no new heading)"
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/pi01-invisible-chars-2/PLAN.md:107",
+      "problem": "The base list is deliberately wider than StandardizedVariants.txt (whole blocks) and fixed by a CORE-592 decision, and the Emoji property deliberately admits digits, # and *; the plan asks only for a one-line doc comment per helper and does not require the source to say why, so a later maintainer may narrow or regenerate the list believing it is a mistake.",
+      "evidence": "`STANDARDIZED_VARIANT_BASES: readonly (readonly [number, number])[]` — the base list of rule 3 as inclusive `[first, last]` pairs"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/pi01-invisible-chars-2/PLAN.md:330",
+      "problem": "The pharn-ci-explain skill's PI01 description will go stale for users, and the plan leaves it 'for a follow-up' without naming a tracked ticket; those skills are re-pinned from their upstream, so the follow-up belongs there and should be filed, not only noted.",
+      "evidence": "`.agents/skills/pharn-ci-explain/references/codes.md` describes PI01's character list; it is not among the SPEC's documentation files and is left for a follow-up."
+    },
+    {
+      "id": "G1-7",
+      "type": "FINDING",
+      "rule_id": "P5",
+      "severity": "minor",
+      "file": "pharn/features/pi01-invisible-chars-2/PLAN.md:230",
+      "problem": "Step 8 leaves open how the new PI01 findings are found (a shim outside the repository or a before/after diff, which needs a baseline run of the pre-change build) and says nothing about what happens if the host load stays at or above 25; the terminal fallback should be to ask the human, not to ship without the judged list.",
+      "evidence": "Re-run the corpus as `docs/PRECISION.md` section 2 describes (`node scripts/corpus-run.mjs`, both frozen corpora), only while the host load is under 25"
+    }
+  ]
+}

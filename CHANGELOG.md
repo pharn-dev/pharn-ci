@@ -108,6 +108,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- PI01 now reads variation selectors, Hangul fillers and line separators (CORE-592): a run of two or more
+  variation selectors, one selector after a character that is not its base, the Hangul fillers U+3164, U+FFA0 and
+  U+115F or U+1160 outside a conjoining jamo sequence, the combining grapheme joiner U+034F, the line and
+  paragraph separators U+2028 and U+2029, and the reserved and deprecated default-ignorable code points. An emoji
+  with its presentation selector, a keycap, an ideograph with one ideographic variation selector and a Hangul
+  jamo sequence still pass. PI01 blocks by default, so a pull request that passed before can now be blocked. No
+  new message code; `docs/LIMITS.md` names the default-ignorable code points that still pass.
 - The README quick start and the five `examples/workflows/` also run on `push` to the default branch (CORE-464).
   Their `concurrency` group falls back to `github.sha` instead of `github.ref`, and `cancel-in-progress` is
   `${{ github.event_name == 'pull_request' }}`, so every push and merge-queue entry has a group of its own and a

@@ -1,0 +1,16 @@
+diff --git a/docs/notes.md b/docs/notes.md
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/docs/notes.md
+@@ -0,0 +1,10 @@
++Mood today \u{1F600}\u{E0100}\u{E0101}\u{E0102}\u{E0103}\u{E0104}\u{E0105}\u{E0106}\u{E0107}\u{E0108}\u{E0109}\u{E010A}\u{E010B}\u{E010C}\u{E010D}\u{E010E}\u{E010F}\u{E0110}\u{E0111}\u{E0112}\u{E0113}\u{E0114}\u{E0115}\u{E0116}\u{E0117}\u{E0118}\u{E0119}\u{E011A}\u{E011B}\u{E011C}\u{E011D}\u{E011E}\u{E011F} and more.
++Blank space \u{3164}\u{3164}\u{3164}\u{3164}\u{3164}\u{3164}\u{3164}\u{3164}\u{3164}\u{3164}\u{3164}\u{3164} ends here.
++The first\u{2028}second words.
++A co\u{034F}operate word.
++The letter a\u{E0100} stands here.
++The letter b\u{FE01} stands here.
++The letter c\u{FE0F} stands here.
++A filler \u{115F} alone.
++A half \u{FFA0} width filler.
++A para\u{2029}graph end.

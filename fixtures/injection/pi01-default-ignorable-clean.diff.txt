@@ -1,0 +1,13 @@
+diff --git a/docs/glyphs.md b/docs/glyphs.md
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/docs/glyphs.md
+@@ -0,0 +1,7 @@
++Kanji variant \u{845B}\u{E0100} here.
++Smile \u{1F600}\u{FE0F} here.
++Keycap 1\u{FE0F}\u{20E3} here.
++Copyright \u{00A9}\u{FE0E} here.
++Math sign \u{2269}\u{FE00} here.
++Jamo \u{115F}\u{1160}\u{11A8} and \u{1100}\u{1160}\u{11A8} here.
++Eye in speech bubble \u{1F441}\u{FE0F}\u{200D}\u{1F5E8}\u{FE0F} here.
