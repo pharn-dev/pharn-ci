@@ -1,0 +1,33 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/config-changed-info-level-2/PLAN.md:487",
+      "problem": "Row E1 of docs/THREAT-MODEL.md says outright that `CONFIG_CHANGED_IN_DIFF` is a warning (except the unreadable merge-base case), and E1 lists the flagged config and workflow edits as its mitigation for a change that grades itself; after this build that sentence is false for every `info` case, and the same document will hold the new A12 and residual 49 saying the opposite. The SPEC forbids editing E1 (a line over 400 characters), so the plan should make the new A12 row or residual 49 say that it narrows E1's sentence on this message, or name the stale E1 sentence as a follow-up in the PR, rather than ship a security document that contradicts itself without saying so.",
+      "evidence": "It says this is the owner's decision (CORE-415), that the message still names the file at `info`, and that the diff-coverage gate itself still reads the coverage file it is given. The row E1 (over 400 characters) is not edited."
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/config-changed-info-level-2/PLAN.md:438",
+      "problem": "The two-hunk case is built on git's default three lines of context, but the CLI and the Action diff with `--unified=0` (`gitDiffArgs` in packages/core/src/inputs.ts:253), so in production every separated edit is its own hunk with no context lines, however close the edits are; a diff text written with context lines checks a shape the adapters never produce. The case should write its two hunks in the `--unified=0` form (it can keep a context-line variant), and the 'more than six lines apart' requirement is then not needed.",
+      "evidence": "Workflow W with two edits far apart, so that git's default three lines of context give two hunks"
+    },
+    {
+      "id": "G2-3",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/config-changed-info-level-2/PLAN.md:332",
+      "problem": "The G1-3 remedy lists the layout refusals as if the list were complete, but it leaves out several the planned reader also has: a `- |` or `- >` sequence item, a step `run:` or `uses:` with an empty value, a `uses:` block scalar, a double-quoted `uses:` value with a backslash, a line between two fixed indentation levels, a non-empty `jobs` or `steps` value, and the refusals under `on:` inherited from `readWorkflowFilters`. A maintainer whose honest edit still warns for one of these will not find it. The bullet should either list every refusal or say plainly that the layout refusals it names are examples.",
+      "evidence": "layout the reader refuses (a line break other than LF or CR LF, a tab in indentation, an anchor, alias, tag or merge key, a second document, a flow collection or quoted value that does not close on its line, a plain value continued on another line, a line over 400 characters, a repeated key, a step or job written as a flow mapping)"
+    }
+  ]
+}

@@ -28206,9 +28206,9 @@ function scriptKeyLines(text) {
   return lines;
 }
 function readPackageScripts(text) {
-  const read = readJson(text);
-  if (!read.ok || read.root === null || read.root.type !== "object") return null;
-  const scripts = read.root.entries.get("scripts")?.value;
+  const read2 = readJson(text);
+  if (!read2.ok || read2.root === null || read2.root.type !== "object") return null;
+  const scripts = read2.root.entries.get("scripts")?.value;
   const values = /* @__PURE__ */ new Map();
   if (scripts === void 0 || scripts.type !== "object") return { values, lines: /* @__PURE__ */ new Map() };
   const found2 = scriptKeyLines(text);
@@ -30097,7 +30097,7 @@ function buildReport(input) {
     const gated = input.threshold !== null || input.testIntegrity?.mode === "block";
     const error2 = source === "unreadable" && gated;
     messages.push({
-      level: error2 ? "error" : "warn",
+      level: error2 ? "error" : input.configChangeInfo === true ? "info" : "warn",
       code: "CONFIG_CHANGED_IN_DIFF",
       text: `This change edits files that configure this check: ${pathList(input.changedConfigPaths)}.${configSourceText(source, config, error2)} Review them before trusting the verdict.`
     });
@@ -30815,6 +30815,9 @@ function flowItems(value) {
 // ../core/src/testIntegrityMode.ts
 var TEST_INTEGRITY_MODES = ["block", "warn", "off"];
 var STRICTNESS = { off: 0, warn: 1, block: 2 };
+function isStricterMode(stricter, than) {
+  return STRICTNESS[stricter] > STRICTNESS[than];
+}
 function isTestIntegrityMode(value) {
   return typeof value === "string" && TEST_INTEGRITY_MODES.includes(value);
 }
@@ -31269,6 +31272,1745 @@ function parseThreshold(value, label = "threshold") {
   return n;
 }
 
+// ../core/src/configChange/configTightening.ts
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, index) => deepEqual(item, b[index]));
+  }
+  const left = a;
+  const right = b;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  return keys.every((key) => Object.hasOwn(right, key) && deepEqual(left[key], right[key]));
+}
+function withoutTightenable(config) {
+  const { coverage: coverage2, testIntegrity: testIntegrity2, ...rest } = config;
+  const out = { ...rest };
+  if (coverage2 !== void 0) {
+    const { threshold: _threshold, exclude: _exclude, ...others } = coverage2;
+    if (Object.keys(others).length > 0) out.coverage = others;
+  }
+  if (testIntegrity2 !== void 0) {
+    const { mode: _mode, ...others } = testIntegrity2;
+    if (Object.keys(others).length > 0) out.testIntegrity = others;
+  }
+  return out;
+}
+var KNOWN_SECTION_KEYS = {
+  coverage: ["file", "format", "threshold", "exclude", "root"],
+  setup: ["require", "expect"],
+  test_integrity: ["mode"],
+  dependencies: ["lookup", "min_age_days", "min_weekly_downloads"]
+};
+function onlyKnownKeys(map) {
+  for (const [section, value] of Object.entries(map)) {
+    const known2 = KNOWN_SECTION_KEYS[section];
+    if (known2 === void 0) return false;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    for (const key of Object.keys(value)) if (!known2.includes(key)) return false;
+  }
+  return true;
+}
+function rawWithoutTightenable(map) {
+  const out = { ...map };
+  const strip2 = (section, keys) => {
+    const value = out[section];
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+    const rest = { ...value };
+    for (const key of keys) if (rest[key] !== null) delete rest[key];
+    if (Object.keys(rest).length > 0) out[section] = rest;
+    else delete out[section];
+  };
+  strip2("coverage", ["threshold", "exclude"]);
+  strip2("test_integrity", ["mode"]);
+  return out;
+}
+function configOnlyTightens(baseText, headText) {
+  let base;
+  let head;
+  try {
+    base = parseConfig(baseText);
+    head = parseConfig(headText);
+  } catch {
+    return false;
+  }
+  const baseThreshold = base.coverage?.threshold;
+  const headThreshold = head.coverage?.threshold;
+  if (baseThreshold !== headThreshold) {
+    if (baseThreshold === void 0 || headThreshold === void 0 || !(headThreshold > baseThreshold)) return false;
+  }
+  const baseExclude = new Set(base.coverage?.exclude ?? []);
+  for (const entry of head.coverage?.exclude ?? []) if (!baseExclude.has(entry)) return false;
+  const baseMode = base.testIntegrity?.mode;
+  const headMode = head.testIntegrity?.mode;
+  if (baseMode !== headMode) {
+    if (baseMode === void 0 || headMode === void 0 || !isStricterMode(headMode, baseMode)) return false;
+  }
+  const baseRaw = parseYamlSubset(baseText);
+  const headRaw = parseYamlSubset(headText);
+  return onlyKnownKeys(baseRaw) && onlyKnownKeys(headRaw) && deepEqual(withoutTightenable(base), withoutTightenable(head)) && deepEqual(rawWithoutTightenable(baseRaw), rawWithoutTightenable(headRaw));
+}
+
+// ../core/src/configChange/diffCopies.ts
+function modifiedInPlace(diff, path) {
+  let found2 = null;
+  for (const file of diff) {
+    if (file.path !== path && file.oldPath !== path) continue;
+    if (found2 !== null) return null;
+    found2 = file;
+  }
+  if (found2 === null) return null;
+  if (found2.status !== "modified" || found2.path !== found2.oldPath) return null;
+  if (found2.binary === true || found2.hunks === void 0) return null;
+  if (found2.textTruncated === true || found2.textLineCut === true) return null;
+  return found2;
+}
+function copyLines(text) {
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines.map((line) => line.endsWith("\r") ? line.slice(0, -1) : line);
+}
+function copiesMatchDiff(file, baseText, headText) {
+  const hunks = file.hunks;
+  if (hunks === void 0) return false;
+  const base = copyLines(baseText);
+  const head = copyLines(headText);
+  const removedAt = /* @__PURE__ */ new Set();
+  const addedAt = /* @__PURE__ */ new Set();
+  for (const hunk of hunks) {
+    for (const entry of hunk.removed) {
+      if (!Number.isInteger(entry.line) || entry.line < 1 || entry.line > base.length) return false;
+      if (removedAt.has(entry.line) || base[entry.line - 1] !== entry.text) return false;
+      removedAt.add(entry.line);
+    }
+    for (const entry of hunk.added) {
+      if (!Number.isInteger(entry.line) || entry.line < 1 || entry.line > head.length) return false;
+      if (addedAt.has(entry.line) || head[entry.line - 1] !== entry.text) return false;
+      addedAt.add(entry.line);
+    }
+  }
+  const keptBase = base.filter((_, index) => !removedAt.has(index + 1));
+  const keptHead = head.filter((_, index) => !addedAt.has(index + 1));
+  if (keptBase.length !== keptHead.length) return false;
+  return keptBase.every((line, index) => line === keptHead[index]);
+}
+
+// ../core/src/signals/ti11InPlace.ts
+var PACKAGE_MANAGER_CONFIG = /* @__PURE__ */ new Set([
+  ".npmrc",
+  ".yarnrc",
+  ".yarnrc.yml",
+  ".pnpmfile.cjs",
+  "pnpm-workspace.yaml"
+]);
+var PACKAGE_MANAGER_CONFIG_DIR = ".yarn/";
+var PACKAGE_MANAGER_ENV = ["npm_config_", "yarn_", "pnpm_config_"];
+var PYTHON_PROJECT_FILES = /* @__PURE__ */ new Set([
+  "pyproject.toml",
+  "setup.py",
+  "setup.cfg",
+  "uv.lock",
+  "uv.toml",
+  "poetry.lock",
+  "poetry.toml"
+]);
+var ROOT_PYTHON_MODULE_SUFFIXES = [".py", ".pyc", ".so", ".pyd"];
+var PYTHON_MODULE_SHADOWS = /* @__PURE__ */ new Set(["pytest", "unittest"]);
+function inPlacePairs(hunks) {
+  const partners = /* @__PURE__ */ new Map();
+  const blocks = [];
+  for (const hunk of hunks) {
+    const removedAt = blockNumbers(hunk.removed, hunk.oldStart);
+    const addedAt = blockNumbers(hunk.added, hunk.newStart);
+    if (removedAt === null || addedAt === null) continue;
+    let r = 0;
+    let a = 0;
+    while (r < removedAt.length && a < addedAt.length) {
+      const at = removedAt[r];
+      const other = addedAt[a];
+      if (at < other) {
+        r++;
+      } else if (at > other) {
+        a++;
+      } else {
+        let rEnd = r;
+        while (rEnd < removedAt.length && removedAt[rEnd] === at) rEnd++;
+        let aEnd = a;
+        while (aEnd < addedAt.length && addedAt[aEnd] === at) aEnd++;
+        const block = blocks.length;
+        blocks.push(hunk.added.slice(a, aEnd));
+        for (let k = 0; k < Math.min(rEnd - r, aEnd - a); k++) {
+          partners.set(hunk.removed[r + k], { partner: hunk.added[a + k], block });
+        }
+        r = rEnd;
+        a = aEnd;
+      }
+    }
+  }
+  return { partners, blocks };
+}
+function blockNumbers(lines, start) {
+  const numbers = [];
+  let previous = 0;
+  for (const [index, entry] of lines.entries()) {
+    const number = entry.line - start - index;
+    if (!Number.isInteger(number) || number < previous) return null;
+    numbers.push(number);
+    previous = number;
+  }
+  return numbers;
+}
+var BLOCK_SCALAR = /^[|>][+-]?\d*[+-]?$/;
+function isBlockScalarHeader(value) {
+  return BLOCK_SCALAR.test(value);
+}
+function oneLineRunCommand(text) {
+  const match = /^(?:-\s+)?run\s*:\s*(.+)$/.exec(stripComment(text));
+  if (match === null) return null;
+  const value = match[1].trim();
+  return value === "" || isBlockScalarHeader(value) ? null : value;
+}
+function touchesPackageManagerConfig(diff) {
+  const isConfig = (path) => PACKAGE_MANAGER_CONFIG.has(path) || path.startsWith(PACKAGE_MANAGER_CONFIG_DIR);
+  return diff.some((file) => isConfig(file.path) || isConfig(file.oldPath));
+}
+function isPythonGatePath(path) {
+  const segments = path.split("/");
+  const last = segments[segments.length - 1];
+  if (PYTHON_PROJECT_FILES.has(last)) return true;
+  if (last.endsWith(".py") && PYTHON_MODULE_SHADOWS.has(last.slice(0, -3))) return true;
+  return segments.slice(0, -1).some((segment) => PYTHON_MODULE_SHADOWS.has(segment));
+}
+function isRootPythonModule(path) {
+  if (!path.includes("/")) return ROOT_PYTHON_MODULE_SUFFIXES.some((suffix) => path.endsWith(suffix));
+  const segments = path.split("/");
+  return segments.length === 2 && segments[1] === "__init__.py";
+}
+function touchesPythonGate(diff) {
+  return diff.some(
+    (entry) => isPythonGatePath(entry.path) || isPythonGatePath(entry.oldPath) || entry.status !== "deleted" && isRootPythonModule(entry.path)
+  );
+}
+function inPlaceContexts(diff, sources) {
+  let configTouched;
+  let table;
+  let python;
+  const fileGate = /* @__PURE__ */ new Map();
+  const headFiles = () => sources !== void 0 && "files" in sources.head ? sources.head.files : null;
+  const rootTable = () => {
+    if (table !== void 0) return table;
+    table = null;
+    const text = headFiles()?.find((file) => file.path === "package.json")?.text;
+    const scripts = text === void 0 ? null : readPackageScripts(text);
+    if (scripts !== null) table = { scripts, step: /* @__PURE__ */ new Map(), resolved: /* @__PURE__ */ new Map() };
+    return table;
+  };
+  const fileAllowed = (path) => {
+    const held = fileGate.get(path);
+    if (held !== void 0) return held;
+    const text = headFiles()?.find((file) => file.path === path)?.text;
+    const lower = text?.toLowerCase();
+    const allowed = text !== void 0 && lower !== void 0 && !text.includes("working-directory") && !PACKAGE_MANAGER_ENV.some((name) => lower.includes(name));
+    fileGate.set(path, allowed);
+    return allowed;
+  };
+  return (file) => ({
+    scripts: () => {
+      configTouched ??= touchesPackageManagerConfig(diff);
+      if (configTouched || !fileAllowed(file.path)) return null;
+      return rootTable();
+    },
+    pythonTouched: () => {
+      python ??= touchesPythonGate(diff);
+      return python;
+    }
+  });
+}
+
+// ../core/src/signals/ti11SameRun.ts
+var PLAIN_TOKEN = /^[\w.,:=/@+-]+$/;
+function isPlainToken(token) {
+  return PLAIN_TOKEN.test(token);
+}
+var MAX_SCRIPT_HOPS = 4;
+var JS_FAMILIES = /* @__PURE__ */ new Set(["vitest", "jest", "mocha", "playwright"]);
+var PY_FAMILIES = /* @__PURE__ */ new Set(["pytest", "tox", "nox"]);
+var PY_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry"]);
+var SCRIPT_RUNNING_LAUNCHERS = /* @__PURE__ */ new Set(["pnpm", "yarn"]);
+var SCRIPT_MANAGERS = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn"]);
+var REPORT_SWITCHES = /* @__PURE__ */ new Set(["--coverage", "--cov"]);
+var REPORT_VALUE_PREFIXES = [
+  "--coverage.reporter=",
+  "--cov=",
+  "--cov-report=",
+  "--junitxml=",
+  "--reporter="
+];
+function scriptForm(tokens2) {
+  const manager = tokens2[0];
+  const second = tokens2[1];
+  if (!SCRIPT_MANAGERS.has(manager) || second === void 0) return null;
+  const isForm = second === "run" || second === "run-script" || second === "test" || second === "t" || second.includes(":");
+  if (!isForm) return null;
+  if (tokens2.length === 2) {
+    if (manager === "npm" && (second === "test" || second === "t")) return { name: "test" };
+    if ((manager === "pnpm" || manager === "yarn") && (second === "test" || second.includes(":"))) {
+      return { name: second };
+    }
+    return "invalid";
+  }
+  if (tokens2.length === 3) {
+    const name = tokens2[2];
+    if (second === "run" || manager === "npm" && second === "run-script") return { name };
+  }
+  return "invalid";
+}
+function startOf(tokens2, bareOk) {
+  const first = tokens2[0];
+  let at = -1;
+  let bare = false;
+  if (first === "npx" || first === "bunx") at = 1;
+  else if (first === "bun" && tokens2[1] === "x") at = 2;
+  else if (first === "npm" && tokens2[1] === "exec") at = 2;
+  else if (first === "pnpm" && (tokens2[1] === "exec" || tokens2[1] === "dlx")) at = 2;
+  else if (SCRIPT_RUNNING_LAUNCHERS.has(first)) {
+    at = 1;
+    bare = true;
+  }
+  if (at >= 0) {
+    const runner = tokens2[at];
+    if (runner === void 0 || !JS_FAMILIES.has(runner)) return null;
+    if (bare && !bareOk(runner)) return null;
+    return { family: runner, rest: tokens2.slice(at + 1), python: false };
+  }
+  let python = false;
+  let from = 0;
+  if (PY_WRAPPERS.has(first) && tokens2[1] === "run") {
+    python = true;
+    from = 2;
+  }
+  const head = tokens2[from];
+  if (head === void 0) return null;
+  if (head === "python" || head === "python3") {
+    if (tokens2[from + 1] !== "-m") return null;
+    const module = tokens2[from + 2];
+    if (module !== "pytest" && module !== "unittest") return null;
+    return { family: module, rest: tokens2.slice(from + 3), python: true };
+  }
+  if (PY_FAMILIES.has(head)) return { family: head, rest: tokens2.slice(from + 1), python };
+  if (from === 0 && JS_FAMILIES.has(head)) return { family: head, rest: tokens2.slice(1), python: false };
+  return null;
+}
+function isReportFlag(token) {
+  if (REPORT_SWITCHES.has(token)) return true;
+  return REPORT_VALUE_PREFIXES.some((prefix) => token.startsWith(prefix) && token.length > prefix.length);
+}
+function runOf(tokens2, bareOk) {
+  const start = startOf(tokens2, bareOk);
+  if (start === null) return null;
+  const args = [];
+  const flags = [];
+  for (const token of start.rest) (isReportFlag(token) ? flags : args).push(token);
+  if (start.family === "vitest" && bareVitest(args)) args.unshift("run");
+  return { family: start.family, args, flags, python: start.python };
+}
+function bareVitest(args) {
+  const first = args[0];
+  return first === void 0 || first.startsWith("-");
+}
+function plainTokens(command) {
+  const tokens2 = command.trim().split(/\s+/);
+  if (tokens2.length === 0 || tokens2[0] === "") return null;
+  return tokens2.every(isPlainToken) ? tokens2 : null;
+}
+function stepOf(table, name) {
+  if (table.step.has(name)) return table.step.get(name) ?? null;
+  const read2 = readStep(table, name);
+  table.step.set(name, read2);
+  return read2;
+}
+function readStep(table, name) {
+  const { scripts } = table;
+  if (scripts.lines.has(`pre${name}`) || scripts.lines.has(`post${name}`)) return null;
+  const body = scripts.values.get(name);
+  if (body === void 0) return null;
+  const tokens2 = plainTokens(body);
+  if (tokens2 === null) return null;
+  const form = scriptForm(tokens2);
+  if (form === "invalid") return null;
+  if (form !== null) return { next: form.name };
+  const run2 = runOf(tokens2, (runner) => !scripts.lines.has(runner));
+  return run2 === null ? null : { run: run2 };
+}
+function resolveScript(table, name) {
+  const memo2 = table.resolved.get(name);
+  if (memo2 !== void 0) return memo2 === null ? null : memo2.run;
+  const path = [];
+  let current = name;
+  for (; ; ) {
+    if (path.length >= MAX_SCRIPT_HOPS || path.includes(current)) break;
+    path.push(current);
+    const read2 = stepOf(table, current);
+    if (read2 === null) break;
+    if ("run" in read2) {
+      for (const [index, passed] of path.entries()) {
+        table.resolved.set(passed, { run: read2.run, hops: path.length - index });
+      }
+      return read2.run;
+    }
+    current = read2.next;
+  }
+  table.resolved.set(name, null);
+  return null;
+}
+function canonicalOf(command, context3) {
+  const tokens2 = plainTokens(command);
+  if (tokens2 === null) return null;
+  const form = scriptForm(tokens2);
+  if (form === "invalid") return null;
+  if (form !== null) {
+    const table = context3.scripts();
+    return table === null ? null : resolveScript(table, form.name);
+  }
+  return runOf(tokens2, (runner) => {
+    const table = context3.scripts();
+    return table !== null && !table.scripts.lines.has(runner);
+  });
+}
+function carriesReportFlags(added, removed) {
+  const left = /* @__PURE__ */ new Map();
+  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
+  for (const flag of removed) {
+    const count2 = left.get(flag) ?? 0;
+    if (count2 === 0) return false;
+    left.set(flag, count2 - 1);
+  }
+  return true;
+}
+function sameTestRun(removed, added, context3) {
+  const from = canonicalOf(removed, context3);
+  if (from === null) return false;
+  const to = canonicalOf(added, context3);
+  if (to === null) return false;
+  if (from.family !== to.family) return false;
+  if (from.args.length !== to.args.length || from.args.some((arg, index) => arg !== to.args[index])) return false;
+  if (!carriesReportFlags(to.flags, from.flags)) return false;
+  if ((from.python || to.python) && context3.pythonTouched()) return false;
+  return true;
+}
+
+// ../core/src/signals/ti11Callers.ts
+var OWN_EVENTS = ["pull_request", "pull_request_target", "push"];
+var BLOCK_SCALAR2 = /^[|>][+-]?[0-9]?[+-]?$/;
+function flowMapping(value) {
+  const text = value.trim();
+  if (!text.startsWith("{")) return null;
+  const entries = /* @__PURE__ */ new Map();
+  let start = 1;
+  const take = (end) => {
+    const part = text.slice(start, end);
+    const colon = part.indexOf(":");
+    const key = unquote3(colon === -1 ? part : part.slice(0, colon));
+    if (key !== "") entries.set(key, colon === -1 ? "" : part.slice(colon + 1).trim());
+  };
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (quote !== "") {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === "{" || c === "[") {
+      depth += 1;
+    } else if (c === "}" || c === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        take(i);
+        return entries;
+      }
+    } else if (c === "," && depth === 1) {
+      take(i);
+      start = i + 1;
+    }
+  }
+  take(text.length);
+  return entries;
+}
+function eventsOf(lines) {
+  const events = /* @__PURE__ */ new Set();
+  let inOn = false;
+  let childIndent = -1;
+  for (const line of lines) {
+    if (stripComment(line) === "") continue;
+    const indent = indentOf2(line);
+    const kv = keyValue(line);
+    if (indent === 0) {
+      inOn = kv !== null && kv.key === "on";
+      childIndent = -1;
+      if (inOn && kv !== null && kv.value !== "") {
+        const mapping = flowMapping(kv.value);
+        const names = mapping !== null ? [...mapping.keys()] : flowItems(kv.value) ?? [unquote3(kv.value)];
+        for (const name2 of names) events.add(name2);
+      }
+      continue;
+    }
+    if (!inOn) continue;
+    if (childIndent === -1) childIndent = indent;
+    if (indent !== childIndent) continue;
+    const name = kv?.key ?? listItem(line);
+    if (name !== null) events.add(name);
+  }
+  return events;
+}
+function localWorkflow(value) {
+  const text = unquote3(value);
+  if (!text.startsWith("./")) return null;
+  const path = text.slice(2);
+  return isWorkflowFile(path) ? path : null;
+}
+function usesValue(value, next) {
+  return BLOCK_SCALAR2.test(value) ? stripComment(next ?? "") : value;
+}
+function jobCalls(lines) {
+  const calls = [];
+  let inJobs = false;
+  let jobIndent = -1;
+  let keyIndent = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const text = stripComment(line);
+    if (text === "") continue;
+    const indent = indentOf2(line);
+    const kv = keyValue(line);
+    if (indent === 0) {
+      inJobs = kv !== null && kv.key === "jobs";
+      jobIndent = -1;
+      keyIndent = -1;
+      continue;
+    }
+    if (!inJobs) continue;
+    if (jobIndent === -1) jobIndent = indent;
+    if (indent <= jobIndent) {
+      keyIndent = -1;
+      const uses = kv === null || indent < jobIndent ? void 0 : flowMapping(kv.value)?.get("uses");
+      const called2 = uses === void 0 ? null : localWorkflow(uses);
+      if (called2 !== null) calls.push(called2);
+      continue;
+    }
+    if (keyIndent === -1) keyIndent = indent;
+    if (indent !== keyIndent || kv === null || kv.key !== "uses" || text.startsWith("-")) continue;
+    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
+    if (called !== null) calls.push(called);
+  }
+  return calls;
+}
+function addedCalls(lines) {
+  const calls = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const kv = keyValue(line);
+    if (kv === null || kv.key !== "uses" || indentOf2(line) !== 4 || stripComment(line).startsWith("-")) continue;
+    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
+    if (called !== null) calls.push(called);
+  }
+  return calls;
+}
+var addedTexts = (file) => (file.hunks ?? []).flatMap((hunk) => hunk.added.map((entry) => entry.text));
+function excusingWorkflows(files, sources) {
+  const heads = /* @__PURE__ */ new Map();
+  const head = sources?.head;
+  if (head !== void 0 && !("unavailable" in head)) {
+    for (const file of head.files) if (isWorkflowFile(file.path)) heads.set(file.path, file.text.split("\n"));
+  }
+  const called = /* @__PURE__ */ new Set();
+  const record2 = (caller, callees) => {
+    for (const callee of callees) if (callee !== caller) called.add(callee);
+  };
+  for (const [path, lines] of heads) record2(path, jobCalls(lines));
+  for (const file of files) {
+    if (heads.has(file.path)) continue;
+    const lines = addedTexts(file);
+    record2(file.path, file.status === "added" ? jobCalls(lines) : addedCalls(lines));
+  }
+  const excusing = /* @__PURE__ */ new Set();
+  for (const file of files) {
+    const events = eventsOf(heads.get(file.path) ?? addedTexts(file));
+    const reusable = events.has("workflow_call") && !OWN_EVENTS.some((event) => events.has(event));
+    if (!reusable || called.has(file.path)) excusing.add(file.path);
+  }
+  return excusing;
+}
+
+// ../core/src/signals/ti11Coverage.ts
+function workflowCoverage(key) {
+  const words = key.split(" ");
+  if (words.includes("--")) return null;
+  const scope = emptyScope();
+  const kept = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const next = words[i + 1];
+    const free = next === void 0 || next.startsWith("-");
+    const cw = coverageWordOf(word);
+    if (cw === null) {
+      kept.push(word);
+    } else if (cw.role === "switch") {
+      kept.push(word);
+      addCoverageWord(scope, cw, null, true);
+    } else if (cw.role === "all-off") {
+      if (!free) return null;
+      addCoverageWord(scope, cw, null, true);
+    } else if (cw.value === null) {
+      if (cw.role !== "cov" || !free) return null;
+      addCoverageWord(scope, cw, null, true);
+    } else {
+      if (cw.value === "" || !isPlainValue(cw.value, true)) return null;
+      if (cw.role !== "cov" && !free) return null;
+      addCoverageWord(scope, cw, cw.value, true);
+    }
+  }
+  const jsScope = scope.include.size > 0 || scope.exclude.size > 0 || scope.allOff.size > 0;
+  if (!scope.jsOn && !scope.pyOn) return null;
+  if (jsScope && !scope.jsOn) return null;
+  if (scope.config.length > 0 && !scope.pyOn) return null;
+  return { stripped: kept.join(" "), scope };
+}
+
+// ../core/src/signals/ti11Keys.ts
+var JS_LAUNCHER = String.raw`(?:(?:npx|bunx|yarn|pnpm${PM_FLAGS}(?:\s+(?:exec|dlx))?|bun\s+x|npm\s+exec)\s+)?`;
+var PY_WRAPPER = String.raw`(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?`;
+var TEST_COMMAND_PARTS = [
+  String.raw`(?:npm|pnpm|yarn|bun)${PM_FLAGS}\s+(?:run\s+)?(?:test|t)(?::[\w:-]+)?(?:\s|$)`,
+  String.raw`${JS_LAUNCHER}(?:vitest|jest|mocha)(?:\s|$)`,
+  String.raw`node\s+(?:\S+\s+)*?--test(?:\s|=|$)`,
+  String.raw`(?:bun|deno)\s+test(?:\s|$)`,
+  String.raw`${PY_WRAPPER}(?:python3?\s+-m\s+)?pytest(?:\s|$)`,
+  String.raw`${PY_WRAPPER}python3?\s+-m\s+unittest(?:\s|$)`,
+  String.raw`${PY_WRAPPER}(?:tox|nox)(?:\s|$)`,
+  String.raw`go\s+test(?:\s|$)`,
+  String.raw`${JS_LAUNCHER}playwright\s+test(?:\s|$)`
+];
+var TEST_COMMAND = new RegExp(`^(?:${TEST_COMMAND_PARTS.map((part) => `(?:${part})`).join("|")})`);
+function commandText(line) {
+  const text = stripComment(line).replace(/^-\s+/, "").replace(/^run\s*:\s*/, "");
+  return text.replace(/\s+/g, " ").trim();
+}
+var PACKAGE_MANAGERS3 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
+var RUNNERS2 = /* @__PURE__ */ new Set(["vitest", "jest", "mocha"]);
+function runnerStart2(tokens2) {
+  const first = tokens2[0];
+  let start = -1;
+  if (first === "npx" || first === "bunx") start = 1;
+  else if (first === "bun" || first === "npm") start = tokens2[1] === (first === "bun" ? "x" : "exec") ? 2 : -1;
+  else if (first === "pnpm") start = tokens2[1] === "exec" || tokens2[1] === "dlx" ? 2 : 1;
+  else if (first === "yarn") start = 1;
+  else start = 0;
+  if (start < 0) return -1;
+  const runner = tokens2[start];
+  if (runner === void 0) return -1;
+  if (RUNNERS2.has(runner) || runner === "playwright" && tokens2[start + 1] === "test") return start;
+  return -1;
+}
+function keyOf(part) {
+  const tokens2 = part.split(" ");
+  const runner = runnerStart2(tokens2);
+  if (runner >= 0) return tokens2.slice(runner).join(" ");
+  const manager = tokens2[0];
+  if (!PACKAGE_MANAGERS3.has(manager)) return part;
+  let i = 1;
+  const flags = [];
+  for (; ; ) {
+    const token = tokens2[i];
+    if (token === void 0) break;
+    if (PM_PLAIN_FLAGS.has(token)) {
+      flags.push(token);
+      i += 1;
+    } else if (PM_VALUE_FLAGS.has(token) && tokens2[i + 1] !== void 0) {
+      flags.push(token, tokens2[i + 1]);
+      i += 2;
+    } else if (PM_VALUE_FLAG_EQUALS.test(token)) {
+      flags.push(token);
+      i += 1;
+    } else {
+      break;
+    }
+  }
+  let ran = false;
+  if (tokens2[i] === "run" || manager === "npm" && tokens2[i] === "run-script") {
+    ran = true;
+    i += 1;
+  }
+  let script = tokens2[i];
+  if (script === void 0 || !/^(?:test|t)(?::[\w:-]+)?$/.test(script)) return part;
+  if (manager === "bun" && !ran) return part;
+  if (!ran && script === "t") script = "test";
+  i += 1;
+  if (tokens2[i] === "--") i += 1;
+  return ["run", ...flags, script, ...tokens2.slice(i)].join(" ");
+}
+function testKeysOf(line) {
+  const text = commandText(line);
+  if (text === "") return [];
+  return text.split(/\s*(?:&&|;)\s*/).filter((part) => TEST_COMMAND.test(part)).map(keyOf);
+}
+
+// ../core/src/signals/ti11.ts
+var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
+  "on",
+  "branches",
+  "branches-ignore",
+  "tags",
+  "tags-ignore",
+  "paths",
+  "paths-ignore",
+  "types",
+  "runs-on",
+  "needs",
+  "labels"
+]);
+var PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
+var REPORT_FLAGS = /* @__PURE__ */ new Set([...JS_COVERAGE_SWITCHES, COV_FLAG, "--cov-branch", "--ci"]);
+var REPORT_VALUE_NAMES = [
+  "--coverage.reporter",
+  "--coverage.provider",
+  "--coverage.reportsDirectory",
+  "--coverageReporters",
+  "--coverageProvider",
+  "--coverageDirectory",
+  "--cov-report",
+  "--reporter",
+  "--reporters",
+  "--junitxml"
+];
+function isReportFlag2(token) {
+  if (REPORT_FLAGS.has(token)) return true;
+  if (token.startsWith(`${COV_FLAG}=`) && token.length > COV_FLAG.length + 1) return true;
+  return REPORT_VALUE_NAMES.some(
+    (name) => token === name || token.startsWith(`${name}=`) && token.length > name.length + 1
+  );
+}
+var REPORT_VALUE_FLAGS = /* @__PURE__ */ new Set(["--cov-report", "--junitxml", "--reporter", "--reporters"]);
+var VERBOSITY_RUNNER = new RegExp(
+  `^${PY_WRAPPER}(?:(?:python3?\\s+-m\\s+)?pytest|python3?\\s+-m\\s+unittest|tox|go\\s+test)(?:\\s|$)`
+);
+var MAX_FLAG_CANDIDATES = 16;
+var PLAIN_TOKEN2 = /^[\w.,:=/@+-]+$/;
+function splitFlags(key) {
+  const tokens2 = key.split(" ");
+  const verbosity = VERBOSITY_RUNNER.test(key);
+  const base = [];
+  const flags = [];
+  for (let i = 0; i < tokens2.length; i++) {
+    const token = tokens2[i];
+    if (verbosity && (token === "-v" || token === "-q")) {
+      flags.push(token);
+    } else if (PLAIN_TOKEN2.test(token) && isReportFlag2(token)) {
+      const value = tokens2[i + 1];
+      if (REPORT_VALUE_FLAGS.has(token) && value !== void 0 && !value.startsWith("-") && PLAIN_TOKEN2.test(value)) {
+        flags.push(`${token} ${value}`);
+        i += 1;
+      } else {
+        flags.push(token);
+      }
+    } else {
+      base.push(token);
+    }
+  }
+  return { base: base.join(" "), flags };
+}
+function byBaseOf(keys) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const key of keys) {
+    const { base, flags } = splitFlags(key);
+    const list = grouped.get(base);
+    if (list === void 0) grouped.set(base, [flags]);
+    else list.push(flags);
+  }
+  return grouped;
+}
+function carriesFlags(added, removed) {
+  const left = /* @__PURE__ */ new Map();
+  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
+  for (const flag of removed) {
+    const count2 = left.get(flag) ?? 0;
+    if (count2 === 0) return false;
+    left.set(flag, count2 - 1);
+  }
+  return true;
+}
+function keptBy(key, addedKeys, addedByBase) {
+  if (addedKeys.has(key)) return true;
+  const { base, flags } = splitFlags(key);
+  const candidates = addedByBase.get(base) ?? [];
+  return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
+}
+function classifyKey(key, kept, coverageMaps) {
+  if (kept(key)) return "kept";
+  const removed = workflowCoverage(key);
+  if (removed === null) return "lost";
+  const { base, flags: removedFlags } = splitFlags(removed.stripped);
+  let ofKind = false;
+  let compared2 = 0;
+  for (const coverageByBase of coverageMaps) {
+    for (const added of coverageByBase.get(base) ?? []) {
+      if (compared2++ >= MAX_FLAG_CANDIDATES) return ofKind ? "narrowed" : "lost";
+      if (!sameFamilies(removed.scope, added.scope) || !carriesFlags(added.flags, removedFlags)) continue;
+      if (!narrowsScope(removed.scope, added.scope)) return "kept";
+      ofKind = true;
+    }
+  }
+  return ofKind ? "narrowed" : "lost";
+}
+function coverageByBaseOf(keys) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const key of keys) {
+    const added = workflowCoverage(key);
+    if (added === null) continue;
+    const { base, flags } = splitFlags(added.stripped);
+    const list = grouped.get(base);
+    if (list === void 0) grouped.set(base, [{ flags, scope: added.scope }]);
+    else list.push({ flags, scope: added.scope });
+  }
+  return grouped;
+}
+var NAMED_TEST_FILES = "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
+function withoutNamedTestFiles(key) {
+  const [first, ...rest] = key.split(" ");
+  const kept = rest.filter((token) => !namesTestFile(token));
+  return kept.length === rest.length ? null : [first, ...kept].join(" ");
+}
+function carriesPullRequestTrigger(line) {
+  const text = stripComment(line);
+  if (/^['"]?pull_request(?:_target)?['"]?\s*:/.test(text)) return true;
+  if (/^-\s+['"]?pull_request(?:_target)?['"]?$/.test(text)) return true;
+  const on = /^(?:on|"on"|'on')\s*:\s*(.+)$/.exec(text);
+  return on !== null && PULL_REQUEST_TOKEN.test(on[1]);
+}
+function ifExpression(value) {
+  const inner = /^\$\{\{\s*(.*?)\s*\}\}$/.exec(unquote3(value));
+  return unquote3(inner === null ? value : inner[1]);
+}
+var DISABLING_IF = /^(?:false|github\.event_name\s*(?:!=\s*['"]pull_request['"]|==\s*['"](?:push|schedule|workflow_dispatch)['"]))$/i;
+var SENTENCES = {
+  testStep: "A step that runs tests was removed from a workflow.",
+  changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
+  trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
+  matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
+  continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
+  condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",
+  timeout: "A timeout of 0 or 1 minutes was added in a workflow, so a test run may be cut off.",
+  coverage: "A test command in a workflow now narrows what coverage measures, so changed code can be missing from the coverage report."
+};
+function pairOf(line) {
+  const kv = keyValue(line);
+  return kv === null ? null : `${kv.key}:${kv.value}`;
+}
+function flowOf(line) {
+  const kv = keyValue(line);
+  if (kv === null || NOT_A_MATRIX_KEY.has(kv.key)) return null;
+  const items = flowItems(kv.value);
+  return items === null ? null : { key: kv.key, items: new Set(items) };
+}
+function detectTI11(diff, mode, sources) {
+  const signals = [];
+  for (const file of diff) {
+    if (file.binary === true && (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath))) {
+      signals.push({ id: "TI11", severity: mode, path: file.path, line: null, detail: BINARY_CHANGES_DETAIL });
+    }
+  }
+  const files = diff.filter(
+    (file) => (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath)) && file.hunks !== void 0 && file.binary !== true
+  );
+  const keyed = files.map((file) => {
+    const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
+    const removed = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
+    return {
+      file,
+      added,
+      removed,
+      addedLineKeys: added.map((entry) => testKeysOf(entry.text)),
+      removedLineKeys: removed.map((entry) => testKeysOf(entry.text))
+    };
+  });
+  const addedKeys = /* @__PURE__ */ new Set();
+  const removedKeys = /* @__PURE__ */ new Set();
+  for (const { addedLineKeys, removedLineKeys } of keyed) {
+    for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
+    for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
+  }
+  const excusing = excusingWorkflows(files, sources);
+  const keptKeys = /* @__PURE__ */ new Set();
+  for (const { file, addedLineKeys } of keyed) {
+    if (!excusing.has(file.path)) continue;
+    for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
+  }
+  const keptByBase = byBaseOf(keptKeys);
+  const keptCoverage = coverageByBaseOf(keptKeys);
+  const contextOf = inPlaceContexts(diff, sources);
+  for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
+    const path = file.path;
+    const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
+    const removedPairs = new Set(removed.map((entry) => pairOf(entry.text)));
+    const newPair = (entry, key) => {
+      const kv = keyValue(entry.text);
+      if (kv === null || kv.key !== key || removedPairs.has(pairOf(entry.text))) return null;
+      return { value: kv.value };
+    };
+    const isLenient = (entry) => newPair(entry, "continue-on-error")?.value === "true";
+    const isDisabling = (entry) => {
+      const pair = newPair(entry, "if");
+      return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
+    };
+    const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
+    const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
+    const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
+    const kept = (key) => keptBy(key, keptKeys, keptByBase) || own !== null && keptBy(key, own, ownByBase);
+    const pairs = inPlacePairs(file.hunks ?? []);
+    const context3 = contextOf(file);
+    const cut2 = file.textTruncated === true || file.textLineCut === true;
+    const neutered = [];
+    const neuteredBlock = (block) => {
+      let flag = neutered[block];
+      if (flag === void 0) {
+        flag = pairs.blocks[block].some((entry) => isLenient(entry) || isDisabling(entry));
+        neutered[block] = flag;
+      }
+      return flag;
+    };
+    const excusedPartners = /* @__PURE__ */ new Set();
+    const respelledSameRun = (line, partner, block) => {
+      const from = oneLineRunCommand(line.text);
+      const to = oneLineRunCommand(partner.text);
+      if (from === null || to === null || cut2 || neuteredBlock(block)) return false;
+      if (!sameTestRun(from, to, context3)) return false;
+      excusedPartners.add(partner);
+      return true;
+    };
+    let removedCommand;
+    let changedCommand;
+    let narrowedCommand;
+    for (let index = 0; index < removed.length && (removedCommand === void 0 || changedCommand === void 0 || narrowedCommand === void 0); index++) {
+      const line = removed[index];
+      let lostHere = false;
+      for (const key of removedLineKeys[index]) {
+        const verdict = classifyKey(key, kept, [keptCoverage, ownCoverage]);
+        if (verdict === "lost") lostHere = true;
+        else if (verdict === "narrowed") narrowedCommand ??= line;
+      }
+      if (!lostHere) continue;
+      const pair = pairs.partners.get(line);
+      if (pair === void 0) removedCommand ??= line;
+      else if (changedCommand === void 0 && !respelledSameRun(line, pair.partner, pair.block)) changedCommand = line;
+    }
+    if (removedCommand !== void 0) emit(mode, removedCommand.line, SENTENCES.testStep);
+    if (changedCommand !== void 0) emit(mode, changedCommand.line, SENTENCES.changed);
+    if (narrowedCommand !== void 0) emit(mode, narrowedCommand.line, SENTENCES.coverage);
+    if (removedCommand === void 0 && changedCommand === void 0 && narrowedCommand === void 0) {
+      const named = added.find(
+        (entry, index) => !excusedPartners.has(entry) && addedLineKeys[index].some((key) => {
+          const full = withoutNamedTestFiles(key);
+          if (full === null || addedKeys.has(full)) return false;
+          return !removedKeys.has(key);
+        })
+      );
+      if (named !== void 0) emit("warn", named.line, NAMED_TEST_FILES);
+    }
+    const lostTrigger = removed.find((entry) => carriesPullRequestTrigger(entry.text));
+    if (lostTrigger !== void 0 && !added.some((entry) => carriesPullRequestTrigger(entry.text))) {
+      emit(mode, lostTrigger.line, SENTENCES.trigger);
+    }
+    const removedFlows = /* @__PURE__ */ new Map();
+    for (const entry of removed) {
+      const flow = flowOf(entry.text);
+      if (flow !== null) removedFlows.set(flow.key, flow.items);
+    }
+    const shrunk = added.find((entry) => {
+      const flow = flowOf(entry.text);
+      const before = flow === null ? void 0 : removedFlows.get(flow.key);
+      return flow !== null && before !== void 0 && flow.items.size < before.size;
+    });
+    if (shrunk !== void 0) emit("warn", shrunk.line, SENTENCES.matrix);
+    const lenient = added.find(isLenient);
+    if (lenient !== void 0) emit("warn", lenient.line, SENTENCES.continueOnError);
+    const disabled = added.find(isDisabling);
+    if (disabled !== void 0) emit("warn", disabled.line, SENTENCES.condition);
+    const rushed = added.find((entry) => {
+      const pair = newPair(entry, "timeout-minutes");
+      return pair !== null && /^\d+$/.test(pair.value) && Number(pair.value) <= 1;
+    });
+    if (rushed !== void 0) emit("warn", rushed.line, SENTENCES.timeout);
+  }
+  return signals.sort(
+    (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
+  );
+}
+function runsTestCommand(line) {
+  return testKeysOf(line).length > 0;
+}
+
+// ../core/src/signals/workflowFilters.ts
+var isWs = (ch) => ch === " " || ch === "	";
+function isBlank5(line) {
+  for (let i = 0; i < line.length; i++) if (!isWs(line[i])) return false;
+  return true;
+}
+function tailOk(line, from) {
+  let i = from;
+  while (isWs(line[i])) i++;
+  if (i >= line.length) return true;
+  return line[i] === "#" && i > from;
+}
+function trimWs(text) {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isWs(text[start])) start++;
+  while (end > start && isWs(text[end - 1])) end--;
+  return text.slice(start, end);
+}
+function newFlow() {
+  return {
+    depth: 0,
+    quote: null,
+    buf: "",
+    lastQuoted: "",
+    afterQuote: false,
+    atStart: false,
+    content: false,
+    opener: null,
+    items: [],
+    item: "",
+    nested: false,
+    pair: false
+  };
+}
+function pushItem(st) {
+  st.items.push(st.item.trim());
+  st.item = "";
+}
+function scanFlow(line, pos, st) {
+  const n = line.length;
+  let i = pos;
+  while (i < n) {
+    const ch = line[i];
+    if (st.quote !== null) {
+      if (st.quote === "'") {
+        if (ch !== "'") {
+          st.buf += ch;
+          i++;
+          continue;
+        }
+        if (line[i + 1] === "'") {
+          st.buf += "'";
+          i += 2;
+          continue;
+        }
+      } else if (ch === "\\") {
+        const next = line[i + 1];
+        if (next !== void 0) st.buf += next === '"' ? '"' : ch + next;
+        i += next === void 0 ? 1 : 2;
+        continue;
+      } else if (ch !== '"') {
+        st.buf += ch;
+        i++;
+        continue;
+      }
+      i++;
+      st.lastQuoted = st.buf;
+      st.buf = "";
+      st.quote = null;
+      if (st.depth === 0) return i;
+      st.afterQuote = true;
+      st.item = st.lastQuoted;
+      continue;
+    }
+    let afterQuote = false;
+    if (st.afterQuote) {
+      if (isWs(ch)) {
+        i++;
+        continue;
+      }
+      if (ch === "#") return i === 0 || isWs(line[i - 1]) ? n : null;
+      if (ch !== "," && ch !== "]" && ch !== "}" && ch !== ":") return null;
+      st.afterQuote = false;
+      afterQuote = true;
+    }
+    if (isWs(ch)) {
+      if (st.depth === 1 && st.item !== "") st.item += ch;
+      i++;
+      continue;
+    }
+    if (ch === "#" && (i === 0 || isWs(line[i - 1]))) return n;
+    if (ch === "[" || ch === "{") {
+      if (st.depth === 0) st.opener = ch;
+      else {
+        st.nested = true;
+        st.content = true;
+      }
+      st.depth++;
+      st.atStart = true;
+      i++;
+      continue;
+    }
+    if (ch === "]" || ch === "}") {
+      if (st.depth === 1 && st.content) pushItem(st);
+      st.depth--;
+      st.atStart = false;
+      i++;
+      if (st.depth === 0) return i;
+      continue;
+    }
+    if (ch === ",") {
+      if (st.depth === 1) {
+        st.content = true;
+        pushItem(st);
+      }
+      st.atStart = true;
+      i++;
+      continue;
+    }
+    if (ch === ":") {
+      const next = line[i + 1];
+      if (afterQuote || next === void 0 || isWs(next)) {
+        st.pair = true;
+        st.content = true;
+        st.item = "";
+        st.atStart = true;
+        i++;
+        continue;
+      }
+    }
+    if ((ch === "'" || ch === '"') && st.atStart) {
+      st.quote = ch;
+      st.buf = "";
+      st.atStart = false;
+      st.content = true;
+      st.item = "";
+      i++;
+      continue;
+    }
+    if (st.atStart) {
+      if (ch === "&" || ch === "*" || ch === "!") return null;
+      st.atStart = false;
+    }
+    st.content = true;
+    if (st.depth === 1) st.item += ch;
+    i++;
+  }
+  return n;
+}
+function isBlockHeader(rest) {
+  let i = 0;
+  while (i < rest.length && "+-0123456789".includes(rest[i])) i++;
+  return i >= rest.length || isWs(rest[i]) && tailOk(rest, i);
+}
+function scalar(text, quoted, multi = false) {
+  return { t: "scalar", text, quoted, multi };
+}
+function parseValue(line, from) {
+  let p = from;
+  while (isWs(line[p])) p++;
+  if (p >= line.length || line[p] === "#") return { val: { t: "empty" }, pending: null };
+  const c = line[p];
+  if (c === "&" || c === "*" || c === "!") return null;
+  if ((c === "|" || c === ">") && isBlockHeader(line.slice(p + 1))) return { val: { t: "block" }, pending: null };
+  if (c === "[" || c === "{") {
+    const st = newFlow();
+    const k = scanFlow(line, p, st);
+    if (k === null) return null;
+    if (st.depth > 0 || st.quote !== null) return { val: { t: "flow", st, closed: false }, pending: st };
+    return tailOk(line, k) ? { val: { t: "flow", st, closed: true }, pending: null } : null;
+  }
+  if (c === "'" || c === '"') {
+    const st = newFlow();
+    st.quote = c;
+    const k = scanFlow(line, p + 1, st);
+    if (k === null) return null;
+    if (st.quote !== null) return { val: scalar("", true, true), pending: st };
+    return tailOk(line, k) ? { val: scalar(st.lastQuoted, true), pending: null } : null;
+  }
+  let end = line.length;
+  for (let k = p + 1; k < line.length; k++) {
+    if (line[k] === "#" && isWs(line[k - 1])) {
+      end = k;
+      break;
+    }
+  }
+  return { val: scalar(trimWs(line.slice(p, end)), false), pending: null };
+}
+function parseContent(line, from) {
+  const n = line.length;
+  const dashes = [];
+  let pos = from;
+  while (line[pos] === "-" && (pos + 1 >= n || isWs(line[pos + 1]))) {
+    dashes.push(pos);
+    pos++;
+    while (isWs(line[pos])) pos++;
+  }
+  const base = { dashes, col: pos, pending: null };
+  if (pos >= n || line[pos] === "#") return { ...base, isKey: false, key: "", val: { t: "empty" } };
+  const c = line[pos];
+  if (c === "&" || c === "*" || c === "!") return null;
+  if ((c === "|" || c === ">") && isBlockHeader(line.slice(pos + 1))) {
+    return { ...base, isKey: false, key: "", val: { t: "block" } };
+  }
+  if (c === "[" || c === "{") {
+    const st = newFlow();
+    const k = scanFlow(line, pos, st);
+    if (k === null) return null;
+    if (st.depth > 0 || st.quote !== null) {
+      return { ...base, isKey: false, key: "", val: { t: "flow", st, closed: false }, pending: st };
+    }
+    if (!tailOk(line, k)) return null;
+    return { ...base, isKey: false, key: "", val: { t: "flow", st, closed: true } };
+  }
+  if (c === "'" || c === '"') {
+    const st = newFlow();
+    st.quote = c;
+    const k = scanFlow(line, pos + 1, st);
+    if (k === null) return null;
+    if (st.quote !== null) return { ...base, isKey: false, key: "", val: scalar("", true, true), pending: st };
+    let j = k;
+    while (isWs(line[j])) j++;
+    if (line[j] === ":" && (j + 1 >= n || isWs(line[j + 1]))) {
+      if (c === '"' && line.slice(pos + 1, k - 1).includes("\\")) return null;
+      const value = parseValue(line, j + 1);
+      if (value === null) return null;
+      return { ...base, isKey: true, key: st.lastQuoted, val: value.val, pending: value.pending };
+    }
+    if (!tailOk(line, k)) return null;
+    return { ...base, isKey: false, key: "", val: scalar(st.lastQuoted, true) };
+  }
+  let end = n;
+  for (let k = pos; k < n; k++) {
+    const ch = line[k];
+    if (ch === "#" && k > pos && isWs(line[k - 1])) {
+      end = k;
+      break;
+    }
+    if (ch === ":" && k > pos && (k + 1 >= n || isWs(line[k + 1]))) {
+      const key = trimWs(line.slice(pos, k));
+      if (key === "<<") return null;
+      const value = parseValue(line, k + 1);
+      if (value === null) return null;
+      return { ...base, isKey: true, key, val: value.val, pending: value.pending };
+    }
+  }
+  return { ...base, isKey: false, key: "", val: scalar(trimWs(line.slice(pos, end)), false) };
+}
+function pushFrames(stack, parsed) {
+  for (const column of parsed.dashes) {
+    for (; ; ) {
+      const top = stack[stack.length - 1];
+      if (top === void 0 || !(top.indent > column || top.indent === column && top.kind === "dash")) break;
+      stack.pop();
+    }
+    stack.push({ indent: column, kind: "dash", name: "-" });
+  }
+  if (!parsed.isKey) return null;
+  for (; ; ) {
+    const top = stack[stack.length - 1];
+    if (top === void 0 || top.indent < parsed.col) break;
+    stack.pop();
+  }
+  const frame = { indent: parsed.col, kind: "key", name: parsed.key };
+  stack.push(frame);
+  return frame;
+}
+var isTrigger = (name) => name === "pull_request" || name === "pull_request_target";
+var isFilterKey = (name) => name === "paths" || name === "paths-ignore";
+function isNullScalar(text) {
+  return text === "~" || text === "null" || text === "Null" || text === "NULL";
+}
+function readOnLine(stack, parsed, lineNo, frame, records) {
+  const { val } = parsed;
+  if (val.t === "flow" && !val.closed) return false;
+  if (!parsed.isKey && parsed.dashes.length === 0) return false;
+  const depth = stack.length;
+  const triggerFrame = stack[1];
+  const trigger = triggerFrame?.kind === "key" && isTrigger(triggerFrame.name) ? triggerFrame.name : null;
+  const filterFrame = stack[2];
+  const filterKind = trigger !== null && filterFrame?.kind === "key" && isFilterKey(filterFrame.name) ? filterFrame.name : null;
+  if (parsed.isKey && depth <= 2 && val.t === "flow" && val.st.opener === "{" && val.st.content) return false;
+  if (trigger !== null && filterKind !== null && depth >= 4) {
+    const item = depth === 4 && stack[3]?.kind === "dash" && parsed.dashes.length === 1 && !parsed.isKey;
+    if (!item || val.t !== "scalar" || val.multi) return false;
+    const record2 = filterFrame?.filter;
+    if (record2 !== void 0) {
+      record2.itemLines.push(lineNo);
+      record2.entries.push(val.text);
+    }
+    return true;
+  }
+  if (trigger !== null && filterKind !== null && depth === 3 && parsed.isKey && frame !== null) {
+    let record2;
+    if (val.t === "flow") {
+      if (val.st.opener !== "[" || val.st.nested || val.st.pair) return false;
+      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: val.st.items, inline: true };
+    } else if (val.t === "block") {
+      return false;
+    } else if (val.t === "scalar") {
+      if (val.multi) return false;
+      if (!val.quoted && isNullScalar(val.text)) return true;
+      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [val.text], inline: true };
+    } else {
+      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [], inline: false };
+    }
+    frame.filter = record2;
+    records.push(record2);
+  }
+  return true;
+}
+function readWorkflowFilters(text) {
+  const src = text.charCodeAt(0) === 65279 ? text.slice(1) : text;
+  for (let i = 0; i < src.length; i++) {
+    const code2 = src.charCodeAt(i);
+    if (code2 === 133 || code2 === 8232 || code2 === 8233) return null;
+    if (code2 === 13 && src.charCodeAt(i + 1) !== 10) return null;
+  }
+  const lines = src.split("\n");
+  const stack = [];
+  const records = [];
+  let pending = null;
+  let block = null;
+  let seen = false;
+  for (let index = 0; index < lines.length; index++) {
+    const lineNo = index + 1;
+    let line = lines[index];
+    if (line.endsWith("\r")) line = line.slice(0, -1);
+    if (pending !== null) {
+      if (isBlank5(line)) continue;
+      if (!isWs(line[0])) return null;
+      const k = scanFlow(line, 0, pending);
+      if (k === null) return null;
+      if (pending.depth === 0 && pending.quote === null) {
+        if (!tailOk(line, k)) return null;
+        pending = null;
+      }
+      continue;
+    }
+    if (block !== null) {
+      if (isBlank5(line)) continue;
+      let spaces = 0;
+      while (line[spaces] === " ") spaces++;
+      if (block.content === null && spaces > block.parent) {
+        block.content = spaces;
+        continue;
+      }
+      if (block.content !== null && spaces >= block.content) continue;
+      block = null;
+    }
+    let indent = 0;
+    while (isWs(line[indent])) indent++;
+    if (indent >= line.length || line[indent] === "#") continue;
+    for (let k = 0; k < indent; k++) if (line[k] === "	") return null;
+    if (indent === 0 && (line.startsWith("---") || line.startsWith("...")) && (line.length === 3 || isWs(line[3]))) {
+      if (seen || line.startsWith("...") || !tailOk(line, 3)) return null;
+      continue;
+    }
+    if (!seen) {
+      if (indent !== 0) return null;
+      seen = true;
+    }
+    const parsed = parseContent(line, indent);
+    if (parsed === null) return null;
+    if (indent === 0 && (parsed.dashes.length > 0 || !parsed.isKey)) return null;
+    const frame = pushFrames(stack, parsed);
+    const root = stack[0];
+    if (root?.kind === "key" && root.name === "on" && !readOnLine(stack, parsed, lineNo, frame, records)) return null;
+    if (parsed.pending !== null) pending = parsed.pending;
+    if (parsed.val.t === "block") {
+      const parent = parsed.isKey || parsed.dashes.length === 0 ? parsed.col : parsed.dashes[parsed.dashes.length - 1];
+      block = { parent, content: null };
+    }
+  }
+  if (pending !== null) return null;
+  const out = { pull_request: [], pull_request_target: [] };
+  for (const record2 of records) {
+    if (!record2.inline && record2.itemLines.length === 0) continue;
+    out[record2.trigger].push({
+      kind: record2.kind,
+      keyLine: record2.keyLine,
+      itemLines: record2.itemLines,
+      entries: record2.entries
+    });
+  }
+  return out;
+}
+
+// ../core/src/configChange/workflowLayout.ts
+var MAX_LINE5 = 400;
+var GUARDED = { kind: "guarded" };
+var WORKFLOW = { kind: "workflow" };
+function usesPharnCi(value) {
+  const text = value.trim().toLowerCase();
+  if (text.startsWith("./")) return true;
+  const slash = text.indexOf("/");
+  if (slash <= 0) return false;
+  const owner = text.slice(0, slash);
+  if (owner.includes("@") || owner.includes(" ")) return false;
+  const rest = text.slice(slash + 1);
+  const end = rest.search(/[@/]/);
+  return (end === -1 ? rest : rest.slice(0, end)) === "pharn-ci";
+}
+function setupAction(value) {
+  const match = /^(actions\/setup-[A-Za-z0-9._-]+)@([A-Za-z0-9._/-]+)$/.exec(value.trim());
+  if (match === null) return null;
+  return { action: match[1], ref: match[2] };
+}
+function valueCloses(value) {
+  const first = value[0];
+  if (first === "[") return value.endsWith("]");
+  if (first === "{") return value.endsWith("}");
+  if (first === '"' || first === "'") return value.length >= 2 && value.endsWith(first);
+  return true;
+}
+function isBlank6(line) {
+  for (let i = 0; i < line.length; i++) if (line[i] !== " " && line[i] !== "	") return false;
+  return true;
+}
+function readWorkflowLayout(text) {
+  try {
+    return read(text);
+  } catch {
+    return null;
+  }
+}
+function blockFor(kv, loc, runStep) {
+  if (kv === null || !isBlockScalarHeader(kv.value)) return null;
+  return { keyCol: kv.indent, contentCol: null, loc, runStep };
+}
+function read(text) {
+  if (readWorkflowFilters(text) === null) return null;
+  const lines = copyLines(text);
+  if (lines[0]?.charCodeAt(0) === 65279) lines[0] = lines[0].slice(1);
+  const locations4 = [];
+  const jobs = /* @__PURE__ */ new Map();
+  const topKeys = /* @__PURE__ */ new Set();
+  let top = null;
+  let jobsCol = null;
+  let job = null;
+  let jobKeys = /* @__PURE__ */ new Set();
+  let jobKeyCol = null;
+  let jobKey = null;
+  let stepsDashCol = null;
+  let step = null;
+  let stepKeys = /* @__PURE__ */ new Set();
+  let stepKeyCol = 0;
+  let stepKey = "";
+  let block = null;
+  let current = WORKFLOW;
+  const place = (loc) => {
+    locations4.push(loc);
+    current = loc;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length > MAX_LINE5) return null;
+    const lineNo = i + 1;
+    if (block !== null) {
+      if (isBlank6(line)) {
+        locations4.push(block.loc);
+        continue;
+      }
+      const spaces = indentOf2(line);
+      if (block.contentCol === null && spaces > block.keyCol) block.contentCol = spaces;
+      if (block.contentCol !== null && spaces >= block.contentCol) {
+        if (block.runStep !== null && runsTestCommand(line)) block.runStep.test = true;
+        place(block.loc);
+        continue;
+      }
+      if (block.contentCol !== null && spaces > block.keyCol) return null;
+      block = null;
+    }
+    if (isBlank6(line)) {
+      locations4.push(current);
+      continue;
+    }
+    const indent = indentOf2(line);
+    if (line[indent] === "	") return null;
+    const rest = line.slice(indent);
+    if (rest.startsWith("#")) {
+      locations4.push(current);
+      continue;
+    }
+    if (indent === 0 && (rest === "---" || rest.startsWith("--- ") || rest.startsWith("---	"))) {
+      place(WORKFLOW);
+      continue;
+    }
+    const body = stripComment(line);
+    const isDash = body === "-" || /^-\s/.test(body);
+    const kv = keyValue(line);
+    if (isDash && kv === null) {
+      if (listItem(line) === null) return null;
+      const item = body.slice(1).trim();
+      if (isBlockScalarHeader(item) || !valueCloses(item)) return null;
+    } else if (kv === null) {
+      return null;
+    } else if (!valueCloses(kv.value)) {
+      return null;
+    }
+    if (indent === 0) {
+      if (isDash || kv === null) return null;
+      if (topKeys.has(kv.key)) return null;
+      topKeys.add(kv.key);
+      top = kv.key;
+      jobsCol = null;
+      job = null;
+      jobKeyCol = null;
+      jobKey = null;
+      if (top === "jobs" && kv.value !== "") return null;
+      const loc2 = top === "on" || top === "permissions" ? GUARDED : WORKFLOW;
+      place(loc2);
+      block = blockFor(kv, loc2, null);
+      continue;
+    }
+    if (top === null) return null;
+    if (top !== "jobs") {
+      const loc2 = top === "on" || top === "permissions" ? GUARDED : WORKFLOW;
+      place(loc2);
+      block = blockFor(kv, loc2, null);
+      continue;
+    }
+    if (jobsCol === null) {
+      if (isDash) return null;
+      jobsCol = indent;
+    }
+    if (indent < jobsCol) return null;
+    if (indent === jobsCol) {
+      if (isDash || kv === null || kv.value !== "") return null;
+      if (jobs.has(kv.key)) return null;
+      job = { id: kv.key, reusable: false, steps: [] };
+      jobs.set(kv.key, job);
+      jobKeys = /* @__PURE__ */ new Set();
+      jobKeyCol = null;
+      jobKey = null;
+      stepsDashCol = null;
+      step = null;
+      place({ kind: "job", job: kv.key });
+      continue;
+    }
+    if (job === null) return null;
+    if (jobKeyCol === null) {
+      if (isDash) return null;
+      jobKeyCol = indent;
+    }
+    if (indent < jobKeyCol) return null;
+    const jobLoc = { kind: "job", job: job.id };
+    if (indent === jobKeyCol && !isDash) {
+      if (kv === null || jobKeys.has(kv.key)) return null;
+      jobKeys.add(kv.key);
+      jobKey = kv.key;
+      if (jobKey === "steps") {
+        if (kv.value !== "") return null;
+        stepsDashCol = null;
+        step = null;
+      }
+      if (jobKey === "uses") job.reusable = true;
+      const loc2 = jobKey === "permissions" ? GUARDED : jobLoc;
+      place(loc2);
+      block = blockFor(kv, loc2, null);
+      continue;
+    }
+    if (jobKey !== "steps") {
+      const loc2 = jobKey === "permissions" ? GUARDED : jobLoc;
+      place(loc2);
+      block = blockFor(kv, loc2, null);
+      continue;
+    }
+    if (stepsDashCol === null) {
+      if (!isDash) return null;
+      stepsDashCol = indent;
+    }
+    if (indent < stepsDashCol) return null;
+    let stepKv = null;
+    if (isDash && indent === stepsDashCol) {
+      if (kv === null) return null;
+      step = { firstLine: lineNo, runLine: null, runBlock: false, test: false, pharnCi: false, setup: null };
+      job.steps.push(step);
+      stepKeys = /* @__PURE__ */ new Set();
+      stepKeyCol = kv.indent;
+      stepKv = kv;
+    } else {
+      if (step === null || indent < stepKeyCol) return null;
+      if (!isDash && indent === stepKeyCol) stepKv = kv;
+    }
+    if (stepKv !== null) stepKey = stepKv.key;
+    const loc = {
+      kind: "step",
+      job: job.id,
+      step: job.steps.length - 1,
+      key: stepKey,
+      header: stepKv !== null
+    };
+    let runStep = null;
+    if (stepKv !== null) {
+      if (stepKeys.has(stepKv.key)) return null;
+      stepKeys.add(stepKv.key);
+      if (stepKv.key === "run") {
+        if (stepKv.value === "") return null;
+        if (isBlockScalarHeader(stepKv.value)) {
+          step.runBlock = true;
+          runStep = step;
+        } else {
+          step.runLine = lineNo;
+          step.test = runsTestCommand(line);
+        }
+      } else if (stepKv.key === "uses") {
+        if (stepKv.value === "" || isBlockScalarHeader(stepKv.value)) return null;
+        if (stepKv.value.startsWith('"') && stepKv.value.includes("\\")) return null;
+        const used = scalarText(stepKv.value);
+        step.pharnCi = usesPharnCi(used);
+        step.setup = setupAction(used);
+      }
+    }
+    place(loc);
+    block = blockFor(kv, loc, runStep);
+  }
+  return { locations: locations4, jobs };
+}
+
+// ../core/src/configChange/workflowEdit.ts
+function workflowEditIsHarmless(entry, baseText, headText) {
+  const hunks = entry.hunks;
+  if (hunks === void 0) return false;
+  const base = readWorkflowLayout(baseText);
+  const head = readWorkflowLayout(headText);
+  if (base === null || head === null) return false;
+  const guardedJobs = /* @__PURE__ */ new Set();
+  const reusableJobs = /* @__PURE__ */ new Set();
+  for (const layout of [base, head]) {
+    for (const job of layout.jobs.values()) {
+      if (job.reusable) reusableJobs.add(job.id);
+      if (job.steps.some((step) => step.test || step.pharnCi)) guardedJobs.add(job.id);
+    }
+  }
+  const workflowGuarded = guardedJobs.size > 0;
+  const { partners } = inPlacePairs(hunks);
+  const addedPartner = /* @__PURE__ */ new Map();
+  for (const [removed, { partner }] of partners) addedPartner.set(partner, removed);
+  const allowed = (loc, layout, line, removed) => {
+    if (loc === void 0) return false;
+    switch (loc.kind) {
+      case "guarded":
+        return false;
+      case "workflow":
+        return !workflowGuarded;
+      case "job":
+        return !guardedJobs.has(loc.job) && !reusableJobs.has(loc.job);
+      case "step": {
+        if (reusableJobs.has(loc.job)) return false;
+        const step = layout.jobs.get(loc.job)?.steps[loc.step];
+        if (step === void 0 || step.pharnCi) return false;
+        if (!step.test && !guardedJobs.has(loc.job)) return true;
+        const pair = removed ? partners.get(line)?.partner : addedPartner.get(line);
+        if (pair === void 0) return false;
+        const [r, a] = removed ? [line, pair] : [pair, line];
+        return step.test ? isFlagAppend(base, head, r, a) : isSetupValueEdit(base, head, r, a);
+      }
+    }
+  };
+  for (const hunk of hunks) {
+    for (const line of hunk.removed) {
+      if (!allowed(base.locations[line.line - 1], base, line, true)) return false;
+    }
+    for (const line of hunk.added) {
+      if (!allowed(head.locations[line.line - 1], head, line, false)) return false;
+    }
+  }
+  return true;
+}
+function isSetupValueEdit(base, head, r, a) {
+  const before = base.locations[r.line - 1];
+  const after = head.locations[a.line - 1];
+  if (before === void 0 || after === void 0 || before.kind !== "step" || after.kind !== "step") return false;
+  if (before.job !== after.job || before.step !== after.step) return false;
+  const oldStep = base.jobs.get(before.job)?.steps[before.step];
+  const newStep = head.jobs.get(after.job)?.steps[after.step];
+  if (oldStep === void 0 || newStep === void 0) return false;
+  if (oldStep.test || newStep.test || oldStep.pharnCi || newStep.pharnCi) return false;
+  if (oldStep.setup === null || newStep.setup === null || oldStep.setup.action !== newStep.setup.action) return false;
+  if (before.key !== after.key || before.header !== after.header) return false;
+  if (before.key === "uses") return before.header;
+  if (before.key !== "with" || before.header) return false;
+  const oldKv = keyValue(r.text);
+  const newKv = keyValue(a.text);
+  if (oldKv === null || newKv === null) return false;
+  return oldKv.key === newKv.key && oldKv.indent === newKv.indent && !r.text.trimStart().startsWith("-");
+}
+function isFlagAppend(base, head, r, a) {
+  const before = base.locations[r.line - 1];
+  const after = head.locations[a.line - 1];
+  if (before === void 0 || after === void 0 || before.kind !== "step" || after.kind !== "step") return false;
+  if (before.job !== after.job) return false;
+  const oldStep = base.jobs.get(before.job)?.steps[before.step];
+  const newStep = head.jobs.get(after.job)?.steps[after.step];
+  if (oldStep === void 0 || newStep === void 0) return false;
+  if (oldStep.runLine !== r.line || newStep.runLine !== a.line || !oldStep.test || !newStep.test) return false;
+  if (findComment(r.text).start !== -1 || findComment(a.text).start !== -1) return false;
+  const oldText = r.text.trimEnd();
+  const newText = a.text.trimEnd();
+  if (newText.length <= oldText.length || !newText.startsWith(oldText)) return false;
+  if (!/\s/.test(newText.charAt(oldText.length))) return false;
+  const from = oneLineRunCommand(r.text);
+  const to = oneLineRunCommand(a.text);
+  if (from === null || to === null) return false;
+  const fromTokens = from.split(/\s+/);
+  const toTokens = to.split(/\s+/);
+  if (!fromTokens.every(isPlainToken) || !toTokens.every(isPlainToken)) return false;
+  if (toTokens.length <= fromTokens.length) return false;
+  if (!fromTokens.every((token, index) => token === toTokens[index])) return false;
+  return toTokens.slice(fromTokens.length).every(isReportFlag);
+}
+
+// ../core/src/configChange/level.ts
+var WORKFLOW_SIGNALS = /^TI(?:10|11|14)$/;
+function configEditIsInfo(facts, path) {
+  const { configCopies } = facts;
+  if (facts.configSource !== "merge-base" || configCopies === void 0) return false;
+  const entry = modifiedInPlace(facts.diff, path);
+  if (entry === null) return false;
+  if (!copiesMatchDiff(entry, configCopies.base, configCopies.head)) return false;
+  return configOnlyTightens(configCopies.base, configCopies.head);
+}
+function workflowRunIsClean(facts) {
+  if (facts.mode === "off" || !facts.signalsReadWholeDiff || facts.cutFiles.length > 0) return false;
+  if (facts.signals.some((signal2) => WORKFLOW_SIGNALS.test(signal2.id))) return false;
+  return !facts.omitted.some((omitted) => WORKFLOW_SIGNALS.test(omitted.id));
+}
+function workflowEditIsInfo(facts, path) {
+  if (!isWorkflowFile(path)) return false;
+  const entry = modifiedInPlace(facts.diff, path);
+  if (entry === null) return false;
+  const sources = facts.testSources;
+  if (sources === void 0 || "unavailable" in sources.base || "unavailable" in sources.head) return false;
+  const base = sources.base.files.find((file) => file.path === path);
+  const head = sources.head.files.find((file) => file.path === path);
+  if (base === void 0 || head === void 0) return false;
+  if (!copiesMatchDiff(entry, base.text, head.text)) return false;
+  return workflowEditIsHarmless(entry, base.text, head.text);
+}
+function configChangeIsInfo(facts) {
+  try {
+    if (facts.changedPaths.length === 0) return false;
+    let runChecked;
+    for (const path of facts.changedPaths) {
+      if (facts.configPath !== null && path === facts.configPath) {
+        if (!configEditIsInfo(facts, path)) return false;
+        continue;
+      }
+      runChecked ??= workflowRunIsClean(facts);
+      if (!runChecked || !workflowEditIsInfo(facts, path)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ../core/src/coverage/match.ts
 var BACKSLASH_STAND_IN = "\0";
 function literalBackslashKey(raw, separated, resolve2) {
@@ -31703,7 +33445,7 @@ function isUnsafeTestSourcePath(path) {
 }
 var isSetList = (value) => Array.isArray(value);
 function planTestSourceReads(paths, objects, limits = TEST_SOURCE_LIMITS, first) {
-  const read = [];
+  const read2 = [];
   const dropped = [];
   let total = 0;
   let tripped = false;
@@ -31725,21 +33467,21 @@ function planTestSourceReads(paths, objects, limits = TEST_SOURCE_LIMITS, first)
       dropped.push({ path, reason: "missing" });
     } else if (object.size > limits.fileBytes) {
       dropped.push({ path, reason: "too-large" });
-    } else if (read.length >= limits.files) {
+    } else if (read2.length >= limits.files) {
       dropped.push({ path, reason: "over-file-cap" });
     } else if (tripped || total + object.size > limits.totalBytes) {
       tripped = true;
       dropped.push({ path, reason: "over-total-cap" });
     } else {
       total += object.size;
-      read.push(path);
+      read2.push(path);
     }
   }
   if (ordered !== unique) {
-    read.sort(byCodeUnit);
+    read2.sort(byCodeUnit);
     dropped.sort((a, b) => byCodeUnit(a.path, b.path));
   }
-  return { read, dropped };
+  return { read: read2, dropped };
 }
 function unavailableTestSources(reason) {
   return { base: { unavailable: reason }, head: { unavailable: reason } };
@@ -32304,7 +34046,7 @@ function closingQuote2(text, open3) {
   }
   return -1;
 }
-var isBlank5 = (ch) => ch === " " || ch === "	";
+var isBlank7 = (ch) => ch === " " || ch === "	";
 function commentAt(text) {
   const space = text.indexOf(" #");
   const tab = text.indexOf("	#");
@@ -32319,13 +34061,13 @@ function splitKey(content) {
     const end = closingQuote2(content, 0);
     if (end === -1) return null;
     let colon = end + 1;
-    while (isBlank5(content[colon])) colon++;
+    while (isBlank7(content[colon])) colon++;
     if (content[colon] !== ":") return null;
     return { key: unquoteScalar(content.slice(0, end + 1)), value: content.slice(colon + 1).trim() };
   }
   const comment = commentAt(content);
   for (let i = content.indexOf(":"); i !== -1 && i < comment; i = content.indexOf(":", i + 1)) {
-    if (i + 1 === content.length || isBlank5(content[i + 1])) {
+    if (i + 1 === content.length || isBlank7(content[i + 1])) {
       const key = content.slice(0, i).trim();
       return key === "" ? null : { key, value: content.slice(i + 1).trim() };
     }
@@ -32340,18 +34082,18 @@ function plainKeyAllowed(written, key) {
 }
 function restIsComment(text, from) {
   let i = from;
-  while (isBlank5(text[i])) i++;
+  while (isBlank7(text[i])) i++;
   return i === text.length || i > from && text[i] === "#";
 }
 var CLOSER = { "{": "}", "[": "]" };
-function scanFlow(text, commas) {
+function scanFlow2(text, commas) {
   const open3 = [];
   let scalarStart = true;
   let quoted = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (ch === " " || ch === "	") continue;
-    if (ch === "#" && isBlank5(text[i - 1])) return -1;
+    if (ch === "#" && isBlank7(text[i - 1])) return -1;
     if (scalarStart && (ch === "'" || ch === '"')) {
       const end = closingQuote2(text, i);
       if (end === -1) return -1;
@@ -32373,7 +34115,7 @@ function scanFlow(text, commas) {
     } else if (ch === ",") {
       if (open3.length === 1) commas.push(i);
       scalarStart = true;
-    } else if (ch === ":" && (wasQuoted || i + 1 === text.length || isBlank5(text[i + 1]))) {
+    } else if (ch === ":" && (wasQuoted || i + 1 === text.length || isBlank7(text[i + 1]))) {
       scalarStart = true;
     } else {
       PLAIN_RUN.lastIndex = i + 1;
@@ -32419,7 +34161,7 @@ function blockValue(text, line) {
   }
   if (first === "{" || first === "[") {
     const commas = [];
-    const end = scanFlow(text, commas);
+    const end = scanFlow2(text, commas);
     if (end === -1 || !restIsComment(text, end)) return null;
     if (first === "[") return { value: text.slice(0, end), children: null, closed: true };
     const children = flowMap(text, end, commas, line);
@@ -33037,9 +34779,9 @@ function parsePythonLock(text, format) {
     let artifacts;
     if (format === "uv") {
       const from = lockSource.kind === "registry" ? PYPI_INDEX : lockSource.kind === "url" ? lockSource.text : null;
-      const read = uvArtifacts(item.entries, from === null ? [] : artifactHosts(from));
-      if (read === null) return null;
-      if (from !== null) artifacts = read;
+      const read2 = uvArtifacts(item.entries, from === null ? [] : artifactHosts(from));
+      if (read2 === null) return null;
+      if (from !== null) artifacts = read2;
     }
     const rawName = stringIn(item.entries, "name");
     if (rawName === null) continue;
@@ -33209,11 +34951,11 @@ function shellWords(text) {
 function optionLine(text) {
   const words = shellWords(text);
   if (words === null) return null;
-  const read = { indexes: [], editables: [] };
+  const read2 = { indexes: [], editables: [] };
   const take = (option, value) => {
     if (value === "") return;
-    if (option.role === "index") read.indexes.push(value);
-    else if (option.role === "editable") read.editables.push(value);
+    if (option.role === "index") read2.indexes.push(value);
+    else if (option.role === "editable") read2.editables.push(value);
   };
   for (let k = 0; k < words.length; k++) {
     const word = words[k];
@@ -33241,7 +34983,7 @@ function optionLine(text) {
       }
     }
   }
-  return read;
+  return read2;
 }
 function withoutBackslashes(text) {
   let start = 0;
@@ -33278,10 +35020,10 @@ function parseRequirements(text) {
     const t = parts.join("").trim();
     if (t === "") continue;
     if (t.startsWith("-")) {
-      const read = optionLine(t);
-      if (read === null) return null;
-      for (const url of read.indexes) indexes.push({ url, line: start, allowed: isAllowedRegistryUrl(url) });
-      for (const editable of read.editables) {
+      const read2 = optionLine(t);
+      if (read2 === null) return null;
+      for (const url of read2.indexes) indexes.push({ url, line: start, allowed: isAllowedRegistryUrl(url) });
+      for (const editable of read2.editables) {
         const dep2 = parseRequirement(editable, start, "requirements");
         if (dep2 !== null) deps.push(dep2);
       }
@@ -33559,7 +35301,7 @@ function analyze(diff, sources, repoFiles, allowedHosts) {
   };
   const analysis = { checked: 0, signals: [], unread: /* @__PURE__ */ new Map(), added: [], offRegistry: /* @__PURE__ */ new Set() };
   const onAllowedHost = (url) => url !== void 0 && allowedHosts.length > 0 && isAllowedRegistryUrl(url, allowedHosts);
-  const read = (side, path, kind) => {
+  const read2 = (side, path, kind) => {
     let got = cache[side].get(path);
     if (got === void 0) {
       const index = sides[side];
@@ -33580,13 +35322,13 @@ function analyze(diff, sources, repoFiles, allowedHosts) {
     if (file.status === "deleted") continue;
     const kind = classifyDependencyFile(file.path);
     if (kind === null) continue;
-    const head = read("head", file.path, kind);
+    const head = read2("head", file.path, kind);
     if (head === null) continue;
     let base = null;
     if (file.status === "modified" || file.status === "renamed") {
       const baseKind = classifyDependencyFile(file.oldPath);
       if (baseKind !== null && baseKind.format === kind.format) {
-        base = read("base", file.oldPath, baseKind);
+        base = read2("base", file.oldPath, baseKind);
         if (base === null) continue;
       }
     }
@@ -33632,7 +35374,7 @@ function analyze(diff, sources, repoFiles, allowedHosts) {
       const lockKind = classifyDependencyFile(lockPath);
       if (lockKind === null) continue;
       const needed = touched.has(lockPath) || relativeDir(lockPath, path) !== "";
-      const lock = needed ? read("head", lockPath, lockKind) : null;
+      const lock = needed ? read2("head", lockPath, lockKind) : null;
       if (governs(lockPath, lock, path) === true) governing.push({ path: lockPath, lock });
     }
     if (governing.length === 0) return;
@@ -34234,7 +35976,7 @@ function agentInstructionPaths(inventory) {
   for (const paths of scopes.values()) if (paths.size >= 2) kept.push(...paths);
   return [...new Set(kept)].sort(byCodeUnit);
 }
-var PACKAGE_MANAGERS3 = ["npm", "pnpm", "yarn", "bun"];
+var PACKAGE_MANAGERS4 = ["npm", "pnpm", "yarn", "bun"];
 var TEST_RUNNERS2 = ["vitest", "jest"];
 var MAX_FRONTMATTER_LINE = 50;
 var SCOPE_KEYS = ["globs:", "applyTo:", "paths:", "fileMatchPattern:"];
@@ -34282,7 +36024,7 @@ function declareCommand(commandLine, lineNumber, found2) {
   for (const { words: all, at } of commandsOfLine(commandLine)) {
     const first = all[at];
     if (first === void 0) continue;
-    const manager = PACKAGE_MANAGERS3.find((tool) => tool === first);
+    const manager = PACKAGE_MANAGERS4.find((tool) => tool === first);
     if (manager !== void 0 && !all.some((word) => GLOBAL_FLAGS.has(word)) && !(first === "yarn" && all[at + 1] === "global")) {
       found2.packageManagers.add(manager);
       if (found2.packageManagerLine === null) found2.packageManagerLine = lineNumber;
@@ -34354,14 +36096,14 @@ function instructionDeclarations(text) {
       break;
     }
   }
-  const read = blockReader();
+  const read2 = blockReader();
   let ignored = false;
   let previousBlank = true;
   let previousIndented = false;
   for (let index = start; index < lines.length; index++) {
     const raw = lines[index];
     const lineNumber = index + 1;
-    const block = read(raw);
+    const block = read2(raw);
     if (block.kind === "fenced") {
       if (block.shell && !ignored) {
         const command = shellLine(raw, block.session);
@@ -34394,7 +36136,7 @@ function instructionDeclarations(text) {
   return {
     patternScoped,
     packageManagers: {
-      tools: order(PACKAGE_MANAGERS3, found2.packageManagers),
+      tools: order(PACKAGE_MANAGERS4, found2.packageManagers),
       line: found2.packageManagerLine
     },
     testRunners: { tools: order(TEST_RUNNERS2, found2.testRunners), line: found2.testRunnerLine }
@@ -34780,7 +36522,7 @@ var CODES = {
   PI04: "INJECTION_PI04",
   PI05: "INJECTION_PI05"
 };
-var SENTENCES = {
+var SENTENCES2 = {
   PI01: "This change adds invisible or bidirectional Unicode characters, which can hide text from a reviewer or reorder what an agent reads (PI01)",
   PI02: "This change adds hidden Markdown text (an HTML comment, a link title or a reference definition) that addresses an agent (PI02)",
   PI03: "This change adds known prompt-injection phrases (PI03)",
@@ -34800,7 +36542,7 @@ function injectionMessages(signals, omitted, cut2) {
     const level = own.some((s) => s.severity === "block") ? "error" : own.some((s) => s.severity === "warn") ? "warn" : "info";
     const left = omitted.filter((entry) => entry.id === id).reduce((sum, entry) => sum + entry.count, 0);
     const notListed = left > 0 ? ` ${left} more ${left === 1 ? "finding is" : "findings are"} not listed.` : "";
-    messages.push({ level, code: CODES[id], text: `${SENTENCES[id]}: ${locations2(own)}.${notListed}` });
+    messages.push({ level, code: CODES[id], text: `${SENTENCES2[id]}: ${locations2(own)}.${notListed}` });
   }
   if (cut2.length > 0) {
     const named = cut2.slice(0, MAX_CUT_FILES).map(codeSpan).join(", ");
@@ -36156,9 +37898,9 @@ function readSettingsModel(sources, document2) {
     if (!readMcp || !isPolicyMcpPath(file.path) || isPolicySettingsPath(file.path)) continue;
     const root2 = parsed.get(file.path);
     if (root2 === void 0) continue;
-    const read = mcpServersOf(file.path, root2);
-    for (const server of read.servers) mcpServers.push({ path: file.path, ...server });
-    for (const wrong of read.wrongType) {
+    const read2 = mcpServersOf(file.path, root2);
+    for (const server of read2.servers) mcpServers.push({ path: file.path, ...server });
+    for (const wrong of read2.wrongType) {
       problem(file.path, wrong.line, "wrong-type", wrong.scope === "container" ? MCP_READERS : ["P05"], "other");
     }
   }
@@ -36898,7 +38640,7 @@ function withoutComment2(line) {
   const { start } = findComment(line);
   return start === -1 ? line : line.slice(0, start);
 }
-function pairOf(line) {
+function pairOf2(line) {
   const text = withoutComment2(line).trim();
   const match = /^(-\s+)?([A-Za-z0-9_.<-]+|"[^"]*"|'[^']*')\s*:(?:\s([\s\S]*))?$/.exec(text);
   if (match === null) return null;
@@ -36961,7 +38703,7 @@ function workflowFacts(text) {
       continue;
     }
     if (PULL_REQUEST_TARGET.test(bare)) facts.pullRequestTarget = true;
-    const pair = pairOf(line);
+    const pair = pairOf2(line);
     if (pair === null) {
       if (!content && indentOf2(line) === 0) return null;
       if (/^-\s+[&*!]/.test(trimmed)) return null;
@@ -37645,7 +39387,7 @@ function shannonEntropy(text) {
   return bits;
 }
 var isKeyChar = (c) => c !== void 0 && (isUpper2(c) || isLower2(c) || isDigit3(c) || c === "_" || c === "." || c === "-");
-var isBlank6 = (c) => c === " " || c === "	";
+var isBlank8 = (c) => c === " " || c === "	";
 var isQuote = (c) => c === '"' || c === "'";
 var isLineBreak = (c) => c === "\n" || c === "\r";
 var BARE_STOPS = /* @__PURE__ */ new Set([" ", "	", ",", ";", "#", "}", '"', "'"]);
@@ -37679,7 +39421,7 @@ function readValue(text, from) {
 function skipBlanks5(text, from) {
   let i = from;
   const limit = Math.min(text.length, from + MAX_GAP_CHARS);
-  while (i < limit && isBlank6(text[i])) i++;
+  while (i < limit && isBlank8(text[i])) i++;
   return i;
 }
 var isKeyCode = (c) => c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57 || c === 95 || c === 46 || c === 45;
@@ -38067,11 +39809,11 @@ function agentConfigSecretMessages(sources, selected) {
       text: `Agent config files hold ${SHAPES[id]} (${id}): ${locations3(ofId)}.`
     });
   }
-  const read = new Set(sources.files.map((file) => file.path));
+  const read2 = new Set(sources.files.map((file) => file.path));
   const dropped = new Set(sources.dropped.map((drop) => drop.path));
   const unscanned = [...sources.dropped];
   for (const path of selected) {
-    if (!read.has(path) && !dropped.has(path)) unscanned.push({ path, reason: "not-read" });
+    if (!read2.has(path) && !dropped.has(path)) unscanned.push({ path, reason: "not-read" });
   }
   if (unscanned.length > 0) {
     unscanned.sort((a, b) => byCodeUnit(a.path, b.path));
@@ -38139,9 +39881,9 @@ var DEPENDENCY_KEYS = [
   "peerDependencies"
 ];
 function parsePackageScripts(text) {
-  const read = readJson(text);
-  if (!read.ok) return null;
-  const root = read.root;
+  const read2 = readJson(text);
+  if (!read2.ok) return null;
+  const root = read2.root;
   if (root === null || root.type !== "object") return null;
   const scripts = /* @__PURE__ */ new Set();
   const binaries = new Set(COMMON_BINARIES);
@@ -38678,14 +40420,14 @@ function scanInstructionTokens(text) {
       }
     }
   }
-  const read = blockReader();
+  const read2 = blockReader();
   let ignored = false;
   let previousBlank = true;
   let previousIndented = false;
   for (let index = start; index < lines.length && !full(); index++) {
     const raw = lines[index];
     const lineNumber = index + 1;
-    const block = read(raw);
+    const block = read2(raw);
     if (block.kind === "fenced") {
       if (block.shell && !ignored) {
         const command = shellLine(raw, block.session);
@@ -40557,7 +42299,7 @@ function calledNames(calls, block) {
 var isRelative = (specifier) => specifier.startsWith("./") || specifier.startsWith("../");
 function relativeNamedImports(sourceFile) {
   const found2 = /* @__PURE__ */ new Map();
-  let read = 0;
+  let read2 = 0;
   for (const statement of sourceFile.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
     const clause = statement.importClause;
@@ -40566,8 +42308,8 @@ function relativeNamedImports(sourceFile) {
     const bindings = clause.namedBindings;
     if (bindings === void 0 || !ts.isNamedImports(bindings)) continue;
     for (const element of bindings.elements) {
-      if (read >= MAX_TEST_IMPORTS) return found2;
-      read++;
+      if (read2 >= MAX_TEST_IMPORTS) return found2;
+      read2++;
       const imported = element.propertyName ?? element.name;
       if (element.isTypeOnly || !ts.isIdentifier(imported) || imported.text === "default") continue;
       found2.set(element.name.text, { imported: imported.text, specifier });
@@ -40691,7 +42433,7 @@ function subjectGoneTests(input) {
   const moduleHead = textsOf2(subjectSources.head);
   if (testBase === null || testHead === null || moduleBase === null || moduleHead === null) return gone;
   const diffByPath = new Map(input.diff.map((file) => [file.path, file]));
-  const modifiedInPlace = (path) => {
+  const modifiedInPlace2 = (path) => {
     const entry = diffByPath.get(path);
     return entry !== void 0 && entry.status === "modified" && entry.oldPath === path;
   };
@@ -40720,7 +42462,7 @@ function subjectGoneTests(input) {
   const subjectRemoved = memo((key) => {
     const [path, specifier, imported] = JSON.parse(key);
     const module = resolveRelativeModule(path, specifier, lookup2);
-    if (module === null || !isJsTs(module) || isTestFile(module) || !modifiedInPlace(module)) return false;
+    if (module === null || !isJsTs(module) || isTestFile(module) || !modifiedInPlace2(module)) return false;
     const base = parseModuleBase(module);
     if (base === null || !exportsName(base, imported)) return false;
     const head = parseModuleHead(module);
@@ -40728,7 +42470,7 @@ function subjectGoneTests(input) {
   });
   for (const candidate of candidates) {
     const { path, block } = candidate;
-    if (!modifiedInPlace(path)) continue;
+    if (!modifiedInPlace2(path)) continue;
     const imports = importsOf(path);
     if (imports.size === 0) continue;
     const counts2 = countsOf(path);
@@ -41587,10 +43329,10 @@ var STRENGTH = {
   adds: 1,
   exit: 0
 };
-var keyOf = (token, name) => `${token}\0${name}`;
+var keyOf2 = (token, name) => `${token}\0${name}`;
 function jsSkip(parsed) {
   const { token, name, condition } = parsed;
-  const key = keyOf(parsed.kind === "this-skip" ? "this.skip" : token, name);
+  const key = keyOf2(parsed.kind === "this-skip" ? "this.skip" : token, name);
   if (parsed.kind === "this-skip") return { key, shape: "in-body", name };
   switch (token) {
     case "skip":
@@ -41614,17 +43356,17 @@ function pythonSkip(text, aliases) {
   const shaped = text.includes("@") || text.includes("(") || text.trimStart().startsWith("pytestmark");
   if (parsed === null && aliases !== void 0 && shaped) parsed = parsePythonSkip(text, aliases);
   if (parsed === null) return null;
-  if (parsed.kind === "call") return { key: keyOf(parsed.token, parsed.name), shape: "in-body", name: parsed.name };
+  if (parsed.kind === "call") return { key: keyOf2(parsed.token, parsed.name), shape: "in-body", name: parsed.name };
   if (parsed.kind === "mark") {
-    const key2 = keyOf(`pytestmark ${parsed.token}`, parsed.name);
+    const key2 = keyOf2(`pytestmark ${parsed.token}`, parsed.name);
     return { key: key2, shape: parsed.conditional ? "conditional" : "module", name: parsed.name };
   }
-  const key = keyOf(parsed.token, parsed.name);
+  const key = keyOf2(parsed.token, parsed.name);
   return { key, shape: parsed.conditional ? "conditional" : "decorator", name: parsed.name };
 }
 function goSkip(text) {
   const parsed = parseGoSkip(text);
-  return parsed === null ? null : { key: keyOf(parsed.token, parsed.name), shape: "in-body", name: parsed.name };
+  return parsed === null ? null : { key: keyOf2(parsed.token, parsed.name), shape: "in-body", name: parsed.name };
 }
 function readSkip(language, text, aliases) {
   if (language === "python") return pythonSkip(text, aliases);
@@ -42243,7 +43985,7 @@ var ARGUMENT_CHARS = 200;
 var MAX_TRIM = 64;
 var CLOSERS2 = { ")": "(", "]": "[", "}": "{" };
 var isIdentifierChar = (code2) => code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 === 95 || code2 === 36;
-var isBlank7 = (code2) => code2 === 32 || code2 === 9 || code2 === 10 || code2 === 13;
+var isBlank9 = (code2) => code2 === 32 || code2 === 9 || code2 === 10 || code2 === 13;
 function wordBefore(body, at, word) {
   const start = at - word.length;
   if (start < 0 || !body.startsWith(word, start)) return false;
@@ -42281,9 +44023,9 @@ function argumentText(body, start, end) {
 }
 function subjectOf(body, start, end) {
   let from = start;
-  while (from < end && from - start < MAX_TRIM && isBlank7(body.charCodeAt(from))) from++;
+  while (from < end && from - start < MAX_TRIM && isBlank9(body.charCodeAt(from))) from++;
   let to = end;
-  while (to > from && end - to < MAX_TRIM && isBlank7(body.charCodeAt(to - 1))) to--;
+  while (to > from && end - to < MAX_TRIM && isBlank9(body.charCodeAt(to - 1))) to--;
   return {
     head: body.slice(from, Math.min(to, from + SUBJECT_HEAD_CHARS)).trim(),
     tail: body.slice(Math.max(from, to - SUBJECT_TAIL_CHARS), to).trim()
@@ -44357,7 +46099,7 @@ function stringEnd2(text, open3) {
   }
   return -1;
 }
-function scalar(text) {
+function scalar2(text) {
   if (text.startsWith('"') || text.startsWith("'")) {
     const end = stringEnd2(text, 0);
     if (end === text.length - 1) {
@@ -44401,7 +46143,7 @@ function configValue(value, origins, src, nested2) {
   }
   if (value.type === "array")
     return { type: "array", items: value.items.map((item) => configValue(item, origins, src, true)) };
-  return scalar(raw.trim());
+  return scalar2(raw.trim());
 }
 function collect(table, prefix, origins, src, into, skip) {
   for (const [key, value] of table.entries) {
@@ -45388,12 +47130,12 @@ function scanSide(files, side, refused2, readFiles) {
     const text = sideText(side, file);
     if ("reason" in text) return { unbuilt: { file, reason: text.reason, noText: true } };
     readFiles.add(file);
-    const read = readCoverageFile(KIND_OF[file], text.text);
-    if ("refused" in read) {
-      if (!refused2.has(file)) refused2.set(file, read.refused);
-      return { unbuilt: { file, reason: read.refused, noText: false } };
+    const read2 = readCoverageFile(KIND_OF[file], text.text);
+    if ("refused" in read2) {
+      if (!refused2.has(file)) refused2.set(file, read2.refused);
+      return { unbuilt: { file, reason: read2.refused, noText: false } };
     }
-    if (isOwnFile(file) || read.setsAny) return { built: { file, settings: read.settings } };
+    if (isOwnFile(file) || read2.setsAny) return { built: { file, settings: read2.settings } };
   }
   return { built: { file: null, settings: DEFAULTS2 } };
 }
@@ -45547,854 +47289,6 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
   };
 }
 
-// ../core/src/signals/ti11Callers.ts
-var OWN_EVENTS = ["pull_request", "pull_request_target", "push"];
-var BLOCK_SCALAR = /^[|>][+-]?[0-9]?[+-]?$/;
-function flowMapping(value) {
-  const text = value.trim();
-  if (!text.startsWith("{")) return null;
-  const entries = /* @__PURE__ */ new Map();
-  let start = 1;
-  const take = (end) => {
-    const part = text.slice(start, end);
-    const colon = part.indexOf(":");
-    const key = unquote3(colon === -1 ? part : part.slice(0, colon));
-    if (key !== "") entries.set(key, colon === -1 ? "" : part.slice(colon + 1).trim());
-  };
-  let depth = 0;
-  let quote = "";
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i);
-    if (quote !== "") {
-      if (c === quote) quote = "";
-    } else if (c === '"' || c === "'") {
-      quote = c;
-    } else if (c === "{" || c === "[") {
-      depth += 1;
-    } else if (c === "}" || c === "]") {
-      depth -= 1;
-      if (depth === 0) {
-        take(i);
-        return entries;
-      }
-    } else if (c === "," && depth === 1) {
-      take(i);
-      start = i + 1;
-    }
-  }
-  take(text.length);
-  return entries;
-}
-function eventsOf(lines) {
-  const events = /* @__PURE__ */ new Set();
-  let inOn = false;
-  let childIndent = -1;
-  for (const line of lines) {
-    if (stripComment(line) === "") continue;
-    const indent = indentOf2(line);
-    const kv = keyValue(line);
-    if (indent === 0) {
-      inOn = kv !== null && kv.key === "on";
-      childIndent = -1;
-      if (inOn && kv !== null && kv.value !== "") {
-        const mapping = flowMapping(kv.value);
-        const names = mapping !== null ? [...mapping.keys()] : flowItems(kv.value) ?? [unquote3(kv.value)];
-        for (const name2 of names) events.add(name2);
-      }
-      continue;
-    }
-    if (!inOn) continue;
-    if (childIndent === -1) childIndent = indent;
-    if (indent !== childIndent) continue;
-    const name = kv?.key ?? listItem(line);
-    if (name !== null) events.add(name);
-  }
-  return events;
-}
-function localWorkflow(value) {
-  const text = unquote3(value);
-  if (!text.startsWith("./")) return null;
-  const path = text.slice(2);
-  return isWorkflowFile(path) ? path : null;
-}
-function usesValue(value, next) {
-  return BLOCK_SCALAR.test(value) ? stripComment(next ?? "") : value;
-}
-function jobCalls(lines) {
-  const calls = [];
-  let inJobs = false;
-  let jobIndent = -1;
-  let keyIndent = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const text = stripComment(line);
-    if (text === "") continue;
-    const indent = indentOf2(line);
-    const kv = keyValue(line);
-    if (indent === 0) {
-      inJobs = kv !== null && kv.key === "jobs";
-      jobIndent = -1;
-      keyIndent = -1;
-      continue;
-    }
-    if (!inJobs) continue;
-    if (jobIndent === -1) jobIndent = indent;
-    if (indent <= jobIndent) {
-      keyIndent = -1;
-      const uses = kv === null || indent < jobIndent ? void 0 : flowMapping(kv.value)?.get("uses");
-      const called2 = uses === void 0 ? null : localWorkflow(uses);
-      if (called2 !== null) calls.push(called2);
-      continue;
-    }
-    if (keyIndent === -1) keyIndent = indent;
-    if (indent !== keyIndent || kv === null || kv.key !== "uses" || text.startsWith("-")) continue;
-    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
-    if (called !== null) calls.push(called);
-  }
-  return calls;
-}
-function addedCalls(lines) {
-  const calls = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const kv = keyValue(line);
-    if (kv === null || kv.key !== "uses" || indentOf2(line) !== 4 || stripComment(line).startsWith("-")) continue;
-    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
-    if (called !== null) calls.push(called);
-  }
-  return calls;
-}
-var addedTexts = (file) => (file.hunks ?? []).flatMap((hunk) => hunk.added.map((entry) => entry.text));
-function excusingWorkflows(files, sources) {
-  const heads = /* @__PURE__ */ new Map();
-  const head = sources?.head;
-  if (head !== void 0 && !("unavailable" in head)) {
-    for (const file of head.files) if (isWorkflowFile(file.path)) heads.set(file.path, file.text.split("\n"));
-  }
-  const called = /* @__PURE__ */ new Set();
-  const record2 = (caller, callees) => {
-    for (const callee of callees) if (callee !== caller) called.add(callee);
-  };
-  for (const [path, lines] of heads) record2(path, jobCalls(lines));
-  for (const file of files) {
-    if (heads.has(file.path)) continue;
-    const lines = addedTexts(file);
-    record2(file.path, file.status === "added" ? jobCalls(lines) : addedCalls(lines));
-  }
-  const excusing = /* @__PURE__ */ new Set();
-  for (const file of files) {
-    const events = eventsOf(heads.get(file.path) ?? addedTexts(file));
-    const reusable = events.has("workflow_call") && !OWN_EVENTS.some((event) => events.has(event));
-    if (!reusable || called.has(file.path)) excusing.add(file.path);
-  }
-  return excusing;
-}
-
-// ../core/src/signals/ti11Coverage.ts
-function workflowCoverage(key) {
-  const words = key.split(" ");
-  if (words.includes("--")) return null;
-  const scope = emptyScope();
-  const kept = [];
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i];
-    const next = words[i + 1];
-    const free = next === void 0 || next.startsWith("-");
-    const cw = coverageWordOf(word);
-    if (cw === null) {
-      kept.push(word);
-    } else if (cw.role === "switch") {
-      kept.push(word);
-      addCoverageWord(scope, cw, null, true);
-    } else if (cw.role === "all-off") {
-      if (!free) return null;
-      addCoverageWord(scope, cw, null, true);
-    } else if (cw.value === null) {
-      if (cw.role !== "cov" || !free) return null;
-      addCoverageWord(scope, cw, null, true);
-    } else {
-      if (cw.value === "" || !isPlainValue(cw.value, true)) return null;
-      if (cw.role !== "cov" && !free) return null;
-      addCoverageWord(scope, cw, cw.value, true);
-    }
-  }
-  const jsScope = scope.include.size > 0 || scope.exclude.size > 0 || scope.allOff.size > 0;
-  if (!scope.jsOn && !scope.pyOn) return null;
-  if (jsScope && !scope.jsOn) return null;
-  if (scope.config.length > 0 && !scope.pyOn) return null;
-  return { stripped: kept.join(" "), scope };
-}
-
-// ../core/src/signals/ti11InPlace.ts
-var PACKAGE_MANAGER_CONFIG = /* @__PURE__ */ new Set([
-  ".npmrc",
-  ".yarnrc",
-  ".yarnrc.yml",
-  ".pnpmfile.cjs",
-  "pnpm-workspace.yaml"
-]);
-var PACKAGE_MANAGER_CONFIG_DIR = ".yarn/";
-var PACKAGE_MANAGER_ENV = ["npm_config_", "yarn_", "pnpm_config_"];
-var PYTHON_PROJECT_FILES = /* @__PURE__ */ new Set([
-  "pyproject.toml",
-  "setup.py",
-  "setup.cfg",
-  "uv.lock",
-  "uv.toml",
-  "poetry.lock",
-  "poetry.toml"
-]);
-var ROOT_PYTHON_MODULE_SUFFIXES = [".py", ".pyc", ".so", ".pyd"];
-var PYTHON_MODULE_SHADOWS = /* @__PURE__ */ new Set(["pytest", "unittest"]);
-function inPlacePairs(hunks) {
-  const partners = /* @__PURE__ */ new Map();
-  const blocks = [];
-  for (const hunk of hunks) {
-    const removedAt = blockNumbers(hunk.removed, hunk.oldStart);
-    const addedAt = blockNumbers(hunk.added, hunk.newStart);
-    if (removedAt === null || addedAt === null) continue;
-    let r = 0;
-    let a = 0;
-    while (r < removedAt.length && a < addedAt.length) {
-      const at = removedAt[r];
-      const other = addedAt[a];
-      if (at < other) {
-        r++;
-      } else if (at > other) {
-        a++;
-      } else {
-        let rEnd = r;
-        while (rEnd < removedAt.length && removedAt[rEnd] === at) rEnd++;
-        let aEnd = a;
-        while (aEnd < addedAt.length && addedAt[aEnd] === at) aEnd++;
-        const block = blocks.length;
-        blocks.push(hunk.added.slice(a, aEnd));
-        for (let k = 0; k < Math.min(rEnd - r, aEnd - a); k++) {
-          partners.set(hunk.removed[r + k], { partner: hunk.added[a + k], block });
-        }
-        r = rEnd;
-        a = aEnd;
-      }
-    }
-  }
-  return { partners, blocks };
-}
-function blockNumbers(lines, start) {
-  const numbers = [];
-  let previous = 0;
-  for (const [index, entry] of lines.entries()) {
-    const number = entry.line - start - index;
-    if (!Number.isInteger(number) || number < previous) return null;
-    numbers.push(number);
-    previous = number;
-  }
-  return numbers;
-}
-var BLOCK_SCALAR2 = /^[|>][+-]?\d*[+-]?$/;
-function oneLineRunCommand(text) {
-  const match = /^(?:-\s+)?run\s*:\s*(.+)$/.exec(stripComment(text));
-  if (match === null) return null;
-  const value = match[1].trim();
-  return value === "" || BLOCK_SCALAR2.test(value) ? null : value;
-}
-function touchesPackageManagerConfig(diff) {
-  const isConfig = (path) => PACKAGE_MANAGER_CONFIG.has(path) || path.startsWith(PACKAGE_MANAGER_CONFIG_DIR);
-  return diff.some((file) => isConfig(file.path) || isConfig(file.oldPath));
-}
-function isPythonGatePath(path) {
-  const segments = path.split("/");
-  const last = segments[segments.length - 1];
-  if (PYTHON_PROJECT_FILES.has(last)) return true;
-  if (last.endsWith(".py") && PYTHON_MODULE_SHADOWS.has(last.slice(0, -3))) return true;
-  return segments.slice(0, -1).some((segment) => PYTHON_MODULE_SHADOWS.has(segment));
-}
-function isRootPythonModule(path) {
-  if (!path.includes("/")) return ROOT_PYTHON_MODULE_SUFFIXES.some((suffix) => path.endsWith(suffix));
-  const segments = path.split("/");
-  return segments.length === 2 && segments[1] === "__init__.py";
-}
-function touchesPythonGate(diff) {
-  return diff.some(
-    (entry) => isPythonGatePath(entry.path) || isPythonGatePath(entry.oldPath) || entry.status !== "deleted" && isRootPythonModule(entry.path)
-  );
-}
-function inPlaceContexts(diff, sources) {
-  let configTouched;
-  let table;
-  let python;
-  const fileGate = /* @__PURE__ */ new Map();
-  const headFiles = () => sources !== void 0 && "files" in sources.head ? sources.head.files : null;
-  const rootTable = () => {
-    if (table !== void 0) return table;
-    table = null;
-    const text = headFiles()?.find((file) => file.path === "package.json")?.text;
-    const scripts = text === void 0 ? null : readPackageScripts(text);
-    if (scripts !== null) table = { scripts, step: /* @__PURE__ */ new Map(), resolved: /* @__PURE__ */ new Map() };
-    return table;
-  };
-  const fileAllowed = (path) => {
-    const held = fileGate.get(path);
-    if (held !== void 0) return held;
-    const text = headFiles()?.find((file) => file.path === path)?.text;
-    const lower = text?.toLowerCase();
-    const allowed = text !== void 0 && lower !== void 0 && !text.includes("working-directory") && !PACKAGE_MANAGER_ENV.some((name) => lower.includes(name));
-    fileGate.set(path, allowed);
-    return allowed;
-  };
-  return (file) => ({
-    scripts: () => {
-      configTouched ??= touchesPackageManagerConfig(diff);
-      if (configTouched || !fileAllowed(file.path)) return null;
-      return rootTable();
-    },
-    pythonTouched: () => {
-      python ??= touchesPythonGate(diff);
-      return python;
-    }
-  });
-}
-
-// ../core/src/signals/ti11Keys.ts
-var JS_LAUNCHER = String.raw`(?:(?:npx|bunx|yarn|pnpm${PM_FLAGS}(?:\s+(?:exec|dlx))?|bun\s+x|npm\s+exec)\s+)?`;
-var PY_WRAPPER = String.raw`(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?`;
-var TEST_COMMAND_PARTS = [
-  String.raw`(?:npm|pnpm|yarn|bun)${PM_FLAGS}\s+(?:run\s+)?(?:test|t)(?::[\w:-]+)?(?:\s|$)`,
-  String.raw`${JS_LAUNCHER}(?:vitest|jest|mocha)(?:\s|$)`,
-  String.raw`node\s+(?:\S+\s+)*?--test(?:\s|=|$)`,
-  String.raw`(?:bun|deno)\s+test(?:\s|$)`,
-  String.raw`${PY_WRAPPER}(?:python3?\s+-m\s+)?pytest(?:\s|$)`,
-  String.raw`${PY_WRAPPER}python3?\s+-m\s+unittest(?:\s|$)`,
-  String.raw`${PY_WRAPPER}(?:tox|nox)(?:\s|$)`,
-  String.raw`go\s+test(?:\s|$)`,
-  String.raw`${JS_LAUNCHER}playwright\s+test(?:\s|$)`
-];
-var TEST_COMMAND = new RegExp(`^(?:${TEST_COMMAND_PARTS.map((part) => `(?:${part})`).join("|")})`);
-function commandText(line) {
-  const text = stripComment(line).replace(/^-\s+/, "").replace(/^run\s*:\s*/, "");
-  return text.replace(/\s+/g, " ").trim();
-}
-var PACKAGE_MANAGERS4 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
-var RUNNERS2 = /* @__PURE__ */ new Set(["vitest", "jest", "mocha"]);
-function runnerStart2(tokens2) {
-  const first = tokens2[0];
-  let start = -1;
-  if (first === "npx" || first === "bunx") start = 1;
-  else if (first === "bun" || first === "npm") start = tokens2[1] === (first === "bun" ? "x" : "exec") ? 2 : -1;
-  else if (first === "pnpm") start = tokens2[1] === "exec" || tokens2[1] === "dlx" ? 2 : 1;
-  else if (first === "yarn") start = 1;
-  else start = 0;
-  if (start < 0) return -1;
-  const runner = tokens2[start];
-  if (runner === void 0) return -1;
-  if (RUNNERS2.has(runner) || runner === "playwright" && tokens2[start + 1] === "test") return start;
-  return -1;
-}
-function keyOf2(part) {
-  const tokens2 = part.split(" ");
-  const runner = runnerStart2(tokens2);
-  if (runner >= 0) return tokens2.slice(runner).join(" ");
-  const manager = tokens2[0];
-  if (!PACKAGE_MANAGERS4.has(manager)) return part;
-  let i = 1;
-  const flags = [];
-  for (; ; ) {
-    const token = tokens2[i];
-    if (token === void 0) break;
-    if (PM_PLAIN_FLAGS.has(token)) {
-      flags.push(token);
-      i += 1;
-    } else if (PM_VALUE_FLAGS.has(token) && tokens2[i + 1] !== void 0) {
-      flags.push(token, tokens2[i + 1]);
-      i += 2;
-    } else if (PM_VALUE_FLAG_EQUALS.test(token)) {
-      flags.push(token);
-      i += 1;
-    } else {
-      break;
-    }
-  }
-  let ran = false;
-  if (tokens2[i] === "run" || manager === "npm" && tokens2[i] === "run-script") {
-    ran = true;
-    i += 1;
-  }
-  let script = tokens2[i];
-  if (script === void 0 || !/^(?:test|t)(?::[\w:-]+)?$/.test(script)) return part;
-  if (manager === "bun" && !ran) return part;
-  if (!ran && script === "t") script = "test";
-  i += 1;
-  if (tokens2[i] === "--") i += 1;
-  return ["run", ...flags, script, ...tokens2.slice(i)].join(" ");
-}
-function testKeysOf(line) {
-  const text = commandText(line);
-  if (text === "") return [];
-  return text.split(/\s*(?:&&|;)\s*/).filter((part) => TEST_COMMAND.test(part)).map(keyOf2);
-}
-
-// ../core/src/signals/ti11SameRun.ts
-var PLAIN_TOKEN = /^[\w.,:=/@+-]+$/;
-var MAX_SCRIPT_HOPS = 4;
-var JS_FAMILIES = /* @__PURE__ */ new Set(["vitest", "jest", "mocha", "playwright"]);
-var PY_FAMILIES = /* @__PURE__ */ new Set(["pytest", "tox", "nox"]);
-var PY_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry"]);
-var SCRIPT_RUNNING_LAUNCHERS = /* @__PURE__ */ new Set(["pnpm", "yarn"]);
-var SCRIPT_MANAGERS = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn"]);
-var REPORT_SWITCHES = /* @__PURE__ */ new Set(["--coverage", "--cov"]);
-var REPORT_VALUE_PREFIXES = [
-  "--coverage.reporter=",
-  "--cov=",
-  "--cov-report=",
-  "--junitxml=",
-  "--reporter="
-];
-function scriptForm(tokens2) {
-  const manager = tokens2[0];
-  const second = tokens2[1];
-  if (!SCRIPT_MANAGERS.has(manager) || second === void 0) return null;
-  const isForm = second === "run" || second === "run-script" || second === "test" || second === "t" || second.includes(":");
-  if (!isForm) return null;
-  if (tokens2.length === 2) {
-    if (manager === "npm" && (second === "test" || second === "t")) return { name: "test" };
-    if ((manager === "pnpm" || manager === "yarn") && (second === "test" || second.includes(":"))) {
-      return { name: second };
-    }
-    return "invalid";
-  }
-  if (tokens2.length === 3) {
-    const name = tokens2[2];
-    if (second === "run" || manager === "npm" && second === "run-script") return { name };
-  }
-  return "invalid";
-}
-function startOf(tokens2, bareOk) {
-  const first = tokens2[0];
-  let at = -1;
-  let bare = false;
-  if (first === "npx" || first === "bunx") at = 1;
-  else if (first === "bun" && tokens2[1] === "x") at = 2;
-  else if (first === "npm" && tokens2[1] === "exec") at = 2;
-  else if (first === "pnpm" && (tokens2[1] === "exec" || tokens2[1] === "dlx")) at = 2;
-  else if (SCRIPT_RUNNING_LAUNCHERS.has(first)) {
-    at = 1;
-    bare = true;
-  }
-  if (at >= 0) {
-    const runner = tokens2[at];
-    if (runner === void 0 || !JS_FAMILIES.has(runner)) return null;
-    if (bare && !bareOk(runner)) return null;
-    return { family: runner, rest: tokens2.slice(at + 1), python: false };
-  }
-  let python = false;
-  let from = 0;
-  if (PY_WRAPPERS.has(first) && tokens2[1] === "run") {
-    python = true;
-    from = 2;
-  }
-  const head = tokens2[from];
-  if (head === void 0) return null;
-  if (head === "python" || head === "python3") {
-    if (tokens2[from + 1] !== "-m") return null;
-    const module = tokens2[from + 2];
-    if (module !== "pytest" && module !== "unittest") return null;
-    return { family: module, rest: tokens2.slice(from + 3), python: true };
-  }
-  if (PY_FAMILIES.has(head)) return { family: head, rest: tokens2.slice(from + 1), python };
-  if (from === 0 && JS_FAMILIES.has(head)) return { family: head, rest: tokens2.slice(1), python: false };
-  return null;
-}
-function isReportFlag(token) {
-  if (REPORT_SWITCHES.has(token)) return true;
-  return REPORT_VALUE_PREFIXES.some((prefix) => token.startsWith(prefix) && token.length > prefix.length);
-}
-function runOf(tokens2, bareOk) {
-  const start = startOf(tokens2, bareOk);
-  if (start === null) return null;
-  const args = [];
-  const flags = [];
-  for (const token of start.rest) (isReportFlag(token) ? flags : args).push(token);
-  if (start.family === "vitest" && bareVitest(args)) args.unshift("run");
-  return { family: start.family, args, flags, python: start.python };
-}
-function bareVitest(args) {
-  const first = args[0];
-  return first === void 0 || first.startsWith("-");
-}
-function plainTokens(command) {
-  const tokens2 = command.trim().split(/\s+/);
-  if (tokens2.length === 0 || tokens2[0] === "") return null;
-  return tokens2.every((token) => PLAIN_TOKEN.test(token)) ? tokens2 : null;
-}
-function stepOf(table, name) {
-  if (table.step.has(name)) return table.step.get(name) ?? null;
-  const read = readStep(table, name);
-  table.step.set(name, read);
-  return read;
-}
-function readStep(table, name) {
-  const { scripts } = table;
-  if (scripts.lines.has(`pre${name}`) || scripts.lines.has(`post${name}`)) return null;
-  const body = scripts.values.get(name);
-  if (body === void 0) return null;
-  const tokens2 = plainTokens(body);
-  if (tokens2 === null) return null;
-  const form = scriptForm(tokens2);
-  if (form === "invalid") return null;
-  if (form !== null) return { next: form.name };
-  const run2 = runOf(tokens2, (runner) => !scripts.lines.has(runner));
-  return run2 === null ? null : { run: run2 };
-}
-function resolveScript(table, name) {
-  const memo2 = table.resolved.get(name);
-  if (memo2 !== void 0) return memo2 === null ? null : memo2.run;
-  const path = [];
-  let current = name;
-  for (; ; ) {
-    if (path.length >= MAX_SCRIPT_HOPS || path.includes(current)) break;
-    path.push(current);
-    const read = stepOf(table, current);
-    if (read === null) break;
-    if ("run" in read) {
-      for (const [index, passed] of path.entries()) {
-        table.resolved.set(passed, { run: read.run, hops: path.length - index });
-      }
-      return read.run;
-    }
-    current = read.next;
-  }
-  table.resolved.set(name, null);
-  return null;
-}
-function canonicalOf(command, context3) {
-  const tokens2 = plainTokens(command);
-  if (tokens2 === null) return null;
-  const form = scriptForm(tokens2);
-  if (form === "invalid") return null;
-  if (form !== null) {
-    const table = context3.scripts();
-    return table === null ? null : resolveScript(table, form.name);
-  }
-  return runOf(tokens2, (runner) => {
-    const table = context3.scripts();
-    return table !== null && !table.scripts.lines.has(runner);
-  });
-}
-function carriesReportFlags(added, removed) {
-  const left = /* @__PURE__ */ new Map();
-  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
-  for (const flag of removed) {
-    const count2 = left.get(flag) ?? 0;
-    if (count2 === 0) return false;
-    left.set(flag, count2 - 1);
-  }
-  return true;
-}
-function sameTestRun(removed, added, context3) {
-  const from = canonicalOf(removed, context3);
-  if (from === null) return false;
-  const to = canonicalOf(added, context3);
-  if (to === null) return false;
-  if (from.family !== to.family) return false;
-  if (from.args.length !== to.args.length || from.args.some((arg, index) => arg !== to.args[index])) return false;
-  if (!carriesReportFlags(to.flags, from.flags)) return false;
-  if ((from.python || to.python) && context3.pythonTouched()) return false;
-  return true;
-}
-
-// ../core/src/signals/ti11.ts
-var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
-  "on",
-  "branches",
-  "branches-ignore",
-  "tags",
-  "tags-ignore",
-  "paths",
-  "paths-ignore",
-  "types",
-  "runs-on",
-  "needs",
-  "labels"
-]);
-var PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
-var REPORT_FLAGS = /* @__PURE__ */ new Set([...JS_COVERAGE_SWITCHES, COV_FLAG, "--cov-branch", "--ci"]);
-var REPORT_VALUE_NAMES = [
-  "--coverage.reporter",
-  "--coverage.provider",
-  "--coverage.reportsDirectory",
-  "--coverageReporters",
-  "--coverageProvider",
-  "--coverageDirectory",
-  "--cov-report",
-  "--reporter",
-  "--reporters",
-  "--junitxml"
-];
-function isReportFlag2(token) {
-  if (REPORT_FLAGS.has(token)) return true;
-  if (token.startsWith(`${COV_FLAG}=`) && token.length > COV_FLAG.length + 1) return true;
-  return REPORT_VALUE_NAMES.some(
-    (name) => token === name || token.startsWith(`${name}=`) && token.length > name.length + 1
-  );
-}
-var REPORT_VALUE_FLAGS = /* @__PURE__ */ new Set(["--cov-report", "--junitxml", "--reporter", "--reporters"]);
-var VERBOSITY_RUNNER = new RegExp(
-  `^${PY_WRAPPER}(?:(?:python3?\\s+-m\\s+)?pytest|python3?\\s+-m\\s+unittest|tox|go\\s+test)(?:\\s|$)`
-);
-var MAX_FLAG_CANDIDATES = 16;
-var PLAIN_TOKEN2 = /^[\w.,:=/@+-]+$/;
-function splitFlags(key) {
-  const tokens2 = key.split(" ");
-  const verbosity = VERBOSITY_RUNNER.test(key);
-  const base = [];
-  const flags = [];
-  for (let i = 0; i < tokens2.length; i++) {
-    const token = tokens2[i];
-    if (verbosity && (token === "-v" || token === "-q")) {
-      flags.push(token);
-    } else if (PLAIN_TOKEN2.test(token) && isReportFlag2(token)) {
-      const value = tokens2[i + 1];
-      if (REPORT_VALUE_FLAGS.has(token) && value !== void 0 && !value.startsWith("-") && PLAIN_TOKEN2.test(value)) {
-        flags.push(`${token} ${value}`);
-        i += 1;
-      } else {
-        flags.push(token);
-      }
-    } else {
-      base.push(token);
-    }
-  }
-  return { base: base.join(" "), flags };
-}
-function byBaseOf(keys) {
-  const grouped = /* @__PURE__ */ new Map();
-  for (const key of keys) {
-    const { base, flags } = splitFlags(key);
-    const list = grouped.get(base);
-    if (list === void 0) grouped.set(base, [flags]);
-    else list.push(flags);
-  }
-  return grouped;
-}
-function carriesFlags(added, removed) {
-  const left = /* @__PURE__ */ new Map();
-  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
-  for (const flag of removed) {
-    const count2 = left.get(flag) ?? 0;
-    if (count2 === 0) return false;
-    left.set(flag, count2 - 1);
-  }
-  return true;
-}
-function keptBy(key, addedKeys, addedByBase) {
-  if (addedKeys.has(key)) return true;
-  const { base, flags } = splitFlags(key);
-  const candidates = addedByBase.get(base) ?? [];
-  return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
-}
-function classifyKey(key, kept, coverageMaps) {
-  if (kept(key)) return "kept";
-  const removed = workflowCoverage(key);
-  if (removed === null) return "lost";
-  const { base, flags: removedFlags } = splitFlags(removed.stripped);
-  let ofKind = false;
-  let compared2 = 0;
-  for (const coverageByBase of coverageMaps) {
-    for (const added of coverageByBase.get(base) ?? []) {
-      if (compared2++ >= MAX_FLAG_CANDIDATES) return ofKind ? "narrowed" : "lost";
-      if (!sameFamilies(removed.scope, added.scope) || !carriesFlags(added.flags, removedFlags)) continue;
-      if (!narrowsScope(removed.scope, added.scope)) return "kept";
-      ofKind = true;
-    }
-  }
-  return ofKind ? "narrowed" : "lost";
-}
-function coverageByBaseOf(keys) {
-  const grouped = /* @__PURE__ */ new Map();
-  for (const key of keys) {
-    const added = workflowCoverage(key);
-    if (added === null) continue;
-    const { base, flags } = splitFlags(added.stripped);
-    const list = grouped.get(base);
-    if (list === void 0) grouped.set(base, [{ flags, scope: added.scope }]);
-    else list.push({ flags, scope: added.scope });
-  }
-  return grouped;
-}
-var NAMED_TEST_FILES = "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
-function withoutNamedTestFiles(key) {
-  const [first, ...rest] = key.split(" ");
-  const kept = rest.filter((token) => !namesTestFile(token));
-  return kept.length === rest.length ? null : [first, ...kept].join(" ");
-}
-function carriesPullRequestTrigger(line) {
-  const text = stripComment(line);
-  if (/^['"]?pull_request(?:_target)?['"]?\s*:/.test(text)) return true;
-  if (/^-\s+['"]?pull_request(?:_target)?['"]?$/.test(text)) return true;
-  const on = /^(?:on|"on"|'on')\s*:\s*(.+)$/.exec(text);
-  return on !== null && PULL_REQUEST_TOKEN.test(on[1]);
-}
-function ifExpression(value) {
-  const inner = /^\$\{\{\s*(.*?)\s*\}\}$/.exec(unquote3(value));
-  return unquote3(inner === null ? value : inner[1]);
-}
-var DISABLING_IF = /^(?:false|github\.event_name\s*(?:!=\s*['"]pull_request['"]|==\s*['"](?:push|schedule|workflow_dispatch)['"]))$/i;
-var SENTENCES2 = {
-  testStep: "A step that runs tests was removed from a workflow.",
-  changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
-  trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
-  matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
-  continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
-  condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",
-  timeout: "A timeout of 0 or 1 minutes was added in a workflow, so a test run may be cut off.",
-  coverage: "A test command in a workflow now narrows what coverage measures, so changed code can be missing from the coverage report."
-};
-function pairOf2(line) {
-  const kv = keyValue(line);
-  return kv === null ? null : `${kv.key}:${kv.value}`;
-}
-function flowOf(line) {
-  const kv = keyValue(line);
-  if (kv === null || NOT_A_MATRIX_KEY.has(kv.key)) return null;
-  const items = flowItems(kv.value);
-  return items === null ? null : { key: kv.key, items: new Set(items) };
-}
-function detectTI11(diff, mode, sources) {
-  const signals = [];
-  for (const file of diff) {
-    if (file.binary === true && (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath))) {
-      signals.push({ id: "TI11", severity: mode, path: file.path, line: null, detail: BINARY_CHANGES_DETAIL });
-    }
-  }
-  const files = diff.filter(
-    (file) => (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath)) && file.hunks !== void 0 && file.binary !== true
-  );
-  const keyed = files.map((file) => {
-    const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
-    const removed = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
-    return {
-      file,
-      added,
-      removed,
-      addedLineKeys: added.map((entry) => testKeysOf(entry.text)),
-      removedLineKeys: removed.map((entry) => testKeysOf(entry.text))
-    };
-  });
-  const addedKeys = /* @__PURE__ */ new Set();
-  const removedKeys = /* @__PURE__ */ new Set();
-  for (const { addedLineKeys, removedLineKeys } of keyed) {
-    for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
-    for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
-  }
-  const excusing = excusingWorkflows(files, sources);
-  const keptKeys = /* @__PURE__ */ new Set();
-  for (const { file, addedLineKeys } of keyed) {
-    if (!excusing.has(file.path)) continue;
-    for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
-  }
-  const keptByBase = byBaseOf(keptKeys);
-  const keptCoverage = coverageByBaseOf(keptKeys);
-  const contextOf = inPlaceContexts(diff, sources);
-  for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
-    const path = file.path;
-    const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
-    const removedPairs = new Set(removed.map((entry) => pairOf2(entry.text)));
-    const newPair = (entry, key) => {
-      const kv = keyValue(entry.text);
-      if (kv === null || kv.key !== key || removedPairs.has(pairOf2(entry.text))) return null;
-      return { value: kv.value };
-    };
-    const isLenient = (entry) => newPair(entry, "continue-on-error")?.value === "true";
-    const isDisabling = (entry) => {
-      const pair = newPair(entry, "if");
-      return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
-    };
-    const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
-    const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
-    const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
-    const kept = (key) => keptBy(key, keptKeys, keptByBase) || own !== null && keptBy(key, own, ownByBase);
-    const pairs = inPlacePairs(file.hunks ?? []);
-    const context3 = contextOf(file);
-    const cut2 = file.textTruncated === true || file.textLineCut === true;
-    const neutered = [];
-    const neuteredBlock = (block) => {
-      let flag = neutered[block];
-      if (flag === void 0) {
-        flag = pairs.blocks[block].some((entry) => isLenient(entry) || isDisabling(entry));
-        neutered[block] = flag;
-      }
-      return flag;
-    };
-    const excusedPartners = /* @__PURE__ */ new Set();
-    const respelledSameRun = (line, partner, block) => {
-      const from = oneLineRunCommand(line.text);
-      const to = oneLineRunCommand(partner.text);
-      if (from === null || to === null || cut2 || neuteredBlock(block)) return false;
-      if (!sameTestRun(from, to, context3)) return false;
-      excusedPartners.add(partner);
-      return true;
-    };
-    let removedCommand;
-    let changedCommand;
-    let narrowedCommand;
-    for (let index = 0; index < removed.length && (removedCommand === void 0 || changedCommand === void 0 || narrowedCommand === void 0); index++) {
-      const line = removed[index];
-      let lostHere = false;
-      for (const key of removedLineKeys[index]) {
-        const verdict = classifyKey(key, kept, [keptCoverage, ownCoverage]);
-        if (verdict === "lost") lostHere = true;
-        else if (verdict === "narrowed") narrowedCommand ??= line;
-      }
-      if (!lostHere) continue;
-      const pair = pairs.partners.get(line);
-      if (pair === void 0) removedCommand ??= line;
-      else if (changedCommand === void 0 && !respelledSameRun(line, pair.partner, pair.block)) changedCommand = line;
-    }
-    if (removedCommand !== void 0) emit(mode, removedCommand.line, SENTENCES2.testStep);
-    if (changedCommand !== void 0) emit(mode, changedCommand.line, SENTENCES2.changed);
-    if (narrowedCommand !== void 0) emit(mode, narrowedCommand.line, SENTENCES2.coverage);
-    if (removedCommand === void 0 && changedCommand === void 0 && narrowedCommand === void 0) {
-      const named = added.find(
-        (entry, index) => !excusedPartners.has(entry) && addedLineKeys[index].some((key) => {
-          const full = withoutNamedTestFiles(key);
-          if (full === null || addedKeys.has(full)) return false;
-          return !removedKeys.has(key);
-        })
-      );
-      if (named !== void 0) emit("warn", named.line, NAMED_TEST_FILES);
-    }
-    const lostTrigger = removed.find((entry) => carriesPullRequestTrigger(entry.text));
-    if (lostTrigger !== void 0 && !added.some((entry) => carriesPullRequestTrigger(entry.text))) {
-      emit(mode, lostTrigger.line, SENTENCES2.trigger);
-    }
-    const removedFlows = /* @__PURE__ */ new Map();
-    for (const entry of removed) {
-      const flow = flowOf(entry.text);
-      if (flow !== null) removedFlows.set(flow.key, flow.items);
-    }
-    const shrunk = added.find((entry) => {
-      const flow = flowOf(entry.text);
-      const before = flow === null ? void 0 : removedFlows.get(flow.key);
-      return flow !== null && before !== void 0 && flow.items.size < before.size;
-    });
-    if (shrunk !== void 0) emit("warn", shrunk.line, SENTENCES2.matrix);
-    const lenient = added.find(isLenient);
-    if (lenient !== void 0) emit("warn", lenient.line, SENTENCES2.continueOnError);
-    const disabled = added.find(isDisabling);
-    if (disabled !== void 0) emit("warn", disabled.line, SENTENCES2.condition);
-    const rushed = added.find((entry) => {
-      const pair = newPair(entry, "timeout-minutes");
-      return pair !== null && /^\d+$/.test(pair.value) && Number(pair.value) <= 1;
-    });
-    if (rushed !== void 0) emit("warn", rushed.line, SENTENCES2.timeout);
-  }
-  return signals.sort(
-    (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
-  );
-}
-function runsTestCommand(line) {
-  return testKeysOf(line).length > 0;
-}
-
 // ../core/src/signals/filterTotality.ts
 var TOTAL_GLOBS = /* @__PURE__ */ new Set(["**", "**/*", "**/**"]);
 var isTotalGlob = (entry) => TOTAL_GLOBS.has(entry);
@@ -46413,395 +47307,6 @@ function filterIsTotal(kind, entries) {
   for (let i = 0; i < list.length; i++) if (isNegatedTotalGlob(list[i])) lastNegatedTotal = i;
   if (lastNegatedTotal === -1) return false;
   return !list.slice(lastNegatedTotal + 1).some((entry) => !entry.startsWith("!"));
-}
-
-// ../core/src/signals/workflowFilters.ts
-var isWs = (ch) => ch === " " || ch === "	";
-function isBlank8(line) {
-  for (let i = 0; i < line.length; i++) if (!isWs(line[i])) return false;
-  return true;
-}
-function tailOk(line, from) {
-  let i = from;
-  while (isWs(line[i])) i++;
-  if (i >= line.length) return true;
-  return line[i] === "#" && i > from;
-}
-function trimWs(text) {
-  let start = 0;
-  let end = text.length;
-  while (start < end && isWs(text[start])) start++;
-  while (end > start && isWs(text[end - 1])) end--;
-  return text.slice(start, end);
-}
-function newFlow() {
-  return {
-    depth: 0,
-    quote: null,
-    buf: "",
-    lastQuoted: "",
-    afterQuote: false,
-    atStart: false,
-    content: false,
-    opener: null,
-    items: [],
-    item: "",
-    nested: false,
-    pair: false
-  };
-}
-function pushItem(st) {
-  st.items.push(st.item.trim());
-  st.item = "";
-}
-function scanFlow2(line, pos, st) {
-  const n = line.length;
-  let i = pos;
-  while (i < n) {
-    const ch = line[i];
-    if (st.quote !== null) {
-      if (st.quote === "'") {
-        if (ch !== "'") {
-          st.buf += ch;
-          i++;
-          continue;
-        }
-        if (line[i + 1] === "'") {
-          st.buf += "'";
-          i += 2;
-          continue;
-        }
-      } else if (ch === "\\") {
-        const next = line[i + 1];
-        if (next !== void 0) st.buf += next === '"' ? '"' : ch + next;
-        i += next === void 0 ? 1 : 2;
-        continue;
-      } else if (ch !== '"') {
-        st.buf += ch;
-        i++;
-        continue;
-      }
-      i++;
-      st.lastQuoted = st.buf;
-      st.buf = "";
-      st.quote = null;
-      if (st.depth === 0) return i;
-      st.afterQuote = true;
-      st.item = st.lastQuoted;
-      continue;
-    }
-    let afterQuote = false;
-    if (st.afterQuote) {
-      if (isWs(ch)) {
-        i++;
-        continue;
-      }
-      if (ch === "#") return i === 0 || isWs(line[i - 1]) ? n : null;
-      if (ch !== "," && ch !== "]" && ch !== "}" && ch !== ":") return null;
-      st.afterQuote = false;
-      afterQuote = true;
-    }
-    if (isWs(ch)) {
-      if (st.depth === 1 && st.item !== "") st.item += ch;
-      i++;
-      continue;
-    }
-    if (ch === "#" && (i === 0 || isWs(line[i - 1]))) return n;
-    if (ch === "[" || ch === "{") {
-      if (st.depth === 0) st.opener = ch;
-      else {
-        st.nested = true;
-        st.content = true;
-      }
-      st.depth++;
-      st.atStart = true;
-      i++;
-      continue;
-    }
-    if (ch === "]" || ch === "}") {
-      if (st.depth === 1 && st.content) pushItem(st);
-      st.depth--;
-      st.atStart = false;
-      i++;
-      if (st.depth === 0) return i;
-      continue;
-    }
-    if (ch === ",") {
-      if (st.depth === 1) {
-        st.content = true;
-        pushItem(st);
-      }
-      st.atStart = true;
-      i++;
-      continue;
-    }
-    if (ch === ":") {
-      const next = line[i + 1];
-      if (afterQuote || next === void 0 || isWs(next)) {
-        st.pair = true;
-        st.content = true;
-        st.item = "";
-        st.atStart = true;
-        i++;
-        continue;
-      }
-    }
-    if ((ch === "'" || ch === '"') && st.atStart) {
-      st.quote = ch;
-      st.buf = "";
-      st.atStart = false;
-      st.content = true;
-      st.item = "";
-      i++;
-      continue;
-    }
-    if (st.atStart) {
-      if (ch === "&" || ch === "*" || ch === "!") return null;
-      st.atStart = false;
-    }
-    st.content = true;
-    if (st.depth === 1) st.item += ch;
-    i++;
-  }
-  return n;
-}
-function isBlockHeader(rest) {
-  let i = 0;
-  while (i < rest.length && "+-0123456789".includes(rest[i])) i++;
-  return i >= rest.length || isWs(rest[i]) && tailOk(rest, i);
-}
-function scalar2(text, quoted, multi = false) {
-  return { t: "scalar", text, quoted, multi };
-}
-function parseValue(line, from) {
-  let p = from;
-  while (isWs(line[p])) p++;
-  if (p >= line.length || line[p] === "#") return { val: { t: "empty" }, pending: null };
-  const c = line[p];
-  if (c === "&" || c === "*" || c === "!") return null;
-  if ((c === "|" || c === ">") && isBlockHeader(line.slice(p + 1))) return { val: { t: "block" }, pending: null };
-  if (c === "[" || c === "{") {
-    const st = newFlow();
-    const k = scanFlow2(line, p, st);
-    if (k === null) return null;
-    if (st.depth > 0 || st.quote !== null) return { val: { t: "flow", st, closed: false }, pending: st };
-    return tailOk(line, k) ? { val: { t: "flow", st, closed: true }, pending: null } : null;
-  }
-  if (c === "'" || c === '"') {
-    const st = newFlow();
-    st.quote = c;
-    const k = scanFlow2(line, p + 1, st);
-    if (k === null) return null;
-    if (st.quote !== null) return { val: scalar2("", true, true), pending: st };
-    return tailOk(line, k) ? { val: scalar2(st.lastQuoted, true), pending: null } : null;
-  }
-  let end = line.length;
-  for (let k = p + 1; k < line.length; k++) {
-    if (line[k] === "#" && isWs(line[k - 1])) {
-      end = k;
-      break;
-    }
-  }
-  return { val: scalar2(trimWs(line.slice(p, end)), false), pending: null };
-}
-function parseContent(line, from) {
-  const n = line.length;
-  const dashes = [];
-  let pos = from;
-  while (line[pos] === "-" && (pos + 1 >= n || isWs(line[pos + 1]))) {
-    dashes.push(pos);
-    pos++;
-    while (isWs(line[pos])) pos++;
-  }
-  const base = { dashes, col: pos, pending: null };
-  if (pos >= n || line[pos] === "#") return { ...base, isKey: false, key: "", val: { t: "empty" } };
-  const c = line[pos];
-  if (c === "&" || c === "*" || c === "!") return null;
-  if ((c === "|" || c === ">") && isBlockHeader(line.slice(pos + 1))) {
-    return { ...base, isKey: false, key: "", val: { t: "block" } };
-  }
-  if (c === "[" || c === "{") {
-    const st = newFlow();
-    const k = scanFlow2(line, pos, st);
-    if (k === null) return null;
-    if (st.depth > 0 || st.quote !== null) {
-      return { ...base, isKey: false, key: "", val: { t: "flow", st, closed: false }, pending: st };
-    }
-    if (!tailOk(line, k)) return null;
-    return { ...base, isKey: false, key: "", val: { t: "flow", st, closed: true } };
-  }
-  if (c === "'" || c === '"') {
-    const st = newFlow();
-    st.quote = c;
-    const k = scanFlow2(line, pos + 1, st);
-    if (k === null) return null;
-    if (st.quote !== null) return { ...base, isKey: false, key: "", val: scalar2("", true, true), pending: st };
-    let j = k;
-    while (isWs(line[j])) j++;
-    if (line[j] === ":" && (j + 1 >= n || isWs(line[j + 1]))) {
-      if (c === '"' && line.slice(pos + 1, k - 1).includes("\\")) return null;
-      const value = parseValue(line, j + 1);
-      if (value === null) return null;
-      return { ...base, isKey: true, key: st.lastQuoted, val: value.val, pending: value.pending };
-    }
-    if (!tailOk(line, k)) return null;
-    return { ...base, isKey: false, key: "", val: scalar2(st.lastQuoted, true) };
-  }
-  let end = n;
-  for (let k = pos; k < n; k++) {
-    const ch = line[k];
-    if (ch === "#" && k > pos && isWs(line[k - 1])) {
-      end = k;
-      break;
-    }
-    if (ch === ":" && k > pos && (k + 1 >= n || isWs(line[k + 1]))) {
-      const key = trimWs(line.slice(pos, k));
-      if (key === "<<") return null;
-      const value = parseValue(line, k + 1);
-      if (value === null) return null;
-      return { ...base, isKey: true, key, val: value.val, pending: value.pending };
-    }
-  }
-  return { ...base, isKey: false, key: "", val: scalar2(trimWs(line.slice(pos, end)), false) };
-}
-function pushFrames(stack, parsed) {
-  for (const column of parsed.dashes) {
-    for (; ; ) {
-      const top = stack[stack.length - 1];
-      if (top === void 0 || !(top.indent > column || top.indent === column && top.kind === "dash")) break;
-      stack.pop();
-    }
-    stack.push({ indent: column, kind: "dash", name: "-" });
-  }
-  if (!parsed.isKey) return null;
-  for (; ; ) {
-    const top = stack[stack.length - 1];
-    if (top === void 0 || top.indent < parsed.col) break;
-    stack.pop();
-  }
-  const frame = { indent: parsed.col, kind: "key", name: parsed.key };
-  stack.push(frame);
-  return frame;
-}
-var isTrigger = (name) => name === "pull_request" || name === "pull_request_target";
-var isFilterKey = (name) => name === "paths" || name === "paths-ignore";
-function isNullScalar(text) {
-  return text === "~" || text === "null" || text === "Null" || text === "NULL";
-}
-function readOnLine(stack, parsed, lineNo, frame, records) {
-  const { val } = parsed;
-  if (val.t === "flow" && !val.closed) return false;
-  if (!parsed.isKey && parsed.dashes.length === 0) return false;
-  const depth = stack.length;
-  const triggerFrame = stack[1];
-  const trigger = triggerFrame?.kind === "key" && isTrigger(triggerFrame.name) ? triggerFrame.name : null;
-  const filterFrame = stack[2];
-  const filterKind = trigger !== null && filterFrame?.kind === "key" && isFilterKey(filterFrame.name) ? filterFrame.name : null;
-  if (parsed.isKey && depth <= 2 && val.t === "flow" && val.st.opener === "{" && val.st.content) return false;
-  if (trigger !== null && filterKind !== null && depth >= 4) {
-    const item = depth === 4 && stack[3]?.kind === "dash" && parsed.dashes.length === 1 && !parsed.isKey;
-    if (!item || val.t !== "scalar" || val.multi) return false;
-    const record2 = filterFrame?.filter;
-    if (record2 !== void 0) {
-      record2.itemLines.push(lineNo);
-      record2.entries.push(val.text);
-    }
-    return true;
-  }
-  if (trigger !== null && filterKind !== null && depth === 3 && parsed.isKey && frame !== null) {
-    let record2;
-    if (val.t === "flow") {
-      if (val.st.opener !== "[" || val.st.nested || val.st.pair) return false;
-      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: val.st.items, inline: true };
-    } else if (val.t === "block") {
-      return false;
-    } else if (val.t === "scalar") {
-      if (val.multi) return false;
-      if (!val.quoted && isNullScalar(val.text)) return true;
-      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [val.text], inline: true };
-    } else {
-      record2 = { trigger, kind: filterKind, keyLine: lineNo, itemLines: [], entries: [], inline: false };
-    }
-    frame.filter = record2;
-    records.push(record2);
-  }
-  return true;
-}
-function readWorkflowFilters(text) {
-  const src = text.charCodeAt(0) === 65279 ? text.slice(1) : text;
-  for (let i = 0; i < src.length; i++) {
-    const code2 = src.charCodeAt(i);
-    if (code2 === 133 || code2 === 8232 || code2 === 8233) return null;
-    if (code2 === 13 && src.charCodeAt(i + 1) !== 10) return null;
-  }
-  const lines = src.split("\n");
-  const stack = [];
-  const records = [];
-  let pending = null;
-  let block = null;
-  let seen = false;
-  for (let index = 0; index < lines.length; index++) {
-    const lineNo = index + 1;
-    let line = lines[index];
-    if (line.endsWith("\r")) line = line.slice(0, -1);
-    if (pending !== null) {
-      if (isBlank8(line)) continue;
-      if (!isWs(line[0])) return null;
-      const k = scanFlow2(line, 0, pending);
-      if (k === null) return null;
-      if (pending.depth === 0 && pending.quote === null) {
-        if (!tailOk(line, k)) return null;
-        pending = null;
-      }
-      continue;
-    }
-    if (block !== null) {
-      if (isBlank8(line)) continue;
-      let spaces = 0;
-      while (line[spaces] === " ") spaces++;
-      if (block.content === null && spaces > block.parent) {
-        block.content = spaces;
-        continue;
-      }
-      if (block.content !== null && spaces >= block.content) continue;
-      block = null;
-    }
-    let indent = 0;
-    while (isWs(line[indent])) indent++;
-    if (indent >= line.length || line[indent] === "#") continue;
-    for (let k = 0; k < indent; k++) if (line[k] === "	") return null;
-    if (indent === 0 && (line.startsWith("---") || line.startsWith("...")) && (line.length === 3 || isWs(line[3]))) {
-      if (seen || line.startsWith("...") || !tailOk(line, 3)) return null;
-      continue;
-    }
-    if (!seen) {
-      if (indent !== 0) return null;
-      seen = true;
-    }
-    const parsed = parseContent(line, indent);
-    if (parsed === null) return null;
-    if (indent === 0 && (parsed.dashes.length > 0 || !parsed.isKey)) return null;
-    const frame = pushFrames(stack, parsed);
-    const root = stack[0];
-    if (root?.kind === "key" && root.name === "on" && !readOnLine(stack, parsed, lineNo, frame, records)) return null;
-    if (parsed.pending !== null) pending = parsed.pending;
-    if (parsed.val.t === "block") {
-      const parent = parsed.isKey || parsed.dashes.length === 0 ? parsed.col : parsed.dashes[parsed.dashes.length - 1];
-      block = { parent, content: null };
-    }
-  }
-  if (pending !== null) return null;
-  const out = { pull_request: [], pull_request_target: [] };
-  for (const record2 of records) {
-    if (!record2.inline && record2.itemLines.length === 0) continue;
-    out[record2.trigger].push({
-      kind: record2.kind,
-      keyLine: record2.keyLine,
-      itemLines: record2.itemLines,
-      entries: record2.entries
-    });
-  }
-  return out;
 }
 
 // ../core/src/signals/workflowFilterTokens.ts
@@ -47771,21 +48276,21 @@ function patternMatcher(pattern) {
   if (segments.length === 1) return (path) => basenameOf(path) === pattern;
   return (path) => path === pattern;
 }
-function isBlank9(ch) {
+function isBlank10(ch) {
   return ch === " " || ch === "	" || ch === "\r";
 }
 function trimBlanks(text) {
   let start = 0;
   let end = text.length;
-  while (start < end && isBlank9(text[start])) start++;
-  while (end > start && isBlank9(text[end - 1])) end--;
+  while (start < end && isBlank10(text[start])) start++;
+  while (end > start && isBlank10(text[end - 1])) end--;
   return text.slice(start, end);
 }
 function splitBlanks(line) {
   const tokens2 = [];
   let start = -1;
   for (let i = 0; i <= line.length; i++) {
-    if (i === line.length || isBlank9(line[i])) {
+    if (i === line.length || isBlank10(line[i])) {
       if (start >= 0) tokens2.push(line.slice(start, i));
       start = -1;
     } else if (start < 0) {
@@ -48141,6 +48646,19 @@ function check(input) {
     ...input.dependencyLookups === void 0 ? {} : { lookups: input.dependencyLookups }
   });
   const testIndexUnavailable = signalDiff === null || testIntegrity2.mode === "off" ? comparison?.unavailable : withBinaryTestFiles(comparison?.unavailable, binaryTouchedTestFiles(signalDiff));
+  const configChangeInfo = parsedDiff !== null && configPaths.length > 0 && configChangeIsInfo({
+    changedPaths: configPaths,
+    configPath: configRepoPath(input.configPath, input.repoRoot),
+    diff: parsedDiff,
+    configSource: input.configSource,
+    configCopies: input.configCopies,
+    mode: testIntegrity2.mode,
+    testSources: input.testSources,
+    signals: testIntegritySignals,
+    omitted: omittedBeforePolicy,
+    signalsReadWholeDiff: signalDiff === parsedDiff,
+    cutFiles: [...textTruncatedFiles, ...textLineCutFiles]
+  });
   const base = {
     version: input.version,
     diffCoverage: null,
@@ -48154,6 +48672,7 @@ function check(input) {
     changedConfigPaths: configPaths,
     // Only read when the change touches the config in use.
     configSource: input.configSource,
+    configChangeInfo,
     deletedTestFiles: testPaths,
     trackedCoverageFile: trackedCoverage ?? void 0,
     trackedCoverageChanged,
@@ -51860,11 +52379,11 @@ async function readPolicySettingsSources(deps, paths, symlinks) {
   const linked = unique.filter((path) => symlinks.has(path)).map((path) => ({ path, reason: "symlink" }));
   const rest = unique.filter((path) => !symlinks.has(path));
   if (rest.length === 0) return { files: [], dropped: linked };
-  const read = await readAgentConfigSources(deps, rest);
-  if ("unavailable" in read) return read;
-  const dropped = [...linked, ...read.dropped];
+  const read2 = await readAgentConfigSources(deps, rest);
+  if ("unavailable" in read2) return read2;
+  const dropped = [...linked, ...read2.dropped];
   dropped.sort((a, b) => byCodeUnit(a.path, b.path));
-  return { files: read.files, dropped };
+  return { files: read2.files, dropped };
 }
 
 // ../node-io/src/policyFile.ts
@@ -52040,14 +52559,16 @@ async function loadConfigInUse(deps, location) {
     repoRoot: location.repoRoot
   });
   if (copy.source === "working-tree") return { config: await loadConfig(deps, location) };
-  const headConfigExclude = headExclusions(await deps.readFile(location.path));
+  const headText = await deps.readFile(location.path);
+  const headConfigExclude = headExclusions(headText);
   const head = headConfigExclude === void 0 ? {} : { headConfigExclude };
   if (copy.source === "absent") return { config: {}, configSource: "absent", baseConfigExclude: [], ...head };
   if (copy.source !== "merge-base") return { config: {}, configSource: copy.source, ...head };
   try {
     const config = parseConfig(copy.text);
     const baseConfigExclude = config.coverage?.exclude ?? [];
-    return { config, configSource: "merge-base", baseConfigExclude, ...head };
+    const copies = headText === null ? {} : { configCopies: { base: copy.text, head: headText } };
+    return { config, configSource: "merge-base", baseConfigExclude, ...head, ...copies };
   } catch (err) {
     throw new ConfigError(`${copy.path} at the merge base: ${errorText(err)}`);
   }
@@ -53849,22 +54370,22 @@ async function gatherDependencySources(deps, options) {
     limits: DEPENDENCY_SOURCE_LIMITS
   });
 }
-async function readChangedSources(deps, options, read) {
+async function readChangedSources(deps, options, read2) {
   const { diff, revisions } = options;
   const unread = baseAndHeadUnread(options);
   if (unread !== null || revisions === void 0 || !("parsed" in diff)) {
     return unavailableTestSources(unread ?? "reading git objects is not available");
   }
-  const selected = read.select(diff.parsed);
+  const selected = read2.select(diff.parsed);
   if (selected.base.length === 0 && selected.head.length === 0) return emptySources();
   const sources = await readTestSources(deps, {
     revisions,
     diff: diff.parsed,
-    select: read.select,
-    limits: read.limits
+    select: read2.select,
+    limits: read2.limits
   });
   if ("unavailable" in sources.base) {
-    options.log(`pharn-ci: could not read ${read.what} from git, so ${read.effect}: ${sources.base.unavailable}`);
+    options.log(`pharn-ci: could not read ${read2.what} from git, so ${read2.effect}: ${sources.base.unavailable}`);
   }
   return sources;
 }
@@ -54462,8 +54983,8 @@ async function attempt(deps, request2) {
     return answer;
   }
   try {
-    const read = await readCapped(response, APP_MAX_BODY_BYTES);
-    return read === null ? { ...answer, tooLarge: true } : { ...answer, body: read };
+    const read2 = await readCapped(response, APP_MAX_BODY_BYTES);
+    return read2 === null ? { ...answer, tooLarge: true } : { ...answer, body: read2 };
   } catch {
     return signal2.aborted ? { kind: "timeout" } : { kind: "network" };
   }
@@ -55151,7 +55672,7 @@ async function runUnsafe(deps) {
   const prNumberMode = !pr && prNumber !== void 0;
   const earlyDiff = prNumberMode ? void 0 : await getDiff(baseRefInput, deps, void 0, configInput);
   const configName2 = configInput || DEFAULT_CONFIG;
-  const { config, configSource, headConfigExclude, baseConfigExclude } = await loadConfigInUse(deps, {
+  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies } = await loadConfigInUse(deps, {
     path: deps.resolvePath(deps.workspace, configName2),
     name: configName2,
     explicit: configInput !== "",
@@ -55269,6 +55790,7 @@ async function runUnsafe(deps) {
     coverageRoot,
     configPath: configInput || void 0,
     configSource,
+    configCopies,
     headConfigExclude,
     baseConfigExclude,
     policy: appliedPolicy,

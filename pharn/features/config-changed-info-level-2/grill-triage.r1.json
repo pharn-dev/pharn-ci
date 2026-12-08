@@ -1,0 +1,37 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "9d8cb4f2c27c43f1f6f027db908a395d712dbb1d789ddc700903727f47296516",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "The rule itself stays: SPEC Scope puts a line of any non-test, non-pharn-ci step at info 'in any job' (an added step included), AC-5 changes 1 and 2 are in job test, and the non-goals call it the owner's decision, so this is not a SPEC gap and the plan must not narrow the rule. What must change is step 12: the new docs/LIMITS.md bullet and THREAT-MODEL residual 49 only speak of a part of a workflow the rule does not read. They must name outright that a step added or edited in the test job itself reaches info with the verdict pass, with the two concrete cases: a step between the test step and the pharn-ci step that overwrites the coverage file, and a changed ref on that job's checkout step. Whether the owner meant the decision to reach the test job's own steps is a question for the supervisor; this stage cannot ask it."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "proceed",
+      "reason": "Accepted fail-closed bound. Checked in packages/core/src/signals/vendoredFiles.ts this run: signalDiff is a new array as soon as any entry is vendored, while skipped lists only entries a signal selects by name. The plan's test is the stricter of the two readings and fits the SPEC's fail-closed constraint about a run in which the signals did not read the whole change; its only cost is that a pull request which also touches a vendored file keeps today's level. The looser test is a later choice, not something the build needs."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "No reason can be surfaced in the report: the SPEC's non-goals rule out a new field and a changed message text, so the bare boolean stays. The remedy is in the docs, and step 12 does not carry it yet: the planned LIMITS bullet states the two rules and says that anything not read with certainty keeps warn, but it does not list the conditions. Step 12 must add to that bullet the fail-closed conditions a maintainer can check when an honest edit still warns: the SPEC's fail-closed list (added, deleted, renamed, binary or cut file; a copy not supplied, dropped or on an unavailable side; mode off, any vendored entry in the diff, a cut file; the layout shapes the reader refuses; a test command that is not a one-line run replaced in place with plain words) and the plan's own (copies that do not agree with the diff, such as a dirty working-tree config in the CLI). The list must claim no more than the code does."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "The audit's conclusion holds and the build does not depend on the list. Read this run: ac-test-files-deleted-render.test.ts names the code only in a comment, ac-fix-hints-mapping.test.ts maps it to the fix kind request-review, and ac-config-base-unreadable-docs.test.ts (which the plan's ac-config-base-unreadable-* entry already covers) only asserts the table row exists. None asserts a level, none is edited, and the plan's last paragraph of the audit already stops the build for a re-plan if the full suite shows a moved test. A revised plan can add the two missing names to the list; that is tidying, not a change the build needs."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "The SPEC settles the behaviour, so the plan stands. Its workflow rule is the four conditions and nothing else (Scope, and the Assumptions line that states them as the whole rule), and none of them names --base. Checked in packages/cli/src/main.ts this run: without --base the CLI still diffs the commits origin/main...HEAD and gathers the workflow copies from git, so all four conditions can hold; only the config is read from the working tree there, which the SPEC's Constraints keep at warn. Blocking info in that run would take a new input and narrow the rule past the SPEC. Step 12 already names the case in docs/LIMITS.md. The plan's sentence that a reviewer may decide otherwise is a hedge, not an open branch of the build; the supervisor can still overrule it."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "A test is missing for the shape real diffs most often have. copiesMatchDiff and the location rules work by line number across hunks, and every planned case feeds them one hunk: the fixture helper by construction, AC-4's real repository with one edit per file. Step 11 must add to config-change-readers.test.ts a case with a real two-hunk unified diff of one workflow (two edits far apart, parsed by the diff parser): the copies agree with it, each changed line is placed in its own step, an allowed pair of edits is harmless and a guarded line in the second hunk is not. The plan should also say that the one-hunk helper of the fixtures test is used only for single-block edits."
+    }
+  ]
+}

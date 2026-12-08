@@ -153,6 +153,12 @@ export interface ConfigInUse {
   headConfigExclude?: string[];
   /** The `coverage.exclude` patterns of the merge-base copy (`[]` for an added config); TI14 compares them with the head's. */
   baseConfigExclude?: string[];
+  /**
+   * The text of the config at the merge base and the text the change leaves (the working tree's copy), only when the
+   * check runs with the merge-base copy and the head copy could be read (CORE-415). Core re-reads both to set the level of
+   * `CONFIG_CHANGED_IN_DIFF`; it never reaches a gate.
+   */
+  configCopies?: { base: string; head: string };
 }
 
 /**
@@ -201,7 +207,8 @@ export async function loadConfigInUse(
     repoRoot: location.repoRoot,
   });
   if (copy.source === "working-tree") return { config: await loadConfig(deps, location) };
-  const headConfigExclude = headExclusions(await deps.readFile(location.path));
+  const headText = await deps.readFile(location.path);
+  const headConfigExclude = headExclusions(headText);
   const head = headConfigExclude === undefined ? {} : { headConfigExclude };
   // An added config has an empty base list; an unreadable base copy has none, so TI14 falls back to the diff lines.
   if (copy.source === "absent") return { config: {}, configSource: "absent", baseConfigExclude: [], ...head };
@@ -209,7 +216,8 @@ export async function loadConfigInUse(
   try {
     const config = parseConfig(copy.text);
     const baseConfigExclude = config.coverage?.exclude ?? [];
-    return { config, configSource: "merge-base", baseConfigExclude, ...head };
+    const copies = headText === null ? {} : { configCopies: { base: copy.text, head: headText } };
+    return { config, configSource: "merge-base", baseConfigExclude, ...head, ...copies };
   } catch (err) {
     throw new ConfigError(`${copy.path} at the merge base: ${errorText(err)}`);
   }

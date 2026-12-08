@@ -1,0 +1,249 @@
+{
+  "feature": "config-changed-info-level-2",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "5688deb0df8bcc6a1aa23f6f04d635f15ba36df97ae55d5848e2d206066b73a8",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "4df3760ab1e5a3ab48fa1c726216a1ee4c2277df4f403c3d41526e0efa9c73f0"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-config.test.ts::CONFIG_CHANGED_IN_DIFF is a note for a config edit that only tightens (CORE-415) › AC-1: a raised threshold, a removed exclusion, the mode moved to block, all three, or a comment gives one info message that says the merge-base copy was used, and the verdict pass"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-config.test.ts::CONFIG_CHANGED_IN_DIFF is a note for a config edit that only tightens (CORE-415) › AC-2: an exclusion removed alone is info; removed together with a loosening or with an edit outside the three tightenings it stays one warn message and the verdict warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-config.test.ts::CONFIG_CHANGED_IN_DIFF is a note for a config edit that only tightens (CORE-415) › AC-3: the raise is info only with the merge-base copy in use and both copies parsing; an unparseable or missing head copy, an added config or an unreadable base copy keep warn, and error under a threshold"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-4",
+        "level": "integration",
+        "tests": [
+          "packages/cli/test/ac-cfginfo-adapters.test.ts::the CLI with --base and the Action with a local diff give check() the copies the level rules read (CORE-415) › AC-4: on H1 the CLI and the local-diff Action report one info message naming the config and the workflow; the Action on H2 through the compare API keeps warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-5",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-workflow.test.ts::CONFIG_CHANGED_IN_DIFF is a note for a workflow edit outside the guarded places (CORE-415) › AC-5: node-version in the setup step, the install command, a job's timeout on lint and a step added to lint give one info message naming the workflow and the verdict pass, in mode warn and block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-6",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-workflow.test.ts::CONFIG_CHANGED_IN_DIFF is a note for a workflow edit outside the guarded places (CORE-415) › AC-6: each report flag of the list appended to the test command in place gives no TI11, one info message and the verdict pass in mode block"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-7",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-workflow.test.ts::CONFIG_CHANGED_IN_DIFF is a note for a workflow edit outside the guarded places (CORE-415) › AC-7: --coverage appended is info; another appended word, a changed launcher, a -- separator or an env: key on the test step keeps one warn message and the verdict warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-8",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-workflow.test.ts::CONFIG_CHANGED_IN_DIFF is a note for a workflow edit outside the guarded places (CORE-415) › AC-8: node-version alone is info; permissions, a trigger, a line of the pharn-ci step, a job line of the test job or a workflow-level key keeps one warn message and the verdict warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-9",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-guards.test.ts::CONFIG_CHANGED_IN_DIFF stays a warning where the workflow rule cannot read the edit as harmless (CORE-415) › AC-9: node-version alone is info with no signal; with continue-on-error on the lint step (TI11) or a test script that ignores failures (TI10) the message stays warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-10",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-guards.test.ts::CONFIG_CHANGED_IN_DIFF stays a warning where the workflow rule cannot read the edit as harmless (CORE-415) › AC-10: the node-version edit is info only with both copies read in place in a mode that runs the signals; no copies, an unavailable base side, a dropped head copy, mode off, an added or renamed workflow and a non-workflow file keep warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-11",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-cfginfo-guards.test.ts::CONFIG_CHANGED_IN_DIFF stays a warning where the workflow rule cannot read the edit as harmless (CORE-415) › AC-11: one message names the config and the workflow; it is info with the verdict pass only when both edits meet their rules"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-12",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-cfginfo-docs.test.ts::the documents name the info level of CONFIG_CHANGED_IN_DIFF (CORE-415) › AC-12: one docs/output.md row under 400 characters names info, warn and error; an Unreleased Changed entry names the code, info and CORE-415; docs/LIMITS.md has an info passage and no longer calls the message a warning, never a fail"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [
+      {
+        "gate": "test",
+        "reason": "duplicate-test-id",
+        "count": 3,
+        "examples": [
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: src/cart.test.ts",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: tests/test_cart.py",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a self-comparison in the second argument of the same opener is not read: tests/test_cart.py"
+        ]
+      }
+    ],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/config-changed-info-level-2/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/configChange/level.ts",
+      "packages/core/src/configChange/diffCopies.ts",
+      "packages/core/src/configChange/configTightening.ts",
+      "packages/core/src/configChange/workflowLayout.ts",
+      "packages/core/src/configChange/workflowEdit.ts",
+      "packages/core/src/check.ts",
+      "packages/core/src/report.ts",
+      "packages/core/src/signals/ti11SameRun.ts",
+      "packages/core/src/signals/ti11InPlace.ts",
+      "packages/core/src/testIntegrityMode.ts",
+      "packages/node-io/src/configFile.ts",
+      "packages/cli/src/main.ts",
+      "packages/action/src/run.ts",
+      "packages/action/dist/index.js",
+      "packages/core/test/config-change-fixtures.test.ts",
+      "packages/core/test/config-change-readers.test.ts",
+      "packages/node-io/test/config-copies.test.ts",
+      "fixtures/config-changed-info/README.txt",
+      "fixtures/config-changed-info/coverage.info",
+      "fixtures/config-changed-info/files.txt",
+      "fixtures/config-changed-info/config/base.yml",
+      "fixtures/config-changed-info/config/threshold-raised.yml",
+      "fixtures/config-changed-info/config/exclusion-removed.yml",
+      "fixtures/config-changed-info/config/mode-block.yml",
+      "fixtures/config-changed-info/config/threshold-lowered.yml",
+      "fixtures/config-changed-info/workflow/w.yml",
+      "fixtures/config-changed-info/workflow/w-node-24.yml",
+      "fixtures/config-changed-info/workflow/w-coverage.yml",
+      "fixtures/config-changed-info/workflow/w-threshold-10.yml",
+      "fixtures/config-changed-info/workflow/w-contents-write.yml",
+      "fixtures/config-changed-info/workflow/w-push-trigger.yml",
+      "fixtures/config-changed-info/workflow/w-coverage-exclude.yml",
+      "docs/output.md",
+      "docs/LIMITS.md",
+      "docs/THREAT-MODEL.md",
+      "CHANGELOG.md"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": [
+      {
+        "id": "test",
+        "stage": "regress",
+        "side": "head",
+        "seq": 0
+      },
+      {
+        "id": "build",
+        "stage": "regress",
+        "side": "head",
+        "seq": 1
+      }
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

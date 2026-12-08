@@ -1,0 +1,24 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/config-changed-info-level-2/PLAN.md:528",
+      "problem": "The planned CHANGELOG entry says a workflow edit outside `on:`, `permissions:`, the pharn-ci step and the test steps becomes `info`, but the plan's own location rules keep `warn` for several such edits: a job-level line of a job that runs tests (`timeout-minutes`, `if:`, `runs-on`, `env`, AC-8 change 8), a workflow-level key of a workflow that has such a job (AC-8 change 9), any line of a job that calls a reusable workflow, and every whole-run and per-file fail-closed condition; 'every other case keeps its level' does not undo the overstatement, so the user-visible line claims more than the code does. The entry should name the job-level and workflow-level exclusions or point to the `docs/LIMITS.md` bullet for the exact rule (wording only; the rule does not change).",
+      "evidence": "the message is now a note (`info`) for a config edit that only tightens (a threshold raised, exclusions removed, the mode moved toward `block`) and for a workflow edit outside `on:`, `permissions:`, the pharn-ci step and the test steps, or one that only appends report flags to the test command, with no TI10, TI11 or TI14 finding; every other case keeps its level"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/config-changed-info-level-2/PLAN.md:356",
+      "problem": "The G2-3 layout list for docs/LIMITS.md describes the refusal of a non-empty `jobs`, job or `steps` value as 'a key with a value on its own line', which reads most naturally as a value on the next line, the ordinary block layout of every workflow, while the reader refuses the opposite: a value on the same line as the key (`jobs: {...}`, `lint: x`, `steps: [...]`); a maintainer checking the list would think a normal workflow is refused. The bullet should say 'with a value on the same line as the key' (wording only).",
+      "evidence": "a `jobs:`, job or `steps:` key with a value on its own line (a flow mapping or a scalar), and a step written as a flow mapping, a scalar or a bare dash"
+    }
+  ]
+}

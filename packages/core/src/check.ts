@@ -1,5 +1,6 @@
 import { type AgentPrFacts, agentPrMetaFields, detectAgentPr } from "./agents.js";
 import { parseAgentToolNames, parseCoverageRoot, parseExcludePattern } from "./config.js";
+import { configChangeIsInfo } from "./configChange/level.js";
 import type { DetectedCoverageFormat } from "./coverage/detect.js";
 import { matchCoveragePaths, resolveBackslashPaths } from "./coverage/match.js";
 import { mergeCoverageMaps } from "./coverage/merge.js";
@@ -151,11 +152,18 @@ export interface CheckInput {
    * merge base: the change modifies or deletes it), `absent` (no config: the change adds it) or `unreadable` (no config:
    * the copy at the merge base could not be read). Absent: the config was read from the working tree. It changes
    * the `CONFIG_CHANGED_IN_DIFF` message, and only when that message names the config in use: its text says which copy
-   * was used, and for `unreadable` under a threshold or in test-integrity mode block its level is error. For
-   * `unreadable`, in that case, the report also carries one `CONFIG_BASE_UNREADABLE` error, whatever the threshold, the
-   * test-integrity mode or the org policy.
+   * was used, and for `unreadable` under a threshold or in test-integrity mode block its level is error (it is a note,
+   * `info`, only in the cases `docs/LIMITS.md` lists, CORE-415). For `unreadable`, in that case, the report also
+   * carries one `CONFIG_BASE_UNREADABLE` error, whatever the threshold, the test-integrity mode or the org policy.
    */
   configSource?: ConfigSource | undefined;
+  /**
+   * The text of the config in use at the merge base and the text the change leaves (CORE-415), passed by the CLI and the
+   * Action only when the check ran with the merge-base copy (`configSource` is `merge-base`) and the head copy was read.
+   * It only sets the level of the `CONFIG_CHANGED_IN_DIFF` message (a note when the edit only tightens the config); it
+   * never reaches a gate, a signal or a report field.
+   */
+  configCopies?: { base: string; head: string } | undefined;
   /**
    * The `coverage.exclude` patterns of the copy of the config in use that this change leaves, when the check did not run
    * with that copy (`configSource` set). TI14 reads them, with `exclude`, only to tell which added list items of the
@@ -779,6 +787,24 @@ export function check(input: CheckInput): Report {
     signalDiff === null || testIntegrity.mode === "off"
       ? comparison?.unavailable
       : withBinaryTestFiles(comparison?.unavailable, binaryTouchedTestFiles(signalDiff));
+  // The level of CONFIG_CHANGED_IN_DIFF (CORE-415): a note when every edit it names is one the level rules read as harmless.
+  // The signals and the omitted ones are read before the org policy's overrides, so a policy cannot open it.
+  const configChangeInfo =
+    parsedDiff !== null &&
+    configPaths.length > 0 &&
+    configChangeIsInfo({
+      changedPaths: configPaths,
+      configPath: configRepoPath(input.configPath, input.repoRoot),
+      diff: parsedDiff,
+      configSource: input.configSource,
+      configCopies: input.configCopies,
+      mode: testIntegrity.mode,
+      testSources: input.testSources,
+      signals: testIntegritySignals,
+      omitted: omittedBeforePolicy,
+      signalsReadWholeDiff: signalDiff === parsedDiff,
+      cutFiles: [...textTruncatedFiles, ...textLineCutFiles],
+    });
   // An empty list and an absent one read the same in buildReport.
   const base: BuildReportInput = {
     version: input.version,
@@ -793,6 +819,7 @@ export function check(input: CheckInput): Report {
     changedConfigPaths: configPaths,
     // Only read when the change touches the config in use.
     configSource: input.configSource,
+    configChangeInfo,
     deletedTestFiles: testPaths,
     trackedCoverageFile: trackedCoverage ?? undefined,
     trackedCoverageChanged,

@@ -2577,7 +2577,8 @@ run. What it does not do:
   pharn-ci flags these with three messages, `CONFIG_CHANGED_IN_DIFF` (the diff touches the config in
   use or a file under `.github/workflows/`; the config edit itself applies only after merge), `COVERAGE_FILE_TRACKED`
   (the coverage file is a tracked file) and `DIFF_BINARY_COVERED_FILE` (the diff shows a file the coverage report
-  knows as binary). `CONFIG_CHANGED_IN_DIFF` is a warning, never a `fail`, except when the config's copy at the merge
+  knows as binary). `CONFIG_CHANGED_IN_DIFF` is a warning, or a note (`info`) in the cases the next bullet lists, and
+  it makes no run fail by itself, except when the config's copy at the merge
   base could not be read under a threshold or in mode `block`, where it is an error; when that copy cannot be read,
   `CONFIG_BASE_UNREADABLE` is also reported, always as an error. `DIFF_BINARY_COVERED_FILE` is an `error` when a
   diff-coverage threshold is set (0 included), because the gate cannot measure the binary file, and a warning without
@@ -2601,6 +2602,59 @@ run. What it does not do:
   on a test file, `package.json` or workflow file now gives a block on every PR that touches that file, until the
   attribute is removed or the accept label is applied; git also shows a file with no attribute as binary when it holds
   a NUL byte, so a UTF-16 test file reads the same way.
+- **When `CONFIG_CHANGED_IN_DIFF` is a note (`info`).** The message is `info` instead of a warning only when every
+  file it names meets its rule; one file that does not keeps the warning for all of them. The config in use meets its
+  rule when the check ran with its copy at the merge base, the change modifies it in place, both copies parse, the
+  two copies agree with the diff line for line, and the edit only tightens: `coverage.threshold` raised,
+  `coverage.exclude` entries removed and none added, `test_integrity.mode` moved toward `block`, with every other
+  setting equal (a comment, spacing or key order changes no setting). A workflow meets its rule when the edit is
+  modified in place, both copies are read in full and agree with the diff, and every changed line sits outside four
+  places: `on:`, every `permissions:` key, a step that uses the pharn-ci action (a local `./` copy, or any repository
+  called `pharn-ci`), and a step that runs tests, whose one-line `run:` may only be replaced in place by the same
+  command followed by report flags (`--coverage`, `--cov`, `--coverage.reporter=`, `--cov=`, `--cov-report=`,
+  `--junitxml=`, `--reporter=`, each with a value where it takes one). The job lines of a job that runs tests or holds a
+  pharn-ci step, a job that calls a reusable workflow, and the workflow-level keys of a workflow that has such a job
+  stay guarded too. **In a job that runs tests or holds a pharn-ci step, a pull request cannot drop its own warning by
+  changing what the job runs:** there a changed line outside the test steps qualifies only inside a step that uses
+  `actions/setup-<name>@<ref>` (owner exactly `actions`) in both copies, and only as a changed `with:` value or a
+  changed ref on that `uses:` line. An added or removed step, a changed `run:` step, a checkout `ref:`, an `env:` line
+  and any other `uses:` step keep the warning. The run must also have no TI10, TI11 or TI14 finding, read before an
+  org policy changes it. What `info` does not look into: what a step runs in a job that neither runs tests nor holds a
+  pharn-ci step (a step there that builds an artifact or a cache the test job later uses, say), and the values a setup
+  action's `with:` passes. Nor does it look into a secret such a step references, links between jobs (`needs:`, an artifact, a cache), a reusable
+  workflow in another file, a trigger the workflow already has, a test command in a multi-line `run:` block,
+  `npm test -- --coverage` and any other word appended outside the seven report flags (those keep the warning), a test
+  command TI11 does not recognise (its step counts as any other step), or a pharn-ci step copied under another
+  repository name. The CLI without `--base` can still give `info` for a workflow edit, while its config edit stays a
+  warning, because it reads the working tree's config and gives core no merge-base copy. The message still names every
+  file and asks the reader to review it. The report does not say which condition kept the message at `warn`, so
+  these are the conditions, for a maintainer whose honest edit still warns. Config: the check did not run with the
+  merge-base copy (the CLI without `--base`, a run with no local diff, a merge-base copy that could not be read); the
+  change adds, deletes or renames the config, or git shows it as binary or cuts it at a cap; the head copy was not
+  read; the two copies do not agree with the diff (in the CLI, a working-tree config that differs from the committed
+  head); a copy does not parse (an unknown key included); a setting differs that is not one of the three
+  tightenings, or only one copy carries it (an exclusion list absent from a copy reads as empty, so removing the whole
+  list is a tightening), a key written with a null value included. Workflow, over the whole run: test-integrity mode
+  `off`; any entry of the diff left out of the signals as `linguist-vendored`; a changed file a signal reads cut by
+  the changed-line cap or the line-length cap; any TI10, TI11 or TI14 finding. Workflow, for each file: a file in the folder that is not a `.yml`
+  or `.yaml` file directly in it; a workflow that is added, deleted, renamed, shown as binary or cut; a copy that was
+  not read in full (not supplied, dropped as too large, or on an unavailable side, as with a diff from the compare
+  API); copies that do not agree with the diff; a layout the reader does not follow; and a changed line under `on:` or
+  a `permissions:` key, in a pharn-ci step, in a job that calls a reusable workflow, among the job-level lines of a
+  job that runs tests or holds a pharn-ci step, or among the workflow-level keys of a workflow that has such a job; in
+  such a job, a changed line other than a `with:` value or the `uses:` ref of a step that uses the same
+  `actions/setup-<name>` action in both copies, each replaced in place; a
+  changed line in a step that runs tests other than its one-line `run:` line replaced in place by the same command
+  followed by flags of the list, with plain words only. The layout shapes named here are examples: any layout the
+  reader does not read with certainty keeps the warning. They are a character U+0085, U+2028 or U+2029, or a line
+  break other than LF or CR LF; a tab in indentation; an anchor, alias, tag or merge key; a second document; a root
+  that is not a mapping; a flow collection or quoted value that does not close on its line, or text after a closed
+  quoted value; a plain value continued on another line; a line over 400 characters; a repeated key (top-level, job
+  id, job key or step key); a `jobs:`, job or `steps:` key with a value on its own line (a flow mapping or a scalar),
+  and a step written as a flow mapping, a scalar or a bare dash; a line between two indentation levels the reader has
+  fixed; a block scalar written as a sequence item (`- |`, `- >`); a step's `run:` or `uses:` key with an empty value,
+  a `uses:` value that is a block scalar, and a double-quoted `uses:` value that holds a backslash; and any shape under
+  `on:` that TI11's path-filter reader refuses.
 - **Coverage and config paths are not confined to the repository.** They are resolved against the
   workspace (Action) or the current directory and repo root (CLI), and may point anywhere the job
   can read, such as `$RUNNER_TEMP`. A literal coverage path is opened as given, so a symbolic link

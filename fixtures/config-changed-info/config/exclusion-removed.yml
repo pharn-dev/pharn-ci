@@ -1,0 +1,7 @@
+coverage:
+  file: coverage/lcov.info
+  threshold: 80
+  exclude:
+    - "src/generated/**"
+test_integrity:
+  mode: warn

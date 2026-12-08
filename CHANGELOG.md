@@ -115,6 +115,18 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   what a default-branch run compares, that it posts no comment and is uploaded with `event: push`, that a `fail`
   verdict fails it by default and that `fail-on-verdict: ${{ github.event_name != 'push' }}` makes it report only;
   `docs/LIMITS.md` names what it misses (a first push, a force push, a squash merge). No behaviour changes.
+- `CONFIG_CHANGED_IN_DIFF` is a note (`info`) when every edit it names is one pharn-ci can read as harmless (CORE-415):
+  a config edit that only tightens (a threshold raised, exclusions removed, `test_integrity.mode` moved toward
+  `block`, run with the merge-base copy), and a workflow edit outside `on:`, every `permissions:` key, the pharn-ci
+  step and the test steps, or one that only appends report flags to the test command, with no TI10, TI11 or TI14
+  finding in the run. In a job that runs tests or holds the pharn-ci step, only a `with:` value or the ref of a step
+  that uses `actions/setup-<name>` in both copies may change (a `node-version` bump); an added or removed step, a
+  changed `run:` step, a checkout `ref:`, an `env:` line or another action keeps the warning, and so do that job's
+  job-level lines and the workflow-level lines of its workflow. A job that calls a reusable workflow keeps the warning
+  for any of its lines; a job-level line or a step of any other job (a lint job's `timeout-minutes`, say) is `info`. Every other case keeps its level, including `error` for an unreadable merge-base
+  copy. No new
+  message code, field or input; `docs/LIMITS.md` lists what `info` does not look into and every condition that keeps
+  the warning.
 - TI11 judges a test command changed in place as a pair (CORE-412): a removed test command with an added line at its
   position in the same changed block is no finding when both read as the same test run (`npm test` to
   `npx vitest run --coverage`, `pytest` to `python -m pytest`, `npm test` to `npm run test:coverage` through the root

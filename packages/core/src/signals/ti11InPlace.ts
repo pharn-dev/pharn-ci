@@ -128,12 +128,17 @@ function blockNumbers(lines: readonly DiffLineText[], start: number): number[] |
 /** A block-scalar header (`|`, `>-`, `|2`): the `run:` value is on the following lines, not on this one. */
 const BLOCK_SCALAR = /^[|>][+-]?\d*[+-]?$/;
 
+/** Whether a value is a block-scalar header (see `BLOCK_SCALAR`). */
+export function isBlockScalarHeader(value: string): boolean {
+  return BLOCK_SCALAR.test(value);
+}
+
 /** The value of a one-line `run:` step (`run: npm test` or `- run: npm test`), or null for anything else. */
 export function oneLineRunCommand(text: string): string | null {
   const match = /^(?:-\s+)?run\s*:\s*(.+)$/.exec(stripComment(text));
   if (match === null) return null;
   const value = (match[1] as string).trim();
-  return value === "" || BLOCK_SCALAR.test(value) ? null : value;
+  return value === "" || isBlockScalarHeader(value) ? null : value;
 }
 
 /** Whether the diff touches a root package-manager config file (any status, binary included). */

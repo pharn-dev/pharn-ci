@@ -406,6 +406,13 @@ export interface BuildReportInput {
    * when `changedConfigPaths` names the config in use. `unreadable` also adds a `CONFIG_BASE_UNREADABLE` error.
    */
   configSource?: ConfigSource | undefined;
+  /**
+   * True when `check()` read every edit `changedConfigPaths` names as one the owner treats as harmless (CORE-415: a
+   * config edit that only tightens, a workflow edit outside the guarded places). The `CONFIG_CHANGED_IN_DIFF` message is
+   * then a note (`info`) instead of a warning; an `error` (an unreadable merge-base copy under a gate) stays an error.
+   * Absent or false: the message is a warning.
+   */
+  configChangeInfo?: boolean | undefined;
   /** Repo-relative path of the coverage file when it is a tracked file; absent adds no message. */
   trackedCoverageFile?: string | undefined;
   /**
@@ -689,12 +696,13 @@ export function buildReport(input: BuildReportInput): Report {
     // Which copy of the config in use the check ran with, when the change touches it. Unreadable under a
     // threshold or in mode block is an error: the check could not run with the config the repository has. An
     // unreadable copy is also always a CONFIG_BASE_UNREADABLE error, whatever the threshold, the mode or the policy.
+    // When every edit is one `check()` read as harmless (`configChangeInfo`), the message is a note, not a warning.
     const config = input.configRepoPath === undefined ? ".pharn/ci.yml" : input.configRepoPath;
     const source = config !== null && input.changedConfigPaths.includes(config) ? input.configSource : undefined;
     const gated = input.threshold !== null || input.testIntegrity?.mode === "block";
     const error = source === "unreadable" && gated;
     messages.push({
-      level: error ? "error" : "warn",
+      level: error ? "error" : input.configChangeInfo === true ? "info" : "warn",
       code: "CONFIG_CHANGED_IN_DIFF",
       text: `This change edits files that configure this check: ${pathList(input.changedConfigPaths)}.${configSourceText(source, config, error)} Review them before trusting the verdict.`,
     });
