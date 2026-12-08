@@ -155,8 +155,8 @@ describe("the changed-line rule of a Python patch", () => {
     expect(named(["pkg.mod.helper"], [lines(MOD, 2)], [source(MOD, parsed([def("total", 1, 4)], [], true))])).toEqual([
       MOD,
     ]);
-    // a name defined beside a star import is decided by its lines
-    expect(named(patch, [lines(MOD, 9)], [source(MOD, parsed([def("total", 1, 4)], [], true))])).toEqual([]);
+    // a name defined beside a star import counts too: the star import may rebind it (the changed line is outside it)
+    expect(named(patch, [lines(MOD, 9)], [source(MOD, parsed([def("total", 1, 4)], [], true))])).toEqual([MOD]);
     // no source, a refused source, a lone CR, ranges absent or cut
     expect(named(patch, [lines(MOD, 9)], undefined)).toEqual([MOD]);
     expect(named(patch, [lines(MOD, 9)], [source(MOD, { parsed: false, reason: "syntax-error" })])).toEqual([MOD]);
@@ -199,9 +199,11 @@ describe("the changed-line rule of a Python patch", () => {
     expect(named(["pkg.cfg.Cfg.Inner.go"], [lines("pkg/cfg.py", 2)], [cfg])).toEqual([]);
   });
 
-  it("does not count an inherited method, a class attribute or an attribute of a function", () => {
+  it("does not count an inherited method, a class attribute or an attribute of a function when the changed line lies inside a method", () => {
     const sources = [source(MOD, parsed([def("Installer", 6, 20, "class"), def("run", 7, 12, "def", 0)]))];
     expect(named(["pkg.mod.Installer.close"], [lines(MOD, 9)], sources)).toEqual([]);
+    // a class attribute is reported when the changed line lies in the class outside its methods
+    expect(named(["pkg.mod.Installer.close"], [lines(MOD, 15)], sources)).toEqual([MOD]);
     expect(named(["pkg.mod.Installer.run.return_value"], [lines(MOD, 9)], sources)).toEqual([MOD]);
     expect(named(["pkg.mod.Installer.run.return_value"], [lines(MOD, 30)], sources)).toEqual([]);
   });
@@ -242,15 +244,15 @@ describe("import bindings", () => {
 
   it("follows three bindings and counts the fourth without following it", () => {
     const three = chain(3);
-    expect(named(["pkg.a.X"], three.diff, three.files)).toEqual(["pkg/d.py"]);
+    expect(named(["pkg.a.X"], three.diff, three.files)).toEqual(["pkg/a.py"]);
     // the definition is not changed: three hops reach it and it does not count
     const unchanged = chain(3);
     unchanged.diff[3] = lines("pkg/d.py", 30);
     expect(named(["pkg.a.X"], unchanged.diff, unchanged.files)).toEqual([]);
     const four = chain(4);
     four.diff[4] = lines("pkg/e.py", 30);
-    // the fourth hop is never followed: the patch counts and names the file the third binding sits in
-    expect(named(["pkg.a.X"], four.diff, four.files)).toEqual(["pkg/d.py"]);
+    // the fourth hop is never followed: the patch counts and names the file its module prefix names
+    expect(named(["pkg.a.X"], four.diff, four.files)).toEqual(["pkg/a.py"]);
   });
 
   it("ends an import cycle", () => {
@@ -272,9 +274,9 @@ describe("import bindings", () => {
     expect(named(["pkg.mod.T.go"], diff, [aliased, init])).toEqual([]);
     const relative = source("pkg/mod.py", parsed([], [bind("Name", "core", "Name", 1)]));
     expect(named(["pkg.mod.Name"], diff, [relative, init])).toEqual([]);
-    // the imported module changed on the patched definition: one finding naming it
+    // the imported module changed on the patched definition: one finding, naming the file the patch target names
     const other = source("pkg/other.py", parsed([def("Thing", 1, 5, "class")]));
-    expect(named(["pkg.mod.Thing"], [...diff, lines("pkg/other.py", 3)], [mod, init, other])).toEqual(["pkg/other.py"]);
+    expect(named(["pkg.mod.Thing"], [...diff, lines("pkg/other.py", 3)], [mod, init, other])).toEqual(["pkg/mod.py"]);
   });
 
   it("makes `from . import near` in the package's own __init__.py name the submodule, and in a sibling look in the package", () => {
@@ -290,11 +292,11 @@ describe("import bindings", () => {
     const mod = source("pkg/mod.py", parsed([], [bind("near", "", "near", 1)]));
     const bare = source("pkg/__init__.py", parsed([]));
     expect(named(["pkg.mod.near.far"], [lines("pkg/mod.py", 9), lines("pkg/__init__.py", 1)], [mod, bare])).toEqual([
-      "pkg/__init__.py",
+      "pkg/mod.py",
     ]);
   });
 
-  it("reports a patch through a changed package __init__.py of a name it neither defines nor imports, naming that file", () => {
+  it("reports a patch through a changed package __init__.py of a name it neither defines nor imports, naming that file (its module prefix)", () => {
     const init = source("pkg/__init__.py", parsed([def("other", 1, 2)]));
     expect(named(["pkg.missing"], [lines("pkg/__init__.py", 1)], [init])).toEqual(["pkg/__init__.py"]);
   });
@@ -307,14 +309,16 @@ describe("a plain import a.b", () => {
     source("a/b.py", ab),
   ];
   const base = [lines("pkg/mod.py", 14), lines("a/__init__.py", 1)];
+  // The finding names the file the patch target's module prefix names, whichever file holds the changed definition.
+  const MODULE = "pkg/mod.py";
 
   it("is never answered by a changed a/__init__.py while a/b.py is untouched", () => {
     expect(named(["pkg.mod.a.b.f"], base, files(parsed([]), parsed([def("f", 1, 4)])))).toEqual([]);
   });
 
-  it("names a/b.py when the lines of f changed, and nothing when other lines did", () => {
+  it("counts the mock when the lines of f changed, naming pkg/mod.py, and nothing when other lines did", () => {
     const sources = files(parsed([]), parsed([def("f", 1, 4)]));
-    expect(named(["pkg.mod.a.b.f"], [...base, lines("a/b.py", 2)], sources)).toEqual(["a/b.py"]);
+    expect(named(["pkg.mod.a.b.f"], [...base, lines("a/b.py", 2)], sources)).toEqual([MODULE]);
     expect(named(["pkg.mod.a.b.f"], [...base, lines("a/b.py", 9)], sources)).toEqual([]);
   });
 
@@ -324,13 +328,13 @@ describe("a plain import a.b", () => {
       source("a/__init__.py", parsed([])),
       source("a/b.py", parsed([def("f", 1, 4)])),
     ];
-    expect(named(["pkg.mod.a.f"], [...base, lines("a/b.py", 2)], aliased)).toEqual(["a/b.py"]);
+    expect(named(["pkg.mod.a.f"], [...base, lines("a/b.py", 2)], aliased)).toEqual([MODULE]);
     expect(named(["pkg.mod.a.f"], base, aliased)).toEqual([]);
   });
 
   it("looks a rest that leaves the imported name up in the package a", () => {
     const sources = files(parsed([]), parsed([def("f", 1, 4)]));
-    expect(named(["pkg.mod.a.c.g"], base, sources)).toEqual(["a/__init__.py"]);
+    expect(named(["pkg.mod.a.c.g"], base, sources)).toEqual([MODULE]);
   });
 
   it("follows import a.b.c to a/b/__init__.py, never past it to a/__init__.py", () => {
@@ -340,7 +344,7 @@ describe("a plain import a.b", () => {
       source("a/b/__init__.py", parsed([])),
     ];
     const diff = [lines("pkg/mod.py", 14), lines("a/__init__.py", 1), lines("a/b/__init__.py", 1)];
-    expect(named(["pkg.mod.a.b.x"], diff, sources)).toEqual(["a/b/__init__.py"]);
+    expect(named(["pkg.mod.a.b.x"], diff, sources)).toEqual([MODULE]);
   });
 });
 

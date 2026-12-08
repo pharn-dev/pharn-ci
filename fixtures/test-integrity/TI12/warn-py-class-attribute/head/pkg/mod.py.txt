@@ -1,0 +1,5 @@
+class Client:
+    timeout = 30
+
+    def get(self, url):
+        return url

@@ -1,0 +1,3 @@
+def test_save(mocker):
+    assert True
+    mocker.patch("pkg.mod.dumps")

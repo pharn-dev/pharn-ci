@@ -1,0 +1,10 @@
+from json import dumps
+
+FAST = True
+
+if FAST:
+    from pkg.fast import dumps
+
+
+def save(data):
+    return dumps(data, sort_keys=True)

@@ -1,5 +1,10 @@
 import { bad, checkArray, checkBool, checkInt, checkKeys, checkString, isObject, type Raw } from "./pythonRawChecks.js";
-import type { PythonSourceBinding, PythonSourceDefinition, PythonSourceIndexResult } from "./pythonTypes.js";
+import {
+  MAX_PYTHON_REBOUND_NAMES,
+  type PythonSourceBinding,
+  type PythonSourceDefinition,
+  type PythonSourceIndexResult,
+} from "./pythonTypes.js";
 import { MAX_TEST_NAME_CHARS, type TestIndexRefusalReason } from "./types.js";
 
 /** The reasons the interpreter gives for refusing one source file. */
@@ -8,6 +13,8 @@ const REFUSED_KEYS: readonly string[] = ["id", "parsed", "reason"];
 const PARSED_KEYS: readonly string[] = ["id", "parsed", "defs", "binds", "star"];
 const DEF_KEYS: readonly string[] = ["name", "kind", "line", "endLine", "parent"];
 const BIND_KEYS: readonly string[] = ["name", "level", "module", "attr", "plain"];
+/** Keys a parsed source entry may carry beyond `PARSED_KEYS`. */
+const OPTIONAL_PARSED_KEYS: readonly string[] = ["rebound"];
 
 /**
  * A name checked: 1 to `MAX_TEST_NAME_CHARS` UTF-16 code units (JavaScript `length`). Every length of a source entry is
@@ -79,6 +86,25 @@ function mapBind(value: unknown, where: string): PythonSourceBinding {
 }
 
 /**
+ * The `rebound` list of a parsed entry, checked strictly: an array of non-empty strings. Over `MAX_PYTHON_REBOUND_NAMES`
+ * entries (checked before any entry is read), or with one entry over `MAX_TEST_NAME_CHARS` UTF-16 units (found after
+ * the scan, so a malformed entry still fails first), the source is refused: `"too-large"`, never cut.
+ */
+function mapRebound(value: unknown, where: string): string[] | "too-large" {
+  if (!Array.isArray(value)) return bad(where, "rebound is not an array");
+  if (value.length > MAX_PYTHON_REBOUND_NAMES) return "too-large";
+  const names: string[] = [];
+  let long = false;
+  for (const entry of value) {
+    const name = checkString(entry, where, "rebound name");
+    if (name === "") return bad(where, "rebound name is empty");
+    if (name.length > MAX_TEST_NAME_CHARS) long = true;
+    names.push(name);
+  }
+  return long ? "too-large" : names;
+}
+
+/**
  * One entry of the source part of the interpreter's output, checked strictly: exactly its keys, every length in UTF-16
  * units, the definitions' parents earlier class definitions. A failed check throws `BadOutput` naming the entry and the
  * field, never a value. `index` is the entry's position in the whole output, which its `id` must equal.
@@ -93,7 +119,7 @@ export function mapSourceEntry(value: unknown, index: number): PythonSourceIndex
     if (!REFUSAL_REASONS.includes(reason)) return bad(where, "refusal reason is unknown");
     return { parsed: false, reason: reason as TestIndexRefusalReason };
   }
-  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry");
+  const raw = checkKeys(value, PARSED_KEYS, where, "a parsed entry", OPTIONAL_PARSED_KEYS);
   if (raw.id !== index) return bad(where, "id is not its position");
   if (raw.parsed !== true) return bad(where, "parsed is not a boolean");
   const definitions: PythonSourceDefinition[] = [];
@@ -102,5 +128,8 @@ export function mapSourceEntry(value: unknown, index: number): PythonSourceIndex
   }
   const bindings = checkArray(raw.binds, where, "binds").map((entry, i) => mapBind(entry, `${where} bind ${i}`));
   const starImport = checkBool(raw.star, where, "star");
-  return { parsed: true, definitions, bindings, starImport };
+  if (!Object.hasOwn(raw, "rebound")) return { parsed: true, definitions, bindings, starImport };
+  const rebound = mapRebound(raw.rebound, where);
+  if (rebound === "too-large") return { parsed: false, reason: "too-large" };
+  return { parsed: true, definitions, bindings, starImport, rebound };
 }

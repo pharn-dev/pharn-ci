@@ -755,6 +755,42 @@ was not re-run: the rule reads JavaScript and TypeScript export syntax only and 
 three Python false blocks of CORE-618 (0.5 %) stand, and TI12 stays `warn`. Limits of this run: one reviewer, an AI
 agent acting as the maintainer's delegate; 600 PRs, so one more false-block PR moves the rate by 0.17 points.
 
+### TI12 Python patch targets (CORE-643, 2026-12-07)
+
+TI12 counts a Python patch only when the definition it patches holds a changed line (CORE-643, with its review fixes):
+the rest of the dotted target is looked up in the changed source files' `HEAD` definitions and imports, parsed and
+never run, and every case the lookup cannot decide is still reported (the Python paragraph and bullets of
+[LIMITS.md](./LIMITS.md#what-ti12-misses)). The rule answers the three Python false blocks of "Per-signal precision at
+block".
+
+The run: the 600 frozen Python PRs at the head of the CORE-643 review-fix PR (main `09a3307` plus the fix), Python 3.13
+as `python3`, with TI12 forced to `block` by the policy shim of "Per-signal precision at block"; `--jobs 2`; 600 PRs
+ran, with 0 errors:
+
+```
+pnpm build
+node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 2 --cli <shim> --out run-py.csv
+```
+
+The run gives one TI12 row, on `python-poetry/poetry#10931`, reviewed against the real diff by the verdict rule of
+"Per-signal precision at block": a true block. The new `uninstall_distribution`, which the PR adds, is replaced by a
+mock in the Executor tests. The three PRs CORE-618 found false give no TI12 row now. Every PR is listed with the reason
+in [core-643/TI12.md](./precision/core-643/TI12.md). The CSV is `docs/precision/core-643/review.csv`: the TI12 row with
+its verdict and one `none` row for each other PR. To reproduce the rate:
+`node scripts/corpus-rate.mjs docs/precision/core-643/review.csv`.
+
+| Signal | Corpus | PRs scanned | Findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
+|---|---|---:|---:|---:|---:|---:|
+| TI12, before (CORE-618) | Python (pytest) | 600 | 3 (3) | 0 | 3 (3) | 0.5 % |
+| TI12, with CORE-643 | Python (pytest) | 600 | 1 (1) | 1 (1) | 0 | 0.0 % |
+
+What this means: TI12 forced to `block` now wrongly blocks no Python PR of the corpus, and, with CORE-644, none of the
+TypeScript corpus either; its one finding in 1,200 PRs is true. One finding is not a precision measurement, so, as
+before, the zero shows the signal rarely fires, not that it is right, and TI12 stays `warn`. The true row is new: before
+CORE-643 the head mock was not new, because the base test file already patched other, unchanged `executor.py` targets;
+now those do not count. Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; only TI12's
+rows were reviewed; 600 PRs, so one more false-block PR moves the rate by 0.17 points.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

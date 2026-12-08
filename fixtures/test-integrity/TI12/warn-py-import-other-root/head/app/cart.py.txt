@@ -1,0 +1,5 @@
+from pricing.core import compute
+
+
+def total(xs):
+    return compute(sum(xs))

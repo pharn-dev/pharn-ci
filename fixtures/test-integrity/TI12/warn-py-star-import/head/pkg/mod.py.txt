@@ -1,0 +1,6 @@
+from json import dumps
+from pkg.impl import *
+
+
+def save(data):
+    return dumps(data, sort_keys=True)

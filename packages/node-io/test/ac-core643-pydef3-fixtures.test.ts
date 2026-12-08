@@ -261,7 +261,7 @@ describe("TI12 on the CORE-643 fixture cases, through the Python index of the te
   );
 
   it(
-    'AC-4: warn-py-import-hop: mocker.patch("pkg.Name") through from .core import Name gives one warn TI12 naming pkg/core.py only',
+    'AC-4: warn-py-import-hop: mocker.patch("pkg.Name") through from .core import Name gives one warn TI12 naming pkg/__init__.py, the file its module prefix names, only',
     async () => {
       const c = loadCase("warn-py-import-hop");
       const test = "tests/test_pkg.py";
@@ -283,8 +283,8 @@ describe("TI12 on the CORE-643 fixture cases, through the Python index of the te
       expect(ti12[0]?.path).toBe(test);
       expect(ti12[0]?.line).toBe(lineOf(textAt(c.head, test), call));
       expect(ti12[0]?.detail).toContain(call);
-      expect(ti12[0]?.detail).toContain("pkg/core.py");
-      expect(ti12[0]?.detail).not.toContain("pkg/__init__.py");
+      expect(ti12[0]?.detail).toContain("pkg/__init__.py");
+      expect(ti12[0]?.detail).not.toContain("pkg/core.py");
     },
     SLOW,
   );

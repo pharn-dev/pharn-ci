@@ -44,7 +44,7 @@ async function parsedOne(text: string) {
 }
 
 describe("the Python index script on changed source files", () => {
-  it("gives definitions, members, nested classes and lines, decorators outside, conditional definitions absent", async () => {
+  it("gives definitions, members, nested classes and lines, a definition starting at its decorator, conditional definitions absent", async () => {
     const result = await parsedOne(
       [
         "import os",
@@ -75,7 +75,7 @@ describe("the Python index script on changed source files", () => {
       ].join("\n"),
     );
     expect(result.definitions).toEqual([
-      { name: "total", kind: "def", line: 4, endLine: 7, parent: null },
+      { name: "total", kind: "def", line: 3, endLine: 7, parent: null },
       { name: "A", kind: "class", line: 9, endLine: 17, parent: null },
       { name: "one", kind: "def", line: 11, endLine: 12, parent: 1 },
       { name: "B", kind: "class", line: 13, endLine: 15, parent: 1 },

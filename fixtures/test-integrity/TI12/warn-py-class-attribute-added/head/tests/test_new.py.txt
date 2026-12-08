@@ -1,0 +1,6 @@
+from unittest.mock import patch
+
+
+def test_box():
+    assert True
+    patch("pkg.new.Box.limit")

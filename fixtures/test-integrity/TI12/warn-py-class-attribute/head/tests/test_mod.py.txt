@@ -1,0 +1,3 @@
+def test_client(mocker):
+    assert True
+    mocker.patch("pkg.mod.Client.timeout", 1)

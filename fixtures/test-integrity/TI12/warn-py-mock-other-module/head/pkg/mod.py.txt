@@ -1,0 +1,5 @@
+from pkg.impl import helper
+
+
+def run(x):
+    return helper(x) + 1

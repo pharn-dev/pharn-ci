@@ -1,0 +1,5 @@
+class Box:
+    limit = 3
+
+    def size(self):
+        return self.limit
