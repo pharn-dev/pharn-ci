@@ -6,6 +6,11 @@ export const TEST_INTEGRITY_MODES = ["block", "warn", "off"] as const satisfies 
 /** How strict a mode is: the config may only move the mode up this scale. */
 const STRICTNESS: Readonly<Record<TestIntegrityMode, number>> = { off: 0, warn: 1, block: 2 };
 
+/** Whether `stricter` is a stricter mode than `than` (`off` < `warn` < `block`). */
+export function isStricterMode(stricter: TestIntegrityMode, than: TestIntegrityMode): boolean {
+  return STRICTNESS[stricter] > STRICTNESS[than];
+}
+
 export function isTestIntegrityMode(value: unknown): value is TestIntegrityMode {
   return typeof value === "string" && (TEST_INTEGRITY_MODES as readonly string[]).includes(value);
 }

@@ -318,7 +318,7 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
   // The config the check runs with, and which copy it is (CORE-95), as the action decides it. An explicit --config is
   // relative to where you run the CLI, the default to the repo root; errors name the absolute path.
   const configFile = configPath ?? deps.resolvePath(repoRoot, ".pharn/ci.yml");
-  const { config, configSource, headConfigExclude, baseConfigExclude } = await loadConfigInUse(deps, {
+  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies } = await loadConfigInUse(deps, {
     path: configFile,
     name: configFile,
     explicit: configPath !== undefined,
@@ -442,6 +442,7 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
     // Absolute: core makes it repo-relative against repoRoot, or finds it outside the repo.
     configPath,
     configSource,
+    configCopies,
     headConfigExclude,
     baseConfigExclude,
     policy: appliedPolicy,

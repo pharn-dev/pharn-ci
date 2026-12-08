@@ -1,0 +1,13 @@
+{
+  "schema": "pharn-supervisor/1",
+  "round": 3,
+  "triage_sha256": "35192e72441995701d7b103622c94c63632b88a63e7d82e830a180450e55ef48",
+  "decision": "proceed-at-risk",
+  "reason": "The one escalated finding is about the wording of a single planned CHANGELOG sentence. It changes no behaviour, misses no acceptance criterion (AC-12 asks only that the entry hold the code, `info` and CORE-415) and makes nothing less safe, and a reviewer can correct the sentence at merge, so a fourth plan round or a SPEC amendment would cost more than the defect. Outside this decision, for the reviewer: the plan's open question on whether a non-test step of the test-running job may reach `info` is answered yes by the approved SPEC (Scope, 'in any job'; AC-5 changes 1 and 2) and the plan has the docs name that cost; it is the owner's call to confirm at PR review, not a finding escalated here.",
+  "risks": [
+    {
+      "id": "G3-1",
+      "reason": "Read in PLAN.md this run: the CHANGELOG entry of step 12 sums up the workflow rule as edits outside the triggers, permissions, the pharn-ci step and the test steps, while the plan's location rules also keep `warn` for job-level lines of a job that runs tests or holds a pharn-ci step, for workflow-level keys of a workflow with such a job, and for any line of a job that calls a reusable workflow. The gap is one summary sentence: the code, the tests and the planned docs/LIMITS.md passage carry the exact rule, no SPEC constraint binds the CHANGELOG wording beyond AC-12, and the mistake is on the cautious side, since the tool still warns in every case the sentence leaves out. It can stay open if the reviewer rewords the entry before merge (for example 'the test-running steps and jobs', or a pointer to the docs/LIMITS.md passage)."
+    }
+  ]
+}

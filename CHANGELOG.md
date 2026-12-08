@@ -115,6 +115,14 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   what a default-branch run compares, that it posts no comment and is uploaded with `event: push`, that a `fail`
   verdict fails it by default and that `fail-on-verdict: ${{ github.event_name != 'push' }}` makes it report only;
   `docs/LIMITS.md` names what it misses (a first push, a force push, a squash merge). No behaviour changes.
+- `CONFIG_CHANGED_IN_DIFF` is a note (`info`) when every edit it names is one pharn-ci can read as harmless (CORE-415):
+  a config edit that only tightens (a threshold raised, exclusions removed, `test_integrity.mode` moved toward
+  `block`, run with the merge-base copy), and a workflow edit in a step that is neither the pharn-ci step nor a test
+  step (and outside `on:` and every `permissions:` key), or one that only appends report flags to the test command,
+  with no TI10, TI11 or TI14 finding in the run. A job-level or workflow-level line of a job that runs tests, and
+  every other case, keeps its level, including `error` for an unreadable merge-base copy. No new
+  message code, field or input; `docs/LIMITS.md` lists what `info` does not look into and every condition that keeps
+  the warning.
 - TI11 judges a test command changed in place as a pair (CORE-412): a removed test command with an added line at its
   position in the same changed block is no finding when both read as the same test run (`npm test` to
   `npx vitest run --coverage`, `pytest` to `python -m pytest`, `npm test` to `npm run test:coverage` through the root

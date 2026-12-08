@@ -1,0 +1,69 @@
+import { type PharnConfig, parseConfig } from "../config.js";
+import { isStricterMode } from "../testIntegrityMode.js";
+
+// The config rule of the level of CONFIG_CHANGED_IN_DIFF (CORE-415): an edit of the pharn-ci config in use is read as
+// harmless only when it tightens one of three settings and leaves every other setting as it was.
+
+/** Structural equality of two plain values: objects by key set, arrays in order, scalars by `===`. */
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, index) => deepEqual(item, b[index]));
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  return keys.every((key) => Object.hasOwn(right, key) && deepEqual(left[key], right[key]));
+}
+
+/** A copy of the config without the three settings the rule compares apart, and without a section left empty. */
+function withoutTightenable(config: PharnConfig): Record<string, unknown> {
+  const { coverage, testIntegrity, ...rest } = config;
+  const out: Record<string, unknown> = { ...rest };
+  if (coverage !== undefined) {
+    const { threshold: _threshold, exclude: _exclude, ...others } = coverage;
+    if (Object.keys(others).length > 0) out.coverage = others;
+  }
+  if (testIntegrity !== undefined) {
+    const { mode: _mode, ...others } = testIntegrity;
+    if (Object.keys(others).length > 0) out.testIntegrity = others;
+  }
+  return out;
+}
+
+/**
+ * Whether the head copy of the config only tightens the base copy: `coverage.threshold` equal or raised,
+ * `coverage.exclude` a subset of the base list (entries removed, none added), `test_integrity.mode` equal or stricter,
+ * and every other setting structurally equal. A setting only one copy carries is a difference, except an exclusion
+ * list that is absent on a side (read as empty). A copy that does not parse (an unknown key included) gives false.
+ */
+export function configOnlyTightens(baseText: string, headText: string): boolean {
+  let base: PharnConfig;
+  let head: PharnConfig;
+  try {
+    base = parseConfig(baseText);
+    head = parseConfig(headText);
+  } catch {
+    return false;
+  }
+
+  const baseThreshold = base.coverage?.threshold;
+  const headThreshold = head.coverage?.threshold;
+  if (baseThreshold !== headThreshold) {
+    if (baseThreshold === undefined || headThreshold === undefined || !(headThreshold > baseThreshold)) return false;
+  }
+
+  const baseExclude = new Set(base.coverage?.exclude ?? []);
+  for (const entry of head.coverage?.exclude ?? []) if (!baseExclude.has(entry)) return false;
+
+  const baseMode = base.testIntegrity?.mode;
+  const headMode = head.testIntegrity?.mode;
+  if (baseMode !== headMode) {
+    if (baseMode === undefined || headMode === undefined || !isStricterMode(headMode, baseMode)) return false;
+  }
+
+  return deepEqual(withoutTightenable(base), withoutTightenable(head));
+}

@@ -12,6 +12,11 @@ import type { PackageScripts } from "./packageScripts.js";
  */
 const PLAIN_TOKEN = /^[\w.,:=/@+-]+$/;
 
+/** Whether a token is plain (see `PLAIN_TOKEN`): no quote, shell operator, glob, `$` or backslash. */
+export function isPlainToken(token: string): boolean {
+  return PLAIN_TOKEN.test(token);
+}
+
 /**
  * The most script lookups one name may take, the name's own lookup being the first: `npm run test:coverage` with the body
  * `vitest run --coverage` is 1 hop, and a script whose body is `npm run test:coverage` is 2. A name that would take a
@@ -153,7 +158,7 @@ function startOf(
 }
 
 /** Whether a token is a report flag of the seven, matched whole. */
-function isReportFlag(token: string): boolean {
+export function isReportFlag(token: string): boolean {
   if (REPORT_SWITCHES.has(token)) return true;
   return REPORT_VALUE_PREFIXES.some((prefix) => token.startsWith(prefix) && token.length > prefix.length);
 }
@@ -186,7 +191,7 @@ function bareVitest(args: readonly string[]): boolean {
 function plainTokens(command: string): string[] | null {
   const tokens = command.trim().split(/\s+/);
   if (tokens.length === 0 || tokens[0] === "") return null;
-  return tokens.every((token) => PLAIN_TOKEN.test(token)) ? tokens : null;
+  return tokens.every(isPlainToken) ? tokens : null;
 }
 
 /** One read of a script by name (memoised per name): null when it cannot be read, else the next script or the run. */
