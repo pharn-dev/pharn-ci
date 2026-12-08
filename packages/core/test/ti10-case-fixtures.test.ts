@@ -24,8 +24,6 @@ const TI10 = `${FIXTURES}test-integrity/TI10`;
 
 /** Cases that pin a documented limit of docs/LIMITS.md (What TI10 misses), so a later change to either is deliberate. */
 const DOCUMENTED_LIMITS: ReadonlySet<string> = new Set([
-  // "A coverage upload after `runner &&`": a pipe anywhere counts, so this honest script blocks when the pipe is added.
-  "block-pipe-after-and-upload",
   // "A coverage wrapper's own `--exclude`": a flag the wrapper reads still counts, so this honest script blocks.
   "block-coverage-wrapper-exclude",
 ]);

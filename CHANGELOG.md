@@ -245,6 +245,16 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   `POLICY_SETTINGS_INVALID`. P02, P03, P06 and P13 still read nothing of Codex. The TOML reader this shares with the
   dependency check and the pytest and coverage config readers now reads a line of many single-quoted strings in linear
   time. No new message code, report field or schema change.
+- TI10 no longer blocks the upload piped after the run or the pipe inside quotes (CORE-591). A pipeline right after
+  `&&` that follows a command that runs tests, with no command that runs tests and no `xargs` in it, keeps the run's
+  status and is not counted (`vitest run --coverage && cat coverage/lcov.info | coveralls`), unless its list is sent to
+  the background by a single `&` or the value holds round brackets or a shell control word. A script value whose quotes
+  balance is read as `sh` reads it, with its quoted text as part of the word (`vitest run && echo 'ok | done'`), so a
+  flag or command word written in quotes now counts (`vitest run '--test-path-pattern=x'`), the flags TI10 names and an
+  `|| true`, `|| exit 0` or `|| echo` inside quotes are still read word by word, and a pipe excused or quoted at base no
+  longer excuses one at head. A value whose quotes do not balance, or that holds a backslash outside quotes, a
+  backslash followed by `u`, `$'`, `$(`, `${`, `$[`, a backtick, a here-document or a comment, is read as before. No
+  new message code; `docs/LIMITS.md` names what is still missed or still blocked.
 - TI10 reads the dashed spelling of the flags it names (CORE-590): `--pass-with-no-tests`,
   `--test-path-pattern`, `--test-name-pattern` and `--test-path-ignore-patterns` (alone or with `=`), which jest and
   vitest accept, count like `--passWithNoTests`, `--testPathPattern`, `--testNamePattern` and

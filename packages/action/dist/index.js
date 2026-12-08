@@ -28628,45 +28628,166 @@ var RUNS_MOCHA = /(?:^|[\s/])mocha(?:\s|$)/;
 function runsMocha(value) {
   return RUNS_MOCHA.test(value);
 }
+var BACKSLASH = "\\";
+var CONTROL_WORDS = /* @__PURE__ */ new Set([
+  "!",
+  "{",
+  "}",
+  "if",
+  "then",
+  "elif",
+  "else",
+  "fi",
+  "for",
+  "while",
+  "until",
+  "do",
+  "done",
+  "case",
+  "esac",
+  "select",
+  "function",
+  "coproc"
+]);
+var COMMENT_BEFORE = /* @__PURE__ */ new Set([" ", "	", "\n", ";", "|", "&", "(", ")", "<", ">"]);
+var WORD_BREAKS = /* @__PURE__ */ new Set([" ", "	", "\n", ";", "|", "&", "(", ")", "<", ">"]);
+function quoteModel(value) {
+  if (value.includes(`${BACKSLASH}u`)) return null;
+  let quote = "";
+  let shellForms = false;
+  let bare = "";
+  let begun = false;
+  let quoted = false;
+  const endWord = () => {
+    if (begun && !quoted && CONTROL_WORDS.has(bare)) shellForms = true;
+    bare = "";
+    begun = false;
+    quoted = false;
+  };
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charAt(i);
+    const next = value.charAt(i + 1);
+    const expands = c === "$" && (next === "(" || next === "{" || next === "[" || next === "'");
+    if (quote === "'") {
+      if (c === "'") quote = "";
+    } else if (quote === '"') {
+      if (c === BACKSLASH) i++;
+      else if (c === "`" || expands) return null;
+      else if (c === '"') quote = "";
+    } else if (c === BACKSLASH || c === "`" || expands || c === "<" && next === "<") {
+      return null;
+    } else if (c === "#" && (i === 0 || COMMENT_BEFORE.has(value.charAt(i - 1)))) {
+      return null;
+    } else if (c === "'" || c === '"') {
+      quote = c;
+      begun = true;
+      quoted = true;
+    } else if (WORD_BREAKS.has(c)) {
+      endWord();
+      if (c === "(" || c === ")") shellForms = true;
+    } else {
+      bare += c;
+      begun = true;
+    }
+  }
+  if (quote !== "") return null;
+  endWord();
+  return { shellForms };
+}
 function scanKinds(value) {
+  const old = scan(value, null);
+  const model = quoteModel(value);
+  const now = model === null ? new Set(old.kinds) : scan(value, model).kinds;
+  for (const kind of old.kept) now.add(kind);
+  return { now, old: old.kinds };
+}
+function scan(value, model) {
   const found2 = /* @__PURE__ */ new Set();
+  const kept = /* @__PURE__ */ new Set();
   const mocha = RUNS_MOCHA.test(value);
+  const excusable = model !== null && !model.shellForms;
   let operator = "";
   let words = [];
   let word = "";
+  let quote = "";
+  let lastTestReached = false;
+  let pipelineExcusable = false;
+  let pipelinePiped = false;
+  let listExcused = false;
   const endWord = () => {
     if (word !== "") words.push(word);
     word = "";
   };
   const endCommand = (next) => {
     endWord();
-    const atCommandPosition = operator === "" || operator === "||" || operator === ";";
-    if (atCommandPosition && words[0] === "echo" && (next === "" || next === "||")) found2.add("echo");
-    if (atCommandPosition && words[0] === "exit" && words[1] === "0") found2.add("exit-0");
+    const tests = runsTests(words);
+    const xargs = words.some((w2) => w2.slice(w2.lastIndexOf("/") + 1) === "xargs");
+    const give = (kind, keep) => {
+      found2.add(kind);
+      if (keep && model === null) kept.add(kind);
+    };
+    const fromStartOrOr = operator === "" || operator === "||";
+    const atCommandPosition = fromStartOrOr || operator === ";";
+    if (atCommandPosition && words[0] === "echo" && (next === "" || next === "||")) give("echo", fromStartOrOr);
+    if (atCommandPosition && words[0] === "exit" && words[1] === "0") give("exit-0", fromStartOrOr);
     const noop3 = words.length === 1 && (words[0] === "true" || words[0] === ":");
-    if (operator === "" && noop3 && (next === "" || next === "||")) found2.add("exit-0");
-    if ((operator === "||" || operator === ";") && words.length === 1 && (words[0] === "true" || words[0] === ":")) {
-      found2.add("or-true");
-    }
+    if (operator === "" && noop3 && (next === "" || next === "||")) give("exit-0", true);
+    if ((operator === "||" || operator === ";") && noop3) give("or-true", operator === "||");
     for (const token of words) {
       if (token === "-t" && !mocha) found2.add("name-filter");
       const name = flagName(token);
       for (const flag of NAMED_FLAGS) {
-        if (name === flag.name || flag.prefix && name.startsWith(flag.name)) found2.add(flag.kind);
+        if (name === flag.name || flag.prefix && name.startsWith(flag.name)) give(flag.kind, true);
       }
     }
-    if (next === "&" && runsTests(words)) found2.add("status-lost");
+    if (operator !== "|") {
+      pipelineExcusable = excusable && operator === "&&" && lastTestReached;
+      pipelinePiped = false;
+    }
+    pipelineExcusable &&= words.length > 0 && !tests && !xargs;
+    if (next === "|") {
+      pipelinePiped = true;
+    } else if (pipelinePiped) {
+      if (pipelineExcusable && next !== "&") listExcused = true;
+      else found2.add("status-lost");
+    }
+    if (next === "&" && listExcused) found2.add("status-lost");
+    if (next === "&" || next === ";" || next === "") listExcused = false;
+    if (next === "&" && tests) found2.add("status-lost");
+    lastTestReached = tests && (operator === "" || operator === "&&" || operator === ";");
     words = [];
   };
   for (let i = 0; i < value.length; i++) {
     const c = value.charAt(i);
+    if (model !== null && quote === "'") {
+      if (c === "'") quote = "";
+      else word += c;
+      continue;
+    }
+    if (model !== null && quote === '"') {
+      if (c === '"') {
+        quote = "";
+      } else if (c === BACKSLASH) {
+        const escaped = value.charAt(i + 1);
+        if (escaped === '"' || escaped === BACKSLASH || escaped === "$" || escaped === "`") word += escaped;
+        else if (escaped !== "\n") word += c + escaped;
+        i++;
+      } else {
+        word += c;
+      }
+      continue;
+    }
+    if (model !== null && (c === "'" || c === '"')) {
+      quote = c;
+      continue;
+    }
     const redirection = c === "&" && (value.charAt(i - 1) === ">" || value.charAt(i - 1) === "<");
     if (c === ";" || c === "|" || c === "&" && !redirection) {
       let op = c;
       if ((c === "|" || c === "&") && value.charAt(i + 1) === c) {
         op = c + c;
         i++;
-      } else if (c === "|") {
+      } else if (c === "|" && (!excusable || value.charAt(i - 1) === ">" || value.charAt(i + 1) === "&")) {
         found2.add("status-lost");
       }
       endCommand(op);
@@ -28684,12 +28805,19 @@ function scanKinds(value) {
   }
   if (operator === "&" && word === "" && words.length === 0) found2.add("status-lost");
   endCommand("");
-  return found2;
+  return { kinds: found2, kept };
 }
 function kindsOf(value, tests, positional) {
   const found2 = scanKinds(value);
-  if (positional && narrowsByPositionals(value, tests)) found2.add("path-filter");
+  if (positional && narrowsByPositionals(value, tests)) {
+    found2.now.add("path-filter");
+    found2.old.add("path-filter");
+  }
   return found2;
+}
+var NO_KINDS = () => ({ now: /* @__PURE__ */ new Set(), old: /* @__PURE__ */ new Set() });
+function reported(kind, head, base) {
+  return head.now.has(kind) && (!base.now.has(kind) || head.old.has(kind) && !base.old.has(kind));
 }
 function detectTI10(diff, options) {
   const noTestFiles = options.repoFiles.length > 0 && !options.repoFiles.some((path) => isTestFile(path)) && deletedTestFiles(diff).length === 0;
@@ -28739,9 +28867,10 @@ function scriptsObjectFindings(base, head, noTestFiles, tests) {
   for (const [key, value] of head.values) {
     if (!key.startsWith("test")) continue;
     const baseValue = base.values.get(key);
-    const before = baseValue === void 0 ? /* @__PURE__ */ new Set() : kindsOf(baseValue, tests, true);
-    for (const kind of kindsOf(value, tests, baseValue !== void 0)) {
-      if (before.has(kind)) continue;
+    const before = baseValue === void 0 ? NO_KINDS() : kindsOf(baseValue, tests, true);
+    const now = kindsOf(value, tests, baseValue !== void 0);
+    for (const kind of now.now) {
+      if (!reported(kind, now, before)) continue;
       if (kind === "pass-with-no-tests" && noTestFiles) continue;
       add(head.lines.get(key) ?? null, kind);
     }
@@ -28766,8 +28895,10 @@ function diffLineFindings(hunks, noTestFiles, tests) {
       const script = parseScriptLine(entry.text);
       if (script === null) continue;
       if (script.key.startsWith("test")) {
-        const kinds = removedKinds.get(script.key) ?? /* @__PURE__ */ new Set();
-        for (const kind of kindsOf(script.value, tests, true)) kinds.add(kind);
+        const kinds = removedKinds.get(script.key) ?? NO_KINDS();
+        const read2 = kindsOf(script.value, tests, true);
+        for (const kind of read2.now) kinds.now.add(kind);
+        for (const kind of read2.old) kinds.old.add(kind);
         removedKinds.set(script.key, kinds);
         const scope = scriptCoverage(script.value);
         if (carriesCoverage(scope.merged)) {
@@ -28790,8 +28921,9 @@ function diffLineFindings(hunks, noTestFiles, tests) {
       addedKeys.add(script.key);
       if (!script.key.startsWith("test")) continue;
       const before = removedKinds.get(script.key);
-      for (const kind of kindsOf(script.value, tests, before !== void 0)) {
-        if (before?.has(kind)) continue;
+      const readings = kindsOf(script.value, tests, before !== void 0);
+      for (const kind of readings.now) {
+        if (!reported(kind, readings, before ?? NO_KINDS())) continue;
         if (kind === "pass-with-no-tests" && noTestFiles) continue;
         found2.push({ line: entry.line, kind });
       }
@@ -29524,7 +29656,7 @@ function scannerOf(matcher) {
   let sawWord = false;
   const ring = new Array(matcher.ringSize).fill("");
   const folded = new Array(matcher.ringSize).fill("");
-  const scan = (line) => {
+  const scan2 = (line) => {
     if (line.length > MAX_TAIL_SCAN_CHARS) return true;
     let next = 0;
     let count2 = 0;
@@ -29576,7 +29708,7 @@ function scannerOf(matcher) {
     return false;
   };
   return {
-    scan,
+    scan: scan2,
     words: () => filter === void 0 || !sawWord ? void 0 : [...filter]
   };
 }
@@ -37016,7 +37148,7 @@ function sortFindings(findings) {
   return findings.sort((a, b) => byCodeUnit(a.id, b.id) || byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
 function detectInjection(diff, settings2) {
-  const scan = scanInjection(diff, {
+  const scan2 = scanInjection(diff, {
     exempt: settings2.exempt,
     phrases: settings2.phrases,
     ...settings2.basePhrases === void 0 ? {} : { preferredPhrases: settings2.basePhrases }
@@ -37030,7 +37162,7 @@ function detectInjection(diff, settings2) {
     if (entry === void 0) omitted.set(key, { id: finding2.id, path: finding2.path, count: 1 });
     else entry.count++;
   };
-  for (const finding2 of scan.findings) {
+  for (const finding2 of scan2.findings) {
     const severity2 = settings2.severities[finding2.id];
     if (severity2 === null) continue;
     const key = `${finding2.id}\0${finding2.path}`;
@@ -37042,7 +37174,7 @@ function detectInjection(diff, settings2) {
     perFile.set(key, seen + 1);
     kept.push({ ...finding2, severity: severity2 });
   }
-  return { signals: kept, omitted: [...omitted.values()], cut: scan.cut };
+  return { signals: kept, omitted: [...omitted.values()], cut: scan2.cut };
 }
 
 // ../core/src/junit/flaky.ts
@@ -43223,8 +43355,8 @@ function matchDeletedFiles(touched, deleted, tokensOf) {
     for (const block of file.tests) {
       let pick = null;
       const sameLeaf = leaves.get(leafName(block)) ?? [];
-      const scan = Math.min(sameLeaf.length, MAX_SIMILARITY_PROBES);
-      for (let at = 0; at < scan; at++) {
+      const scan2 = Math.min(sameLeaf.length, MAX_SIMILARITY_PROBES);
+      for (let at = 0; at < scan2; at++) {
         const entry = sameLeaf[at];
         if (!entry.used && !taken.has(entry) && holdsBody(block, entry.block, tokensOf)) {
           pick = entry;
@@ -43393,8 +43525,8 @@ function matchTests(touched, deleted) {
     let byLeaf = null;
     if (!candidate.block.nameDynamic) {
       const sameLeaf = leafEntries.get(leafName(candidate.block)) ?? [];
-      const scan = Math.min(sameLeaf.length, MAX_SIMILARITY_PROBES);
-      for (let at = 0; at < scan; at++) {
+      const scan2 = Math.min(sameLeaf.length, MAX_SIMILARITY_PROBES);
+      for (let at = 0; at < scan2; at++) {
         const entry = sameLeaf[at];
         if (!entry.used && entry.fileIndex !== candidate.fileIndex && holdsBody(candidate.block, entry.block, tokensOf)) {
           byLeaf = entry;

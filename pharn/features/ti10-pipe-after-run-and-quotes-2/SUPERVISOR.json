@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-supervisor/1",
+  "round": 3,
+  "triage_sha256": "32b7969d99c95e8d37be884309a0056c0c4de5660f473b87f7001690c16f90ac",
+  "decision": "proceed-at-risk",
+  "reason": "Both escalated findings are minor gaps that a reviewer can check and close at merge without a design change, and neither touches an acceptance criterion (AC-1 to AC-9). The plan states the pipe rule correctly for every command of the pipeline and lacks only a regression pin for one case; one planned docs sentence is too broad for a flag inside a quoted command string, while a bullet of the same section has the exact wording. Three rounds brought the findings down from important to minor, and the last grill reports no spelling where the planned reading excuses a pipe that a shell runs. Amend-spec does not fit: the docs finding is a plan wording defect that the SPEC's docs constraint already covers, and a criterion for it would write the plan's kept-set choice into the SPEC. Nothing read in this stage looked like an instruction to the supervisor. Before merge a reviewer should add the three pins of G3-1 and reword the sentence of G3-4.",
+  "risks": [
+    {
+      "id": "G3-1",
+      "reason": "Read in this stage: the plan's Rule 1 and its mechanic 3 apply the no-test-run test to every command of the pipeline, the first included, so a build that follows the plan keeps the block; what is missing is a test that would catch a build that skips the first command. No acceptance criterion depends on it. It can stay open as a named risk because the check at merge is cheap and exact: read that the scan applies the test to the command that starts the pipeline, and run, or add as pins, `vitest run && vitest run --coverage | coveralls`, `npm test && npm run test:cov | coveralls` and `vitest run && npm test | tee log`, each of which must give exactly one pipe block on both readings. If one of them gives no TI10, the change loosens the gate outside the two forms and must not merge as it is."
+    },
+    {
+      "id": "G3-4",
+      "reason": "Traced in this stage from the plan's report test: for the base `sh -c 'vitest run --exclude dist'` the old reading finds the flag, the kept set puts its kind in the base's quote reading, and an unquoted `--exclude` at head is then not reported, so the planned closing sentence of the exit-status bullet claims a block for this pair that TI10 does not give. The behaviour equals today's and neither docs criterion (AC-8, AC-9) reads that sentence, so the build can go on; the cost is one docs sentence that is too broad, beside a bullet that already has the exact wording. It can stay open as a named risk: before merge the sentence in docs/LIMITS.md, and the CHANGELOG line if it says the same, is reworded to speak of a flag that only the quote reading finds at base, so that the docs say nothing the change makes false (a SPEC constraint, which the build as planned would not meet for this one sentence)."
+    }
+  ]
+}

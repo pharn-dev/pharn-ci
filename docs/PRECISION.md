@@ -832,6 +832,48 @@ the corpus. The zero shows these characters are rare in ordinary code changes; i
 the rules. Limits of this run: the corpora hold no CJK-heavy, Korean or emoji-heavy repository, where a standard
 variation or jamo sequence the rules do not cover would show up first.
 
+### TI10 pipe after the run and quotes (CORE-591, 2026-12-08)
+
+TI10 stops counting a pipeline right after `&&` that follows the test run (the coverage upload of
+`vitest run --coverage && cat coverage/lcov.info | coveralls`), reads quotes as `sh` reads them, so a `|`, `&` or `;` inside balanced quotes is no
+operator, and counts a flag or command word written in quotes (`vitest run '--test-path-pattern=x'`); a value whose
+quotes do not balance, or that holds a backslash outside quotes, a `$'`, a `$(`, a `${`, a backtick, a here-document or a
+comment, is read as before (the "Forms that lose the exit status or skip files" and "Quotes" bullets of
+[LIMITS.md](./LIMITS.md#what-ti10-misses)). The rule widens what TI10 passes and what it reads, so the run measures that
+it adds no false block.
+
+The run: the 1,200 frozen PRs (600 TypeScript, 600 Python) at the head of the CORE-591 change (main `3019cf9` plus the
+change), TI10 at its default `block`, so no policy shim; `--jobs 2`; 1,200 PRs ran, with 0 errors:
+
+```
+pnpm build
+node scripts/corpus-run.mjs --jobs 2 --out run-ts.csv
+node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 2 --out run-py.csv
+```
+
+TI10 gives one row, `honojs/hono#5433`, a false block: it is the positional row of CORE-621 and the same row (repository,
+PR, signal, severity, path, line and detail) as in the n1-rerun baseline (`docs/precision/n1-rerun/review-ts.csv`,
+commit `4d4e37a`). No TI10 row is new and none is gone, so no repository differed from the baseline and the parent CLI
+was not run. Every finding CORE-591 changed is listed in [core-591/TI10.md](./precision/core-591/TI10.md), which is
+empty of changed rows. The CSV is `docs/precision/core-591/review.csv`: the TI10 row with its verdict and one `none` row
+for each other PR. To reproduce the rate: `node scripts/corpus-rate.mjs docs/precision/core-591/review.csv`.
+
+| Signal | Corpus | PRs scanned | Findings (PRs) | True blocks (PRs) | False blocks (PRs) | False-block rate |
+|---|---|---:|---:|---:|---:|---:|
+| TI10, with CORE-591 | TypeScript (vitest) | 600 | 1 (1) | 0 | 1 (1) | 0.2 % (0.17 %) |
+| TI10, with CORE-591 | Python (pytest) | 600 | 0 | 0 | 0 | 0.0 % |
+| TI10, with CORE-591 | Both | 1,200 | 1 (1) | 0 | 1 (1) | 0.1 % (0.08 %) |
+
+What this means: TI10 stays under the 1 % line (`corpus-rate.mjs` prints "ships as block"), and the one false block is
+the positional case of CORE-621, not a case of this change. No PR of the corpus adds an upload after the run, a quoted
+pipe or a quoted flag, so the run shows the change costs no new block and gives no measure of what it passes or reads
+more. Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; 1,200 PRs, so one more
+false-block PR moves the rate by 0.08 points. The parent CLI runs only on repositories whose rows differ from the
+baseline, so a row that a TI10 change after the baseline added and CORE-591 removes again is not seen; by CORE-591's
+rules it removes none of the kinds those changes added (the coverage-flag and dashed named-flag kinds), and the total
+rate is not affected. The baseline is `4d4e37a`; PR 318 and PR 319 (Python corpus) and PR 338 (both corpora) changed
+TI10 after it with no corpus record, and the run shows their rows equal the baseline's for TI10.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

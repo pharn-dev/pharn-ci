@@ -1,0 +1,37 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "2e8f60f8abdaf41c49353323b61f7992e26bcf72d9639e4090f15c0ccd80baa4",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "Traced through the plan's mechanics 1 to 8 with `if`, `then` and `fi` left out of the control-word set: in `vitest run && if cat a | coveralls; then echo; fi & wait` the pipeline starts right after the `&&` that follows the run, ends at `;` (so the list flag is cleared before the single `&`), and nothing adds the pipe kind, while a shell sends the whole list, test run included, to the background. So membership of the set is what keeps that block, and step 4 pins it only for `!` and `done` alone and for two groups; the SPEC's `if true; then cat a | coveralls; fi & wait` value blocks from its pipe after `;` whatever the set holds. That is a declared rule of the scan with no planned test, the same class round 1 sent back as G1-7. Step 4 must add one pin per control word that has none of its own, each built so that it gives exactly one pipe block only while that word is in the set (the any-position form after an excused pipeline, as the existing `echo done` pin, works for all of them), plus one compound value whose pipeline stands in the excusable position (the `if cat a | coveralls; then echo; fi & wait` shape), each checked on today's tree on both readings before it is listed; the SPEC's own values stay as they are."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "Read docs/LIMITS.md lines 1268 to 1281: the bullet on forms that lose the exit status ends by saying that an existing pipe or flag is excused by key, and step 6 replaces only the bullet's first sentence and keeps the rest. Under the planned two-reading comparison a base pipe that is excused or quoted accounts for no pipe at head, and a flag found at base only by the quote reading accounts for the head flag only when the head quotes it too, so the kept closing sentence would contradict both the text step 6 appends to the excused-by-key bullet and the SPEC's constraint that the docs say nothing the change makes false. The build follows the plan and would leave it. Step 6 must also reword that closing sentence (a pipe or flag that already counted at base is excused by key, with a pointer to the excused-by-key bullet), and confirm that no doc-pinning test reads the old wording."
+    },
+    {
+      "id": "G2-3",
+      "disposition": "proceed",
+      "reason": "Read the header comment of scriptPositionals.ts: it says its grouping applies there only and that the weakening kinds of TI10 keep their own reading. Both halves stay true after the change: the positional reader's grouping (a quoted run to its closing quote or to the end of the value joins the word) is still used there only, and the weakening kinds still have a reading of their own, now with a pre-pass that behaves differently (unbalanced quotes leave the value to the old reading). The SPEC answers the question the finding raises: it puts that file out of scope and says it does not change, and its docs constraint names the docs and the comments of scanKinds and detectTI10. The plan's quoteModel comment already names the three quote readers and how they differ, so a reader of the code is not misled. No plan change is needed."
+    },
+    {
+      "id": "G2-4",
+      "disposition": "replan",
+      "reason": "The gap is real and this change opens it. Today every single pipe counts whatever shell runs the script; after the change a pipe that the sh pre-pass reads as quoted is not counted, and the shell is not fixed by the platform alone: a committed .npmrc can set script-shell (the repository's own TI11 in-place rule already treats .npmrc, .yarnrc.yml and the npm_config_ settings as files that change what a script run executes), and yarn 2 and later runs scripts with its own shell. A pull request can therefore choose a shell whose quoting differs from the pre-pass in the same change that edits the script. The planned Quotes bullet names only cmd.exe on Windows, and the SPEC requires docs/LIMITS.md to name what is still missed. The finding puts this as a question for the owner, which this stage cannot ask; the answer that stays inside the SPEC is to name it: step 6 adds to the Quotes bullet, next to the cmd.exe sentence, that a script shell other than sh (script-shell in .npmrc, which the pull request itself can set, or yarn's own shell) may read quotes differently, so a pipe TI10 reads as quoted can be real there, and Risks records it as a documented miss. Closing the gap with a new rule is outside the SPEC's scope and is not asked for here. AC-8's required phrases are unaffected by an added sentence."
+    },
+    {
+      "id": "G2-5",
+      "disposition": "proceed",
+      "reason": "A small gap in the attribution record that the build does not need closed. The SPEC pins only the total TI10 false-block rate, and the finding itself says that rate is not affected. The blind spot is a row the parent commit gives, the 4d4e37a baseline lacks, and this change removes; git log lists the TI10 changes after the baseline as PR 314, 318, 319 and 338, which added coverage-flag and dashed named-flag kinds, and by the plan's own rules the coverage comparison is unchanged and a named flag found by the old reading is kept at any word, so this change removes none of those kinds (it removes only pipes in the excused shape and operators, a `-t` and status forms inside quotes). Step 9 already has the new PRECISION.md section state the limits of the run, where one sentence can name this case; a full parent run over all 1,200 pull requests would be the only way to close it and is out of proportion. A re-plan round run for other findings may add that sentence."
+    },
+    {
+      "id": "G2-6",
+      "disposition": "proceed",
+      "reason": "A wording point the build can work around as written. The rule's own sentence says how the build writes the sequence in source code, in tests and in docs, which are the files it authors; packages/action/dist/index.js is produced by pnpm build, not written by hand, and step 8's check, the only thing that enforces the rule, lists the files it reads and the dist is not among them, so no line the build runs fails on the generated file. Nothing in the SPEC asks for the rule to cover the dist (its decision 10 limits such a check to the lines the change adds). A re-plan round run for other findings should narrow the sentence to the authored files so that no reader takes it literally, but the plan does not have to change for this alone."
+    }
+  ]
+}
