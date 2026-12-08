@@ -221,6 +221,12 @@ describe("configOnlyTightens", () => {
     expect(configOnlyTightens(base, `${base}extra: 1\n`)).toBe(false);
     expect(configOnlyTightens(`${base}extra: 1\n`, base)).toBe(false);
   });
+
+  it("refuses a key parseConfig skips because its value is null", () => {
+    expect(configOnlyTightens(base, edit("  mode: warn\n", "  mode: warn\n  future_option: null\n"))).toBe(false);
+    expect(configOnlyTightens(base, `${base}future_section: null\n`)).toBe(false);
+    expect(configOnlyTightens(base, edit("  threshold: 80\n", "  threshold: 90\n  future_option:\n"))).toBe(false);
+  });
 });
 
 describe("two separated edits of one workflow file (git's --unified=0 form and with context)", () => {

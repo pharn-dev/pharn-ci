@@ -280,7 +280,7 @@ function read(text: string): WorkflowLayout | null {
 
     const loc: WorkflowLineLocation = { kind: "step", job: job.id, step: job.steps.length - 1 };
     let runStep: WorkflowStep | null = null;
-    if (stepKv !== null && step !== null) {
+    if (stepKv !== null) {
       if (stepKeys.has(stepKv.key)) return null;
       stepKeys.add(stepKv.key);
       if (stepKv.key === "run") {

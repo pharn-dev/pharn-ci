@@ -1,4 +1,4 @@
-import { type PharnConfig, parseConfig } from "../config.js";
+import { type PharnConfig, parseConfig, parseYamlSubset } from "../config.js";
 import { isStricterMode } from "../testIntegrityMode.js";
 
 // The config rule of the level of CONFIG_CHANGED_IN_DIFF (CORE-415): an edit of the pharn-ci config in use is read as
@@ -35,6 +35,25 @@ function withoutTightenable(config: PharnConfig): Record<string, unknown> {
 }
 
 /**
+ * The raw YAML map without the three settings the rule compares apart, and without a section left empty. Compared as
+ * written, so a key `parseConfig` skips (a null value, unknown names included) still counts as a difference.
+ */
+function rawWithoutTightenable(map: ReturnType<typeof parseYamlSubset>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...map };
+  const strip = (section: string, keys: readonly string[]) => {
+    const value = out[section];
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+    const rest: Record<string, unknown> = { ...value };
+    for (const key of keys) delete rest[key];
+    if (Object.keys(rest).length > 0) out[section] = rest;
+    else delete out[section];
+  };
+  strip("coverage", ["threshold", "exclude"]);
+  strip("test_integrity", ["mode"]);
+  return out;
+}
+
+/**
  * Whether the head copy of the config only tightens the base copy: `coverage.threshold` equal or raised,
  * `coverage.exclude` a subset of the base list (entries removed, none added), `test_integrity.mode` equal or stricter,
  * and every other setting structurally equal. A setting only one copy carries is a difference, except an exclusion
@@ -65,5 +84,8 @@ export function configOnlyTightens(baseText: string, headText: string): boolean 
     if (baseMode === undefined || headMode === undefined || !isStricterMode(headMode, baseMode)) return false;
   }
 
-  return deepEqual(withoutTightenable(base), withoutTightenable(head));
+  return (
+    deepEqual(withoutTightenable(base), withoutTightenable(head)) &&
+    deepEqual(rawWithoutTightenable(parseYamlSubset(baseText)), rawWithoutTightenable(parseYamlSubset(headText)))
+  );
 }

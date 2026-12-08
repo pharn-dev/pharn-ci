@@ -31299,6 +31299,20 @@ function withoutTightenable(config) {
   }
   return out;
 }
+function rawWithoutTightenable(map) {
+  const out = { ...map };
+  const strip2 = (section, keys) => {
+    const value = out[section];
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+    const rest = { ...value };
+    for (const key of keys) delete rest[key];
+    if (Object.keys(rest).length > 0) out[section] = rest;
+    else delete out[section];
+  };
+  strip2("coverage", ["threshold", "exclude"]);
+  strip2("test_integrity", ["mode"]);
+  return out;
+}
 function configOnlyTightens(baseText, headText) {
   let base;
   let head;
@@ -31320,7 +31334,7 @@ function configOnlyTightens(baseText, headText) {
   if (baseMode !== headMode) {
     if (baseMode === void 0 || headMode === void 0 || !isStricterMode(headMode, baseMode)) return false;
   }
-  return deepEqual(withoutTightenable(base), withoutTightenable(head));
+  return deepEqual(withoutTightenable(base), withoutTightenable(head)) && deepEqual(rawWithoutTightenable(parseYamlSubset(baseText)), rawWithoutTightenable(parseYamlSubset(headText)));
 }
 
 // ../core/src/configChange/diffCopies.ts
@@ -32803,7 +32817,7 @@ function read(text) {
     }
     const loc = { kind: "step", job: job.id, step: job.steps.length - 1 };
     let runStep = null;
-    if (stepKv !== null && step !== null) {
+    if (stepKv !== null) {
       if (stepKeys.has(stepKv.key)) return null;
       stepKeys.add(stepKv.key);
       if (stepKv.key === "run") {

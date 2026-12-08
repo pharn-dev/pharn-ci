@@ -2630,9 +2630,10 @@ run. What it does not do:
   change adds, deletes or renames the config, or git shows it as binary or cuts it at a cap; the head copy was not
   read; the two copies do not agree with the diff (in the CLI, a working-tree config that differs from the committed
   head); a copy does not parse (an unknown key included); a setting differs that is not one of the three
-  tightenings, or only one copy carries it. Workflow, over the whole run: test-integrity mode `off`; any entry of the
-  diff left out of the signals as `linguist-vendored`; a changed file a signal reads cut by the changed-line cap or the
-  line-length cap; any TI10, TI11 or TI14 finding. Workflow, for each file: a file in the folder that is not a `.yml`
+  tightenings, or only one copy carries it (an exclusion list absent from a copy reads as empty, so removing the whole
+  list is a tightening), a key written with a null value included. Workflow, over the whole run: test-integrity mode
+  `off`; any entry of the diff left out of the signals as `linguist-vendored`; a changed file a signal reads cut by
+  the changed-line cap or the line-length cap; any TI10, TI11 or TI14 finding. Workflow, for each file: a file in the folder that is not a `.yml`
   or `.yaml` file directly in it; a workflow that is added, deleted, renamed, shown as binary or cut; a copy that was
   not read in full (not supplied, dropped as too large, or on an unavailable side, as with a diff from the compare
   API); copies that do not agree with the diff; a layout the reader does not follow; and a changed line under `on:` or
