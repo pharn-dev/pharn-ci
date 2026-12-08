@@ -66,6 +66,29 @@ check are unaffected, so a run below its threshold still fails.
 - **Not tied to a commit.** The sign-off belongs to the pull request: a later push keeps the label. Remove the label
   to have the new commits judged again. See [docs/LIMITS.md](LIMITS.md).
 
+## Runs on the default branch
+
+The quick start also runs on `push` to the default branch, so each merge leaves a run that records what landed.
+
+- **What is compared.** The pushed commit against the branch's previous head, `before` in the push event (the
+  `base-ref` default above): all the commits of one push are measured together as one change. In `report.json`,
+  `meta.headSha` is the pushed commit and `meta.baseSha` is `before`.
+- **No pull request.** A push run posts no comment, never asks for the [accept label](#accept-label) and reads no
+  pull request through the GitHub API (no pull request, label, event or commit list). The job summary and
+  `report.json` carry the report. A block finding signed off with the label on the pull request blocks again here.
+- **The upload.** With `id-token: write` the run is [uploaded](upload.md) like any other, with `meta.event: push`
+  and `meta.prNumber: null`. pharn.dev joins it to the merged pull request whose merge commit is `meta.headSha`.
+- **The step result.** `fail-on-verdict` defaults to `true` on every event, so a `fail` verdict fails a push run
+  too: a change that landed past a failing check (an admin merge, a direct push) turns the default branch red. To
+  have a push run report only, set `fail-on-verdict: ${{ github.event_name != 'push' }}` on the pharn-ci step: it
+  is `false` on `push` and stays `true` on pull requests and merge-queue entries, which keep gating.
+- **The cost.** Your tests run once more for each push to the default branch, on top of the pull request's runs.
+- **Concurrency.** The quick start's group line, `pharn-ci-${{ github.event.pull_request.number || github.sha }}`,
+  groups a pull request's runs by its number and gives every push and merge-queue entry a group of its own (its
+  commit SHA), and `cancel-in-progress` is true only for `pull_request`, so a default-branch run is never cancelled
+  or replaced by a newer merge. What a push run misses (a first push, a force push, a squash merge) is in
+  [docs/LIMITS.md](LIMITS.md#2-when-an-input-is-missing).
+
 ## Fork PRs: comment from workflow_run
 
 On a PR from a fork the `pull_request` token is read-only, so pharn-ci can only write the job

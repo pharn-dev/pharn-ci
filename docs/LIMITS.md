@@ -1727,6 +1727,16 @@ run), an error the accept label never lowers. A head the index read, with a base
   that is in the checkout fails the step in every mode, and the compare API is not tried. A
   `base-ref` you set that is found neither in the checkout nor through the GitHub API is not
   `DIFF_UNAVAILABLE`: it fails the step, like a bad `--base` in the CLI.
+- **A run on the default branch measures the push as one change.** A `push` run diffs the pushed commit against
+  `before`, the branch's head before the push, from the last commit the two share
+  ([Runs on the default branch](action.md#runs-on-the-default-branch)). A first push to a branch, and a force push
+  whose `before` is all zeros, have no previous commit: the run reports `DIFF_UNAVAILABLE` (an error when a threshold
+  is set or in `test-integrity: block`, as above) and `meta.baseSha` is null, so nothing that push landed is
+  measured. A force push whose `before` is a real commit is measured against that old head, so every rewritten
+  commit counts as added; with `fetch-depth: 0` the old head is often not in the checkout (no branch points to it
+  any more), and the diff then comes from the compare API, with no readable test text. A squash merge lands the
+  whole pull request as one commit, and a push of several commits is measured as one change: the run does not say
+  which commit added a line.
 - **Test integrity in `block` fails closed on an unreadable change, with these limits.**
   `TEST_INTEGRITY_INDEX_UNAVAILABLE` is an error in mode `block` when TI02 and TI05, or TI09, did not run at all
   (the test text could not be read and a test file or a test-runner config is modified, or no `python3` was found and a `.py`

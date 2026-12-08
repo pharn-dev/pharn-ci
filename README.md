@@ -44,18 +44,20 @@ dependency of the project, or `vitest run --coverage` writes no report.
 ```yaml
 # .github/workflows/pharn-ci.yml
 name: pharn-ci
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [main] # your default branch: its runs record what landed
 
 permissions:
   contents: read
   pull-requests: write
   id-token: write # pharn-ci fetches your org policy from pharn.dev and, with the default upload: auto, uploads the redacted report and run metadata there; remove it and pharn-ci makes no call to pharn.dev
 
-# One run per PR at a time, so concurrent pushes do not race on the sticky comment. The github.ref
-# fallback gives each merge-queue entry its own group, since merge_group events have no PR number.
+# One run per pull request at a time (a newer push cancels the older run); every push to the default branch and every merge-queue entry gets its own group, so its run is never cancelled or replaced.
 concurrency:
-  group: pharn-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: pharn-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   pharn-ci:
@@ -91,6 +93,9 @@ jobs:
   [`examples/policy-strict.json`](examples/policy-strict.json) raises them to block. Which cheat fails and which warns:
   [Test integrity](docs/checks/test-integrity.md#what-fails-in-the-quick-start).
 - `timeout-minutes: 5` bounds a slow GitHub or pharn.dev without cutting a normal run short.
+- `push` to `main` (put your default branch there) runs pharn-ci on each merge as well. Each pushed commit has its
+  own `concurrency` group (`github.sha`) and `cancel-in-progress` holds only for pull requests, so a newer merge never
+  cancels or replaces that run: [Runs on the default branch](docs/action.md#runs-on-the-default-branch).
 - Release tags are exact versions, never moved or deleted, but unsigned: pin the tag's full commit SHA for integrity.
 - Leave out `coverage-file` and pharn-ci looks for the report at the usual paths (`coverage/lcov.info`, `lcov.info`,
   `coverage.xml`, ...). Workflows for vitest, jest, pytest, .NET and cargo are in

@@ -12,18 +12,20 @@
 # Add `with: threshold: 80` for the diff-coverage gate: the step then also fails when diff coverage is below 80%
 # or cannot be measured. An org policy, fetched with id-token: write below, can add more failures.
 name: pharn-ci
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [main] # your default branch: its runs record what landed
 
 permissions:
   contents: read
   pull-requests: write
   id-token: write # pharn-ci fetches your org policy from pharn.dev and, with the default upload: auto, uploads the redacted report and run metadata there; remove it and pharn-ci makes no call to pharn.dev
 
-# One run per PR at a time, so concurrent pushes do not race on the sticky comment. The github.ref
-# fallback gives each merge-queue entry its own group, since merge_group events have no PR number.
+# One run per pull request at a time (a newer push cancels the older run); every push to the default branch and every merge-queue entry gets its own group, so its run is never cancelled or replaced.
 concurrency:
-  group: pharn-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: pharn-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   pharn-ci:

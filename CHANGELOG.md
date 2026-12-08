@@ -108,6 +108,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- The README quick start and the five `examples/workflows/` also run on `push` to the default branch (CORE-464).
+  Their `concurrency` group falls back to `github.sha` instead of `github.ref`, and `cancel-in-progress` is
+  `${{ github.event_name == 'pull_request' }}`, so every push and merge-queue entry has a group of its own and a
+  newer merge never cancels or replaces the run that records what the one before it landed. `docs/action.md` says
+  what a default-branch run compares, that it posts no comment and is uploaded with `event: push`, that a `fail`
+  verdict fails it by default and that `fail-on-verdict: ${{ github.event_name != 'push' }}` makes it report only;
+  `docs/LIMITS.md` names what it misses (a first push, a force push, a squash merge). No behaviour changes.
 - TI11 judges a test command changed in place as a pair (CORE-412): a removed test command with an added line at its
   position in the same changed block is no finding when both read as the same test run (`npm test` to
   `npx vitest run --coverage`, `pytest` to `python -m pytest`, `npm test` to `npm run test:coverage` through the root

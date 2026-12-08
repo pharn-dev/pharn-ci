@@ -21,10 +21,14 @@ config's copy at the merge base cannot be read ([Config](config.md)). A local `g
 the checkout fails the step in every mode. Without a threshold, pharn-ci never fails the step on coverage alone, but
 `test-integrity: block` can fail it. With a merge queue, add `merge_group` to `on:`; pharn-ci diffs
 the queued change against the queue's base (`merge_group.base_sha`). The `concurrency` group
-cancels an older run when a new commit is pushed; without it, two runs that each post the sticky
-comment are cleaned up to one, but the older run may write last. Keep the `|| github.ref`
-fallback: a `merge_group` event has no PR number, so without it every queue entry shares one group
-and cancels the others' required check.
+cancels an older pull request run when a new commit is pushed to it; without it, two runs that each post the sticky
+comment are cleaned up to one, but the older run may write last. Keep the `|| github.sha`
+fallback: a `push` or `merge_group` event has no PR number, and GitHub keeps at most one waiting run per group and
+replaces it when a newer one queues, so a shared group would drop a merge's run or another queue entry's required
+check. With the commit SHA each push and each queue entry has a group of its own. The `push` trigger runs pharn-ci
+on each merge to the default branch (put yours in place of `main`), and `cancel-in-progress` is true only on
+`pull_request`, so that run is never cancelled or replaced:
+[Runs on the default branch](action.md#runs-on-the-default-branch).
 
 `test-integrity: block` makes a block-level test-integrity finding fail the check: a deleted, removed, skipped or
 emptied test, a `.only`, an expected value edited to match a source change, an always-true assertion, a loosened runner
