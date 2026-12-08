@@ -15,7 +15,7 @@ const PINNED_USES = /uses:\s*[\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*$
 const USES_LINE = /^\s*(?:-\s+)?uses:\s*(.*)$/;
 const PHARN_REF = /^pharn-dev\/pharn-ci@[0-9a-f]{40}$/;
 // The GitHub expression is joined from parts, so it is not read as a JS template placeholder.
-const GROUP = ["group: pharn-ci-", "$", "{{ github.event.pull_request.number || github.ref }}"].join("");
+const GROUP = ["group: pharn-ci-", "$", "{{ github.event.pull_request.number || github.sha }}"].join("");
 
 const indentOf = (line: string) => line.length - line.trimStart().length;
 

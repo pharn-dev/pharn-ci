@@ -98,6 +98,9 @@ flowchart LR
 | Report   | Core builds a Report v2 object. Every report produced in tests is validated against `schema/report.v2.json`.                                |
 | Render   | The comment, job summary and CLI text are renderings of that report, never a separate source of truth.                                     |
 
+On a `push` to the default branch the same steps run against the branch's previous head, with no PR comment:
+see [Runs on the default branch](action.md#runs-on-the-default-branch).
+
 ## Example PR comment
 
 > <img src="https://raw.githubusercontent.com/pharn-dev/pharn-ci/515998146a22a1886341d94236e4138e1777c13a/docs/assets/pharn-logo.svg" alt="pharn" width="48" height="48">

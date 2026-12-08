@@ -3,7 +3,9 @@
 When the job grants `id-token: write` and the organization installed the Pharn GitHub App, the Action uploads the run
 to pharn.dev, so the app can keep the history of runs and comment on the pull request itself. The `upload` input
 (`auto` by default, or `never`) is in the [Action reference](action.md); it is read only from the workflow,
-never from `.pharn/ci.yml`, so a pull request cannot turn it on or off.
+never from `.pharn/ci.yml`, so a pull request cannot turn it on or off. A run on the default branch (`push`) is
+uploaded like any other, with `event: push` and no pull request number (`prNumber: null`); pharn.dev joins it to the
+merged pull request by its merge commit ([Runs on the default branch](action.md#runs-on-the-default-branch)).
 
 **What is sent.** One gzip archive of two files, `report.json` and `meta.json`, and three requests: one `POST` to ask
 the app for a signed storage URL, one `PUT` of the archive to that URL, and one `POST` to register the run. Only the OIDC
