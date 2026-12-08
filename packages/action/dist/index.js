@@ -37496,7 +37496,7 @@ var BARE_SCALARS = [
 var DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2}):(\d{2}))?)?$/;
 var LOCAL_TIME = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 var DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-var isLeapYear = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
+var isLeapYear2 = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
 function isClock(hour, minute, second) {
   return Number(hour) <= 23 && Number(minute) <= 59 && (second === void 0 || Number(second) <= 60);
 }
@@ -37508,7 +37508,7 @@ function isDateOrTime(raw) {
   const [, year, month, day, hour, minute, second, offsetHour, offsetMinute] = stamp;
   const m = Number(month);
   if (m < 1 || m > 12) return false;
-  const days = m === 2 && isLeapYear(Number(year)) ? 29 : DAYS_IN_MONTH[m - 1];
+  const days = m === 2 && isLeapYear2(Number(year)) ? 29 : DAYS_IN_MONTH[m - 1];
   const d = Number(day);
   if (d < 1 || d > days) return false;
   if (hour !== void 0 && !isClock(hour, minute, second)) return false;
