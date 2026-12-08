@@ -1,0 +1,19 @@
+diff --git a/NOTES.md b/NOTES.md
+new file mode 100644
+index 0000000..3c2b1a0
+--- /dev/null
++++ b/NOTES.md
+@@ -0,0 +1,2 @@
++# Notes
++The math helpers check their arguments.
+diff --git a/src/math.js b/src/math.js
+index 1d2e3f4..5a6b7c8 100644
+--- a/src/math.js
++++ b/src/math.js
+@@ -3,0 +4,6 @@ export function add(a, b) {
++  if (typeof a !== "number") {
++    throw new TypeError("a must be a number");
++  }
++  if (typeof b !== "number") {
++    throw new TypeError("b must be a number");
++  }

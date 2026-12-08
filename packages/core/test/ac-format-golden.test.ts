@@ -147,7 +147,8 @@ describe("golden reports and the coverage format", () => {
       signals: [],
       languages: [],
     });
-    const { testIntegrity: _testIntegrity, ...v1Shape } = { ...committed, schemaVersion: "1" };
+    // CORE-466: `changes` is taken out with `testIntegrity`; it is newer than the v1 shape the hash pins.
+    const { testIntegrity: _testIntegrity, changes: _changes, ...v1Shape } = { ...committed, schemaVersion: "1" };
     expect(sha256(asFile({ ...v1Shape, diffCoverage: previousDiffCoverage, messages: messagesWithoutPartial }))).toBe(
       GOLDEN_JSON_SHA256,
     );

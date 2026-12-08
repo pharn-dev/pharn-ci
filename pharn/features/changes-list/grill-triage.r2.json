@@ -1,0 +1,12 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "535e3867c932aa6e163dcb081e4b943910aab4f139532e264bec4a846f007abc",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "A claim in the plan is wrong and the build would publish it: step 6 tells the build to write 'about 3 MiB (3,145,728 bytes)' into docs/output.md as the size of the rest of the report at which the upload can cross 5 MiB, and the Approach and the first risk repeat it. That figure is 5 MiB minus the 2 MiB budget, but the budget is measured on the changes object alone and report.json holds it one level deeper, where every line after the first gains two bytes. Triage re-measured this with node on four range-heavy and hunk-heavy shapes: the object takes 1.11 to 1.16 times its standalone bytes inside the report, so at its cap it can take about 2.43 MB and the room left is about 2.8 MB (about 2.7 MiB), roughly 330,000 bytes less than the plan's number, and the error is on the side that tells a reader an upload is safe when it is not. The re-plan must change step 6, the Approach's G1-1 item and the first risk: either derive the threshold from the in-report size (compute it, do not copy a figure from the finding or from this reason, which differ slightly) or state the limit without a byte number. Nothing else needs to move: the cap, the measure of the budget, AC-5 (3,635,692 bytes on the prototype) and the code steps stand, and the SPEC does not need to change for this."
+    }
+  ]
+}

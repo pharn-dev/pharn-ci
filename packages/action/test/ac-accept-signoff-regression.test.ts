@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { withCore95Ti14Before } from "../../core/test/core95-ti14.js";
 import { foldCoverageBar, foldLogoPin } from "../../core/test/helpers.js";
 import { foldHintsToBase } from "../../core/test/hints-at-base.js";
+import { withoutChangesJson } from "../../core/test/without-changes.js";
 import { withoutFix, withoutFixJson } from "../../core/test/without-fix.js";
 
 // check() and renderMarkdown() are loaded inside the test body: the AC tests are written before the accept label
@@ -383,7 +384,8 @@ describe("the accept label leaves the existing signals, hints, golden outputs an
         name === "report.md"
           ? foldHintsToBase(foldIntegrityColumn(foldCoverageBar(foldLogoPin(bytes.toString("utf8")))))
           : name === "report.json"
-            ? withoutFixJson(bytes.toString("utf8"))
+            ? // CORE-466: report.json also gained the top-level `changes`; it is taken out as well.
+              withoutFixJson(withoutChangesJson(bytes.toString("utf8")))
             : bytes;
       expect(sha256(asAtBase), name).toBe(GOLDEN_AT_BASE[name]);
     }

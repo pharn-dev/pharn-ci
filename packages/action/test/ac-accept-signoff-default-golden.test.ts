@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { VERSION } from "../../core/src/version.js";
+import { withoutChangesJson } from "../../core/test/without-changes.js";
 import { withoutFixJson } from "../../core/test/without-fix.js";
 import { harness } from "./harness.js";
 
@@ -35,7 +36,8 @@ describe("a default Action run's report is the golden report", () => {
     // base commit's bytes stay pinned.
     expect(
       createHash("sha256")
-        .update(withoutFixJson(golden.toString("utf8")))
+        // CORE-466: the golden also gained the top-level `changes`; it is taken out as well.
+        .update(withoutFixJson(withoutChangesJson(golden.toString("utf8"))))
         .digest("hex"),
     ).toBe(GOLDEN_AT_BASE);
     // The Action reports the package VERSION; the golden file keeps the "0.1.0" its core tests pass to check().

@@ -1,3 +1,4 @@
+import type { ReportChanges } from "./changes.js";
 import type { CoverageFormat } from "./coverage/types.js";
 import { coverageNotDiscoveredText } from "./coverageDiscovery.js";
 import type { ReportDependencies } from "./dependencies/check.js";
@@ -36,6 +37,8 @@ export interface Report {
   messages: Message[];
   /** Test-integrity findings; always present. */
   testIntegrity: ReportTestIntegrity;
+  /** Every changed file with its added-line ranges and hunk positions (since 0.13.0); present when the diff was read, absent when it is unavailable, never rendered. */
+  changes?: ReportChanges;
   /** The org policy's findings; present only when a policy was asked for and is in force or unavailable. */
   policy?: ReportPolicy;
   /** Stale agent instructions (SI01 to SI03; SI04 is not emitted); present only when there is at least one finding. */
@@ -476,6 +479,8 @@ export interface BuildReportInput {
    * not read).
    */
   testIndexUnavailable?: TestIndexUnavailable | undefined;
+  /** The changed files with their added-line ranges and hunk positions (see `buildChanges`); copied into `changes`. Absent adds no key. */
+  changes?: ReportChanges | undefined;
   /** The tests-changed summary (see `summarizeTestChanges`); fills `testIntegrity.changes`. Absent adds nothing. */
   testChanges?: ReportTestChanges | undefined;
   /**
@@ -894,6 +899,7 @@ export function buildReport(input: BuildReportInput): Report {
       ...(input.testChanges === undefined ? {} : { changes: input.testChanges }),
       ...(exercise === undefined ? {} : { exercise: reportExercise(exercise) }),
     },
+    ...(input.changes === undefined ? {} : { changes: input.changes }),
     ...(input.policy === undefined ? {} : { policy: input.policy }),
     ...(input.staleInstructions === undefined || input.staleInstructions.length === 0
       ? {}

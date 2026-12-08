@@ -1,0 +1,52 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "c9b53f4f7a348c1c67159d23902e430ce562e0ae58db94af5d21293ac96e0052",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Checked this run: packages/core/src/diffCoverage.ts puts no cap on uncoveredLines and packages/action/src/upload.ts:198 skips the upload above UPLOAD_REPORT_MAX_BYTES, so the plan's 5 MiB claim rests on AC-5's fully covered shape alone. The re-plan must either show what bounds the rest of the report, or name the limit in Risks and in step 6's docs/output.md text: the 2 MiB cap bounds changes, not the report, so a report whose other parts are above about 3 MiB can now cross the upload limit and be skipped as too_large where it uploaded before. The cap itself stays as the SPEC fixes it; if the limit cannot be named without contradicting the SPEC's 5 MiB constraint line, the re-plan should say that it is a SPEC question."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "The plan contradicts itself: step 2 sets linesTruncated for a dropped unsafe number while step 5's schema text allows it only for a per-file cap cut, and step 1 can skip a header in the middle so hunks stops being the first 1000. HUNK_HEADER in unified.ts matches any digit run, so the case is reachable from a hand-made diff text. No acceptance criterion depends on it, so a re-plan can settle it: pick one shape that keeps hunks and addedLines a prefix (for example stop keeping at the first position that is not a safe integer), and write the same rule in the builder, the schema description and docs/output.md. If no shape fits the SPEC's presence rule for linesTruncated, the re-plan should name it as a SPEC question instead of widening the rule on its own."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "proceed",
+      "reason": "The SPEC's Constraints already decide this: path is DiffFile.path as it is, and pharn-app's reader is out of scope. It adds no new kind of data: diffCoverage.ts:71 writes the same raw file.path into diffCoverage.files today, so report.json and the upload already carry uncleaned paths; JSON.stringify escapes control characters and lone surrogates, the upload redacts string leaves, and step 9's changes-build test covers those path shapes. What a downstream reader must assume belongs to CORE-467's data-handling text. A re-plan may add one sentence to the path description saying the text is as the diff gives it."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "A retune of the reader's bound would not pass silently: AC-4 (b) asks for exactly the first 1000 hunks through check(), and step 9's diff-hunk-headers test pins 1001 headers keeping 1000, so either direction of change fails a test. That is the tie the finding asks for; where the constant is declared is a style point the build does not need."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "The difference is already stated where the build reads it: the SPEC's Scope asks for all four numbers of every hunk, for every file, with no option and a cap of 1000, and its Constraints say keepRanges and newRanges must not change for their callers. newRanges is opt-in, new side only and never on deleted files (unified.ts:473), so it cannot serve. Saying so in the doc comment of step 1 is a wording improvement, not a plan change."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "Step 12 cannot be carried out as written. Counted this run, lines over 400 characters already exist in schema/report.v2.json (9), docs/output.md (23), CHANGELOG.md (8) and packages/action/dist/index.js (11), and step 5's description of changes is one JSON string that will be longer than that. The re-plan must narrow the check to what the SPEC's constraint names (files whose text the test-integrity signals keep: test files and source modules) and say plainly that the schema, the docs, the changelog and the rebuilt bundle are outside it."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "proceed",
+      "reason": "Handled by the plan's discovery paragraph: the whole suite ran on the prototype and the plan names every test that failed, so the six named pins ran and stayed green, and the Risks section says a pin the prototype missed is a re-plan. Checked this run as well: of the six, only ac-precision-v030-schema and ac-py-index-docs mention a file this change edits, the first in a comment and the second while hashing schema/report.v1.json, which is not touched. Listing them as checked is a wording point."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "proceed",
+      "reason": "Outside what the plan or the build can do: the SPEC's non-goals and Constraints give docs/THREAT-MODEL.md and SECURITY.md to CORE-467 and forbid editing them here, and the plan's Risks already says the two pull requests should land in the same release. The merge order is decided by whoever merges the two pull requests, so it is reported to the run's caller as an open point rather than sent back to the plan."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "proceed",
+      "reason": "A minor improvement the build can make without a plan change: nothing in the plan forbids a fixed seed, no test under packages/core/test calls Math.random today (only the purity tests name it), and tests there already use a seeded mulberry32 generator (ac-p11-monotone.test.ts, ac-polset-soundness.test.ts), which is the pattern the build would follow. A re-plan may add the words fixed seed to step 9."
+    }
+  ]
+}

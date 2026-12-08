@@ -1,0 +1,15 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/changes-list/PLAN.md:269",
+      "problem": "Step 6 tells the build to publish in docs/output.md the in-report size of changes at its cap as 'about 2.45 MB' (decimal megabytes) right next to the threshold 'about 2.6 MiB' and the 5 MiB limit, while docs/output.md and the other docs state every size in MiB; a reader who adds the two figures as one unit gets 5.05, over the 5 MiB limit, so the text reads as if it contradicts itself (2.45 MB is about 2.33 MiB, and 2.33 + 2.6 is under 5); the published figure should use MiB (about 2.3 MiB) or drop the in-report figure.",
+      "evidence": "take about 2.45 MB of `report.json`."
+    }
+  ]
+}

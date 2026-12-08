@@ -1,0 +1,15 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/changes-list/PLAN.md:234",
+      "problem": "The 2 MiB budget is measured on JSON.stringify(changes, null, 2) on its own, but in report.json and the upload's report.json the object sits one level deeper, so each of its lines gains two spaces of indentation: measured this run with node, a range-heavy changes object takes about 11 to 16 percent more bytes inside the report than its standalone size (ratio 1.157 for one-line ranges, 1.113 for 1000 hunks per file), so a changes object at its cap can occupy about 2.4 MB of report.json and the report-without-changes size at which the upload can tip over 5 MiB is about 2.7 MB (about 2.6 MiB), not the 'about 3 MiB (3,145,728 bytes)' that step 6 writes into docs/output.md and the risks repeat; the published limit should be derived from the in-report size or stated without that number.",
+      "evidence": "no byte cap (`diffCoverage.files[].uncoveredLines` is never cut). So a report that is over about 3 MiB"
+    }
+  ]
+}

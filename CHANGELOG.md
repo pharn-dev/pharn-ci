@@ -9,6 +9,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- The report has an optional top-level `changes` object (CORE-466): every file of the diff with its added-line ranges
+  and its hunk header positions, paths and numbers only, capped at 3000 files, 1000 ranges and 1000 hunks per file and
+  2 MiB of its own JSON, and never rendered in the comment or the job summary. The 2 MiB cap bounds `changes`, not the
+  whole report. It is present whenever the diff was read and absent when the diff is unavailable; see
+  [`docs/output.md`](docs/output.md#changed-files).
 - TI11 blocks a pull request path filter that matches every path (CORE-622): a `pull_request` or `pull_request_target`
   trigger whose `paths-ignore` holds `**` (or `**/*`, `**/**`), or whose `paths` is empty or only negations, stops the
   workflow on every pull request, so its tests never run. It reads both copies of each changed workflow in a read of
