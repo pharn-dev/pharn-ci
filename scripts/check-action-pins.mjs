@@ -8,16 +8,19 @@ import { join } from "node:path";
 const dirs = [".github/workflows", ".github/actions"];
 const SHA = /^[0-9a-f]{40}$/;
 // Every `uses` key on a line: plain or quoted, at the start of the line, after `-`, or inside a flow mapping such as
-// `- { uses: actions/checkout@v4 }`. A false positive (a quoted string that holds "uses:") is preferred over a miss.
-const USES = /(?:^|[\s{,-])["']?uses["']?\s*:\s*['"]?([^\s'"#,}]+)/g;
+// `- { uses: actions/checkout@v4 }` or a flow sequence such as `[uses: actions/checkout@v4]`. A false positive (a
+// quoted string that holds "uses:") is preferred over a miss.
+const USES = /(?:^|[\s[{,-])["']?uses["']?\s*:\s*['"]?([^\s'"#,}]+)/g;
 // A `uses` key with no value on its line: the value is on the next line, only a comment follows, or a flow mapping is split after the key.
 const USES_EMPTY = /(?:^|[\s{,-])["']?uses["']?\s*:\s*["']?\s*$/;
 // A double-quoted mapping key with an escape in it: YAML decodes `"\x75ses"` or `"\u0075ses"` to `uses`, which USES
-// cannot see, so any such key fails (CORE-425). A false positive is preferred over a miss.
-const ESCAPED_KEY = /(?:^|[\s{,-])"(?:[^"\\]|\\.)*\\.(?:[^"\\]|\\.)*"\s*:/;
+// cannot see, so any such key fails (CORE-425). A false positive is preferred over a miss. Each `\` starts exactly one
+// escape and nothing else can match it, so a long run of escapes is read in linear time.
+const ESCAPED_KEY = /(?:^|[\s[{,-])"(?:[^"\\]*\\.)+[^"\\]*"\s*:/;
 // The explicit-key marker `?` (`? uses` with `: value` on the next line) as the first token of a line, also after `- `,
-// or after `{` or `,` in a flow mapping: the key and its value can sit on different lines, so any such key fails (CORE-425).
-const EXPLICIT_KEY = /(?:^[ \t]*(?:-[ \t]+)*|[{,][ \t]*)\?(?:[ \t]|$)/;
+// or after `{`, `[` or `,` in a flow collection: the key and its value can sit on different lines, so any such key fails
+// (CORE-425).
+const EXPLICIT_KEY = /(?:^[ \t]*(?:-[ \t]+)*|[[{,][ \t]*)\?(?:[ \t]|$)/;
 // A line that opens a block scalar (`run: |`, `script: >-`, `- |`): its more-indented lines are text, not keys.
 const BLOCK_SCALAR = /^([ \t]*)((?:-[ \t]+)*)(.*)$/;
 const BLOCK_INDICATOR = /(?:^|:[ \t])[ \t]*[|>][0-9+-]*$/;

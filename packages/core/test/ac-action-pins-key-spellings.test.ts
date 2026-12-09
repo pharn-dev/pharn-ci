@@ -90,4 +90,24 @@ describe("CORE-425: Action pins fails on an escaped or explicit uses key", () =>
     expect(repo.status).toBe(0);
     expect(repo.stdout).toContain(OK);
   });
+
+  it("AC-5: names the line of a plain, escaped or explicit uses key that opens a flow sequence", () => {
+    const plain = runPins("jobs:\n  a:\n    steps: [uses: actions/checkout@v4]\n");
+    expect(plain.status).toBe(1);
+    expect(plain.stderr).toContain(`${X}:3  actions/checkout@v4`);
+
+    const escaped = runPins(`jobs:\n  a:\n    steps: ["\\x75ses": actions/checkout@${SHA}]\n`);
+    expect(escaped.status).toBe(1);
+    expect(escaped.stderr).toContain(`${X}:3  ${ESCAPED}`);
+
+    const explicit = runPins(`jobs:\n  a:\n    steps: [? uses : actions/checkout@${SHA}]\n`);
+    expect(explicit.status).toBe(1);
+    expect(explicit.stderr).toContain(`${X}:3  ${EXPLICIT}`);
+  });
+
+  it("AC-6: still names an escaped key after a long run of escapes", () => {
+    const run = runPins(steps(`- "${"\\x75".repeat(20000)}ses": actions/checkout@${SHA}`));
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(`${X}:4  ${ESCAPED}`);
+  });
 });
