@@ -107,6 +107,11 @@ describe("tallyJunit and failuresAllQuarantined", () => {
       quarantinedFailures: 2,
       unquarantinedFailures: 3,
       quarantinedIds: ["api.users::creates a user", "io.read::reads a file"],
+      unquarantinedIds: [
+        "api.orders::cancels an order",
+        "io.read::reads a stream",
+        "math.add::adds <negative> numbers & zero",
+      ],
     });
     expect(tallyJunit(results, undefined).quarantinedFailures).toBe(0);
   });

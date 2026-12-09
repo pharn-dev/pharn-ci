@@ -8,6 +8,8 @@ const formatCount = (n: number, one: string, many: string): string => `${n} ${n 
 
 /** The most ids `flaky.quarantined` holds. */
 export const FLAKY_QUARANTINED_CAP = 200;
+/** The most ids `flaky.unquarantined` holds. */
+export const FLAKY_UNQUARANTINED_CAP = 200;
 /** The most paths a JUnit message names. */
 const NAMED_PATHS = 10;
 
@@ -20,6 +22,8 @@ export interface FlakyTally {
   unquarantinedFailures: number;
   /** The distinct ids of the quarantined failures, sorted in code-unit order (all of them, no cap). */
   quarantinedIds: string[];
+  /** The distinct ids of the failed and errored cases that are not on the list, sorted in code-unit order (all of them, no cap). */
+  unquarantinedIds: string[];
 }
 
 /**
@@ -30,6 +34,7 @@ export interface FlakyTally {
 export function tallyJunit(results: JunitResults, quarantine: readonly string[] | undefined): FlakyTally {
   const listed = new Set(quarantine ?? []);
   const quarantinedIds = new Set<string>();
+  const unquarantinedIds = new Set<string>();
   let failed = 0;
   let quarantinedFailures = 0;
   for (const testCase of results.cases) {
@@ -38,6 +43,8 @@ export function tallyJunit(results: JunitResults, quarantine: readonly string[] 
     if (listed.has(testCase.id)) {
       quarantinedFailures++;
       quarantinedIds.add(testCase.id);
+    } else {
+      unquarantinedIds.add(testCase.id);
     }
   }
   return {
@@ -46,6 +53,7 @@ export function tallyJunit(results: JunitResults, quarantine: readonly string[] 
     quarantinedFailures,
     unquarantinedFailures: failed - quarantinedFailures,
     quarantinedIds: [...quarantinedIds].sort(byCodeUnit),
+    unquarantinedIds: [...unquarantinedIds].sort(byCodeUnit),
   };
 }
 
@@ -132,6 +140,9 @@ export function junitReport(
       quarantined: tally.quarantinedIds.slice(0, FLAKY_QUARANTINED_CAP),
       quarantinedFailures: tally.quarantinedFailures,
       unquarantinedFailures: tally.unquarantinedFailures,
+      ...(tally.unquarantinedIds.length === 0
+        ? {}
+        : { unquarantined: tally.unquarantinedIds.slice(0, FLAKY_UNQUARANTINED_CAP) }),
     },
     messages,
   };

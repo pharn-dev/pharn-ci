@@ -96,7 +96,9 @@ export interface ReportInjection {
 /**
  * The `flaky` object of the report: the run's JUnit results under the org's quarantine list. `quarantined` holds the
  * distinct ids of the quarantined tests that failed in this run, sorted in code-unit order, at most 200; `uploaded` is
- * true only when the normalised results were stored on pharn.dev.
+ * true only when the normalised results were stored on pharn.dev. `unquarantined` holds the distinct ids
+ * of the other failed tests, sorted the same way, at most 200; it is absent when every failed test is quarantined or
+ * none failed.
  */
 export interface ReportFlaky {
   uploaded: boolean;
@@ -105,6 +107,7 @@ export interface ReportFlaky {
   quarantined: string[];
   quarantinedFailures: number;
   unquarantinedFailures: number;
+  unquarantined?: string[];
 }
 
 /** One finding of an org-policy rule, as the report carries it. */
@@ -917,7 +920,15 @@ export function buildReport(input: BuildReportInput): Report {
             })),
           },
         }),
-    ...(input.flaky === undefined ? {} : { flaky: { ...input.flaky, quarantined: [...input.flaky.quarantined] } }),
+    ...(input.flaky === undefined
+      ? {}
+      : {
+          flaky: {
+            ...input.flaky,
+            quarantined: [...input.flaky.quarantined],
+            ...(input.flaky.unquarantined === undefined ? {} : { unquarantined: [...input.flaky.unquarantined] }),
+          },
+        }),
     ...(input.dependencies === undefined ? {} : { dependencies: input.dependencies.report }),
     ...(input.meta === undefined ? {} : { meta: input.meta }),
   });

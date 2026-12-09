@@ -1,0 +1,98 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "flaky-unquarantined-failures",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "flaky-unquarantined-failures",
+    "spec_content_hash": "0dae81ae877dda904bd07c330ca7c3e698e464f775d38933e7071f536de87038"
+  },
+  "mapping": {
+    "path": "pharn/features/flaky-unquarantined-failures/AC-TESTS.md",
+    "sha256": "ae908d5e616dae34318123489717c4998cf36289cf331693260be90e96858030"
+  },
+  "files": [
+    {
+      "path": "packages/action/test/ac-flaky-unquarantined-paths.test.ts",
+      "sha256": "9ba41c4c9d465c64774b7ba061ae9b65248068e59fac092d02c67aa24119fa5d"
+    },
+    {
+      "path": "packages/core/test/ac-flaky-unquarantined-render.test.ts",
+      "sha256": "0eb2bc2c285e588a5a8eacc5c27ab0a0bae0e2a18a56bf8eedc5e85fb4667bc3"
+    },
+    {
+      "path": "packages/core/test/ac-flaky-unquarantined-report.test.ts",
+      "sha256": "33926dbf30ae7f356f7832b33eab00e5d448700ee94f4beaa4f1ebc1d9eafc86"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "63c31d6526cac9b4147b34fcd7e6e0a9e0cf34bb0658e29818d9fca132816045",
+    "files_sha256": "38a9511b5c8d186d1a17400359bd3b2e9d9f9266fc40bb6223958ab074612f48",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "310e065bb6537d44f991d29983ba4ec8f3055b9148ec86d701394ae03f835887"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-flaky-unquarantined-report.test.ts::flaky.unquarantined in the report › AC-1: holds each failed or errored test that is not quarantined once, in code-unit order, capped at 200, and validates"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-flaky-unquarantined-render.test.ts::the not-quarantined block of the Flaky section › AC-2: lists the first 20 ids as inert code spans after the counts line, then says how many more there are"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/action/test/ac-flaky-unquarantined-paths.test.ts::flaky.unquarantined through the CLI and the Action › AC-3: the CLI's report and markdown, and the Action's report, job summary and uploaded report.json, hold only the unlisted failed test"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

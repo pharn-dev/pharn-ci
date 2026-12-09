@@ -125,7 +125,8 @@ The text names every file and says how many findings the cap of 20 per file left
 `testIntegrity.signals`.
 
 The optional `flaky` object (since 0.8.0) holds `uploaded`, `testCount`, `failed`, `quarantined` (up to 200 ids),
-`quarantinedFailures` and `unquarantinedFailures`; it is present when at least one JUnit file was parsed.
+`quarantinedFailures` and `unquarantinedFailures`, and `unquarantined` (up to 200 ids of the other failed tests, absent
+when there are none); it is present when at least one JUnit file was parsed.
 
 ## Changed files
 

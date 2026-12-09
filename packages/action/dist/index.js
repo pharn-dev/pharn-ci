@@ -30508,7 +30508,13 @@ function buildReport(input) {
         }))
       }
     },
-    ...input.flaky === void 0 ? {} : { flaky: { ...input.flaky, quarantined: [...input.flaky.quarantined] } },
+    ...input.flaky === void 0 ? {} : {
+      flaky: {
+        ...input.flaky,
+        quarantined: [...input.flaky.quarantined],
+        ...input.flaky.unquarantined === void 0 ? {} : { unquarantined: [...input.flaky.unquarantined] }
+      }
+    },
     ...input.dependencies === void 0 ? {} : { dependencies: input.dependencies.report },
     ...input.meta === void 0 ? {} : { meta: input.meta }
   });
@@ -37320,10 +37326,12 @@ function detectInjection(diff, settings2) {
 // ../core/src/junit/flaky.ts
 var formatCount = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 var FLAKY_QUARANTINED_CAP = 200;
+var FLAKY_UNQUARANTINED_CAP = 200;
 var NAMED_PATHS2 = 10;
 function tallyJunit(results, quarantine) {
   const listed2 = new Set(quarantine ?? []);
   const quarantinedIds = /* @__PURE__ */ new Set();
+  const unquarantinedIds = /* @__PURE__ */ new Set();
   let failed2 = 0;
   let quarantinedFailures = 0;
   for (const testCase of results.cases) {
@@ -37332,6 +37340,8 @@ function tallyJunit(results, quarantine) {
     if (listed2.has(testCase.id)) {
       quarantinedFailures++;
       quarantinedIds.add(testCase.id);
+    } else {
+      unquarantinedIds.add(testCase.id);
     }
   }
   return {
@@ -37339,7 +37349,8 @@ function tallyJunit(results, quarantine) {
     failed: failed2,
     quarantinedFailures,
     unquarantinedFailures: failed2 - quarantinedFailures,
-    quarantinedIds: [...quarantinedIds].sort(byCodeUnit)
+    quarantinedIds: [...quarantinedIds].sort(byCodeUnit),
+    unquarantinedIds: [...unquarantinedIds].sort(byCodeUnit)
   };
 }
 function namedPaths(paths) {
@@ -37392,7 +37403,8 @@ function junitReport(results, quarantine) {
       failed: tally.failed,
       quarantined: tally.quarantinedIds.slice(0, FLAKY_QUARANTINED_CAP),
       quarantinedFailures: tally.quarantinedFailures,
-      unquarantinedFailures: tally.unquarantinedFailures
+      unquarantinedFailures: tally.unquarantinedFailures,
+      ...tally.unquarantinedIds.length === 0 ? {} : { unquarantined: tally.unquarantinedIds.slice(0, FLAKY_UNQUARANTINED_CAP) }
     },
     messages
   };
@@ -51595,14 +51607,30 @@ function flakyOf(report) {
   const counts2 = [f.testCount, f.failed, f.quarantinedFailures, f.unquarantinedFailures];
   if (!counts2.every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
   if (!Array.isArray(f.quarantined) || !f.quarantined.every((id) => typeof id === "string")) return null;
+  if (f.unquarantined !== void 0) {
+    if (!Array.isArray(f.unquarantined) || !f.unquarantined.every((id) => typeof id === "string")) return null;
+  }
   return f;
 }
+var UNQUARANTINED_ROWS = 20;
 function flakyLines(report, maxRows) {
   const flaky2 = flakyOf(report);
   if (flaky2 === null) return [];
   const tests = countOf(flaky2.testCount, "test", "tests");
   const failed2 = flaky2.failed === 0 ? "none failed" : `${flaky2.failed} failed \xB7 ${flaky2.quarantinedFailures} of ${countOf(flaky2.failed, "failure", "failures")} quarantined`;
   const lines = ["### \u{1F9EB} Flaky", "", `${tests} \xB7 ${failed2}`, ""];
+  const open3 = flaky2.unquarantined ?? [];
+  if (open3.length > 0) {
+    lines.push(
+      `<details><summary>${countOf(open3.length, "failed test", "failed tests")} not quarantined</summary>`,
+      ""
+    );
+    for (const id of open3.slice(0, UNQUARANTINED_ROWS)) lines.push(`- ${code(id)}`);
+    if (open3.length > UNQUARANTINED_ROWS) {
+      lines.push(`- _\u2026and ${open3.length - UNQUARANTINED_ROWS} more not shown; report.json lists them._`);
+    }
+    lines.push("", "</details>", "");
+  }
   const ids = flaky2.quarantined;
   if (ids.length > 0) {
     lines.push(`<details><summary>Quarantined failures (${ids.length})</summary>`, "");

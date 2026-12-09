@@ -30,7 +30,9 @@ hex digits of the 32-bit FNV-1a hash of the whole id. The app's quarantine list 
 `flaky.quarantine: false`: a failed test on the list counts in `flaky.quarantinedFailures` and is listed in the
 section, any other in `flaky.unquarantinedFailures`, and one `FLAKY_QUARANTINED_FAILURES` info message gives the
 counts. Only the app's own answer carries the list; a pull request cannot add one, and no input or `.pharn/ci.yml` key
-names one. The report's `flaky` object holds the counts and up to 200 quarantined ids that failed.
+names one. The section also lists the failed tests that are not quarantined in a collapsed block, at most 20 ids and
+then a count of the rest; the id shown is the one to put on a quarantine list. The report's `flaky` object holds the
+counts, up to 200 quarantined ids that failed and up to 200 ids of the other failed tests (`flaky.unquarantined`).
 
 **Upload.** When the run is [uploaded](../upload.md), the archive also holds `junit/results.xml`: a
 minimal JUnit document pharn-ci rebuilds from what it read (suite, class name, name, id, time, status, and for a failure
