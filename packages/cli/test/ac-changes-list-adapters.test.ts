@@ -71,8 +71,40 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
+// Variables that point git at another repository: an inherited one (a git hook running this suite) would send the
+// fixture commands and the CLI's own git calls there instead of the temporary repository.
+const GIT_LOCATION_VARIABLES = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_COMMON_DIR",
+] as const;
+
+function repositoryEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: "1" };
+  for (const name of GIT_LOCATION_VARIABLES) delete env[name];
+  return env;
+}
+
+/** Runs `body` with the git location variables removed from `process.env`, which the in-process CLI's git inherits. */
+async function withoutGitLocation<T>(body: () => Promise<T>): Promise<T> {
+  const saved = new Map<string, string>();
+  for (const name of GIT_LOCATION_VARIABLES) {
+    const value = process.env[name];
+    if (value !== undefined) saved.set(name, value);
+    delete process.env[name];
+  }
+  try {
+    return await body();
+  } finally {
+    for (const [name, value] of saved) process.env[name] = value;
+  }
+}
+
 const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } });
+  execFileSync("git", args, { cwd, encoding: "utf8", env: repositoryEnv() });
 
 function put(dir: string, files: Record<string, string>): void {
   for (const [path, content] of Object.entries(files)) {
@@ -125,9 +157,8 @@ async function cliReport(repo: Repository): Promise<unknown> {
   deps.stderr = (chunk) => {
     err += chunk;
   };
-  const code = await main(
-    ["check", "--base", repo.baseSha, "--coverage", "coverage/lcov.info", "--format", "json"],
-    deps,
+  const code = await withoutGitLocation(() =>
+    main(["check", "--base", repo.baseSha, "--coverage", "coverage/lcov.info", "--format", "json"], deps),
   );
   if (out === "") throw new Error(`no report was printed (exit ${code}): ${err}`);
   return JSON.parse(out);

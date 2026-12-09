@@ -77,28 +77,33 @@ function addedRanges(lines: readonly number[]): { ranges: [number, number][]; cu
   return { ranges, cut };
 }
 
-/** The hunk headers of one file up to the first position that is not a safe integer of at least 0, at most `MAX_CHANGED_HUNKS`. */
-function listedHunks(file: DiffFile): ReportChangeHunk[] {
+/**
+ * The hunk headers of one file up to the first position that is not a safe integer of at least 0, at most
+ * `MAX_CHANGED_HUNKS`. `cut` is true when the cap stopped the list and a safe header followed; an unsafe header ends the
+ * list unmarked.
+ */
+function listedHunks(file: DiffFile): { hunks: ReportChangeHunk[]; cut: boolean } {
   const hunks: ReportChangeHunk[] = [];
   for (const header of file.hunkHeaders ?? []) {
     const { oldStart, oldLines, newStart, newLines } = header;
     if (![oldStart, oldLines, newStart, newLines].every((n) => Number.isSafeInteger(n) && n >= 0)) break;
-    if (hunks.length >= MAX_CHANGED_HUNKS) break;
+    if (hunks.length >= MAX_CHANGED_HUNKS) return { hunks, cut: true };
     hunks.push({ oldStart, oldLines, newStart, newLines });
   }
-  return hunks;
+  return { hunks, cut: false };
 }
 
 function changedFile(file: DiffFile): ReportChangedFile {
   const { ranges, cut } = file.status === "deleted" ? { ranges: [], cut: false } : addedRanges(file.addedLines);
+  const listed = listedHunks(file);
   return {
     path: file.path,
     ...(file.status === "renamed" ? { oldPath: file.oldPath } : {}),
     status: file.status,
     ...(file.binary === true ? { binary: true as const } : {}),
     addedLines: ranges,
-    hunks: listedHunks(file),
-    ...(cut || file.hunkHeadersCut === true ? { linesTruncated: true as const } : {}),
+    hunks: listed.hunks,
+    ...(cut || listed.cut || file.hunkHeadersCut === true ? { linesTruncated: true as const } : {}),
   };
 }
 

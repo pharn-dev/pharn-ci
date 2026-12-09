@@ -31014,21 +31014,22 @@ function listedHunks(file) {
   for (const header2 of file.hunkHeaders ?? []) {
     const { oldStart, oldLines, newStart, newLines } = header2;
     if (![oldStart, oldLines, newStart, newLines].every((n) => Number.isSafeInteger(n) && n >= 0)) break;
-    if (hunks.length >= MAX_CHANGED_HUNKS) break;
+    if (hunks.length >= MAX_CHANGED_HUNKS) return { hunks, cut: true };
     hunks.push({ oldStart, oldLines, newStart, newLines });
   }
-  return hunks;
+  return { hunks, cut: false };
 }
 function changedFile(file) {
   const { ranges, cut: cut2 } = file.status === "deleted" ? { ranges: [], cut: false } : addedRanges(file.addedLines);
+  const listed2 = listedHunks(file);
   return {
     path: file.path,
     ...file.status === "renamed" ? { oldPath: file.oldPath } : {},
     status: file.status,
     ...file.binary === true ? { binary: true } : {},
     addedLines: ranges,
-    hunks: listedHunks(file),
-    ...cut2 || file.hunkHeadersCut === true ? { linesTruncated: true } : {}
+    hunks: listed2.hunks,
+    ...cut2 || listed2.cut || file.hunkHeadersCut === true ? { linesTruncated: true } : {}
   };
 }
 function buildChanges(files) {

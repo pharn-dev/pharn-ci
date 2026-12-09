@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildChanges,
   MAX_CHANGED_FILES,
+  MAX_CHANGED_HUNKS,
   MAX_CHANGED_PATH_UNITS,
   MAX_CHANGED_RANGES,
   MAX_CHANGES_BYTES,
@@ -78,6 +79,22 @@ describe("buildChanges: one entry", () => {
     const headers = only(entry("a.ts", { hunkHeaders: [header(1)], hunkHeadersCut: true }));
     expect(headers?.hunks).toEqual([header(1)]);
     expect(headers?.linesTruncated).toBe(true);
+  });
+
+  it("sets linesTruncated when a hand-built entry has more than 1000 safe hunk headers, and not at exactly 1000", () => {
+    const headers = Array.from({ length: MAX_CHANGED_HUNKS + 1 }, (_, i) => header(2 * i + 1));
+    expect(MAX_CHANGED_HUNKS).toBe(1000);
+    const cut = only(entry("a.ts", { hunkHeaders: headers }));
+    expect(cut?.hunks).toEqual(headers.slice(0, MAX_CHANGED_HUNKS));
+    expect(cut?.linesTruncated).toBe(true);
+    const exact = only(entry("a.ts", { hunkHeaders: headers.slice(0, MAX_CHANGED_HUNKS) }));
+    expect(exact?.hunks).toHaveLength(MAX_CHANGED_HUNKS);
+    expect("linesTruncated" in (exact ?? {})).toBe(false);
+    const unsafeNext = only(
+      entry("a.ts", { hunkHeaders: [...headers.slice(0, MAX_CHANGED_HUNKS), { ...header(1), newStart: 2 ** 53 }] }),
+    );
+    expect(unsafeNext?.hunks).toHaveLength(MAX_CHANGED_HUNKS);
+    expect("linesTruncated" in (unsafeNext ?? {})).toBe(false);
   });
 
   it("writes oldPath only on a rename and binary only when true", () => {
