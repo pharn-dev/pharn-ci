@@ -163,7 +163,9 @@ where one says otherwise.
   removed, or a pattern added in an `exclude: [..]` list or under an added `exclude:` key, that the copies do not show
   (copies given to `check()` that do not match the diff), the diff-line finding is kept: the copies never drop a finding
   the diff lines give. A bare list item that only a known pattern makes an exclusion, and a threshold the line reader
-  cannot compare, are not kept; the copies settle those.
+  cannot compare, are not kept; the copies settle those. An exclusion item in the diff lines is read as the config
+  reads it, a double-quoted item decoded (`"gen/\u002a\u002a"` is `gen/**`), so an escaped pattern rewritten in plain
+  form, or the other way round, is no new pattern.
 - **Where a finding sits.** When the committed copies decide, an exclusion finding is on the line that holds a new
   pattern: the added line of the first new pattern, else the first added `exclude:` line. A `coverage.file` item that
   equals an exclusion pattern is not that line, so with such an item and a real new exclusion in one change the finding
@@ -193,6 +195,10 @@ where one says otherwise.
   space or a tab, as YAML says. A `#` after any other Unicode space (U+00A0, U+3000, U+FEFF, ...) is not a comment
   to YAML, and the config refuses it with an error naming the character, so `threshold: 50<U+00A0># lowered` can no
   longer set a gate TI14 does not see.
+- **The config path is matched exactly.** TI14 and `CONFIG_CHANGED_IN_DIFF` find the config in the diff by its exact
+  repo-relative path, case included. A `config` input or `--config` that names `.pharn/CI.yml` on a case-insensitive file
+  system while git holds `.pharn/ci.yml` reads the file but gives neither for an edit to it. The operator sets that
+  input, not the pull request; name the config as git stores it.
 - **Any new pattern counts.** An exclusion that swaps one generated directory for another is reported like one that
   hides source; the finding is a prompt for a reviewer, and the exclusion's pattern is not judged.
 - **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8). A diff that reaches

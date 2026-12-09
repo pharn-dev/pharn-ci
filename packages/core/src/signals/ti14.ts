@@ -96,7 +96,10 @@ interface Candidate {
   owned: boolean;
 }
 
-/** The exclusion patterns the added lines of this file introduce, in file order. */
+/**
+ * The exclusion patterns the added lines of this file introduce, in file order. An item is read as the config reads it
+ * (`scalarText`: a double-quoted item decoded), so `"gen/\u002a\u002a"` and `gen/**` are one pattern.
+ */
 function addedExclusions(hunks: ReadonlyArray<{ added: DiffLineText[] }>, known: ReadonlySet<string>): Candidate[] {
   const found: Candidate[] = [];
   for (const hunk of hunks) {
@@ -106,11 +109,11 @@ function addedExclusions(hunks: ReadonlyArray<{ added: DiffLineText[] }>, known:
       const consecutive = entry.line === previous + 1;
       previous = entry.line;
       const kv = keyValue(entry.text);
-      const item = kv === null ? listItem(entry.text) : null;
+      const item = kv === null ? listItem(entry.text, scalarText) : null;
       if (kv !== null) {
         owner = null;
         if (kv.key !== "exclude") continue;
-        const flow = flowItems(kv.value);
+        const flow = flowItems(kv.value, scalarText);
         if (flow !== null) for (const value of flow) found.push({ value, line: entry.line, owned: true });
         else if (kv.value === "") owner = { indent: kv.indent };
       } else if (item !== null) {
@@ -130,18 +133,21 @@ function addedExclusions(hunks: ReadonlyArray<{ added: DiffLineText[] }>, known:
   return found;
 }
 
-/** The exclusion-shaped values the removed lines of this file held: list items and `exclude: [..]` items. */
+/**
+ * The exclusion-shaped values the removed lines of this file held: list items and `exclude: [..]` items, read as the
+ * config reads them (a double-quoted item decoded), as the added ones are.
+ */
 function removedValues(hunks: ReadonlyArray<{ removed: DiffLineText[] }>): Set<string> {
   const values = new Set<string>();
   for (const hunk of hunks) {
     for (const entry of hunk.removed) {
       const kv = keyValue(entry.text);
       if (kv !== null) {
-        const flow = kv.key === "exclude" ? flowItems(kv.value) : null;
+        const flow = kv.key === "exclude" ? flowItems(kv.value, scalarText) : null;
         if (flow !== null) for (const value of flow) values.add(normalizedPattern(value));
         continue;
       }
-      const item = listItem(entry.text);
+      const item = listItem(entry.text, scalarText);
       if (item !== null) values.add(normalizedPattern(item));
     }
   }
