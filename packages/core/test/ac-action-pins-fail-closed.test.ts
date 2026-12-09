@@ -1,0 +1,177 @@
+// CORE-425 follow-up: the `Action pins` script (scripts/check-action-pins.mjs) must fail closed on the spellings that
+// a second review of PR 356 found still passing: quotes that pair up in an unexpected way and hid a `uses:` behind a
+// `#` or a `|`, a flow collection whose key ends one line and whose `:` starts the next, an alias used as a key, a
+// local action file outside .github, `[uses:` with its value on the next line, a line break other than \n, a `#`
+// after a no-break space and a `uses:` value the script cannot read. Honest workflows still pass.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+
+const REPO = fileURLToPath(new URL("../../../", import.meta.url));
+const SCRIPT = join(REPO, "scripts", "check-action-pins.mjs");
+const SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1";
+const OK = "ok   every workflow action is pinned to a commit SHA";
+const QUOTE = "quote that may not close on its line: keep a quoted value on one line";
+const FLOW = "flow collection ({ or [) not closed on its line: keep it on one line";
+const SPLIT = "line starts with ':': write a key and its ':' on one line";
+const ALIAS = "alias (*) used as a key: write the key plainly, as in uses:";
+const BREAK = "line break other than \\n inside a line: end lines with \\n";
+const EMPTY = "uses: with no value on its line";
+const UNREADABLE = "uses: with a value this script cannot read: write the ref plainly";
+
+const temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+type Run = { status: number | null; stdout: string; stderr: string };
+
+/** Writes `files` (path relative to a new temp dir -> text) and runs the pins script there, optionally in a git repo. */
+function runFiles(files: Record<string, string>, git: string[][] = []): Run {
+  const dir = mkdtempSync(join(tmpdir(), "pharn-pins-"));
+  temps.push(dir);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(dir, dirname(path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  for (const args of git) {
+    const result = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+  }
+  const result = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+const runPins = (workflow: string): Run => runFiles({ ".github/workflows/x.yml": workflow });
+const steps = (...lines: string[]) => `jobs:\n  a:\n    steps:\n${lines.map((line) => `      ${line}\n`).join("")}`;
+const X = join(".github", "workflows", "x.yml");
+
+/** Expects the run to fail and to name each `line  message` pair of `x.yml`. */
+function expectFails(run: Run, ...entries: [number, string][]) {
+  expect(run.status).toBe(1);
+  for (const [line, message] of entries) expect(run.stderr).toContain(`${X}:${line}  ${message}`);
+}
+
+describe("CORE-425 follow-up: Action pins fails closed on the spellings a second review found", () => {
+  it("AC-1: a quote in a plain value no longer hides a later uses behind a `#` or a `|`", () => {
+    expectFails(
+      runPins(steps("- name: rock 'n roll", "- { name: 'x #', uses: actions/checkout@v4 }")),
+      [4, QUOTE],
+      [5, "actions/checkout@v4"],
+    );
+    expectFails(runPins(steps("- { name: a:'b, run: 'x #', uses: actions/checkout@v4 }")), [4, "actions/checkout@v4"]);
+    expectFails(
+      runPins(steps('- name: say "hi', '- { name: "x #", uses: actions/checkout@v4 }')),
+      [4, QUOTE],
+      [5, "actions/checkout@v4"],
+    );
+    expectFails(
+      runPins(steps("- name: rock 'n roll", "- { name: 'x: |", "    ', uses: actions/checkout@v4 }")),
+      [5, QUOTE],
+      [6, "actions/checkout@v4"],
+    );
+  });
+
+  it("AC-2: a value with a quote that may not close fails even when every uses is pinned", () => {
+    expectFails(runPins(steps("- name: rock 'n roll", `  uses: actions/checkout@${SHA}`)), [4, QUOTE]);
+    expectFails(runPins(steps('- run: echo "multi', '    line"', `  uses: actions/checkout@${SHA}`)), [4, QUOTE]);
+  });
+
+  it("AC-3: names a flow collection split between a key and its `:`, plain, quoted or escaped", () => {
+    for (const key of ["uses", '"uses"', "'uses'", '"\\x75ses"']) {
+      expectFails(runPins(steps(`- { name: x, ${key}`, `  : actions/checkout@${SHA} }`)), [4, FLOW], [5, SPLIT]);
+    }
+    expectFails(runPins(steps('- { name: x, "us\\', `  es": actions/checkout@${SHA} }`)), [4, QUOTE], [4, FLOW]);
+    expectFails(runPins(steps("- [", `    { uses: actions/checkout@${SHA} } ]`)), [4, FLOW]);
+  });
+
+  it("AC-4: names an alias used as a key, with or without a space before the `:`", () => {
+    const workflow = (key: string) => `jobs:\n  a:\n    env: { K: &k uses }\n    steps:\n      - ${key}: x@${SHA}\n`;
+    expectFails(runPins(workflow("*k ")), [5, ALIAS]);
+    expectFails(runPins(workflow("*k")), [5, ALIAS]);
+    expectFails(runPins(`jobs:\n  a:\n    env: { K: &k uses }\n    steps: [{ *k : x@${SHA} }]\n`), [4, ALIAS]);
+  });
+
+  it("AC-5: reads every action.yml or action.yaml, also outside .github, with or without git", () => {
+    const composite = "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@v4\n";
+    const files = {
+      "action.yml": composite,
+      "tools/x/action.yml": composite,
+      "tools/y/Action.YAML": composite,
+      ".github/workflows/x.yml": steps("- uses: ./tools/x"),
+    };
+    const plain = runFiles(files);
+    expect(plain.status).toBe(1);
+    for (const path of ["action.yml", join("tools", "x", "action.yml"), join("tools", "y", "Action.YAML")]) {
+      expect(plain.stderr).toContain(`${path}:4  actions/checkout@v4`);
+    }
+
+    const ignored = { ...files, ".gitignore": "node_modules\n", "node_modules/z/action.yml": composite };
+    const git = runFiles(ignored, [
+      ["init", "-q"],
+      ["add", "."],
+    ]);
+    expect(git.status).toBe(1);
+    expect(git.stderr).toContain("tools/x/action.yml:4  actions/checkout@v4");
+    expect(git.stderr).toContain("tools/y/Action.YAML:4  actions/checkout@v4");
+    expect(git.stderr).not.toContain("node_modules");
+
+    const pinned = runFiles({ "tools/x/action.yml": composite.replace("@v4", `@${SHA}`) }, [["init", "-q"]]);
+    expect(pinned.stderr).toBe("");
+    expect(pinned.status).toBe(0);
+    expect(pinned.stdout).toContain(OK);
+  });
+
+  it("AC-6: names `[uses:` with its value on the next line, as after `{` or `-`", () => {
+    expectFails(runPins(`jobs:\n  a:\n    steps: [uses:\n      actions/checkout@${SHA}]\n`), [3, EMPTY]);
+    expectFails(runPins(`jobs:\n  a:\n    steps: [uses: # note\n      actions/checkout@${SHA}]\n`), [3, EMPTY]);
+  });
+
+  it("AC-7: names a line break other than \\n inside a line, in a block scalar too", () => {
+    expectFails(runPins(steps("- run: echo hi # c\r      - uses: actions/checkout@v4")), [4, BREAK]);
+    expectFails(runPins(steps("- run: |", "    echo hi\u2028      - uses: actions/checkout@v4")), [5, BREAK]);
+    expectFails(runPins(steps("- run: echo\u0085- uses: x")), [4, BREAK]);
+  });
+
+  it("AC-8: reads past a `#` after a no-break space, and names a uses value it cannot read", () => {
+    expectFails(runPins(steps("- { name: x,\u00a0# , uses: actions/checkout@v4 }")), [4, "actions/checkout@v4"]);
+    expectFails(runPins(steps('- uses: \u00a0"#"')), [4, UNREADABLE]);
+    expectFails(runPins(steps("- { uses: , name: x }")), [4, UNREADABLE]);
+  });
+
+  it("AC-9: still passes honest quotes, comments, flow collections and block scalars", () => {
+    const run = runPins(
+      steps(
+        `- uses: actions/checkout@${SHA} # v4 "quoted" comment, it's fine`,
+        "  name: it's here # it's fine",
+        `  if: contains(github.ref, '#') && "a" != 'b'`,
+        `  with: { a: '[', b: "{x", c: 'it''s', d: "say \\"hi\\"" }`,
+        "- run: |",
+        `    echo "it's`,
+        "    echo 'x",
+        "    : not a key",
+        "- run: >-",
+        "    jq '.a",
+        `- run: echo 'a' "b" # done`,
+        '- name: "Ready? # not a comment"',
+        `  uses: "actions/setup-node@${SHA}"`,
+        "  env: { A: [1, 2], B: '*.txt' }",
+        "- uses: ./local",
+      ),
+    );
+    expect(run.stderr).toBe("");
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain(OK);
+  });
+
+  it("AC-10: still names each rule's line after a long run of the text it reads", () => {
+    const long = "a".repeat(50000);
+    expectFails(runPins(`jobs:\n  a:\n    env: { K: &k uses }\n    steps:\n      - *${long} : x\n`), [5, ALIAS]);
+    expectFails(runPins(steps(`- uses:${" ".repeat(50000)}# ${long}`)), [4, EMPTY]);
+    expectFails(runPins(steps(`- name: ${"'' ".repeat(20000)}'x`)), [4, QUOTE]);
+    expectFails(runPins(steps(`- name: x${"[".repeat(50000)}`)), [4, FLOW]);
+  });
+});
