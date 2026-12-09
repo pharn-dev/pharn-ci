@@ -95,6 +95,14 @@ describe("release.yml npm jobs (CORE-418)", () => {
   });
 
   it("keeps no npm token anywhere in the workflow", () => {
-    expect(code).not.toMatch(/NODE_AUTH_TOKEN|NPM_TOKEN|secrets\./);
+    expect(code).not.toMatch(/NODE_AUTH_TOKEN|NPM_TOKEN/);
+    // CORE-148: the only secrets are the release app's id and key, read by the tag job alone (docs/RELEASING.md,
+    // The release app). No npm job, and no other job, reads a secret.
+    expect(code).not.toMatch(/secrets\s*\[/);
+    const secrets = [...code.matchAll(/\bsecrets\b(?:\.([A-Za-z0-9_]+))?/g)].map((match) => match[1]);
+    expect(secrets).toEqual(["RELEASE_APP_ID", "RELEASE_APP_PRIVATE_KEY"]);
+    expect(job("publish").match(/\bsecrets\./g) ?? []).toHaveLength(2);
+    expect(job("npm-pack")).not.toMatch(/\bsecrets\b/);
+    expect(job("npm-publish")).not.toMatch(/\bsecrets\b/);
   });
 });

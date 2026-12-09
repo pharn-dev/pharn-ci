@@ -228,7 +228,7 @@ jobs:
           TOKEN="$(jq -n --arg repo "${GITHUB_REPOSITORY#*/}" '{repositories: [$repo], permissions: {contents: "write"}}' \
             | api -X POST -H "Authorization: Bearer $JWT" --data @- \
               "$GITHUB_API_URL/app/installations/$INSTALLATION/access_tokens" | jq -r .token)" \
-            || { echo "::error::could not mint a release app token with contents: write on $GITHUB_REPOSITORY"; exit 1; }
+            || { echo "::error::could not mint a release app token that can write contents on $GITHUB_REPOSITORY"; exit 1; }
           echo "::add-mask::$TOKEN"
           [[ "$TOKEN" =~ ^ghs_ ]] || { echo "::error::the release app token has an unexpected format"; exit 1; }
 
