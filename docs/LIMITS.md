@@ -141,8 +141,8 @@ exclusion no longer matters. The diff lines still say which line a finding sits 
 TI14 falls back to reading the added and removed lines of the config, one line at a time, in these cases: a copy at HEAD
 that cannot be read or does not parse (a symbolic link, a file or a submodule on the way to the config at HEAD, a blob
 over 1 MiB, text that is not UTF-8, or an object the clone does not hold), an unreadable copy at the merge base (a
-shallow checkout, a link), a diff given to `check()` without the copies, a config renamed onto or off the config path, a
-run without `--base`, and a binary config. The fallback never reads "nothing changed". The local diff is
+shallow checkout, a link), a diff given to `check()` without the copies, a config renamed onto or off the config path (off it
+only while another file takes its place at HEAD), a run without `--base`, and a binary config. The fallback never reads "nothing changed". The local diff is
 `--unified=0`, so there are no context lines. The misses below apply only when it falls back to the diff lines, except
 where one says otherwise.
 
@@ -159,6 +159,11 @@ where one says otherwise.
   kept-line cap. Both copies here means the copy at the merge base (or none for a config the change adds, an empty list)
   and a copy the change leaves that parses. It does not apply when the committed copies decide. There is at most one
   exclusion finding per config, the diff-line one when both rules fire.
+- **The diff lines still count.** When the committed copies decide and the diff lines read a threshold lowered or
+  removed, or a pattern added in an `exclude: [..]` list or under an added `exclude:` key, that the copies do not show
+  (copies given to `check()` that do not match the diff), the diff-line finding is kept: the copies never drop a finding
+  the diff lines give. A bare list item that only a known pattern makes an exclusion, and a threshold the line reader
+  cannot compare, are not kept; the copies settle those.
 - **Where a finding sits.** When the committed copies decide, an exclusion finding is on the line that holds a new
   pattern: the added line of the first new pattern, else the first added `exclude:` line. A `coverage.file` item that
   equals an exclusion pattern is not that line, so with such an item and a real new exclusion in one change the finding
@@ -171,7 +176,10 @@ where one says otherwise.
 - **Threshold by line.** Only a plain decimal number on a `threshold:` line counts, read as the config reads it:
   the key and the value may be quoted, a double-quoted value is decoded (`"\u0037\u0030"` is 70), and any number of
   decimals is read. A value moved onto another key, and a threshold set by the workflow input (which the config can
-  only raise, and which is out of the diff's reach) are not seen. A config renamed with no edits shows no lines. In the
+  only raise, and which is out of the diff's reach) are not seen. A config renamed with no edits shows no lines, so
+  the fallback gives it no threshold finding; with the committed copies, a config renamed off the config path with
+  nothing in its place (to `ci.yaml`, `CI.yml` or another directory, none of which pharn-ci reads) is compared as a
+  deleted one, so a threshold it had is a removed threshold, on the line it had at the merge base. In the
   fallback, a removed threshold whose replacement the line cannot be read as a plain number (an empty value, a value
   padded past the 400-character kept-line cap, a padded threshold line) is a finding too: TI14 fails closed rather than
   guess what the config read. When the committed copies decide, the copies are compared as numbers, so a padded value

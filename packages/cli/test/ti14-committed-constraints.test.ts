@@ -11,7 +11,8 @@ import { requiredDeps, type StreamedFake } from "../../node-io/test/required-dep
 // CORE-426: the two SPEC constraints. AC-10: the head copy TI14 reads is HEAD's commit, so it reaches no gate (the
 // report's diff-coverage threshold stays the working tree's 90). AC-11: a config renamed onto the config path is read
 // from its diff lines, whatever the copies would say. Each case runs the CLI's main() with --base and the Action's run()
-// over a real temporary repository. main() and run() are loaded inside each test body.
+// over a real temporary repository. main() and run() are loaded inside each test body. The CORE-426 follow-up at the
+// end adds a config renamed off the config path with nothing in its place: a removed config.
 
 const CONFIG = ".pharn/ci.yml";
 const LCOV = "SF:src/app.ts\nDA:1,1\nend_of_record\n";
@@ -219,6 +220,58 @@ describe("CORE-426: the two constraints, through the CLI and the Action", () => 
         expect(ti14[0]?.path, `${who}: path`).toBe(CONFIG);
         expect(ti14[0]?.detail, `${who}: detail`).toBe(detail);
       }
+    }
+  });
+});
+
+// CORE-426 follow-up: pharn-ci reads only `.pharn/ci.yml`, so a config renamed to `ci.yaml`, `CI.yml` or another directory
+// leaves the repository with no threshold once merged. A rename with no edits shows no diff line, so only the committed
+// copies (the base copy, and no entry at HEAD) can say what it removed.
+const NO_THRESHOLD_CONFIG = ["coverage:", "  file: coverage/lcov.info", "  format: lcov", ""].join("\n");
+const renamedOff: Array<readonly [string, Repo]> = [];
+let renamedOffNoThreshold: Repo;
+
+describe("CORE-426 follow-up: a config renamed off the config path, through the CLI and the Action", () => {
+  beforeAll(() => {
+    for (const target of [".pharn/ci.yaml", ".pharn/CI.yml", "other/ci.yml"]) {
+      const repo = repository({ [CONFIG]: BASE_CONFIG }, (sh, put) => {
+        if (target.startsWith("other/")) put(target, ""); // makes the directory; git mv overwrites it
+        sh("mv", "-f", CONFIG, target);
+      });
+      renamedOff.push([target, repo]);
+    }
+    renamedOffNoThreshold = repository({ [CONFIG]: NO_THRESHOLD_CONFIG }, (sh) => {
+      sh("mv", "-f", CONFIG, ".pharn/ci.yaml");
+    });
+  }, 60_000);
+
+  it("a rename with no edits to ci.yaml, CI.yml or another directory is a removed threshold", async () => {
+    for (const [target, repo] of renamedOff) {
+      // Control: git reports a rename with no edits, off the config path.
+      const diff = execFileSync("git", ["diff", "--find-renames", `${repo.baseSha}...${repo.headSha}`], {
+        cwd: repo.dir,
+        encoding: "utf8",
+      });
+      expect(diff, target).toContain("similarity index 100%");
+      expect(diff, target).toContain(`rename from ${CONFIG}`);
+      expect(diff, target).toContain(`rename to ${target}`);
+      for (const [who, report] of await reports(repo)) {
+        const ti14 = ti14Of(report).map((s) => ({
+          severity: s.severity,
+          path: s.path,
+          line: s.line,
+          detail: s.detail,
+        }));
+        expect(ti14, `${who}: ${target}`).toEqual([
+          { severity: "block", path: CONFIG, line: 4, detail: "Coverage threshold removed (it was 90)." },
+        ]);
+      }
+    }
+  });
+
+  it("a rename off the path of a config with no threshold and no exclusion gives no TI14", async () => {
+    for (const [who, report] of await reports(renamedOffNoThreshold)) {
+      expect(ti14Of(report), who).toEqual([]);
     }
   });
 });
