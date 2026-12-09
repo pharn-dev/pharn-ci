@@ -152,6 +152,11 @@ that worked on the previous release. Before 1.0 the rules are:
    published, and GitHub offers the Marketplace box only on the form that publishes it, so a release
    published without it can never be listed (v0.9.0 could not be). Check that the Marketplace page shows the new
    version.
+   - **An earlier draft.** Before cutting the next release, run `gh release list` and look for an earlier version
+     still marked **Draft** (v0.10.0 stayed one after v0.11.0 and v0.12.0 were out). If that version's
+     `Release smoke` was green, publish it the same way, with the Marketplace box ticked, but untick **Set as the
+     latest release** so the newest release keeps the **Latest** label. A draft whose `Release smoke` was red stays
+     unpublished (step 3).
 5. **The example workflows.** The five files in `examples/workflows/` pin `pharn-dev/pharn-ci` to the release
    commit's full SHA with a `# vX.Y.Z` comment. The release PR cannot set that SHA, since the commit does not exist
    before it merges, so the release PR leaves them on the previous release and a PR after the tag sets the SHA
