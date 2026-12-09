@@ -179,6 +179,13 @@ export interface CheckInput {
    * other gate.
    */
   baseConfigExclude?: readonly string[] | undefined;
+  /**
+   * The config's committed copies at the merge base and at HEAD (CORE-426), `null` for a revision that has no entry at
+   * the config's path; passed only when both are known. TI14 alone reads them, to decide its threshold and exclusion
+   * findings from the parsed copies instead of the diff lines. The head side is HEAD's committed copy, not the working
+   * tree's: `configCopies` holds that one. They never reach diff coverage, a gate, another signal or a report field.
+   */
+  committedConfigCopies?: { base: string | null; head: string | null } | undefined;
   /** Run metadata from the caller (the Action), copied into the report as given. Absent adds no `meta`. */
   meta?: ReportMeta | undefined;
   /**
@@ -470,6 +477,7 @@ export function check(input: CheckInput): Report {
             ...(input.baseConfigExclude !== undefined && input.headConfigExclude !== undefined
               ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } }
               : {}),
+            ...(input.committedConfigCopies === undefined ? {} : { committed: input.committedConfigCopies }),
           }),
           ...detectTI16(signalDiff),
           ...detectTI17(signalDiff, testIntegrity.mode, touched ?? undefined),

@@ -331,20 +331,21 @@ async function runUnsafe(deps: ActionDeps): Promise<Report> {
   // With no local diff (an unavailable diff, PR-number mode) or a diff that leaves it alone, the working tree's copy is
   // read; a missing file the input names fails the step (like the CLI's --config), so a typo cannot drop a threshold.
   const configName = configInput || DEFAULT_CONFIG;
-  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies } = await loadConfigInUse(deps, {
-    path: deps.resolvePath(deps.workspace, configName),
-    name: configName,
-    explicit: configInput !== "",
-    configPath: configInput || undefined,
-    repoRoot: deps.workspace,
-    diff:
-      earlyDiff === undefined || "unavailable" in earlyDiff.diff
-        ? null
-        : "parsed" in earlyDiff.diff
-          ? earlyDiff.diff.parsed
-          : parseUnifiedDiff(earlyDiff.diff.text),
-    revisions: earlyDiff?.revisions,
-  });
+  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies, committedConfigCopies } =
+    await loadConfigInUse(deps, {
+      path: deps.resolvePath(deps.workspace, configName),
+      name: configName,
+      explicit: configInput !== "",
+      configPath: configInput || undefined,
+      repoRoot: deps.workspace,
+      diff:
+        earlyDiff === undefined || "unavailable" in earlyDiff.diff
+          ? null
+          : "parsed" in earlyDiff.diff
+            ? earlyDiff.diff.parsed
+            : parseUnifiedDiff(earlyDiff.diff.text),
+      revisions: earlyDiff?.revisions,
+    });
 
   // An empty input is not given: the config, then the default, applies.
   const rawInputs: RawInputs = {
@@ -491,6 +492,7 @@ async function runUnsafe(deps: ActionDeps): Promise<Report> {
     configPath: configInput || undefined,
     configSource,
     configCopies,
+    committedConfigCopies,
     headConfigExclude,
     baseConfigExclude,
     policy: appliedPolicy,

@@ -54,7 +54,9 @@ function repo(s: Scenario) {
     if (args[0] === "diff") return s.diff;
     return "";
   };
-  const fake = fakeConfigGit({ files: s.base, ...(s.noMergeBase ? { noMergeBase: true } : {}) }, fallback);
+  // The committed HEAD tree holds the scenario's head copy (CORE-426), so TI14 reads both committed copies.
+  const headFiles: Record<string, BaseEntry> = s.head === null ? {} : { [CONFIG]: s.head };
+  const fake = fakeConfigGit({ files: s.base, headFiles, ...(s.noMergeBase ? { noMergeBase: true } : {}) }, fallback);
   const files = new Map<string, string>([[resolve(REPO_ROOT, "coverage/lcov.info"), fixture("coverage.info")]]);
   if (s.head !== null) files.set(resolve(REPO_ROOT, CONFIG), s.head);
   return { ...fake, readFile: async (path: string) => files.get(path) ?? null };

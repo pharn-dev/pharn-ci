@@ -1,0 +1,10 @@
+diff --git a/config/pharn.yml b/.pharn/ci.yml
+similarity index 90%
+rename from config/pharn.yml
+rename to .pharn/ci.yml
+index 3333333..4444444 100644
+--- a/config/pharn.yml
++++ b/.pharn/ci.yml
+@@ -4 +4 @@ coverage:
+-  threshold: 90
++  threshold: 50

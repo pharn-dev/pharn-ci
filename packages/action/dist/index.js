@@ -48954,6 +48954,26 @@ function detectTI12(touched, diff, sources) {
 }
 
 // ../core/src/signals/ti14.ts
+function parsedCopy(text) {
+  if (text === null) return { threshold: void 0, exclude: [] };
+  try {
+    const coverage2 = parseConfig(text).coverage;
+    return { threshold: coverage2?.threshold, exclude: coverage2?.exclude ?? [] };
+  } catch {
+    return null;
+  }
+}
+function plainDecimal(n) {
+  const text = String(n);
+  const match = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(text);
+  if (match === null) return text;
+  const digits = `${match[2]}${match[3] ?? ""}`;
+  const exponent = Number(match[4]);
+  const sign = match[1] ?? "";
+  if (exponent < 0) return `${sign}0.${"0".repeat(-exponent - 1)}${digits}`;
+  const integerLength = exponent + 1;
+  return digits.length <= integerLength ? `${sign}${digits}${"0".repeat(integerLength - digits.length)}` : `${sign}${digits.slice(0, integerLength)}.${digits.slice(integerLength)}`;
+}
 var PLAIN_NUMBER = /^\d+(?:\.\d+)?$/;
 function normalizedPattern(item) {
   try {
@@ -49029,11 +49049,20 @@ function firstExcludeLine(hunks) {
   }
   return first;
 }
+function lastThresholdKeyLine(lines) {
+  let found2 = null;
+  for (const entry of lines) if (keyValue(entry.text)?.key === "threshold") found2 = entry.line;
+  return found2;
+}
 function detectTI14(diff, options) {
   const config = configRepoPath(options.configPath, options.repoRoot);
   if (config === null) return [];
   const known2 = new Set(options.exclude.map(normalizedPattern));
   const signals = [];
+  const renamed = diff.some((f) => f.status === "renamed" && (f.path === config || f.oldPath === config));
+  const baseCopy = options.committed === void 0 || renamed ? null : parsedCopy(options.committed.base);
+  const headCopy = options.committed === void 0 || renamed ? null : parsedCopy(options.committed.head);
+  const copies = baseCopy !== null && headCopy !== null ? { base: baseCopy, head: headCopy } : null;
   for (const file of diff) {
     if (file.path !== config && file.oldPath !== config) continue;
     const path = file.path === config ? file.path : file.oldPath;
@@ -49063,39 +49092,98 @@ function detectTI14(diff, options) {
     }
     const before = removedNumbers[removedNumbers.length - 1];
     const after = addedNumbers[addedNumbers.length - 1];
+    let lineFinding;
     if (before !== void 0 && after !== void 0 && Number(after.value) < Number(before.value)) {
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: after.line,
-        detail: `Coverage threshold lowered from ${before.value} to ${after.value}.`
-      });
+      lineFinding = {
+        rule: "lowered",
+        signal: {
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: after.line,
+          detail: `Coverage threshold lowered from ${before.value} to ${after.value}.`
+        }
+      };
     } else if (before !== void 0 && lastAdded !== void 0 && lastAdded.value === "") {
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: lastAdded.line,
-        detail: `Coverage threshold changed from ${before.value} to a value this check cannot compare.`
-      });
+      lineFinding = {
+        rule: "cannot-compare",
+        signal: {
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: lastAdded.line,
+          detail: `Coverage threshold changed from ${before.value} to a value this check cannot compare.`
+        }
+      };
     } else if (before !== void 0 && !addedThresholdLine) {
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: before.line,
-        detail: `Coverage threshold removed (it was ${before.value}).`
-      });
+      lineFinding = {
+        rule: "removed",
+        signal: {
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: before.line,
+          detail: `Coverage threshold removed (it was ${before.value}).`
+        }
+      };
     }
     const removed = removedValues(file.hunks);
     const fresh = addedExclusions(file.hunks, known2).find(
       (candidate) => !removed.has(normalizedPattern(candidate.value))
     );
-    const line = fresh !== void 0 ? fresh.line : file.path === config && options.copies !== void 0 && widened(options.copies) ? firstExcludeLine(file.hunks) : void 0;
-    if (line !== void 0) {
-      signals.push({ id: "TI14", severity: options.mode, path, line, detail: EXCLUSION_ADDED_DETAIL });
+    const lineExclusion = fresh !== void 0 ? fresh.line : file.path === config && options.copies !== void 0 && widened(options.copies) ? firstExcludeLine(file.hunks) : void 0;
+    if (copies === null) {
+      if (lineFinding !== void 0) signals.push(lineFinding.signal);
+      if (lineExclusion !== void 0) {
+        signals.push({
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: lineExclusion,
+          detail: EXCLUSION_ADDED_DETAIL
+        });
+      }
+      continue;
     }
+    const base = copies.base.threshold;
+    const head = copies.head.threshold;
+    const read2 = (entry, n) => entry !== void 0 && Number(entry.value) === n ? entry.value : plainDecimal(n);
+    if (base !== void 0 && head !== void 0 && head < base) {
+      if (lineFinding?.rule === "lowered" && before !== void 0 && after !== void 0 && Number(before.value) === base && Number(after.value) === head) {
+        signals.push(lineFinding.signal);
+      } else {
+        const readAfter = after !== void 0 && Number(after.value) === head;
+        signals.push({
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: readAfter ? after.line : lastAdded?.line ?? null,
+          detail: `Coverage threshold lowered from ${read2(before, base)} to ${read2(after, head)}.`
+        });
+      }
+    } else if (base !== void 0 && head === void 0) {
+      if (lineFinding?.rule === "removed" && before !== void 0 && Number(before.value) === base) {
+        signals.push(lineFinding.signal);
+      } else {
+        const readBefore = before !== void 0 && Number(before.value) === base;
+        const removedLines = file.hunks.flatMap((hunk) => hunk.removed);
+        signals.push({
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: readBefore ? before.line : lastThresholdKeyLine(removedLines),
+          detail: `Coverage threshold removed (it was ${read2(before, base)}).`
+        });
+      }
+    }
+    const baseSet = new Set(copies.base.exclude.map(normalizedPattern));
+    const newPatterns = new Set(copies.head.exclude.map(normalizedPattern).filter((item) => !baseSet.has(item)));
+    if (newPatterns.size === 0) continue;
+    const added = addedExclusions(file.hunks, newPatterns).find(
+      (candidate) => newPatterns.has(normalizedPattern(candidate.value)) && !removed.has(normalizedPattern(candidate.value))
+    );
+    const exclusionLine = fresh !== void 0 && newPatterns.has(normalizedPattern(fresh.value)) ? fresh.line : added?.line ?? firstExcludeLine(file.hunks);
+    signals.push({ id: "TI14", severity: options.mode, path, line: exclusionLine, detail: EXCLUSION_ADDED_DETAIL });
   }
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
@@ -49360,7 +49448,8 @@ function check(input) {
       repoRoot: input.repoRoot,
       exclude: [...input.exclude ?? [], ...input.headConfigExclude ?? []],
       mode: testIntegrity2.mode,
-      ...input.baseConfigExclude !== void 0 && input.headConfigExclude !== void 0 ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } } : {}
+      ...input.baseConfigExclude !== void 0 && input.headConfigExclude !== void 0 ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } } : {},
+      ...input.committedConfigCopies === void 0 ? {} : { committed: input.committedConfigCopies }
     }),
     ...detectTI16(signalDiff),
     ...detectTI17(signalDiff, testIntegrity2.mode, touched ?? void 0)
@@ -53423,6 +53512,47 @@ function treeEntry(tree, name, oidBytes) {
   }
   return null;
 }
+async function readRegularFile(deps, folderOid, object, name) {
+  const unreadable = { kind: "unreadable" };
+  if (object.object.type !== "blob" || object.object.size > CONFIG_FILE_MAX_BYTES) return unreadable;
+  const trees = await batchRead(deps, [folderOid], "tree");
+  const tree = trees.get(folderOid);
+  if (tree === void 0) return unreadable;
+  const entry = treeEntry(tree, name, folderOid.length / 2);
+  if (entry === null || !REGULAR_FILE_MODES.has(entry.mode) || entry.oid !== object.oid) return unreadable;
+  const contents = await batchRead(deps, [object.oid]);
+  const bytes = contents.get(object.oid);
+  if (bytes === void 0) return unreadable;
+  const text = decodeTestSourceText(bytes);
+  return text === null ? unreadable : { kind: "text", text };
+}
+async function readConfigAtHead(deps, head, path) {
+  const unreadable = { kind: "unreadable" };
+  const segments = path.split("/");
+  const prefixes = segments.map((_, at) => segments.slice(0, at + 1).join("/"));
+  const checked = await batchCheck(deps, [
+    { oid: head, path: "" },
+    ...prefixes.map((prefix) => ({ oid: head, path: prefix }))
+  ]);
+  const root = checked[0];
+  if (root === null || root === void 0 || root.object.type !== "tree") return unreadable;
+  for (let at = 1; at <= segments.length; at++) {
+    const found2 = checked[at];
+    const parent = checked[at - 1];
+    if (parent === null || parent === void 0) return unreadable;
+    if (found2 === null || found2 === void 0) {
+      const trees = await batchRead(deps, [parent.oid], "tree");
+      const tree = trees.get(parent.oid);
+      if (tree === void 0) return unreadable;
+      return treeEntry(tree, segments[at - 1], parent.oid.length / 2) === null ? { kind: "absent" } : unreadable;
+    }
+    if (at < segments.length && found2.object.type !== "tree") return unreadable;
+  }
+  const folder = checked[segments.length - 1];
+  const object = checked[segments.length];
+  if (folder === null || folder === void 0 || object === null || object === void 0) return unreadable;
+  return readRegularFile(deps, folder.oid, object, segments[segments.length - 1]);
+}
 async function readConfigFileAt(deps, options) {
   const unreadable = { kind: "unreadable" };
   try {
@@ -53430,6 +53560,7 @@ async function readConfigFileAt(deps, options) {
     if (isUnsafeTestSourcePath(path) || !isUsableRevision(revisions.base)) return unreadable;
     const resolved = await revisions.resolve();
     if ("unresolved" in resolved) return unreadable;
+    if (options.at === "head") return await readConfigAtHead(deps, resolved.head, path);
     const { mergeBase } = resolved;
     const slash = path.lastIndexOf("/");
     const dir = slash === -1 ? "" : path.slice(0, slash);
@@ -53442,17 +53573,7 @@ async function readConfigFileAt(deps, options) {
     if (root === null || root === void 0 || root.object.type !== "tree") return unreadable;
     if (folder === null || folder === void 0 || folder.object.type !== "tree") return { kind: "absent" };
     if (object === null || object === void 0) return { kind: "absent" };
-    if (object.object.type !== "blob" || object.object.size > CONFIG_FILE_MAX_BYTES) return unreadable;
-    const trees = await batchRead(deps, [folder.oid], "tree");
-    const tree = trees.get(folder.oid);
-    if (tree === void 0) return unreadable;
-    const entry = treeEntry(tree, name, folder.oid.length / 2);
-    if (entry === null || !REGULAR_FILE_MODES.has(entry.mode) || entry.oid !== object.oid) return unreadable;
-    const contents = await batchRead(deps, [object.oid]);
-    const bytes = contents.get(object.oid);
-    if (bytes === void 0) return unreadable;
-    const text = decodeTestSourceText(bytes);
-    return text === null ? unreadable : { kind: "text", text };
+    return await readRegularFile(deps, folder.oid, object, name);
   } catch {
     return unreadable;
   }
@@ -53490,16 +53611,32 @@ async function loadConfigInUse(deps, location) {
   const headText = await deps.readFile(location.path);
   const headConfigExclude = headExclusions(headText);
   const head = headConfigExclude === void 0 ? {} : { headConfigExclude };
-  if (copy.source === "absent") return { config: {}, configSource: "absent", baseConfigExclude: [], ...head };
+  if (copy.source === "absent") {
+    const path = configRepoPath(location.configPath, location.repoRoot);
+    const headCopy = path === null || location.revisions === void 0 ? void 0 : await readConfigFileAt(deps, { revisions: location.revisions, path, at: "head" });
+    const committed2 = headCopy?.kind === "text" ? { committedConfigCopies: { base: null, head: headCopy.text } } : {};
+    return { config: {}, configSource: "absent", baseConfigExclude: [], ...head, ...committed2 };
+  }
   if (copy.source !== "merge-base") return { config: {}, configSource: copy.source, ...head };
+  let parsed;
   try {
-    const config = parseConfig(copy.text);
-    const baseConfigExclude = config.coverage?.exclude ?? [];
-    const copies = headText === null ? {} : { configCopies: { base: copy.text, head: headText } };
-    return { config, configSource: "merge-base", baseConfigExclude, ...head, ...copies };
+    parsed = parseConfig(copy.text);
   } catch (err) {
     throw new ConfigError(`${copy.path} at the merge base: ${errorText(err)}`);
   }
+  const baseConfigExclude = parsed.coverage?.exclude ?? [];
+  const copies = headText === null ? {} : { configCopies: { base: copy.text, head: headText } };
+  const committed = await committedCopies(deps, location, copy);
+  return { config: parsed, configSource: "merge-base", baseConfigExclude, ...head, ...copies, ...committed };
+}
+async function committedCopies(deps, location, copy) {
+  if (location.revisions === void 0) return {};
+  const headCopy = await readConfigFileAt(deps, { revisions: location.revisions, path: copy.path, at: "head" });
+  if (headCopy.kind === "text") return { committedConfigCopies: { base: copy.text, head: headCopy.text } };
+  if (headCopy.kind === "absent" && location.diff !== null && configDiffState(location.diff, location.configPath, location.repoRoot) === "deleted") {
+    return { committedConfigCopies: { base: copy.text, head: null } };
+  }
+  return {};
 }
 function headExclusions(text) {
   if (text === null) return void 0;
@@ -56653,7 +56790,7 @@ async function runUnsafe(deps) {
   const prNumberMode = !pr && prNumber !== void 0;
   const earlyDiff = prNumberMode ? void 0 : await getDiff(baseRefInput, deps, void 0, configInput);
   const configName2 = configInput || DEFAULT_CONFIG;
-  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies } = await loadConfigInUse(deps, {
+  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies, committedConfigCopies } = await loadConfigInUse(deps, {
     path: deps.resolvePath(deps.workspace, configName2),
     name: configName2,
     explicit: configInput !== "",
@@ -56772,6 +56909,7 @@ async function runUnsafe(deps) {
     configPath: configInput || void 0,
     configSource,
     configCopies,
+    committedConfigCopies,
     headConfigExclude,
     baseConfigExclude,
     policy: appliedPolicy,
