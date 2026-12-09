@@ -87,15 +87,21 @@ export function keyValue(line: string): { key: string; value: string; indent: nu
   };
 }
 
-/** The scalar of a `- item` line (comment stripped, unquoted), or null when the line is not a list item. */
-export function listItem(line: string): string | null {
+/**
+ * The scalar of a `- item` line (comment stripped, read by `decode`: unquoted by default, `scalarText` to read it as the
+ * config reader does), or null when the line is not a list item.
+ */
+export function listItem(line: string, decode: (value: string) => string = unquote): string | null {
   const text = stripComment(line);
   if (!/^-\s+\S/.test(text)) return null;
-  return unquote(text.slice(1));
+  return decode(text.slice(1));
 }
 
-/** The items of a one-line flow list `[a, "b"]` as trimmed unquoted strings, or null when the text is not one. */
-export function flowItems(value: string): string[] | null {
+/**
+ * The items of a one-line flow list `[a, "b"]` as trimmed strings read by `decode` (unquoted by default, `scalarText` to
+ * read them as the config reader does), or null when the text is not one.
+ */
+export function flowItems(value: string, decode: (value: string) => string = unquote): string[] | null {
   const text = value.trim();
   if (!text.startsWith("[") || !text.endsWith("]")) return null;
   const items: string[] = [];
@@ -109,12 +115,12 @@ export function flowItems(value: string): string[] | null {
       quote = ch;
       current += ch;
     } else if (ch === ",") {
-      items.push(unquote(current));
+      items.push(decode(current));
       current = "";
     } else {
       current += ch;
     }
   }
-  items.push(unquote(current));
+  items.push(decode(current));
   return items.filter((item) => item !== "");
 }

@@ -31136,12 +31136,12 @@ function keyValue(line) {
     indent: indentOf2(line) + (match[1] === void 0 ? 0 : match[1].length)
   };
 }
-function listItem(line) {
+function listItem(line, decode = unquote3) {
   const text = stripComment(line);
   if (!/^-\s+\S/.test(text)) return null;
-  return unquote3(text.slice(1));
+  return decode(text.slice(1));
 }
-function flowItems(value) {
+function flowItems(value, decode = unquote3) {
   const text = value.trim();
   if (!text.startsWith("[") || !text.endsWith("]")) return null;
   const items = [];
@@ -31155,13 +31155,13 @@ function flowItems(value) {
       quote = ch;
       current += ch;
     } else if (ch === ",") {
-      items.push(unquote3(current));
+      items.push(decode(current));
       current = "";
     } else {
       current += ch;
     }
   }
-  items.push(unquote3(current));
+  items.push(decode(current));
   return items.filter((item) => item !== "");
 }
 
@@ -48997,11 +48997,11 @@ function addedExclusions(hunks, known2) {
       const consecutive = entry.line === previous + 1;
       previous = entry.line;
       const kv = keyValue(entry.text);
-      const item = kv === null ? listItem(entry.text) : null;
+      const item = kv === null ? listItem(entry.text, scalarText) : null;
       if (kv !== null) {
         owner = null;
         if (kv.key !== "exclude") continue;
-        const flow = flowItems(kv.value);
+        const flow = flowItems(kv.value, scalarText);
         if (flow !== null) for (const value of flow) found2.push({ value, line: entry.line, owned: true });
         else if (kv.value === "") owner = { indent: kv.indent };
       } else if (item !== null) {
@@ -49024,11 +49024,11 @@ function removedValues(hunks) {
     for (const entry of hunk.removed) {
       const kv = keyValue(entry.text);
       if (kv !== null) {
-        const flow = kv.key === "exclude" ? flowItems(kv.value) : null;
+        const flow = kv.key === "exclude" ? flowItems(kv.value, scalarText) : null;
         if (flow !== null) for (const value of flow) values.add(normalizedPattern(value));
         continue;
       }
-      const item = listItem(entry.text);
+      const item = listItem(entry.text, scalarText);
       if (item !== null) values.add(normalizedPattern(item));
     }
   }

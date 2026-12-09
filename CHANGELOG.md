@@ -38,6 +38,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   disagree (copies given to `check()` that do not match the diff), a lowered or removed threshold, or a pattern added
   under an `exclude:` key, that the diff lines read is now kept, so the copies never drop a finding (CORE-426). Same
   message code, severities and detail text.
+- TI14 reads the exclusion items of the config's diff lines as the config reads them, decoding a double-quoted item
+  (`"gen/\u002a\u002a"` is `gen/**`), so rewriting an escaped pattern in plain form, or the other way round, no longer
+  reports "A coverage exclusion was added" (CORE-426).
 
 ### Security
 
