@@ -130,6 +130,8 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- The repository keeps `pnpm-lock.yaml` as its only lockfile: the stale `package-lock.json`, which npm could install
+  from instead of the pinned pnpm tree, is gone (CORE-424). Contributors only; the Action and CLI are unchanged.
 - A run whose report is over the 5 MiB upload limit only because of `changes` is now uploaded without the list, with the
   `UPLOAD_CHANGES_OMITTED` info message in both the uploaded report and the job's report and an unchanged verdict,
   where before it was not uploaded and got `UPLOAD_TOO_LARGE`; the job's `report.json` keeps `changes`.
