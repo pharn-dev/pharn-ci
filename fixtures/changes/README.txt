@@ -1,0 +1,1 @@
+These are the CORE-466 inputs for the `changes` object of Report v2 (the changed files with their added-line ranges and hunk positions). The diffs are read through check() with math.info as the coverage and the tracked files listed in files.txt. The tests that read them are packages/core/test/ac-changes-list-*.test.ts and packages/cli/test/ac-changes-list-adapters.test.ts.

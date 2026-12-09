@@ -1,0 +1,7 @@
+diff --git a/src/one.js b/src/one.js
+index 0a1b2c3..4d5e6f7 100644
+--- a/src/one.js
++++ b/src/one.js
+@@ -7 +7 @@ export const name = "one";
+-export const answer = 41;
++export const answer = 42;

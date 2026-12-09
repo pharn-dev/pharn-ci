@@ -5,6 +5,7 @@ import type { ResolvedPolicy } from "../src/policy/resolved.js";
 import { fixture } from "./helpers.js";
 import { expectValidReport } from "./schema.js";
 import type { TextCheckInput } from "./text-coverage.js";
+import { withoutChangesJson } from "./without-changes.js";
 import { withoutFix, withoutFixJson } from "./without-fix.js";
 
 // check() is loaded inside the test body: the AC test is written before CheckInput has `policy`, so nothing the
@@ -83,7 +84,13 @@ describe("reports with no policy, or a policy of source none", () => {
       const golden = read(`fixtures/${dir}/report.json`);
       // Re-pinned for fix-hints (H6): the committed goldens gained a `fix` on each message; the digest is taken without
       // them, so the base commit's bytes stay pinned.
-      expect(createHash("sha256").update(withoutFixJson(golden)).digest("hex"), dir).toBe(GOLDENS_AT_BASE[dir]);
+      // CORE-466: the golden also gained the top-level `changes`; it is taken out as well, so the base bytes stay pinned.
+      expect(
+        createHash("sha256")
+          .update(withoutFixJson(withoutChangesJson(golden)))
+          .digest("hex"),
+        dir,
+      ).toBe(GOLDENS_AT_BASE[dir]);
       const inputs = goldenInputs(dir);
 
       const plain = check(inputs);

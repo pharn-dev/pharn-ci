@@ -1,0 +1,8 @@
+diff --git a/db/migrations/0001_init.sql b/db/migrations/0001_init.sql
+new file mode 100644
+index 0000000..2e7d9b1
+--- /dev/null
++++ b/db/migrations/0001_init.sql
+@@ -0,0 +1,2 @@
++CREATE TABLE users (id INTEGER PRIMARY KEY);
++CREATE INDEX users_id ON users (id);

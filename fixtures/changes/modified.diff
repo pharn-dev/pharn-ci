@@ -1,0 +1,13 @@
+diff --git a/src/math.js b/src/math.js
+index 1d2e3f4..5a6b7c8 100644
+--- a/src/math.js
++++ b/src/math.js
+@@ -3,2 +3,8 @@
+ export function add(a, b) {
++  if (typeof a !== "number") {
++    throw new TypeError("a must be a number");
++  }
++  if (typeof b !== "number") {
++    throw new TypeError("b must be a number");
++  }
+   return a + b;

@@ -123,5 +123,105 @@
     "verdict": "pass",
     "signals": [],
     "languages": []
+  },
+  "changes": {
+    "files": [
+      {
+        "path": "README.md",
+        "status": "modified",
+        "addedLines": [
+          [
+            4,
+            5
+          ]
+        ],
+        "hunks": [
+          {
+            "oldStart": 3,
+            "oldLines": 0,
+            "newStart": 4,
+            "newLines": 2
+          }
+        ]
+      },
+      {
+        "path": "src/math.ts",
+        "status": "modified",
+        "addedLines": [
+          [
+            3,
+            5
+          ],
+          [
+            10,
+            10
+          ]
+        ],
+        "hunks": [
+          {
+            "oldStart": 2,
+            "oldLines": 0,
+            "newStart": 3,
+            "newLines": 3
+          },
+          {
+            "oldStart": 7,
+            "oldLines": 1,
+            "newStart": 10,
+            "newLines": 1
+          }
+        ]
+      },
+      {
+        "path": "src/new.ts",
+        "status": "added",
+        "addedLines": [
+          [
+            1,
+            6
+          ]
+        ],
+        "hunks": [
+          {
+            "oldStart": 0,
+            "oldLines": 0,
+            "newStart": 1,
+            "newLines": 6
+          }
+        ]
+      },
+      {
+        "path": "src/utils/new-name.ts",
+        "oldPath": "src/old-name.ts",
+        "status": "renamed",
+        "addedLines": [
+          [
+            2,
+            2
+          ]
+        ],
+        "hunks": [
+          {
+            "oldStart": 2,
+            "oldLines": 1,
+            "newStart": 2,
+            "newLines": 1
+          }
+        ]
+      },
+      {
+        "path": "src/legacy.ts",
+        "status": "deleted",
+        "addedLines": [],
+        "hunks": [
+          {
+            "oldStart": 1,
+            "oldLines": 3,
+            "newStart": 0,
+            "newLines": 0
+          }
+        ]
+      }
+    ]
   }
 }

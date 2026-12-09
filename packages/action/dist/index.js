@@ -8293,8 +8293,8 @@ var require_pool_base = __commonJS({
       }
       get [kSize]() {
         let ret = this[kQueued];
-        for (const { [kSize]: size } of this[kClients]) {
-          ret += size;
+        for (const { [kSize]: size2 } of this[kClients]) {
+          ret += size2;
         }
         return ret;
       }
@@ -9285,7 +9285,7 @@ var require_retry_handler = __commonJS({
             this.abort(contentLengthError);
             return false;
           }
-          const { start, size, end = size - 1 } = contentRange;
+          const { start, size: size2, end = size2 - 1 } = contentRange;
           if (this.start !== start || this.end != null && this.end !== end) {
             this.abort(
               new RequestRetryError("Content-Range mismatch", statusCode, {
@@ -9315,7 +9315,7 @@ var require_retry_handler = __commonJS({
               this.abort(contentLengthError);
               return false;
             }
-            const { start, size, end = size - 1 } = range;
+            const { start, size: size2, end = size2 - 1 } = range;
             assert(
               start != null && Number.isFinite(start),
               "content-range mismatch"
@@ -12121,17 +12121,17 @@ var require_headers = __commonJS({
       }
       // https://fetch.spec.whatwg.org/#convert-header-names-to-a-sorted-lowercase-set
       toSortedArray() {
-        const size = this[kHeadersMap].size;
-        const array = new Array(size);
-        if (size <= 32) {
-          if (size === 0) {
+        const size2 = this[kHeadersMap].size;
+        const array = new Array(size2);
+        if (size2 <= 32) {
+          if (size2 === 0) {
             return array;
           }
           const iterator2 = this[kHeadersMap][Symbol.iterator]();
           const firstValue = iterator2.next().value;
           array[0] = [firstValue[0], firstValue[1].value];
           assert(firstValue[1].value !== null);
-          for (let i = 1, j = 0, right = 0, left = 0, pivot = 0, x, value; i < size; ++i) {
+          for (let i = 1, j = 0, right = 0, left = 0, pivot = 0, x, value; i < size2; ++i) {
             value = iterator2.next().value;
             x = array[i] = [value[0], value[1].value];
             assert(x[1] !== null);
@@ -15109,7 +15109,7 @@ var require_util4 = __commonJS({
       return null;
     }
     function combineByteSequences(sequences) {
-      const size = sequences.reduce((a, b) => {
+      const size2 = sequences.reduce((a, b) => {
         return a + b.byteLength;
       }, 0);
       let offset = 0;
@@ -15117,7 +15117,7 @@ var require_util4 = __commonJS({
         a.set(b, offset);
         offset += b.byteLength;
         return a;
-      }, new Uint8Array(size));
+      }, new Uint8Array(size2));
     }
     module.exports = {
       staticPropertyDescriptors,
@@ -18550,13 +18550,13 @@ ${value}`;
           }
         }
       }
-      setEventFieldSize(field, size) {
-        const eventSize = this.eventSize - this.eventFieldSizes[field] + size;
+      setEventFieldSize(field, size2) {
+        const eventSize = this.eventSize - this.eventFieldSizes[field] + size2;
         if (this.maxEventSize > 0 && eventSize > this.maxEventSize) {
           throw createMaxEventSizeExceededError();
         }
         this.eventSize = eventSize;
-        this.eventFieldSizes[field] = size;
+        this.eventFieldSizes[field] = size2;
       }
       /**
        * @param {EventSourceStreamEvent} event
@@ -29673,9 +29673,9 @@ function matcherFor(kind) {
 function ringEndsWith(ring, folded, next, count2, spelling) {
   const atoms = spelling.atoms;
   if (atoms.length > count2) return false;
-  const size = ring.length;
+  const size2 = ring.length;
   for (let j = 0; j < atoms.length; j++) {
-    const at = (next - 1 - j + size * 2) % size;
+    const at = (next - 1 - j + size2 * 2) % size2;
     const have = spelling.fold ? folded[at] : ring[at];
     if (have !== atoms[atoms.length - 1 - j]) return false;
   }
@@ -29768,6 +29768,7 @@ function tailWordsHold(words, name) {
 }
 
 // ../core/src/diff/unified.ts
+var MAX_HUNK_HEADERS = 1e3;
 var MAX_KEPT_LINES = 5e3;
 var MAX_KEPT_LINE_CHARS = 400;
 var MAX_ADDED_TEXT_LINES = 5e4;
@@ -29819,7 +29820,11 @@ function createUnifiedDiffReader(options = {}) {
       addedCut: false,
       keepRange: void 0,
       ranges: [],
-      rangesCut: false
+      rangesCut: false,
+      headers: [],
+      headerCount: 0,
+      headersStopped: false,
+      headersCut: false
     };
     entries.push(current);
     return current;
@@ -29882,6 +29887,20 @@ function createUnifiedDiffReader(options = {}) {
       return;
     }
     e.tail = e.scanner.scan(text) ? "marker" : "clean";
+  };
+  const keepHeader = (e, match) => {
+    e.headerCount++;
+    if (e.headerCount > MAX_HUNK_HEADERS) e.headersCut = true;
+    const header2 = {
+      oldStart: Number(match[1]),
+      oldLines: match[2] === void 0 ? 1 : Number(match[2]),
+      newStart: Number(match[3]),
+      newLines: match[4] === void 0 ? 1 : Number(match[4])
+    };
+    if (!Number.isSafeInteger(header2.oldStart) || !Number.isSafeInteger(header2.oldLines) || !Number.isSafeInteger(header2.newStart) || !Number.isSafeInteger(header2.newLines)) {
+      e.headersStopped = true;
+    }
+    if (!e.headersStopped && e.headers.length < MAX_HUNK_HEADERS) e.headers.push(header2);
   };
   const keepLine = (e, kind, line, text) => {
     if (hunk === void 0 || e.keptLines >= MAX_KEPT_LINES) {
@@ -29964,6 +29983,7 @@ function createUnifiedDiffReader(options = {}) {
       const match = HUNK_HEADER.exec(line);
       if (!match || !current) return;
       current.sawHunk = true;
+      keepHeader(current, match);
       oldRemaining = match[2] === void 0 ? 1 : Number(match[2]);
       newRemaining = match[4] === void 0 ? 1 : Number(match[4]);
       oldCursor = Math.max(Number(match[1]), oldRemaining > 0 ? 1 : 0);
@@ -30001,6 +30021,8 @@ function createUnifiedDiffReader(options = {}) {
         addedLines: e.status === "deleted" ? [] : [...new Set(e.addedLines)].sort((a, b) => a - b),
         ...e.binary ? { binary: true } : {},
         ...e.removed > 0 ? { removedCount: e.removed } : {},
+        hunkHeaders: e.headers,
+        ...e.headersCut ? { hunkHeadersCut: true } : {},
         ...decideKeep(e) ? { hunks: e.hunks } : {},
         ...e.truncated ? { textTruncated: true } : {},
         ...e.lineCut ? { textLineCut: true } : {},
@@ -30472,6 +30494,7 @@ function buildReport(input) {
       ...input.testChanges === void 0 ? {} : { changes: input.testChanges },
       ...exercise === void 0 ? {} : { exercise: reportExercise(exercise) }
     },
+    ...input.changes === void 0 ? {} : { changes: input.changes },
     ...input.policy === void 0 ? {} : { policy: input.policy },
     ...input.staleInstructions === void 0 || input.staleInstructions.length === 0 ? {} : { setupHealth: { stale: [...input.staleInstructions] } },
     ...injectionSignals.length === 0 ? {} : {
@@ -30949,6 +30972,93 @@ function agentPrMetaFields(detection, facts) {
     coAuthors: detection.coAuthors.slice(0, MAX_CO_AUTHORS),
     agentHint: detection.agentHint
   };
+}
+
+// ../core/src/changes.ts
+var MAX_CHANGED_FILES = 3e3;
+var MAX_CHANGED_RANGES = 1e3;
+var MAX_CHANGED_HUNKS = MAX_HUNK_HEADERS;
+var MAX_CHANGED_PATH_UNITS = 4096;
+var MAX_CHANGES_BYTES = 2097152;
+var size = (value) => utf8ByteLength(JSON.stringify(value, null, 2));
+function addedRanges(lines) {
+  const safe = [];
+  let sorted = true;
+  for (const line of lines) {
+    if (!Number.isSafeInteger(line) || line < 1) continue;
+    const last = safe[safe.length - 1];
+    if (last !== void 0 && line <= last) sorted = false;
+    safe.push(line);
+  }
+  if (!sorted) safe.sort((a, b) => a - b);
+  const ranges = [];
+  let cut2 = false;
+  let previous = 0;
+  for (const line of safe) {
+    if (line === previous) continue;
+    const open3 = ranges[ranges.length - 1];
+    if (open3 !== void 0 && line === previous + 1) {
+      open3[1] = line;
+    } else if (ranges.length >= MAX_CHANGED_RANGES) {
+      cut2 = true;
+      break;
+    } else {
+      ranges.push([line, line]);
+    }
+    previous = line;
+  }
+  return { ranges, cut: cut2 };
+}
+function listedHunks(file) {
+  const hunks = [];
+  for (const header2 of file.hunkHeaders ?? []) {
+    const { oldStart, oldLines, newStart, newLines } = header2;
+    if (![oldStart, oldLines, newStart, newLines].every((n) => Number.isSafeInteger(n) && n >= 0)) break;
+    if (hunks.length >= MAX_CHANGED_HUNKS) return { hunks, cut: true };
+    hunks.push({ oldStart, oldLines, newStart, newLines });
+  }
+  return { hunks, cut: false };
+}
+function changedFile(file) {
+  const { ranges, cut: cut2 } = file.status === "deleted" ? { ranges: [], cut: false } : addedRanges(file.addedLines);
+  const listed2 = listedHunks(file);
+  return {
+    path: file.path,
+    ...file.status === "renamed" ? { oldPath: file.oldPath } : {},
+    status: file.status,
+    ...file.binary === true ? { binary: true } : {},
+    addedLines: ranges,
+    hunks: listed2.hunks,
+    ...cut2 || listed2.cut || file.hunkHeadersCut === true ? { linesTruncated: true } : {}
+  };
+}
+function buildChanges(files) {
+  const listed2 = [];
+  const s0 = size({ files: [] });
+  const truncatedBytes = /* @__PURE__ */ new Map();
+  const tBytes = (t) => {
+    if (t === 0) return 0;
+    let bytes = truncatedBytes.get(t);
+    if (bytes === void 0) {
+      bytes = size({ files: [], truncated: t }) - s0;
+      truncatedBytes.set(t, bytes);
+    }
+    return bytes;
+  };
+  let entryBytes = 0;
+  for (const file of files) {
+    if (file.path.length > MAX_CHANGED_PATH_UNITS) continue;
+    if (file.status === "renamed" && file.oldPath.length > MAX_CHANGED_PATH_UNITS) continue;
+    if (listed2.length >= MAX_CHANGED_FILES) break;
+    const entry = changedFile(file);
+    const d = size({ files: [entry] }) - s0;
+    const total = s0 + entryBytes + d - (listed2.length === 0 ? 0 : 2) + tBytes(files.length - listed2.length - 1);
+    if (total > MAX_CHANGES_BYTES) break;
+    entryBytes += d - (listed2.length === 0 ? 0 : 2);
+    listed2.push(entry);
+  }
+  const truncated = files.length - listed2.length;
+  return truncated >= 1 ? { files: listed2, truncated } : { files: listed2 };
 }
 
 // ../core/src/coverage/types.ts
@@ -34645,11 +34755,11 @@ function parseTomlDocument(text, origins) {
   const escapeSequence = () => {
     const next = src[pos + 1];
     if (next === "u" || next === "U") {
-      const size = next === "u" ? 4 : 8;
-      const hex = src.slice(pos + 2, pos + 2 + size);
-      const code2 = /^[0-9a-fA-F]+$/.test(hex) && hex.length === size ? Number.parseInt(hex, 16) : Number.NaN;
+      const size2 = next === "u" ? 4 : 8;
+      const hex = src.slice(pos + 2, pos + 2 + size2);
+      const code2 = /^[0-9a-fA-F]+$/.test(hex) && hex.length === size2 ? Number.parseInt(hex, 16) : Number.NaN;
       if (!Number.isFinite(code2) || code2 > 1114111) fail2();
-      pos += 2 + size;
+      pos += 2 + size2;
       return String.fromCodePoint(code2);
     }
     const mapped = (next === void 0 ? void 0 : ESCAPES2[next]) ?? fail2();
@@ -39378,15 +39488,15 @@ function detectP14(input) {
   const appExclusions = policy.source === "app" && document2.coverage?.exclude !== void 0;
   const patterns = editsGradeInputs && !appExclusions ? [] : input.coverageExclude ?? [];
   const matchers2 = patterns.map((pattern) => compileGlob(pattern));
-  const size = agentPrSize(input.diff, (path) => matchers2.some((matches) => matches(path)));
+  const size2 = agentPrSize(input.diff, (path) => matchers2.some((matches) => matches(path)));
   const findings = [];
-  const areas = areaList(size.areas);
-  if (maxFiles !== null && size.files > maxFiles) {
-    findings.push(finding2(`${P14_SIZE_PREFIX}${size.files} files (cap ${maxFiles}); split it by area: ${areas}`));
+  const areas = areaList(size2.areas);
+  if (maxFiles !== null && size2.files > maxFiles) {
+    findings.push(finding2(`${P14_SIZE_PREFIX}${size2.files} files (cap ${maxFiles}); split it by area: ${areas}`));
   }
-  if (maxChangedLines !== null && size.lines > maxChangedLines) {
+  if (maxChangedLines !== null && size2.lines > maxChangedLines) {
     findings.push(
-      finding2(`${P14_SIZE_PREFIX}${size.lines} lines (cap ${maxChangedLines}); split it by area: ${areas}`)
+      finding2(`${P14_SIZE_PREFIX}${size2.lines} lines (cap ${maxChangedLines}); split it by area: ${areas}`)
     );
   }
   if (agentPolicy.listsIncomplete && agentPolicy.policyFileEdited === true) {
@@ -39699,7 +39809,7 @@ var RULE_MESSAGES = {
       counts2[match[2]] = `${match[1]} ${match[2]} (cap ${match[3]})`;
       areas = match[4];
     }
-    const sizes = [counts2.files, counts2.lines].filter((size) => size !== void 0);
+    const sizes = [counts2.files, counts2.lines].filter((size2) => size2 !== void 0);
     if (sizes.length > 0) {
       sentences.push(
         `This agent pull request changes ${sizes.join(" and ")}, more than the org policy allows; split it by area: ${areas}. Lockfiles, snapshots and *.generated.* files are not counted, nor are coverage.exclude paths unless the pull request edits the config or a workflow.`
@@ -49125,6 +49235,8 @@ function check(input) {
   });
   const base = {
     version: input.version,
+    // CORE-466: built from the whole diff, before the vendored split, the coverage exclusions and every filter; absent only when the diff is unavailable.
+    changes: parsedDiff === null ? void 0 : buildChanges(parsedDiff),
     diffCoverage: null,
     threshold: input.threshold,
     configRepoPath: input.configPath === void 0 ? void 0 : configRepoPath(input.configPath, input.repoRoot),
@@ -51843,9 +51955,9 @@ function parseLsTreeSizes(text) {
     if (meta.length !== 4) continue;
     const [, type, , sizeText] = meta;
     if (type !== "blob" || sizeText === void 0 || !/^[0-9]+$/.test(sizeText)) continue;
-    const size = Number(sizeText);
-    if (!Number.isSafeInteger(size)) continue;
-    sizes.set(path, size);
+    const size2 = Number(sizeText);
+    if (!Number.isSafeInteger(size2)) continue;
+    sizes.set(path, size2);
   }
   return sizes;
 }
@@ -52292,14 +52404,14 @@ function planPythonIndex(files) {
   let tripped = false;
   for (const file of files) {
     if (!file.path.endsWith(".py")) continue;
-    const size = utf8ByteLength(file.text);
-    if (size > MAX_TEST_SOURCE_FILE_BYTES || send.length >= MAX_TEST_SOURCE_FILES) {
+    const size2 = utf8ByteLength(file.text);
+    if (size2 > MAX_TEST_SOURCE_FILE_BYTES || send.length >= MAX_TEST_SOURCE_FILES) {
       entries.push({ path: file.path, refused: "too-large" });
-    } else if (tripped || total + size > MAX_TEST_SOURCE_TOTAL_BYTES) {
+    } else if (tripped || total + size2 > MAX_TEST_SOURCE_TOTAL_BYTES) {
       tripped = true;
       entries.push({ path: file.path, refused: "too-large" });
     } else {
-      total += size;
+      total += size2;
       entries.push({ path: file.path, id: send.length });
       send.push({ id: send.length, text: file.text });
     }
@@ -52322,14 +52434,14 @@ function planPythonSources(files, firstId) {
       entries.push({ path: file.path, refused: "lone-cr" });
       continue;
     }
-    const size = utf8ByteLength(file.text);
-    if (size > MAX_TEST_SOURCE_FILE_BYTES || send.length >= MAX_TEST_SOURCE_FILES) {
+    const size2 = utf8ByteLength(file.text);
+    if (size2 > MAX_TEST_SOURCE_FILE_BYTES || send.length >= MAX_TEST_SOURCE_FILES) {
       entries.push({ path: file.path, refused: "too-large" });
-    } else if (tripped || total + size > MAX_TEST_SOURCE_TOTAL_BYTES) {
+    } else if (tripped || total + size2 > MAX_TEST_SOURCE_TOTAL_BYTES) {
       tripped = true;
       entries.push({ path: file.path, refused: "too-large" });
     } else {
-      total += size;
+      total += size2;
       const id = firstId + send.length;
       entries.push({ path: file.path, id });
       send.push({ id, text: file.text, source: true });
@@ -52611,8 +52723,8 @@ var UPLOAD_REPORT_MAX_BYTES = 5242880;
 var UPLOAD_REFUSAL_CODES = ["repo_not_enabled", "repo_over_plan_limit", "installation_suspended"];
 var TOO_LARGE_TAIL = "The check ran in full; only the history on pharn.dev misses this run.";
 function tooLargeText(maxBytes) {
-  const size = typeof maxBytes === "number" ? ` (${maxBytes} bytes)` : "";
-  return `The run was not uploaded to pharn.dev: the report is larger than the upload limit${size}. ${TOO_LARGE_TAIL}`;
+  const size2 = typeof maxBytes === "number" ? ` (${maxBytes} bytes)` : "";
+  return `The run was not uploaded to pharn.dev: the report is larger than the upload limit${size2}. ${TOO_LARGE_TAIL}`;
 }
 function withUploadOutcome(report, outcome) {
   if (report.meta === void 0) return report;
@@ -52669,13 +52781,13 @@ function put2(block, offset, text) {
   for (let i = 0; i < text.length; i++) block[offset + i] = text.charCodeAt(i);
 }
 var octal = (value, digits) => value.toString(8).padStart(digits, "0");
-function header(name, size) {
+function header(name, size2) {
   const block = new Uint8Array(BLOCK);
   put2(block, 0, name);
   put2(block, 100, "0000644\0");
   put2(block, 108, "0000000\0");
   put2(block, 116, "0000000\0");
-  put2(block, 124, `${octal(size, 11)}\0`);
+  put2(block, 124, `${octal(size2, 11)}\0`);
   put2(block, 136, "00000000000\0");
   put2(block, 148, "        ");
   put2(block, 156, "0");
@@ -52785,11 +52897,11 @@ async function batchRead(deps, oids, type = "blob") {
     if (end === -1) throw unreadable();
     const header2 = OBJECT_LINE.exec(Buffer.from(out.subarray(at, end)).toString("utf8"));
     if (header2 === null || header2[1] !== oid || header2[2] !== type) throw unreadable();
-    const size = Number(header2[3]);
+    const size2 = Number(header2[3]);
     const start = end + 1;
-    if (start + size >= out.length || out[start + size] !== 10) throw unreadable();
-    contents.set(oid, out.subarray(start, start + size));
-    at = start + size + 1;
+    if (start + size2 >= out.length || out[start + size2] !== 10) throw unreadable();
+    contents.set(oid, out.subarray(start, start + size2));
+    at = start + size2 + 1;
   }
   if (at !== out.length) throw unreadable();
   return contents;
@@ -52878,7 +52990,7 @@ async function readPolicyFile(deps, options) {
     segments.push(segment);
   }
   if (segments.length === 0) throw fail2("does not name a file");
-  let size = 0;
+  let size2 = 0;
   for (let depth = 1; depth <= segments.length; depth++) {
     const stat2 = await deps.lstat(deps.resolvePath(options.root, ...segments.slice(0, depth)));
     if (stat2 === null) throw fail2("names a file that does not exist");
@@ -52887,10 +52999,10 @@ async function readPolicyFile(deps, options) {
       if (stat2.kind !== "directory") throw fail2("names a file that does not exist");
     } else {
       if (stat2.kind !== "file") throw fail2("must name a regular file");
-      size = stat2.size;
+      size2 = stat2.size;
     }
   }
-  if (size > POLICY_FILE_MAX_BYTES) throw fail2("names a file that is too large (the limit is 1 MiB)");
+  if (size2 > POLICY_FILE_MAX_BYTES) throw fail2("names a file that is too large (the limit is 1 MiB)");
   const text = await deps.readFile(deps.resolvePath(options.root, ...segments));
   if (text === null) throw fail2("names a file that does not exist");
   const parsed = parsePolicyJson(text);

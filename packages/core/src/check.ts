@@ -1,4 +1,5 @@
 import { type AgentPrFacts, agentPrMetaFields, detectAgentPr } from "./agents.js";
+import { buildChanges } from "./changes.js";
 import { parseAgentToolNames, parseCoverageRoot, parseExcludePattern } from "./config.js";
 import { configChangeIsInfo } from "./configChange/level.js";
 import type { DetectedCoverageFormat } from "./coverage/detect.js";
@@ -808,6 +809,8 @@ export function check(input: CheckInput): Report {
   // An empty list and an absent one read the same in buildReport.
   const base: BuildReportInput = {
     version: input.version,
+    // CORE-466: built from the whole diff, before the vendored split, the coverage exclusions and every filter; absent only when the diff is unavailable.
+    changes: parsedDiff === null ? undefined : buildChanges(parsedDiff),
     diffCoverage: null,
     threshold: input.threshold,
     configRepoPath: input.configPath === undefined ? undefined : configRepoPath(input.configPath, input.repoRoot),

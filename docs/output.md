@@ -127,6 +127,57 @@ The text names every file and says how many findings the cap of 20 per file left
 The optional `flaky` object (since 0.8.0) holds `uploaded`, `testCount`, `failed`, `quarantined` (up to 200 ids),
 `quarantinedFailures` and `unquarantinedFailures`; it is present when at least one JUnit file was parsed.
 
+## Changed files
+
+Since 0.13.0 the report has an optional top-level `changes` object: every file the diff of the run lists, with the
+positions of its added lines and hunks. It holds paths and numbers only, never a line of code or diff text. It is
+a different object from `testIntegrity.changes`, the summary of changed tests.
+
+```json
+{
+  "changes": {
+    "files": [
+      {
+        "path": "src/math.js",
+        "status": "modified",
+        "addedLines": [[4, 9]],
+        "hunks": [{ "oldStart": 3, "oldLines": 2, "newStart": 3, "newLines": 8 }]
+      }
+    ]
+  }
+}
+```
+
+- **`files`**: the files in diff order. `path` is the new path (the old path for a deleted file), the text as the diff
+  gives it after git's quoting is decoded; it is not cleaned, so treat it as data. `oldPath` is present only on a
+  rename. `status` is `added`, `modified`, `renamed` or `deleted`. `binary: true` is present only on a binary file.
+- **`addedLines`**: inclusive 1-based `[start, end]` ranges of the added lines of the new file, ascending, with adjacent
+  lines merged (a single line is `[n, n]`). It is empty for a deleted or binary file.
+- **`hunks`**: the four numbers of each `@@` header exactly as written (`oldStart`, `oldLines`, `newStart`, `newLines`; a
+  missing count is 1), so a `git diff --unified=0` header such as `@@ -3,0 +4,6 @@` reads `3, 0, 4, 6`. It is empty
+  when the diff shows no hunk for the file (a binary file, a pure rename).
+- **When it is present.** Whenever the diff was read: also when coverage is missing, empty or unmatched, and
+  `{ "files": [] }` for an empty diff. It is absent when the diff is unavailable (`DIFF_UNAVAILABLE`).
+- **What it covers.** It is computed from the whole diff, before any coverage exclusion, ignore setting or file-kind
+  filter, and no setting turns it off. A file that no coverage file names is still listed.
+- **Caps.** At most 3000 files, 1000 ranges and 1000 hunks per file. A file whose path (or a rename's old path) is over
+  4096 UTF-16 code units is left out. The list also stops once `JSON.stringify(changes, null, 2)` would pass 2,097,152
+  UTF-8 bytes: files are kept in diff order up to the first one that does not fit, and every later file is left out.
+  `truncated` is the number of files of the diff that are not in `files`, present only when a cap left files out.
+  `linesTruncated: true` is present on a file only when a per-file cap cut its `addedLines` or `hunks`.
+- **Numbers past 2^53 - 1.** A line number or a hunk header number that is not a safe integer cannot be written exactly.
+  A header with such a number ends that file's `hunks` (it and every later header are not listed), and such a line
+  number is not listed in `addedLines`. Neither is marked. No diff from git or GitHub holds one.
+- **Not rendered.** The pull request comment and the job summary never show it; it is in `report.json` and in the
+  uploaded report.
+- **Size.** The 2 MiB budget is measured on `changes` on its own. `report.json` holds the object one level deeper, where
+  each of its lines gains two spaces, so at its cap `changes` can take about 2.3 MiB of `report.json`. The cap bounds
+  `changes`, not the report: the rest of the report has no byte cap (`diffCoverage.files[].uncoveredLines` is never
+  cut). A run whose report is over about 2.6 MiB without `changes` can therefore cross the 5 MiB (5,242,880 bytes)
+  upload limit; the exact point depends on how many short lines `changes` holds. Such a run is then not
+  [uploaded](upload.md) and gets `UPLOAD_TOO_LARGE`, a warning that moves a passing verdict to warn, where the same run
+  uploaded before 0.13.0. The check itself runs in full.
+
 ## Fix hints
 
 Since 0.9.0 every message and every finding of the report (`testIntegrity.signals`, `policy.violations`,

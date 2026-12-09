@@ -1,0 +1,8 @@
+NOTES.md
+db/migrations/0001_init.sql
+logo.png
+src/b.ts
+src/list.js
+src/math.js
+src/new.js
+src/one.js

@@ -22,6 +22,17 @@ export interface DiffFile {
    */
   removedCount?: number;
   /**
+   * The four numbers of every hunk header of the file, in diff order, exactly as written (a missing count is 1), for
+   * every file and every status, with no option and no text; empty when the diff shows no hunk for the file (a binary
+   * file, a pure rename). At most `MAX_HUNK_HEADERS` are kept; a header with a number that is not a safe integer ends the
+   * kept list with no mark. Absent only on an entry not built by the reader. It is not `newRanges`: that holds the new
+   * side only, is opt-in through `keepRanges`, is never set on a deleted file and is bounded at 5000. It is not `hunks`
+   * either, which is the kept text.
+   */
+  hunkHeaders?: DiffHunkHeader[];
+  /** Set (to `true`) only on a file with more than `MAX_HUNK_HEADERS` hunk headers, so `hunkHeaders` holds the first of them. */
+  hunkHeadersCut?: true;
+  /**
    * The text of the added and removed lines, one entry per hunk. Present only when the caller selected this file with
    * the `keepText` option; then it is always an array, empty when the diff shows no hunk for the file (an empty file
    * deleted, a rename without edits). Absent when the text was not kept.
@@ -89,6 +100,17 @@ export interface DiffFile {
    */
   newRangesCut?: true;
 }
+
+/** The four numbers of one hunk header as it gives them (`@@ -a,b +c,d @@`); a missing count is 1. */
+export interface DiffHunkHeader {
+  oldStart: number;
+  oldLines: number;
+  newStart: number;
+  newLines: number;
+}
+
+/** Most hunk header positions kept for one file; the bound keeps the reader's memory bounded on a hostile diff. */
+export const MAX_HUNK_HEADERS = 1000;
 
 /** The new-side range of one hunk header: the first line and the number of lines, as written (a count of 0 is empty). */
 export interface DiffRange {
@@ -189,6 +211,14 @@ interface Entry {
   keepRange: boolean | undefined;
   ranges: DiffRange[];
   rangesCut: boolean;
+  /** The kept hunk header positions, at most `MAX_HUNK_HEADERS`. */
+  headers: DiffHunkHeader[];
+  /** Every hunk header seen for the entry, kept or not. */
+  headerCount: number;
+  /** A header with a number that is not a safe integer was seen: no later header is kept. */
+  headersStopped: boolean;
+  /** The entry has more than `MAX_HUNK_HEADERS` hunk headers. */
+  headersCut: boolean;
 }
 
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -213,7 +243,9 @@ export function parseUnifiedDiffLines(lines: Iterable<string>, options: UnifiedD
 
 /**
  * A unified diff read one line at a time: `push` each line (without its line end), then `finish` for the files.
- * Memory holds the parsed paths and added line numbers, plus the bounded text of the files `keepText` selects.
+ * Memory holds the parsed paths and added line numbers, plus at most `MAX_HUNK_HEADERS` hunk header positions per file (a
+ * header with a number that is not a safe integer ends the file's kept positions), plus the bounded text of the files
+ * `keepText` selects.
  */
 export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
   push(line: string): void;
@@ -257,6 +289,10 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       keepRange: undefined,
       ranges: [],
       rangesCut: false,
+      headers: [],
+      headerCount: 0,
+      headersStopped: false,
+      headersCut: false,
     };
     entries.push(current);
     return current;
@@ -334,6 +370,30 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       return;
     }
     e.tail = e.scanner.scan(text) ? "marker" : "clean";
+  };
+
+  /**
+   * Record the four numbers of one hunk header exactly as written (a missing count is 1), never the clamped cursors.
+   * The first header with a number that is not a safe integer ends the kept list for the file, with no mark (CORE-466).
+   */
+  const keepHeader = (e: Entry, match: RegExpExecArray): void => {
+    e.headerCount++;
+    if (e.headerCount > MAX_HUNK_HEADERS) e.headersCut = true;
+    const header: DiffHunkHeader = {
+      oldStart: Number(match[1]),
+      oldLines: match[2] === undefined ? 1 : Number(match[2]),
+      newStart: Number(match[3]),
+      newLines: match[4] === undefined ? 1 : Number(match[4]),
+    };
+    if (
+      !Number.isSafeInteger(header.oldStart) ||
+      !Number.isSafeInteger(header.oldLines) ||
+      !Number.isSafeInteger(header.newStart) ||
+      !Number.isSafeInteger(header.newLines)
+    ) {
+      e.headersStopped = true;
+    }
+    if (!e.headersStopped && e.headers.length < MAX_HUNK_HEADERS) e.headers.push(header);
   };
 
   /** Record one line of the current hunk, within the bounds. */
@@ -422,6 +482,7 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
       const match = HUNK_HEADER.exec(line);
       if (!match || !current) return;
       current.sawHunk = true;
+      keepHeader(current, match);
       oldRemaining = match[2] === undefined ? 1 : Number(match[2]);
       newRemaining = match[4] === undefined ? 1 : Number(match[4]);
       // git writes a start of 0 only for an empty side; a hand-made `+0,N` with lines would number them from 0, and
@@ -462,6 +523,8 @@ export function createUnifiedDiffReader(options: UnifiedDiffOptions = {}): {
         addedLines: e.status === "deleted" ? [] : [...new Set(e.addedLines)].sort((a, b) => a - b),
         ...(e.binary ? { binary: true as const } : {}),
         ...(e.removed > 0 ? { removedCount: e.removed } : {}),
+        hunkHeaders: e.headers,
+        ...(e.headersCut ? { hunkHeadersCut: true as const } : {}),
         ...(decideKeep(e) ? { hunks: e.hunks } : {}),
         ...(e.truncated ? { textTruncated: true as const } : {}),
         ...(e.lineCut ? { textLineCut: true as const } : {}),

@@ -1,0 +1,13 @@
+diff --git a/src/list.js b/src/list.js
+index 3c4d5e6..7f8a9b0 100644
+--- a/src/list.js
++++ b/src/list.js
+@@ -3,4 +3,8 @@
+ export function first(list) {
++  if (list.length === 0) {
++    return undefined;
++  }
+   return list[0];
+ }
++// last returns the final item.
+ export function last(list) {

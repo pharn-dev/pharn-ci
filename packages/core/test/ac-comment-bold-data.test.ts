@@ -26,7 +26,8 @@ function asV1File(json: string): string {
     signals: [],
     languages: [],
   });
-  const { testIntegrity: _testIntegrity, ...v1 } = { ...parsed, schemaVersion: "1" };
+  // CORE-466: `changes` is taken out with `testIntegrity`; it is newer than the v1 shape the hash pins.
+  const { testIntegrity: _testIntegrity, changes: _changes, ...v1 } = { ...parsed, schemaVersion: "1" };
   return `${JSON.stringify(v1, null, 2)}\n`;
 }
 
