@@ -155,7 +155,7 @@ check (what it misses is in [`docs/LIMITS.md`](docs/LIMITS.md#what-test-integrit
 ## More checks
 
 - Committed secrets in agent config files such as `.mcp.json` and `.claude/settings.json`: [Secrets in agent configs](docs/checks/secrets.md).
-- Agent instructions that name a script, path or file the repository no longer has: [Stale agent instructions](docs/checks/stale-instructions.md).
+- Agent instructions that name a script, path or file the repository no longer has, and agent settings hooks that run one: [Stale agent instructions](docs/checks/stale-instructions.md).
 - Invisible Unicode, hidden Markdown and known injection phrases in the added lines: [Prompt-injection scan](docs/checks/prompt-injection.md).
 - JUnit results listed from `junit-paths`, which never change the verdict: [Flaky tests and JUnit results](docs/checks/flaky-tests.md).
 - Added or changed npm and Python dependencies, checked for lockfile drift and sources outside the public registries: [Dependency safety](docs/checks/dependencies.md).

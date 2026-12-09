@@ -70,7 +70,7 @@ export { type AgentConfigSources, agentConfigSecretPaths } from "./secrets/scan.
 export { agentInstructionPaths } from "./setup/instructions.js";
 export { scanAgentSetup } from "./setup/scan.js";
 export { parseLsTreeSizes, parseLsTreeSymlinks } from "./setup/sizes.js";
-export { type StaleInstructionSources, staleInstructionPaths } from "./setup/stale.js";
+export { type StaleInstructionSources, staleInstructionPaths, staleSettingsPaths } from "./setup/stale.js";
 export { selectPythonSourcePaths } from "./signals/pythonSourceFiles.js";
 export { modifiedTestSourcePaths, pythonNotFoundStopsComparison } from "./signals/testPairs.js";
 export { selectSubjectSourcePaths } from "./subjectSources.js";

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "npm run tsc" },
+          { "type": "command", "command": "node .claude/hooks/y.cjs" },
+          { "type": "command", "command": "node ${CLAUDE_PROJECT_DIR}/.claude/hooks/z.cjs" },
+          { "type": "command", "command": "node scripts/root-hook.mjs" }
+        ]
+      }
+    ]
+  }
+}

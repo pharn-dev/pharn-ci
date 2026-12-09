@@ -36095,14 +36095,17 @@ function commandsOfLine(text) {
     if (body.startsWith("(")) body = body.slice(1);
     if (body.endsWith(")")) body = body.slice(0, -1);
     const words = splitWords(body);
-    let at = 0;
-    while (at < words.length) {
-      const word = words[at];
-      if (!isAssignment(word) && !WRAPPER_WORDS.has(word)) break;
-      at++;
-    }
-    return { words, at };
+    return { words, at: commandWordAt(words) };
   });
+}
+function commandWordAt(words) {
+  let at = 0;
+  while (at < words.length) {
+    const word = words[at];
+    if (!isAssignment(word) && !WRAPPER_WORDS.has(word)) break;
+    at++;
+  }
+  return at;
 }
 function backtickRuns(line) {
   const runs = [];
@@ -40416,113 +40419,6 @@ function agentConfigSecretMessages(sources, selected) {
   return messages;
 }
 
-// ../core/src/setup/staleManifests.ts
-var COMMON_BINARIES = [
-  "tsc",
-  "tsx",
-  "tsgo",
-  "ts-node",
-  "eslint",
-  "prettier",
-  "biome",
-  "oxlint",
-  "jest",
-  "vitest",
-  "mocha",
-  "ava",
-  "c8",
-  "nyc",
-  "playwright",
-  "cypress",
-  "next",
-  "nuxt",
-  "vite",
-  "astro",
-  "svelte-kit",
-  "turbo",
-  "nx",
-  "lerna",
-  "changeset",
-  "tsup",
-  "rollup",
-  "webpack",
-  "esbuild",
-  "nodemon",
-  "husky",
-  "lint-staged",
-  "knip",
-  "prisma",
-  "drizzle-kit",
-  "storybook",
-  "rimraf",
-  "concurrently",
-  "cross-env",
-  "wrangler",
-  "vercel",
-  "expo",
-  "ng",
-  "node",
-  "corepack"
-];
-var DEPENDENCY_KEYS = [
-  "dependencies",
-  "devDependencies",
-  "optionalDependencies",
-  "peerDependencies"
-];
-function parsePackageScripts(text) {
-  const read2 = readJson(text);
-  if (!read2.ok) return null;
-  const root = read2.root;
-  if (root === null || root.type !== "object") return null;
-  const scripts = /* @__PURE__ */ new Set();
-  const binaries = new Set(COMMON_BINARIES);
-  const scriptsEntry = root.entries.get("scripts")?.value;
-  if (scriptsEntry !== void 0 && scriptsEntry.type === "object") {
-    for (const name of scriptsEntry.entries.keys()) scripts.add(name);
-  }
-  for (const key of DEPENDENCY_KEYS) {
-    const entry = root.entries.get(key)?.value;
-    if (entry === void 0 || entry.type !== "object") continue;
-    for (const name of entry.entries.keys()) {
-      binaries.add(name);
-      binaries.add(name.slice(name.lastIndexOf("/") + 1));
-    }
-  }
-  return { scripts, binaries };
-}
-var MAX_MAKEFILE_CHARS = 512 * 1024;
-var isSpaceCode2 = (code2) => code2 === 32 || code2 === 9;
-function parseMakeTargets(text) {
-  if (text.length > MAX_MAKEFILE_CHARS) return null;
-  const targets = /* @__PURE__ */ new Set();
-  let continued = false;
-  for (const raw of text.split("\n")) {
-    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
-    const wasContinued = continued;
-    continued = line.endsWith("\\");
-    if (wasContinued || line === "" || line.startsWith("	") || line.startsWith("#")) continue;
-    let lead = 0;
-    while (lead < line.length && isSpaceCode2(line.charCodeAt(lead))) lead++;
-    const body = line.slice(lead);
-    if (body.startsWith("include ") || body.startsWith("-include ") || body.startsWith("sinclude ") || body.startsWith("include	")) {
-      return null;
-    }
-    const colon = body.indexOf(":");
-    if (colon <= 0) continue;
-    const equals = body.indexOf("=");
-    if (equals !== -1 && equals < colon) continue;
-    if (body[colon + 1] === "=" || body[colon + 1] === ":" && body[colon + 2] === "=") continue;
-    const head = body.slice(0, colon);
-    for (const word of head.split(/[ \t]/)) {
-      if (word === "") continue;
-      if (word.includes("%") || word.includes("$")) return null;
-      targets.add(word);
-    }
-  }
-  return targets;
-}
-
 // ../core/src/setup/staleScan.ts
 var MAX_SCAN_CHARS = 256 * 1024;
 var MAX_TOKENS_PER_FILE = 2e3;
@@ -40847,7 +40743,16 @@ function scriptOf(manager, words, at) {
   if (word.includes("/") || word.startsWith(".")) return null;
   if (manager === "bun" && word.includes(".")) return null;
   for (let j = i + 1; j < words.length; j++) if (isWorkspaceFlag(words[j])) return null;
-  return isSafeScriptName(word) ? word : null;
+  if (manager === "npm" && ifPresentAfter(words, i + 1)) return null;
+  return isSafeScriptName(word) ? { name: word, index: i } : null;
+}
+function ifPresentAfter(words, from) {
+  for (let j = from; j < words.length; j++) {
+    const word = words[j];
+    if (word === "--") return false;
+    if (word === "--if-present" || word === "--if-present=true") return true;
+  }
+  return false;
 }
 function makeTargetsOf(words, at) {
   const targets = [];
@@ -40862,23 +40767,28 @@ function makeTargetsOf(words, at) {
       continue;
     }
     if (word.includes("=")) continue;
-    if (isSafeTargetName(word)) targets.push(word);
+    if (isSafeTargetName(word)) targets.push({ name: word, index: i });
   }
   return targets;
+}
+function scriptCommandsOf(words, at) {
+  const first = words[at];
+  if (first === "make") return makeTargetsOf(words, at).map((target) => ({ manager: "make", ...target }));
+  if (first === "npm" || first === "pnpm" || first === "yarn" || first === "bun") {
+    const script = scriptOf(first, words, at);
+    return script === null ? [] : [{ manager: first, ...script }];
+  }
+  return [];
+}
+function isDirectoryWord(word) {
+  return DIRECTORY_WORDS.has(word);
 }
 function commandsIn(text, line, out) {
   for (const { words, at } of commandsOfLine(text)) {
     const first = words[at];
     if (first === void 0) continue;
     if (DIRECTORY_WORDS.has(first)) return;
-    if (first === "make") {
-      for (const name of makeTargetsOf(words, at)) out.push({ manager: "make", name, line });
-      continue;
-    }
-    if (first === "npm" || first === "pnpm" || first === "yarn" || first === "bun") {
-      const name = scriptOf(first, words, at);
-      if (name !== null) out.push({ manager: first, name, line });
-    }
+    for (const command of scriptCommandsOf(words, at)) out.push({ manager: command.manager, name: command.name, line });
   }
 }
 function isVersion(token) {
@@ -41077,8 +40987,333 @@ function scanInstructionTokens(text) {
   };
 }
 
+// ../core/src/setup/staleHooks.ts
+var MAX_HOOK_COMMANDS_PER_FILE = 500;
+var MAX_HOOK_COMMAND_CHARS = 4096;
+var MAX_HOOK_WORDS = 64;
+var PROJECT_DIR = "\0";
+var PROJECT_VAR = "CLAUDE_PROJECT_DIR";
+var SHELL_SPECIAL = /* @__PURE__ */ new Set([
+  "|",
+  "&",
+  ";",
+  "<",
+  ">",
+  "(",
+  ")",
+  "`",
+  "*",
+  "?",
+  "[",
+  "]",
+  "{",
+  "}",
+  "!",
+  "\\"
+]);
+var NO_PATH_COMMANDS = /* @__PURE__ */ new Set([
+  "touch",
+  "mkdir",
+  "rm",
+  "rmdir",
+  "cp",
+  "mv",
+  "ln",
+  "tee",
+  "echo",
+  "printf"
+]);
+var isNameCode = (code2) => code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 >= 48 && code2 <= 57 || code2 === 95;
+var isControlCode = (code2) => code2 < 32 || code2 === 127;
+function projectVarAt(text, at) {
+  if (text.startsWith(`\${${PROJECT_VAR}}`, at)) return PROJECT_VAR.length + 3;
+  if (text.startsWith(`$${PROJECT_VAR}`, at) && !isNameCode(text.charCodeAt(at + PROJECT_VAR.length + 1))) {
+    return PROJECT_VAR.length + 1;
+  }
+  return 0;
+}
+function hookShellWords(command) {
+  if (command.length > MAX_HOOK_COMMAND_CHARS) return null;
+  const words = [];
+  let word = "";
+  let inWord = false;
+  let i = 0;
+  const end = command.length;
+  while (i < end) {
+    const char = command[i];
+    const code2 = command.charCodeAt(i);
+    if (char === " " || char === "	") {
+      if (inWord) {
+        words.push(word);
+        if (words.length > MAX_HOOK_WORDS) return null;
+        word = "";
+        inWord = false;
+      }
+      i++;
+      continue;
+    }
+    if (isControlCode(code2)) return null;
+    if (char === "#" && !inWord) return null;
+    if (char === "'") {
+      const close = command.indexOf("'", i + 1);
+      if (close === -1) return null;
+      for (let j = i + 1; j < close; j++) if (isControlCode(command.charCodeAt(j))) return null;
+      word += command.slice(i + 1, close);
+      inWord = true;
+      i = close + 1;
+      continue;
+    }
+    if (char === '"') {
+      inWord = true;
+      i++;
+      for (; ; ) {
+        if (i >= end) return null;
+        const inner = command[i];
+        if (inner === '"') {
+          i++;
+          break;
+        }
+        if (inner === "`" || inner === "\\" || isControlCode(command.charCodeAt(i))) return null;
+        if (inner === "$") {
+          const length = projectVarAt(command, i);
+          if (length === 0) return null;
+          word += PROJECT_DIR;
+          i += length;
+          continue;
+        }
+        word += inner;
+        i++;
+      }
+      continue;
+    }
+    if (char === "$") {
+      const length = projectVarAt(command, i);
+      if (length === 0) return null;
+      word += PROJECT_DIR;
+      inWord = true;
+      i += length;
+      continue;
+    }
+    if (SHELL_SPECIAL.has(char)) return null;
+    word += char;
+    inWord = true;
+    i++;
+  }
+  if (inWord) words.push(word);
+  if (words.length === 0 || words.length > MAX_HOOK_WORDS) return null;
+  return words;
+}
+function execWord(raw) {
+  if (raw.length > MAX_HOOK_COMMAND_CHARS || raw.includes(PROJECT_DIR)) return "";
+  const length = projectVarAt(raw, 0);
+  return length === 0 ? raw : PROJECT_DIR + raw.slice(length);
+}
+function hookReference(word, line) {
+  let raw = word;
+  let anchored = false;
+  if (raw.startsWith(PROJECT_DIR)) {
+    raw = raw.slice(PROJECT_DIR.length);
+    if (!raw.startsWith("/")) return null;
+    raw = raw.slice(1);
+    anchored = true;
+  }
+  if (raw.includes(PROJECT_DIR)) return null;
+  if (raw.startsWith("./")) anchored = true;
+  const reference = classifyPath(raw, "path", !anchored, line);
+  if (reference === null) return null;
+  if (!anchored && reference.extensionless) return null;
+  const token = withinProject(reference.token);
+  if (token === null) return null;
+  const name = token.slice(token.lastIndexOf("/") + 1);
+  if (name.includes(".local")) return null;
+  return { token, line, extensionless: reference.extensionless };
+}
+function withinProject(path) {
+  const out = [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (out.length === 0) return null;
+      out.pop();
+    } else out.push(segment);
+  }
+  return out.length === 0 ? null : out.join("/");
+}
+function handlerWords(handler2) {
+  if (handler2.type !== "object") return null;
+  const type = handler2.members.get("type")?.value;
+  const command = handler2.members.get("command")?.value;
+  if (type?.type !== "string" || type.value !== "command") return null;
+  if (command?.type !== "string" || command.value === "") return null;
+  const args = handler2.members.get("args")?.value;
+  if (args === void 0) {
+    const words2 = hookShellWords(command.value);
+    return words2 === null ? null : { words: words2, lines: words2.map(() => command.line) };
+  }
+  if (args.type !== "array" || args.items.length + 1 > MAX_HOOK_WORDS) return null;
+  const words = [execWord(command.value)];
+  const lines = [command.line];
+  for (const item of args.items) {
+    if (item.type !== "string") return null;
+    words.push(execWord(item.value));
+    lines.push(item.line);
+  }
+  return { words, lines };
+}
+function commandHooks(root) {
+  const out = [];
+  if (root.type !== "object") return out;
+  const hooks = root.members.get("hooks")?.value;
+  if (hooks?.type !== "object") return out;
+  for (const event of hooks.members.values()) {
+    if (event.value.type !== "array") continue;
+    for (const group of event.value.items) {
+      if (group.type !== "object") continue;
+      const handlers = group.members.get("hooks")?.value;
+      if (handlers?.type !== "array") continue;
+      for (const handler2 of handlers.items) {
+        if (out.length >= MAX_HOOK_COMMANDS_PER_FILE) return out;
+        const words = handlerWords(handler2);
+        if (words !== null) out.push(words);
+      }
+    }
+  }
+  return out;
+}
+function scanHookCommands(text) {
+  const commands = [];
+  const references = [];
+  const parsed = parseSettingsJson(text, { jsonc: false });
+  if (!parsed.ok) return { commands, references };
+  for (const { words, lines } of commandHooks(parsed.value)) {
+    const at = commandWordAt(words);
+    const first = words[at];
+    if (first === void 0 || isDirectoryWord(first)) continue;
+    const named = /* @__PURE__ */ new Set();
+    for (const script of scriptCommandsOf(words, at)) {
+      named.add(script.index);
+      commands.push({ manager: script.manager, name: script.name, line: lines[script.index] });
+    }
+    if (NO_PATH_COMMANDS.has(first)) continue;
+    for (let i = at; i < words.length; i++) {
+      if (named.has(i)) continue;
+      const reference = hookReference(words[i], lines[i]);
+      if (reference !== null) references.push(reference);
+    }
+  }
+  return { commands, references };
+}
+
+// ../core/src/setup/staleManifests.ts
+var COMMON_BINARIES = [
+  "tsc",
+  "tsx",
+  "tsgo",
+  "ts-node",
+  "eslint",
+  "prettier",
+  "biome",
+  "oxlint",
+  "jest",
+  "vitest",
+  "mocha",
+  "ava",
+  "c8",
+  "nyc",
+  "playwright",
+  "cypress",
+  "next",
+  "nuxt",
+  "vite",
+  "astro",
+  "svelte-kit",
+  "turbo",
+  "nx",
+  "lerna",
+  "changeset",
+  "tsup",
+  "rollup",
+  "webpack",
+  "esbuild",
+  "nodemon",
+  "husky",
+  "lint-staged",
+  "knip",
+  "prisma",
+  "drizzle-kit",
+  "storybook",
+  "rimraf",
+  "concurrently",
+  "cross-env",
+  "wrangler",
+  "vercel",
+  "expo",
+  "ng",
+  "node",
+  "corepack"
+];
+var DEPENDENCY_KEYS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies"
+];
+function parsePackageScripts(text) {
+  const read2 = readJson(text);
+  if (!read2.ok) return null;
+  const root = read2.root;
+  if (root === null || root.type !== "object") return null;
+  const scripts = /* @__PURE__ */ new Set();
+  const binaries = new Set(COMMON_BINARIES);
+  const scriptsEntry = root.entries.get("scripts")?.value;
+  if (scriptsEntry !== void 0 && scriptsEntry.type === "object") {
+    for (const name of scriptsEntry.entries.keys()) scripts.add(name);
+  }
+  for (const key of DEPENDENCY_KEYS) {
+    const entry = root.entries.get(key)?.value;
+    if (entry === void 0 || entry.type !== "object") continue;
+    for (const name of entry.entries.keys()) {
+      binaries.add(name);
+      binaries.add(name.slice(name.lastIndexOf("/") + 1));
+    }
+  }
+  return { scripts, binaries };
+}
+var MAX_MAKEFILE_CHARS = 512 * 1024;
+var isSpaceCode2 = (code2) => code2 === 32 || code2 === 9;
+function parseMakeTargets(text) {
+  if (text.length > MAX_MAKEFILE_CHARS) return null;
+  const targets = /* @__PURE__ */ new Set();
+  let continued = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const wasContinued = continued;
+    continued = line.endsWith("\\");
+    if (wasContinued || line === "" || line.startsWith("	") || line.startsWith("#")) continue;
+    let lead = 0;
+    while (lead < line.length && isSpaceCode2(line.charCodeAt(lead))) lead++;
+    const body = line.slice(lead);
+    if (body.startsWith("include ") || body.startsWith("-include ") || body.startsWith("sinclude ") || body.startsWith("include	")) {
+      return null;
+    }
+    const colon = body.indexOf(":");
+    if (colon <= 0) continue;
+    const equals = body.indexOf("=");
+    if (equals !== -1 && equals < colon) continue;
+    if (body[colon + 1] === "=" || body[colon + 1] === ":" && body[colon + 2] === "=") continue;
+    const head = body.slice(0, colon);
+    for (const word of head.split(/[ \t]/)) {
+      if (word === "") continue;
+      if (word.includes("%") || word.includes("$")) return null;
+      targets.add(word);
+    }
+  }
+  return targets;
+}
+
 // ../core/src/setup/stale.ts
 var MAX_INSTRUCTION_FILES = 50;
+var MAX_SETTINGS_FILES = 50;
 var MAX_STALE_PER_FILE = 20;
 var MAX_STALE_FINDINGS = 100;
 function staleInstructionFiles(inventory) {
@@ -41086,6 +41321,9 @@ function staleInstructionFiles(inventory) {
 }
 function staleInstructionPaths(inventory) {
   return staleInstructionFiles(inventory).map((file) => file.path);
+}
+function staleSettingsPaths(repoFiles) {
+  return [...new Set(repoFiles.filter(isPolicySettingsPath))].sort(byCodeUnit).slice(0, MAX_SETTINGS_FILES);
 }
 function normalize3(path) {
   const out = [];
@@ -41158,21 +41396,21 @@ function removedByChange(reference, candidates, facts) {
   if (candidates.some((path) => facts.removed.has(path))) return true;
   return !reference.relative && facts.removedSuffixes.has(reference.token);
 }
+function throughUntrackedDotDir(path, extensionless, index) {
+  const segments = path.split("/");
+  const dirCount = extensionless ? segments.length : segments.length - 1;
+  let prefix = "";
+  for (let i = 0; i < dirCount; i++) {
+    const segment = segments[i];
+    prefix = prefix === "" ? segment : `${prefix}/${segment}`;
+    if (segment.startsWith(".") && !index.dirs.has(prefix)) return true;
+  }
+  return false;
+}
 function pathShaped(reference, candidates, dir, index, dependencies2) {
   const name = reference.token.slice(reference.token.lastIndexOf("/") + 1);
   if (name.includes(".local")) return false;
-  const throughIgnored = (path) => {
-    const segments = path.split("/");
-    const dirCount = reference.extensionless ? segments.length : segments.length - 1;
-    let prefix = "";
-    for (let i = 0; i < dirCount; i++) {
-      const segment = segments[i];
-      prefix = prefix === "" ? segment : `${prefix}/${segment}`;
-      if (segment.startsWith(".") && !index.dirs.has(prefix)) return true;
-    }
-    return false;
-  };
-  if (candidates.every(throughIgnored)) return false;
+  if (candidates.every((path) => throughUntrackedDotDir(path, reference.extensionless, index))) return false;
   if (reference.kind !== "path" || !reference.extensionless || reference.relative) return true;
   const first = reference.token.split("/")[0];
   if (dependencies2.has(first)) return false;
@@ -41199,10 +41437,60 @@ function commandToken(manager, name) {
   if (manager === "make") return isSafeTargetName(name) ? `make ${name}` : void 0;
   return isSafeScriptName(name) ? `${manager} run ${name}` : void 0;
 }
+function hookCandidates(reference, anchor, anchorNormalized) {
+  if (anchorNormalized) return anchor === "" ? [reference.token] : [anchor + reference.token, reference.token];
+  const out = [];
+  const inProject = normalize3(anchor + reference.token);
+  if (inProject !== null) out.push(inProject);
+  const atRoot = normalize3(reference.token);
+  if (atRoot !== null && atRoot !== inProject) out.push(atRoot);
+  return out;
+}
+var withinFileOrder = (line, token, finding2) => line - finding2.line || byCodeUnit(token, finding2.token ?? "");
+function offerFinding(pending, id, path, line, kind, token) {
+  let byId = pending.get(path);
+  if (byId === void 0) {
+    byId = /* @__PURE__ */ new Map();
+    pending.set(path, byId);
+  }
+  let entry = byId.get(id);
+  if (entry === void 0) {
+    entry = { kept: [], seen: /* @__PURE__ */ new Map(), distinct: 0 };
+    byId.set(id, entry);
+  }
+  const key = token ?? "";
+  let tokens2 = entry.seen.get(line);
+  if (tokens2 === void 0) {
+    tokens2 = /* @__PURE__ */ new Set();
+    entry.seen.set(line, tokens2);
+  }
+  if (tokens2.has(key)) return;
+  tokens2.add(key);
+  entry.distinct++;
+  const { kept } = entry;
+  if (kept.length >= MAX_STALE_PER_FILE) {
+    if (withinFileOrder(line, key, kept[kept.length - 1]) > 0) return;
+    kept.pop();
+  }
+  let at = kept.length;
+  while (at > 0 && withinFileOrder(line, key, kept[at - 1]) < 0) at--;
+  kept.splice(at, 0, { id, path, line, kind, ...token === void 0 ? {} : { token } });
+}
+function settleFindings(pending, path, found2, omitted) {
+  const byId = pending.get(path);
+  if (byId === void 0) return;
+  pending.delete(path);
+  for (const [id, entry] of byId) {
+    for (const finding2 of entry.kept) found2.push(finding2);
+    const left = entry.distinct - entry.kept.length;
+    if (left > 0) omitted[id] = (omitted[id] ?? 0) + left;
+  }
+}
 function detectStaleInstructions(input) {
   const { sources, diff } = input;
   const texts = textsOf(sources.instructions);
-  if (texts.size === 0) return { findings: [], omitted: {} };
+  const settingsTexts = sources.settings === void 0 ? /* @__PURE__ */ new Map() : textsOf(sources.settings);
+  if (texts.size === 0 && settingsTexts.size === 0) return { findings: [], omitted: {} };
   const index = indexRepo(input.repoFiles);
   const facts = diffFacts(diff, index);
   const headScripts = scriptsAt(sources.packageJson?.head);
@@ -41211,6 +41499,23 @@ function detectStaleInstructions(input) {
   const baseTargets = targetsAt(sources.makefile?.base);
   const dependencies2 = headScripts?.binaries ?? /* @__PURE__ */ new Set();
   const found2 = [];
+  const pending = /* @__PURE__ */ new Map();
+  const omittedEarly = {};
+  const commandFinding = (command, path, touched) => {
+    let stale;
+    let removed;
+    if (command.manager === "make") {
+      if (headTargets === null) return;
+      stale = !headTargets.has(command.name);
+      removed = baseTargets?.has(command.name) === true;
+    } else {
+      if (headScripts === null) return;
+      stale = !headScripts.scripts.has(command.name) && (command.manager === "npm" || !headScripts.binaries.has(command.name));
+      removed = baseScripts?.scripts.has(command.name) === true;
+    }
+    if (!stale || !(touched || removed)) return;
+    offerFinding(pending, "SI01", path, command.line, "command", commandToken(command.manager, command.name));
+  };
   for (const file of staleInstructionFiles(input.agentSetup)) {
     const text = texts.get(file.path);
     if (text === void 0) continue;
@@ -41218,28 +41523,7 @@ function detectStaleInstructions(input) {
     const dir = directoryOf(file.path);
     const tokens2 = scanInstructionTokens(text);
     if (instructionScope(file) === "") {
-      for (const command of tokens2.commands) {
-        let stale;
-        let removed;
-        if (command.manager === "make") {
-          if (headTargets === null) continue;
-          stale = !headTargets.has(command.name);
-          removed = baseTargets?.has(command.name) === true;
-        } else {
-          if (headScripts === null) continue;
-          stale = !headScripts.scripts.has(command.name) && !headScripts.binaries.has(command.name);
-          removed = baseScripts?.scripts.has(command.name) === true;
-        }
-        if (!stale || !(fileTouched || removed)) continue;
-        const token = commandToken(command.manager, command.name);
-        found2.push({
-          id: "SI01",
-          path: file.path,
-          line: command.line,
-          kind: "command",
-          ...token === void 0 ? {} : { token }
-        });
-      }
+      for (const command of tokens2.commands) commandFinding(command, file.path, fileTouched);
     }
     for (const reference of tokens2.references) {
       const candidates = candidatesOf(reference, dir);
@@ -41247,17 +41531,36 @@ function detectStaleInstructions(input) {
       const removed = removedByChange(reference, candidates, facts);
       if (!removed && !pathShaped(reference, candidates, dir, index, dependencies2)) continue;
       if (exists2(reference, candidates, index) || !(fileTouched || removed)) continue;
-      const token = referenceToken(reference, candidates);
-      found2.push({
-        id: reference.kind === "path" ? "SI02" : "SI03",
-        path: file.path,
-        line: reference.line,
-        kind: reference.kind,
-        ...token === void 0 ? {} : { token }
-      });
+      const id = reference.kind === "path" ? "SI02" : "SI03";
+      offerFinding(pending, id, file.path, reference.line, reference.kind, referenceToken(reference, candidates));
     }
   }
-  return capStale(found2);
+  for (const path of staleSettingsPaths(input.repoFiles)) {
+    const text = settingsTexts.get(path);
+    if (text === void 0) continue;
+    const fileTouched = facts.touched.has(path);
+    const anchor = settingsUnitAnchor(path);
+    const anchorNormalized = anchor === "" || normalize3(anchor) + "/" === anchor;
+    const tokens2 = scanHookCommands(text);
+    if (anchor === "") for (const command of tokens2.commands) commandFinding(command, path, fileTouched);
+    for (const reference of tokens2.references) {
+      const candidates = hookCandidates(reference, anchor, anchorNormalized);
+      if (candidates.length === 0) continue;
+      const removed = candidates.some((candidate) => facts.removed.has(candidate));
+      if (!removed && candidates.every((c) => throughUntrackedDotDir(c, reference.extensionless, index))) continue;
+      if (candidates.some((c) => index.files.has(c) || index.dirs.has(c)) || !(fileTouched || removed)) continue;
+      const token = candidates[0];
+      offerFinding(pending, "SI02", path, reference.line, "path", isSafePathToken(token) ? token : void 0);
+    }
+    settleFindings(pending, path, found2, omittedEarly);
+  }
+  for (const path of [...pending.keys()]) settleFindings(pending, path, found2, omittedEarly);
+  const capped = capStale(found2);
+  for (const id of STALE_IDS) {
+    const early = omittedEarly[id];
+    if (early !== void 0) capped.omitted[id] = (capped.omitted[id] ?? 0) + early;
+  }
+  return capped;
 }
 function capStale(found2) {
   const seen = /* @__PURE__ */ new Set();
@@ -41310,12 +41613,24 @@ var STALE_TEXT = {
     after: "Fix the link or import, or restore the file."
   }
 };
+var STALE_HOOK_TEXT = {
+  SI01: {
+    text: "Agent instruction files or settings hooks name commands that the root package.json or Makefile does not define",
+    after: "A hook or an agent that runs them fails; fix the command, the instruction or the hook."
+  },
+  SI02: {
+    text: "Agent instruction files or settings hooks name paths that are not in the repository",
+    after: "A hook that runs them fails and an agent that follows them looks in the wrong place; fix the path, the instruction or the hook."
+  }
+};
 function staleInstructionMessages(findings, omitted) {
   const messages = [];
   for (const id of STALE_IDS) {
     const own = findings.filter((finding2) => finding2.id === id);
     if (own.length === 0) continue;
-    const { code: code2, level, text, after } = STALE_TEXT[id];
+    const { code: code2, level } = STALE_TEXT[id];
+    const hook2 = own.some((finding2) => isPolicySettingsPath(finding2.path)) ? STALE_HOOK_TEXT[id] : void 0;
+    const { text, after } = hook2 ?? STALE_TEXT[id];
     const named = own.slice(0, MAX_NAMED_LOCATIONS).map((finding2) => span(`${finding2.path}:${finding2.line}`)).join(", ");
     const more = own.length - Math.min(own.length, MAX_NAMED_LOCATIONS) + (omitted[id] ?? 0);
     messages.push({ level, code: code2, text: `${text}: ${named}${more > 0 ? ` and ${more} more` : ""}. ${after}` });
@@ -54703,10 +55018,19 @@ async function readBlobs(deps, requests) {
 async function readStaleInstructionSources(deps, options) {
   const agentSetup = scanAgentSetup(options.repoFiles);
   const paths = staleInstructionPaths(agentSetup);
-  if (paths.length === 0) return void 0;
-  const instructions = await readAgentConfigSources({ gitBatch: deps.gitBatch }, paths);
+  const allSettings = staleSettingsPaths(options.repoFiles);
+  const settingsSet = new Set(allSettings);
+  const hookCanGoStale = options.diff.some(
+    (file) => file.status === "deleted" || file.status === "renamed" || settingsSet.has(file.path) || MANIFESTS.includes(file.path)
+  );
+  const settingsPaths = hookCanGoStale ? allSettings : [];
+  if (paths.length === 0 && settingsPaths.length === 0) return void 0;
+  const instructions = paths.length === 0 ? { files: [], dropped: [] } : await readAgentConfigSources({ gitBatch: deps.gitBatch }, paths);
   if ("unavailable" in instructions) return { instructions };
   const sources = { instructions };
+  if (settingsPaths.length > 0) {
+    sources.settings = await readAgentConfigSources({ gitBatch: deps.gitBatch }, settingsPaths);
+  }
   const tracked = new Set(options.repoFiles);
   const touched = (path) => options.diff.some((file) => file.path === path || file.oldPath === path);
   try {
@@ -55021,6 +55345,11 @@ async function gatherStaleInstructionSources(deps, options) {
   if (sources !== void 0 && "unavailable" in sources.instructions) {
     options.log(
       `pharn-ci: could not read the agent instruction files from git, so stale instructions are not checked: ${sources.instructions.unavailable}`
+    );
+  }
+  if (sources?.settings !== void 0 && "unavailable" in sources.settings) {
+    options.log(
+      `pharn-ci: could not read the agent settings files from git, so their hook commands are not checked: ${sources.settings.unavailable}`
     );
   }
   return sources;

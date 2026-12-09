@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "node zz.js" }] }],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node s00.js s00.js" },
+          { "type": "command", "command": "node s01.js s01.js" },
+          { "type": "command", "command": "node s02.js s02.js" },
+          { "type": "command", "command": "node s03.js s03.js" },
+          { "type": "command", "command": "node s04.js s04.js" },
+          { "type": "command", "command": "node s05.js s05.js" },
+          { "type": "command", "command": "node s06.js s06.js" },
+          { "type": "command", "command": "node s07.js s07.js" },
+          { "type": "command", "command": "node s08.js s08.js" },
+          { "type": "command", "command": "node s09.js s09.js" },
+          { "type": "command", "command": "node s10.js s10.js" },
+          { "type": "command", "command": "node s11.js s11.js" },
+          { "type": "command", "command": "node s12.js s12.js" },
+          { "type": "command", "command": "node s13.js s13.js" },
+          { "type": "command", "command": "node s14.js s14.js" },
+          { "type": "command", "command": "node s15.js s15.js" },
+          { "type": "command", "command": "node s16.js s16.js" },
+          { "type": "command", "command": "node s17.js s17.js" },
+          { "type": "command", "command": "node s18.js s18.js" },
+          { "type": "command", "command": "node s19.js s19.js" },
+          { "type": "command", "command": "node s20.js s20.js" },
+          { "type": "command", "command": "node s21.js s21.js" },
+          { "type": "command", "command": "node s22.js s22.js" },
+          { "type": "command", "command": "node s23.js s23.js" },
+          { "type": "command", "command": "node s24.js s24.js" }
+        ]
+      }
+    ],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "node a00.js a01.js a02.js a03.js a04.js" }] }]
+  }
+}

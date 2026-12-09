@@ -2019,11 +2019,13 @@ instruction file that went old next to the code it describes is not reported. Wh
   targets, and only for instruction files that apply to the whole repository. A nested `package.json` in a monorepo,
   scripts defined in a workspace package, a non-root `Makefile`, a `Taskfile`, a `justfile`, `turbo` or `nx` tasks,
   `composer`, `cargo`, `poetry` and `npx` commands are not compared. A command with a workspace flag (`--filter`, `-w`,
-  `-r`, `--prefix`, `-C`) or after a `cd` is skipped.
+  `-r`, `--prefix`, `-C`) or after a `cd` is skipped, and so is `npm run x --if-present`, since npm then exits 0
+  when there is no `x` script (pnpm passes the flag after the script name to the script, and yarn has no such flag).
 - **Builtins and binaries are guessed.** pnpm's and yarn's own commands and a fixed list of common binaries
   (`tsc`, `eslint`, `vitest`, ...) plus every dependency name are never called missing scripts, so `pnpm misspelled`
   is reported only when it is none of those. `npm run x`, `bun run x`, `pnpm run x` and `yarn run x` always name a
-  script. A `Makefile` with an `include`, a pattern rule (`%`) or a target built from a variable is not judged.
+  script, but only `npm run x` is compared with the scripts alone: pnpm, yarn and bun can run a dependency's binary
+  through `run`, so for them a binary name is still never a missing script. A `Makefile` with an `include`, a pattern rule (`%`) or a target built from a variable is not judged.
 - **Script names with unusual characters are skipped.** A script or target with a character outside letters, digits and
   `. _ - + / : @` is not compared, and a path with a space or a non-ASCII character is not read.
 - **Paths are matched by name, not by meaning.** A token counts as present when it is a tracked file or directory from
@@ -2054,6 +2056,21 @@ instruction file that went old next to the code it describes is not reported. Wh
   reports nothing; a failed manifest read leaves SI01 out.
 - **The org policy does not set these levels yet.** `test_integrity.signals` and the policy rules do not name SI01 to
   SI03, so a policy cannot raise them to `error`.
+- **Hook commands are read only when plain.** SI01 and SI02 read the command hooks of `.claude/settings.json` and
+  `.claude/settings.local.json` (root or nested, at most 50 files, 500 hooks each), and a shell-form command only when
+  it is one plain command. A pipe, `&&`, `||`, `;`, a subshell, a redirect, a glob, a backtick, a backslash, a comment,
+  an open quote or any variable but `CLAUDE_PROJECT_DIR` makes the whole command name nothing, so `npm run tsc | tee
+  log` or `node $HOOKS/x.cjs` is missed; so is a command longer than 4096 characters or 64 words. A bare binary on the
+  `PATH` (`eslint --fix`, `missing-tool`) is never called missing: the `PATH` is not known. An absolute path
+  (`/Users/...`, `C:\...`) or a `~/` path in a hook is not read, so a hook pointing at a file outside the repository is
+  never reported. A word without a known extension counts only when anchored on `${CLAUDE_PROJECT_DIR}` or `./`
+  (`bin/run-hook` alone is missed), the arguments of `touch`, `mkdir`, `rm`, `cp`, `mv`, `ln`, `tee`, `echo` and
+  `printf` are not read, and paths under build output, `.env` files, `.local` names and paths through an untracked dot
+  directory are skipped as for instruction files. A script run from a subdirectory (`cd x && pnpm y`, `pnpm --filter`)
+  and a nested settings file's commands are not compared with any `package.json`. The command is never run, an `if`
+  condition is not evaluated (a guarded hook is read like any other), and the `http`, `mcp_tool`, `prompt` and
+  `agent` handlers, `statusLine` and Codex `.codex/hooks.json` hooks are not read (Codex hooks wait for the Codex
+  setup kinds, CORE-461). P06 is unchanged: a required hook whose command is stale still counts as present.
 
 ## Prompt-injection scan
 
