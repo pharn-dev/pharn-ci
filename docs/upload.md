@@ -50,7 +50,10 @@ the app for a signed storage URL, one `PUT` of the archive to that URL, and one 
 token (to the app, never to storage) and these two files leave the job. `report.json` is the report with every string
 redacted by the [secret shapes](checks/secrets.md), every message and signal text cut to 2048 bytes, and the
 test-integrity excerpts (`base` and `head`) dropped. `meta.json` is the run metadata ([`schema/upload-meta.v1.json`](../schema/upload-meta.v1.json)).
-Never file contents, diffs, coverage files or logs. With [`junit-paths`](checks/flaky-tests.md) the archive
+`report.json` includes the paths of the changed files and the positions of their added lines, as numbers (the
+`changes` object of [Report v2](output.md#changed-files); what such a number can and cannot be tied to is in
+[Changed lines](LIMITS.md#changed-lines)).
+Never file contents, the text of a diff, coverage files or logs. With [`junit-paths`](checks/flaky-tests.md) the archive
 also holds `junit/results.xml`, a minimal JUnit document rebuilt from the parsed test cases (names, status, time, and
 failure messages redacted and cut to 2048 bytes), never the runner's own file or its output; the org's
 `settings.uploadJunit: false` leaves it out. The archive is limited to 5 MiB of `report.json`, 25 MiB of

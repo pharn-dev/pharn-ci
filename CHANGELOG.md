@@ -113,6 +113,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- The data-handling docs name the changed-lines list (CORE-467): the README, SECURITY.md Data handling,
+  `docs/upload.md`, `docs/safety.md`, `docs/action.md`, the Marketplace text and the `upload` input's description
+  now say that the uploaded report includes the paths of the changed files and the positions of their added lines, as numbers,
+  and the promise reads "Never file contents, the text of a diff, coverage files or logs." `docs/THREAT-MODEL.md` row D9
+  covers the list, and `docs/LIMITS.md` "Changed lines" says what a changed line can and cannot be tied to.
 - The README quick start and the five example workflows no longer grant `id-token: write`, so a first run makes no
   call to pharn.dev (CORE-417). The org policy and the upload to pharn.dev are opt-in, and `docs/policy.md` and
   `docs/upload.md` each show the complete workflow that grants the permission. The README now leads with the merge

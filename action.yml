@@ -58,7 +58,7 @@ inputs:
     required: false
     default: https://pharn.dev
   upload:
-    description: 'Whether to upload the run (report.json and meta.json, redacted, never file contents, diffs, coverage files or logs) to pharn.dev: "auto" uploads when the job grants id-token: write and the org installed the Pharn GitHub App, and "never" turns the upload off. An upload that fails never fails the check. Not read from .pharn/ci.yml, so a pull request cannot change it; see the README, Upload to pharn.dev.'
+    description: 'Whether to upload the run (report.json and meta.json, redacted, with the paths of the changed files and the positions of their added lines, as numbers; never file contents, the text of a diff, coverage files or logs) to pharn.dev: "auto" uploads when the job grants id-token: write and the org installed the Pharn GitHub App, and "never" turns the upload off. An upload that fails never fails the check. Not read from .pharn/ci.yml, so a pull request cannot change it; see the README, Upload to pharn.dev.'
     required: false
     default: auto
   junit-paths:
