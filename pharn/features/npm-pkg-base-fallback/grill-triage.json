@@ -1,0 +1,12 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "9f513c9a5b36807e3681291d40fc31a14b89c4114d0fe3935a6d85d32b0df43c",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "proceed",
+      "reason": "The gap is real but small, and the plan can stand as written. From the repository root, a default resolved against the working directory and one resolved from the script's location are the same path, so the Step 5 default-path case cannot tell them apart, and its exit-0 branch does not compare the copied bytes. No acceptance criterion asks for a default that is independent of the working directory: the SPEC leaves how the script finds its bundle to the plan, and every form the SPEC and the planned docs give (the documented command, the hand publish, the release pack job) runs from the repository root, where both resolutions read the same file. The plan already fixes the expression in Approach part 2 (fileURLToPath of new URL against import.meta.url), the idiom scripts/bundle.mjs and scripts/smoke-release.mjs use today, and the byte copy of index.js is held by the AC-1 test in AC-TESTS.md, which passes --bundle and compares the bytes. The case does what the round-2 triage asked for: it runs the default path and catches a wrong offset from the script's location. Spawning from the mkdtemp directory with absolute paths and comparing the bytes is a stronger form of a build-owned regression case in a file the plan already declares; the build may write it that way without a plan change, and no criterion depends on it."
+    }
+  ]
+}

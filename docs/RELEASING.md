@@ -2,8 +2,8 @@
 
 A maintainer decides when to release and what the version is. A release is an exact Git tag
 `vX.Y.Z` on `main` plus its GitHub Release; consumers reference it as
-`uses: pharn-dev/pharn-ci@vX.Y.Z`, or better, by the tag's commit SHA. The CLI is not published to
-npm yet.
+`uses: pharn-dev/pharn-ci@vX.Y.Z`, or better, by the tag's commit SHA. The release also publishes the CLI to npm as
+`pharn-ci`.
 
 ## Tag policy
 
@@ -133,6 +133,17 @@ that worked on the previous release. Before 1.0 the rules are:
      `before` is the base commit, with comments on: it must make no GitHub API call, record the event `push`, a null
      `prNumber` and both commits in `meta`, and otherwise match the first run. If `Release smoke` is red, do not publish
      the draft or list it on the Marketplace; fix it with a new patch release (tags never move).
+   - **The npm package.** Two more jobs publish the CLI to npm as `pharn-ci` (CORE-418). `Release npm pack` has no
+     `id-token` permission: it installs, builds, stages the package with `node scripts/npm-package.mjs <dir>` (the
+     bundle, `LICENSE`, the npm README and a `package.json` with no scripts and no dependencies), runs `npm pack`,
+     checks the tarball's version and `node <dir>/index.js --version`, and uploads the tarball. `Release npm publish`
+     runs after `Release publish`, and not on a dry run. It is the only job with `id-token: write`, it runs in the
+     environment `npm-publish`, and it does no checkout and no install. It runs
+     `npm publish <tarball> --provenance --access public --ignore-scripts` with Trusted Publishing, so `release.yml`
+     keeps no npm token, and it is skipped when the version is already on npm. The first release that carries these
+     jobs cannot publish: the package does not exist on npm yet and no Trusted Publisher is set up, so reject that
+     `Release npm publish` deployment or let it fail, then follow the npm block of
+     [One-time setup](#one-time-setup).
 4. **The Marketplace.** Publish the draft and list it in one step. Open the draft release on the Releases page, choose
    **Edit**, tick **Publish this Action to the GitHub Marketplace** (the first time, accept the
    agreement), pick the categories from [`docs/MARKETPLACE.md`](./MARKETPLACE.md) (Continuous
@@ -168,6 +179,8 @@ that worked on the previous release. Before 1.0 the rules are:
 
 4. A throwaway repository using `uses: pharn-dev/pharn-ci@<tag commit SHA>` posts its PR comment
    and reports `pharn-ci X.Y.Z` in the footer.
+5. The npm package carries the version: `npm view pharn-ci@X.Y.Z version` prints it, and the package's npm page shows
+   the provenance for a version the release workflow published.
 
 ## One-time setup
 
@@ -178,3 +191,27 @@ These repository settings are already applied by an admin and must stay on; see
   self-review allowed until a second maintainer exists);
 - immutable releases, so a published release's tag and assets cannot be changed;
 - the `release-tags` ruleset.
+
+For the npm package `pharn-ci` (CORE-418), the owner does these steps once, in this order:
+
+1. Create the GitHub environment `npm-publish`, protected like `release`: a required reviewer, deployable from `main`
+   only.
+2. After the first release run that carries the npm jobs has created the tag (its `Release npm publish` deployment is
+   rejected, or fails, because the package does not exist on npm yet), check out the released tag, run
+   `pnpm install --frozen-lockfile && pnpm build && node scripts/npm-package.mjs <dir>`, and run the first
+   `npm publish --access public` of `pharn-ci` by hand from that directory. That version carries no provenance
+   attestation.
+3. Add the Trusted Publisher on npmjs.com for the package: repository `pharn-dev/pharn-ci`, workflow `release.yml`,
+   environment `npm-publish`. Later releases publish themselves, and a re-run for the version published by hand skips
+   it as already on npm.
+4. In the package's settings on npmjs.com, set its publishing access to require two-factor authentication and
+   disallow tokens. From then on no npm token, the owner's included, can publish a version, and the Trusted Publisher
+   of step 3 still can. This is a setting on npmjs.com that nothing in this repository enforces or checks, and it does
+   not stop a publish from the owner's own npm account with its second factor
+   ([`THREAT-MODEL.md`](THREAT-MODEL.md), row G3).
+
+The unscoped name `pharn-ci` is not held by this project until step 2's hand publish. The docs on `main` already tell
+readers to run `npx pharn-ci` from the merge of the npm change, so until then anyone who publishes `pharn-ci` first
+would have their code run by readers who follow them. Cut the release that carries the npm jobs, and do step 2,
+directly after that merge, and do not leave a release gap between them. The window is a stated residual of
+[`THREAT-MODEL.md`](THREAT-MODEL.md) row G3.

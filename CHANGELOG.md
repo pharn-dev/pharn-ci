@@ -16,6 +16,13 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   [`docs/output.md`](docs/output.md#changed-files).
 - The Flaky section lists the failed tests that are not quarantined, at most 20 by id in a collapsed block, and the
   report holds up to 200 of their ids in the new optional `flaky.unquarantined` (CORE-419).
+- The CLI is published to npm as `pharn-ci` (CORE-418): `npx pharn-ci check` runs it without a build from source, from
+  the first release published to npm. `scripts/npm-package.mjs` stages the package (the bundle, `LICENSE`, a README and
+  a `package.json` with no scripts and no dependencies); `docs/RELEASING.md` has the one-time setup and
+  `docs/THREAT-MODEL.md` row G3 the supply-chain surface.
+- Without `--base`, the CLI falls back to `origin/master`, `main` and `master` when `origin/main` is missing (CORE-418),
+  prints `base: <ref> (origin/main not found)` on stderr, and exits `2` naming `--base <branch>` when none of them
+  resolves. A `--base` you name never falls back.
 - TI11 blocks a pull request path filter that matches every path (CORE-622): a `pull_request` or `pull_request_target`
   trigger whose `paths-ignore` holds `**` (or `**/*`, `**/**`), or whose `paths` is empty or only negations, stops the
   workflow on every pull request, so its tests never run. It reads both copies of each changed workflow in a read of

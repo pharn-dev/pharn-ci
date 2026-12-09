@@ -1,0 +1,198 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "npm-pkg-base-fallback",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "npm-pkg-base-fallback",
+    "spec_content_hash": "b3110811f6a3cad812700917418afcd29e991ee2ce95601c5e46a4c18d0a3853"
+  },
+  "mapping": {
+    "path": "pharn/features/npm-pkg-base-fallback/AC-TESTS.md",
+    "sha256": "6936fb110cb98fc5f35198bac6fc5ee913da415ec51c2124c97d0756acafed9d"
+  },
+  "files": [
+    {
+      "path": "packages/cli/test/ac-base-fallback-cli.test.ts",
+      "sha256": "d50ddd3f0802828b06f6c4c02a2a84c9e54f2a93b8207a4c519ea27cbd8284c8"
+    },
+    {
+      "path": "packages/cli/test/ac-base-fallback-help.test.ts",
+      "sha256": "4395f23a8753a2f854edb7c4e82c5f0ba03cad2c5e6a15d28daa241622dec3c3"
+    },
+    {
+      "path": "packages/cli/test/ac-npm-base-docs.test.ts",
+      "sha256": "44b4178946f89b32a6f8617fb9e793797155e0620cd7420efc8ad3ede5d624ef"
+    },
+    {
+      "path": "packages/cli/test/ac-npm-package.test.ts",
+      "sha256": "e0e1b8df2629d48fbade988fdba78f63feda5d5e55b46ecf4591fed4068d80c0"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "9ad0ba9b6f9054d104793ae3f5d8896c7a3fb58c134d4c38bf4c076759a8bded",
+    "files_sha256": "f5f4f9f78f9b7b1954574cd65b816e54732eed581269bef1bbebcfe75b5a9ad4",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "f6c80a267580c87ae7305eaf78784fcd2043844bece10a2e08e40f9632a11cc0"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/cli/test/ac-npm-package.test.ts::node scripts/npm-package.mjs <dir> stages the npm package pharn-ci › AC-1: exits 0 and writes exactly package.json, index.js, LICENSE and README.md; index.js is the bundle, LICENSE the repo's"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/cli/test/ac-npm-package.test.ts::node scripts/npm-package.mjs <dir> stages the npm package pharn-ci › AC-2: package.json names pharn-ci at the cli version, with the bin, type, engines, license, repository, files, homepage, bugs and keywords"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/cli/test/ac-npm-package.test.ts::node scripts/npm-package.mjs <dir> stages the npm package pharn-ci › AC-3: package.json has no scripts, no private and no *ependencies key"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/cli/test/ac-npm-package.test.ts::node scripts/npm-package.mjs <dir> stages the npm package pharn-ci › AC-4: the staged index.js runs: check --help prints the usage naming pharn-ci check, --version prints the staged version"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/cli/test/ac-npm-package.test.ts::node scripts/npm-package.mjs <dir> stages the npm package pharn-ci › AC-5: README.md holds npx pharn-ci, says Node 24 or later, and links only to absolute https:// URLs, one under the repo"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/cli/test/ac-npm-package.test.ts::node scripts/npm-package.mjs <dir> stages the npm package pharn-ci › AC-6: with no bundle at the given path it exits non-zero, names that path and pnpm build, and writes no package.json"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/cli/test/ac-base-fallback-cli.test.ts::pharn-ci check without --base falls back from origin/main › AC-7: with no remote, main and master on different commits and HEAD one ahead of main, the base is main"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/cli/test/ac-base-fallback-cli.test.ts::pharn-ci check without --base falls back from origin/main › AC-8: with no origin/main, origin/master and main on different commits and HEAD one ahead of origin/master, the base is origin/master"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/cli/test/ac-base-fallback-cli.test.ts::pharn-ci check without --base falls back from origin/main › AC-9: when only the local branch master resolves and HEAD is one ahead of it on another branch, the base is master"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/cli/test/ac-base-fallback-cli.test.ts::pharn-ci check without --base falls back from origin/main › AC-10: when none of origin/main, origin/master, main and master resolves it exits 2, prints nothing on stdout and names the fix"
+        ]
+      },
+      {
+        "id": "AC-11",
+        "tests": [
+          "packages/cli/test/ac-base-fallback-help.test.ts::pharn-ci --help › AC-11: the --base line ends with Default: origin/main, else origin/master, main, master"
+        ]
+      },
+      {
+        "id": "AC-12",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::docs/cli.md › AC-12: opens with Run it on your repository: npx pharn-ci@<version> check in at most three lines, then the build from source"
+        ]
+      },
+      {
+        "id": "AC-13",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::docs/cli.md › AC-13: the --base entry names the fallback order, the base: line, exit 2 when none resolves, and a base at HEAD"
+        ]
+      },
+      {
+        "id": "AC-14",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::docs/RELEASING.md › AC-14: describes the npm step of a release and the npm one-time setup in order"
+        ]
+      },
+      {
+        "id": "AC-15",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::SECURITY.md › AC-15: names npm as the CLI's second distribution channel, how to verify a copy, what the tarball holds, and the hand-published version"
+        ]
+      },
+      {
+        "id": "AC-16",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::docs/THREAT-MODEL.md › AC-16: a Partly enforced row for the npm package and a named residual risk that cites it"
+        ]
+      },
+      {
+        "id": "AC-17",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::README.md › AC-17: the CLI mention holds npx pharn-ci check and says it works from the first release published to npm"
+        ]
+      },
+      {
+        "id": "AC-18",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::CHANGELOG.md › AC-18: Unreleased / Added has an entry for the npm package and one for the base fallback, each naming CORE-418"
+        ]
+      },
+      {
+        "id": "AC-19",
+        "tests": [
+          "packages/cli/test/ac-npm-base-docs.test.ts::the docs no longer say the CLI is unpublished › AC-19: no tracked doc says not published to npm, and LIMITS Distribution names pharn-ci and the build from source"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}
