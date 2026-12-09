@@ -1,6 +1,7 @@
 // Fails if any GitHub Actions workflow uses a third-party action that is not pinned to a full
 // 40-character commit SHA. A tag such as @v4 can be moved to point at different code; a SHA cannot.
-// Local actions (./...) are fine. Run from the repo root: node scripts/check-action-pins.mjs
+// Local actions (./...) are fine. A key this script cannot read as written fails too: a double-quoted key with an
+// escape (`"\x75ses":` is `uses`) or the explicit-key marker `?`. Run from the repo root: node scripts/check-action-pins.mjs
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -11,6 +12,12 @@ const SHA = /^[0-9a-f]{40}$/;
 const USES = /(?:^|[\s{,-])["']?uses["']?\s*:\s*['"]?([^\s'"#,}]+)/g;
 // A `uses` key with no value on its line: the value is on the next line, only a comment follows, or a flow mapping is split after the key.
 const USES_EMPTY = /(?:^|[\s{,-])["']?uses["']?\s*:\s*["']?\s*$/;
+// A double-quoted mapping key with an escape in it: YAML decodes `"\x75ses"` or `"\u0075ses"` to `uses`, which USES
+// cannot see, so any such key fails (CORE-425). A false positive is preferred over a miss.
+const ESCAPED_KEY = /(?:^|[\s{,-])"(?:[^"\\]|\\.)*\\.(?:[^"\\]|\\.)*"\s*:/;
+// The explicit-key marker `?` (`? uses` with `: value` on the next line) as the first token of a line, also after `- `,
+// or after `{` or `,` in a flow mapping: the key and its value can sit on different lines, so any such key fails (CORE-425).
+const EXPLICIT_KEY = /(?:^[ \t]*(?:-[ \t]+)*|[{,][ \t]*)\?(?:[ \t]|$)/;
 // A line that opens a block scalar (`run: |`, `script: >-`, `- |`): its more-indented lines are text, not keys.
 const BLOCK_SCALAR = /^([ \t]*)((?:-[ \t]+)*)(.*)$/;
 const BLOCK_INDICATOR = /(?:^|:[ \t])[ \t]*[|>][0-9+-]*$/;
@@ -62,6 +69,12 @@ function check(file) {
         if (at === -1 || !SHA.test(ref.slice(at + 1))) bad.push(`${file}:${index + 1}  ${ref}`);
       }
       if (USES_EMPTY.test(stripped.text)) bad.push(`${file}:${index + 1}  uses: with no value on its line`);
+      if (ESCAPED_KEY.test(stripped.text)) {
+        bad.push(`${file}:${index + 1}  quoted key with an escape (\\): write the key plainly, as in uses:`);
+      }
+      if (EXPLICIT_KEY.test(stripped.text)) {
+        bad.push(`${file}:${index + 1}  explicit key (?): write the key plainly, as in uses:`);
+      }
       if (quote === "") {
         const [, indent, dashes, rest] = BLOCK_SCALAR.exec(stripped.text.trimEnd());
         if (BLOCK_INDICATOR.test(rest)) blockKeyColumn = indent.length + dashes.length;
