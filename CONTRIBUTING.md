@@ -109,6 +109,68 @@ not guarantee is in [`docs/LIMITS.md`](./docs/LIMITS.md). A change that adds par
 input, a new place the Action writes to, or a new GitHub API call needs a row in the threat model in
 the same PR.
 
+## Gate changes
+
+Until ten outside repositories run the Action, the feature set is frozen: no new test-integrity signal id, policy rule,
+coverage format or language. Bug fixes, false-positive fixes (with a fixture that pins them) and docs are welcome.
+
+Some files decide whether a pull request passes, what a pull request can change about its own check, or what leaves
+the job. A PR that touches any of them is not admin-merged on green checks alone. Either the owner reads the diff, or
+a fresh review agent that did not write the change reviews it and posts its report in the PR. That review has one
+question: what could a PR author do with this? The required checks show that the change works; they do not show that
+a PR author cannot use it to pass a check they should fail. A path ending in `/**` means the whole directory counts.
+
+**(a) Block gates and the verdict**: what fails a run, and how a block becomes a pass.
+
+- `buildReport` and `verdictOf` in `packages/core/src/report.ts` (the coverage threshold message and the verdict),
+  and `packages/core/src/check.ts` (the messages a run carries and their levels).
+- The exit code: `packages/action/src/run.ts` and `packages/cli/src/main.ts`.
+- `packages/core/src/signals/registry.ts`, and the severity a `packages/core/src/signals/ti*.ts` file gives a finding.
+- `packages/core/src/testIntegrityUnreadable.ts`: when a test file the change makes unreadable fails closed.
+- `packages/core/src/testConfig/rules.ts` and `packages/core/src/testConfig/coverageRules.ts`: which test and
+  coverage config changes block.
+- `packages/core/src/gateInputs.ts` and `packages/core/src/configChange/**`: what counts as an edit of the check's own
+  inputs, and when `CONFIG_CHANGED_IN_DIFF` drops to a note.
+- `packages/core/src/acceptLabel.ts` and `packages/action/src/accept-label.ts`: who can accept test-integrity blocks
+  with the label.
+- `packages/action/src/agent-pr.ts`: which pull requests count as agent PRs for the agent policy rules.
+- `packages/core/src/policy/**`: the org policy, its rules (P01 to P14), their severities, and how a policy is
+  validated and merged over the settings.
+- Any change elsewhere that lowers a level: a `block` finding or an `error` message that becomes a warning, a note or
+  nothing, or a check that stops running.
+
+**(b) Precedence**: workflow inputs beat `.pharn/ci.yml`, an org policy beats both, and `.pharn/ci.yml` can only
+tighten.
+
+- `packages/core/src/inputs.ts` (`resolveInputs`) and `packages/core/src/config.ts` (what `.pharn/ci.yml` can set).
+- `packages/core/src/testIntegrityMode.ts`, `packages/core/src/dependencies/settings.ts`,
+  `packages/core/src/injection/policy.ts` and `packages/core/src/signals/overrides.ts`: how each setting's layers
+  combine.
+- `packages/core/src/policy/apply.ts`, `packages/core/src/policy/unite.ts` and `packages/core/src/policy/agents.ts`
+  (part of `policy/**` above), and `schema/policy.v1.json`.
+- `packages/node-io/src/configFile.ts` and `packages/node-io/src/policyFile.ts`: which revision the config and a
+  `file:` policy are read from.
+
+**(c) What leaves the job**: every network call and everything an upload holds.
+
+- `packages/action/src/**`: the GitHub API calls (`api.ts`, `request-policy.ts`), the policy fetch (`policy-fetch.ts`,
+  `policy-source.ts`, `app-client.ts`), the upload (`upload.ts`, `upload-input.ts`, `run-meta.ts`), the dependency
+  lookup (`registry-lookup.ts`) and the wiring in `index.ts` and `run.ts`. The Action is inputs, network calls and an
+  exit code, so all of it counts.
+- `packages/core/src/upload/**` and `schema/upload-meta.v1.json`: what the upload holds.
+- `packages/core/src/changes.ts` (the changed-lines list in the report) and `packages/core/src/secrets/redact.ts`
+  (how secrets are redacted before the upload).
+- `packages/core/src/dependencies/registry.ts` and `packages/core/src/dependencies/lookup.ts`: the hosts a lookup may
+  call and what it sends.
+- `packages/node-io/src/httpBody.ts`: how the Action reads the app's and the registries' answers.
+
+**(d) Repository protection**: what guards this repository and its releases.
+
+- `.github/workflows/**` (`release.yml` included), `.github/rulesets/**`, `.github/CODEOWNERS` and
+  `.github/codeql/**`.
+- `scripts/check-action-pins.mjs`, `.gitleaks.toml` and `action.yml`.
+- `.pharn/ci.yml` and `.github/pharn-policy.json`: the settings and the policy this repository's own check runs with.
+
 ## Commits & releases
 
 - **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, …). PRs are squash-merged, so the
