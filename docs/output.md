@@ -178,6 +178,29 @@ a different object from `testIntegrity.changes`, the summary of changed tests.
   [uploaded](upload.md) and gets `UPLOAD_TOO_LARGE`, a warning that moves a passing verdict to warn, where the same run
   uploaded before 0.13.0. The check itself runs in full.
 
+## Validate a report
+
+`schema/report.v2.json` does not stand alone: it takes several fields from `schema/report.v1.json` by `$ref`
+(`"$ref": "report.v1.json#/properties/tool"`, for one), so a validator must load both files and register the v1
+schema before it compiles v2. With Ajv 8 and its draft 2020-12 class, the two schema files in a `schema/` folder next
+to the script, and `report` the parsed `report.json`:
+
+<!-- validate-report-snippet -->
+```js
+import { Ajv2020 } from "ajv/dist/2020.js";
+import v1 from "./schema/report.v1.json" with { type: "json" };
+import v2 from "./schema/report.v2.json" with { type: "json" };
+
+const ajv = new Ajv2020({ validateFormats: false });
+ajv.addSchema(v1);
+const valid = ajv.validate(v2, report);
+```
+<!-- /validate-report-snippet -->
+
+Given `report.v2.json` alone, Ajv throws `can't resolve reference report.v1.json#/properties/tool`. The `format`
+keywords of both schemas are annotations, and Ajv's strict mode refuses a format it has no checker for, hence
+`validateFormats: false`.
+
 ## Fix hints
 
 Since 0.9.0 every message and every finding of the report (`testIntegrity.signals`, `policy.violations`,
