@@ -14,6 +14,8 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   2 MiB of its own JSON, and never rendered in the comment or the job summary. The 2 MiB cap bounds `changes`, not the
   whole report. It is present whenever the diff was read and absent when the diff is unavailable; see
   [`docs/output.md`](docs/output.md#changed-files).
+- The Flaky section lists the failed tests that are not quarantined, at most 20 by id in a collapsed block, and the
+  report holds up to 200 of their ids in the new optional `flaky.unquarantined` (CORE-419).
 - TI11 blocks a pull request path filter that matches every path (CORE-622): a `pull_request` or `pull_request_target`
   trigger whose `paths-ignore` holds `**` (or `**/*`, `**/**`), or whose `paths` is empty or only negations, stops the
   workflow on every pull request, so its tests never run. It reads both copies of each changed workflow in a read of

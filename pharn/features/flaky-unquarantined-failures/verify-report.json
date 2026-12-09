@@ -1,0 +1,123 @@
+{
+  "feature": "flaky-unquarantined-failures",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "a8e19915ddd6c00b8c48fa56ca8029d317db9793654b64af054cfb7ac4ba6163",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "9212c2c890667c418bbd4f6c1db1499efd28e6d6e7a34a4bee2d5e105593615c"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-flaky-unquarantined-report.test.ts::flaky.unquarantined in the report › AC-1: holds each failed or errored test that is not quarantined once, in code-unit order, capped at 200, and validates"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-flaky-unquarantined-render.test.ts::the not-quarantined block of the Flaky section › AC-2: lists the first 20 ids as inert code spans after the counts line, then says how many more there are"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/action/test/ac-flaky-unquarantined-paths.test.ts::flaky.unquarantined through the CLI and the Action › AC-3: the CLI's report and markdown, and the Action's report, job summary and uploaded report.json, hold only the unlisted failed test"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [
+      {
+        "gate": "test",
+        "reason": "duplicate-test-id",
+        "count": 3,
+        "examples": [
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: src/cart.test.ts",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: tests/test_cart.py",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a self-comparison in the second argument of the same opener is not read: tests/test_cart.py"
+        ]
+      }
+    ],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/flaky-unquarantined-failures/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/junit/flaky.ts",
+      "packages/core/src/report.ts",
+      "schema/report.v2.json",
+      "packages/core/src/render/markdown.ts",
+      "packages/core/test/junit-check.test.ts",
+      "packages/core/test/junit-results.test.ts",
+      "packages/action/test/junit-action.test.ts",
+      "docs/output.md",
+      "docs/checks/flaky-tests.md",
+      "SECURITY.md",
+      "docs/THREAT-MODEL.md",
+      "CHANGELOG.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

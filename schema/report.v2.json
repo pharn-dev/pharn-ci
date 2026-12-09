@@ -490,7 +490,7 @@
       }
     },
     "flaky": {
-      "description": "The run's JUnit results (since 0.8.0), from the files the junit-paths input or the CLI's --junit flag names. Present only when at least one JUnit XML file was parsed. A test id is <classname>::<name>, where classname falls back to the file attribute and then to the name of the enclosing testsuite (the name alone when all three are empty); whitespace and control characters are collapsed to one space; an id over 500 UTF-16 code units is cut to 491 and ends in ~ and the 8 hex digits of its 32-bit FNV-1a hash. testCount counts every testcase, failed the failures and errors; a failed test whose id is on the org's quarantine list (applied unless the org policy sets flaky.quarantine to false) counts in quarantinedFailures, any other in unquarantinedFailures, and quarantined lists the distinct quarantined ids that failed, sorted, at most 200. uploaded is true only when the normalised results were stored on pharn.dev. pharn-ci never changes its verdict because a test failed.",
+      "description": "The run's JUnit results (since 0.8.0), from the files the junit-paths input or the CLI's --junit flag names. Present only when at least one JUnit XML file was parsed. A test id is <classname>::<name>, where classname falls back to the file attribute and then to the name of the enclosing testsuite (the name alone when all three are empty); whitespace and control characters are collapsed to one space; an id over 500 UTF-16 code units is cut to 491 and ends in ~ and the 8 hex digits of its 32-bit FNV-1a hash. testCount counts every testcase, failed the failures and errors; a failed test whose id is on the org's quarantine list (applied unless the org policy sets flaky.quarantine to false) counts in quarantinedFailures, any other in unquarantinedFailures, and quarantined lists the distinct quarantined ids that failed, sorted, at most 200. unquarantined lists the distinct ids of the other failed tests, sorted, at most 200, and is absent when every failed test is quarantined or none failed. uploaded is true only when the normalised results were stored on pharn.dev. pharn-ci never changes its verdict because a test failed.",
       "type": "object",
       "additionalProperties": false,
       "required": ["uploaded", "testCount", "failed", "quarantined", "quarantinedFailures", "unquarantinedFailures"],
@@ -500,7 +500,8 @@
         "failed": { "type": "integer", "minimum": 0 },
         "quarantined": { "type": "array", "items": { "type": "string" } },
         "quarantinedFailures": { "type": "integer", "minimum": 0 },
-        "unquarantinedFailures": { "type": "integer", "minimum": 0 }
+        "unquarantinedFailures": { "type": "integer", "minimum": 0 },
+        "unquarantined": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 200 }
       }
     },
     "dependencies": {

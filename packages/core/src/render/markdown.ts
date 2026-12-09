@@ -579,12 +579,19 @@ function flakyOf(report: Report): ReportFlaky | null {
   const counts = [f.testCount, f.failed, f.quarantinedFailures, f.unquarantinedFailures];
   if (!counts.every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
   if (!Array.isArray(f.quarantined) || !f.quarantined.every((id) => typeof id === "string")) return null;
+  if (f.unquarantined !== undefined) {
+    if (!Array.isArray(f.unquarantined) || !f.unquarantined.every((id) => typeof id === "string")) return null;
+  }
   return f;
 }
 
+/** Most ids the not-quarantined block lists; the rest are counted. */
+const UNQUARANTINED_ROWS = 20;
+
 /**
- * The Flaky section: the test and failure counts, how many failures the org's quarantine list covers, and the
- * quarantined ids that failed, collapsed. Test ids are untrusted text, so each is one code span.
+ * The Flaky section: the test and failure counts, how many failures the org's quarantine list covers, the failed
+ * tests that are not quarantined (the first 20, collapsed), and the quarantined ids that failed, collapsed. Test ids
+ * are untrusted text, so each is one code span.
  */
 function flakyLines(report: Report, maxRows: number): string[] {
   const flaky = flakyOf(report);
@@ -595,6 +602,18 @@ function flakyLines(report: Report, maxRows: number): string[] {
       ? "none failed"
       : `${flaky.failed} failed · ${flaky.quarantinedFailures} of ${countOf(flaky.failed, "failure", "failures")} quarantined`;
   const lines: string[] = ["### 🧫 Flaky", "", `${tests} · ${failed}`, ""];
+  const open = flaky.unquarantined ?? [];
+  if (open.length > 0) {
+    lines.push(
+      `<details><summary>${countOf(open.length, "failed test", "failed tests")} not quarantined</summary>`,
+      "",
+    );
+    for (const id of open.slice(0, UNQUARANTINED_ROWS)) lines.push(`- ${code(id)}`);
+    if (open.length > UNQUARANTINED_ROWS) {
+      lines.push(`- _…and ${open.length - UNQUARANTINED_ROWS} more not shown; report.json lists them._`);
+    }
+    lines.push("", "</details>", "");
+  }
   const ids = flaky.quarantined;
   if (ids.length > 0) {
     lines.push(`<details><summary>Quarantined failures (${ids.length})</summary>`, "");

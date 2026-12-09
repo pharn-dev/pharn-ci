@@ -144,6 +144,7 @@ describe("action: JUnit results", { timeout: 120_000 }, () => {
       quarantined: [],
       quarantinedFailures: 0,
       unquarantinedFailures: 2,
+      unquarantined: ["api.orders::cancels an order", "api.users::creates a user"],
     });
     expect(h.failed).toEqual([]);
     expect(h.infos).toContain("pharn-ci: read 1 JUnit XML file(s) with 3 test case(s)");

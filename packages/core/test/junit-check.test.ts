@@ -52,6 +52,7 @@ describe("check() with JUnit results", () => {
       quarantined: ["api.orders::cancels an order", "api.users::creates a user", "io.read::reads a file"],
       quarantinedFailures: 3,
       unquarantinedFailures: 2,
+      unquarantined: ["io.read::reads a stream", "math.add::adds <negative> numbers & zero"],
     });
     expect(codes(report)).toEqual([["info", "FLAKY_QUARANTINED_FAILURES"]]);
     expect(firstText(report)).toBe(
@@ -160,6 +161,13 @@ describe("the Flaky section", () => {
         "",
         "10 tests · 5 failed · 3 of 5 failures quarantined",
         "",
+        "<details><summary>2 failed tests not quarantined</summary>",
+        "",
+        "- `io.read::reads a stream`",
+        "- `math.add::adds <negative> numbers & zero`",
+        "",
+        "</details>",
+        "",
         "<details><summary>Quarantined failures (3)</summary>",
         "",
         "- `api.orders::cancels an order`",
@@ -204,5 +212,22 @@ describe("the Flaky section", () => {
       // Invalid on purpose: a number in the quarantined list.
       renderMarkdown({ ...report, flaky: { ...report.flaky, quarantined: [1] } } as unknown as Report),
     ).not.toContain("🧫");
+    expect(
+      // Invalid on purpose: a number in the unquarantined list.
+      renderMarkdown({ ...report, flaky: { ...report.flaky, unquarantined: [1] } } as unknown as Report),
+    ).not.toContain("🧫");
+  });
+
+  it("has no unquarantined key and no not-quarantined block when every failure is listed", () => {
+    const report = check(
+      input(
+        { files: [file("failing.xml")] },
+        { quarantine: ["api.orders::cancels an order", "api.users::creates a user"] },
+      ),
+    );
+    expectValidReport(report);
+    expect(report.flaky).toBeDefined();
+    expect(report.flaky).not.toHaveProperty("unquarantined");
+    expect(renderMarkdown(report)).not.toContain("not quarantined</summary>");
   });
 });
