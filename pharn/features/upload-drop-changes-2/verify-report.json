@@ -1,0 +1,123 @@
+{
+  "feature": "upload-drop-changes-2",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 0
+  },
+  "verdict": "PASS",
+  "failing_gates": [],
+  "gate_run": {
+    "stamp_sha256": "39f36e663f7f228b3163385ee2396d5652d4f665f5e172df2d47c7404b57b716",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "fcea57396c42dccd0dc15134d936ed805e6b3fabe8fd08f4283c9effc3b2813e"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-upload-omit-changes-bundle.test.ts::the upload bundle without the changed-files list (upload-drop-changes-2) › AC-1: buildUploadBundle with omitChanges uploads the report without changes, with UPLOAD_CHANGES_OMITTED after the no-option messages, the same verdict, a valid report, and the input keeps its changes"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-upload-omit-changes-outcome.test.ts::the job's report when the upload left the changed-files list out (upload-drop-changes-2) › AC-2: an ok outcome with changesOmitted sets meta.upload, keeps changes and the pass verdict, appends exactly one UPLOAD_CHANGES_OMITTED info message, leaves the input unchanged, and does the same with junit and flaky"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/action/test/ac-upload-omit-changes-action.test.ts::the Action uploads the report without the changed-files list when only that makes it fit (upload-drop-changes-2) › AC-3: over the limit with changes and under it without, runUpload uploads the copy without changes and returns ok with the run URL and changesOmitted"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [
+      {
+        "gate": "test",
+        "reason": "duplicate-test-id",
+        "count": 3,
+        "examples": [
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: src/cart.test.ts",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: tests/test_cart.py",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a self-comparison in the second argument of the same opener is not read: tests/test_cart.py"
+        ]
+      }
+    ],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/upload-drop-changes-2/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/report.ts",
+      "packages/core/src/fix/table.ts",
+      "packages/core/src/upload/outcome.ts",
+      "packages/core/src/upload/bundle.ts",
+      "packages/action/src/upload.ts",
+      "packages/action/dist/index.js",
+      "packages/action/dist/typescript.js",
+      "packages/core/test/ac-fix-hints-mapping.test.ts",
+      "docs/output.md",
+      "docs/upload.md",
+      "docs/LIMITS.md",
+      "docs/THREAT-MODEL.md",
+      "CHANGELOG.md"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "several-lockfile-families",
+    "family": null,
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}

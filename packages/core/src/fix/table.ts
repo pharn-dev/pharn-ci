@@ -299,6 +299,10 @@ export const MESSAGE_FIXES: Readonly<Record<MessageCode, FixEntry>> = {
     kind: "none",
     hint: "Check the size of the report; the check itself ran in full, and the whole report is in the job summary and report.json.",
   },
+  UPLOAD_CHANGES_OMITTED: {
+    kind: "none",
+    hint: "No action is needed; the check ran in full and the job's report.json keeps the list.",
+  },
   POLICY_P08: S.P08,
   POLICY_P09: S.P09,
   POLICY_P11: S.P11,

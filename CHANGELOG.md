@@ -122,6 +122,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- A run whose report is over the 5 MiB upload limit only because of `changes` is now uploaded without the list, with the
+  `UPLOAD_CHANGES_OMITTED` info message in both the uploaded report and the job's report and an unchanged verdict,
+  where before it was not uploaded and got `UPLOAD_TOO_LARGE`; the job's `report.json` keeps `changes`.
 - The data-handling docs name the changed-lines list (CORE-467): the README, SECURITY.md Data handling,
   `docs/upload.md`, `docs/safety.md`, `docs/action.md`, the Marketplace text and the `upload` input's description
   now say that the uploaded report includes the paths of the changed files and the positions of their added lines, as numbers,

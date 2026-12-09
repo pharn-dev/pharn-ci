@@ -25961,6 +25961,10 @@ var MESSAGE_FIXES = {
     kind: "none",
     hint: "Check the size of the report; the check itself ran in full, and the whole report is in the job summary and report.json."
   },
+  UPLOAD_CHANGES_OMITTED: {
+    kind: "none",
+    hint: "No action is needed; the check ran in full and the job's report.json keeps the list."
+  },
   POLICY_P08: S.P08,
   POLICY_P09: S.P09,
   POLICY_P11: S.P11,
@@ -52580,6 +52584,41 @@ function redactMessage(text, maxBytes = MESSAGE_MAX_BYTES) {
   return truncateUtf8(redactSecrets(text), maxBytes);
 }
 
+// ../core/src/upload/outcome.ts
+var UPLOAD_REPORT_MAX_BYTES = 5242880;
+var UPLOAD_REFUSAL_CODES = ["repo_not_enabled", "repo_over_plan_limit", "installation_suspended"];
+var TOO_LARGE_TAIL = "The check ran in full; only the history on pharn.dev misses this run.";
+function tooLargeText(maxBytes) {
+  const size2 = typeof maxBytes === "number" ? ` (${maxBytes} bytes)` : "";
+  return `The run was not uploaded to pharn.dev: the report is larger than the upload limit${size2}. ${TOO_LARGE_TAIL}`;
+}
+var CHANGES_OMITTED_TEXT = `The changed-files list (\`changes\`) was left out of the report uploaded to pharn.dev: with it the report is larger than the upload limit (${UPLOAD_REPORT_MAX_BYTES} bytes). The check ran in full; only the run on pharn.dev lacks the list.`;
+function changesOmittedMessage() {
+  return withMessageFix({ level: "info", code: "UPLOAD_CHANGES_OMITTED", text: CHANGES_OMITTED_TEXT });
+}
+function withUploadOutcome(report, outcome) {
+  if (report.meta === void 0) return report;
+  const upload = outcome.status === "ok" ? { status: "ok", runUrl: outcome.runUrl } : { status: outcome.status };
+  const meta = { ...report.meta, upload };
+  if (outcome.status === "ok") {
+    return {
+      ...report,
+      ...outcome.junit === true && report.flaky !== void 0 ? { flaky: { ...report.flaky, uploaded: true } } : {},
+      ...outcome.changesOmitted === true ? { messages: [...report.messages, changesOmittedMessage()] } : {},
+      meta
+    };
+  }
+  if (outcome.status !== "too_large") return { ...report, meta };
+  const message = withMessageFix({
+    level: "warn",
+    code: "UPLOAD_TOO_LARGE",
+    text: tooLargeText(outcome.maxBytes)
+  });
+  const messages = [...report.messages, message];
+  const verdict = report.verdict === "pass" ? verdictOf(messages) : report.verdict;
+  return { ...report, messages, verdict, meta };
+}
+
 // ../core/src/upload/bundle.ts
 var isContainer = (value) => value !== null && typeof value === "object";
 function redactLeaves(root) {
@@ -52611,6 +52650,10 @@ function buildUploadBundle(report, meta, options) {
   truncateUtf8("", cap);
   const reportCopy = JSON.parse(JSON.stringify(report));
   const metaCopy = JSON.parse(JSON.stringify(meta));
+  if (options?.omitChanges === true) {
+    delete reportCopy.changes;
+    if (Array.isArray(reportCopy.messages)) reportCopy.messages.push(changesOmittedMessage());
+  }
   redactLeaves(reportCopy);
   redactLeaves(metaCopy);
   capField(reportCopy.messages, "text", cap);
@@ -52744,32 +52787,6 @@ function buildUploadMeta(report, extra) {
     ...has("isAgentPr") ? { isAgentPr: m.isAgentPr } : {},
     commentUrl: extra.commentUrl
   };
-}
-
-// ../core/src/upload/outcome.ts
-var UPLOAD_REPORT_MAX_BYTES = 5242880;
-var UPLOAD_REFUSAL_CODES = ["repo_not_enabled", "repo_over_plan_limit", "installation_suspended"];
-var TOO_LARGE_TAIL = "The check ran in full; only the history on pharn.dev misses this run.";
-function tooLargeText(maxBytes) {
-  const size2 = typeof maxBytes === "number" ? ` (${maxBytes} bytes)` : "";
-  return `The run was not uploaded to pharn.dev: the report is larger than the upload limit${size2}. ${TOO_LARGE_TAIL}`;
-}
-function withUploadOutcome(report, outcome) {
-  if (report.meta === void 0) return report;
-  const upload = outcome.status === "ok" ? { status: "ok", runUrl: outcome.runUrl } : { status: outcome.status };
-  const meta = { ...report.meta, upload };
-  if (outcome.status === "ok" && outcome.junit === true && report.flaky !== void 0) {
-    return { ...report, flaky: { ...report.flaky, uploaded: true }, meta };
-  }
-  if (outcome.status !== "too_large") return { ...report, meta };
-  const message = withMessageFix({
-    level: "warn",
-    code: "UPLOAD_TOO_LARGE",
-    text: tooLargeText(outcome.maxBytes)
-  });
-  const messages = [...report.messages, message];
-  const verdict = report.verdict === "pass" ? verdictOf(messages) : report.verdict;
-  return { ...report, messages, verdict, meta };
 }
 
 // ../core/src/upload/tar.ts
@@ -55989,12 +56006,21 @@ async function uploadSteps(deps, input, remainingMs) {
   const meta = buildUploadMeta(input.report, { version: VERSION7, createdAt, commentUrl });
   if (meta === null) return { outcome: { status: "skipped", reason: "no-meta" } };
   const junit = input.junit !== void 0 && input.junit.parsed > 0 ? input.junit : void 0;
-  const { reportJson, metaJson } = buildUploadBundle(input.report, meta, {
+  const bundleOptions = {
     ...input.messageMaxBytes === void 0 ? {} : { messageMaxBytes: input.messageMaxBytes },
     ...junit === void 0 ? {} : { junit: true }
-  });
+  };
+  let { reportJson, metaJson } = buildUploadBundle(input.report, meta, bundleOptions);
+  let changesOmitted = false;
   if (Buffer.byteLength(reportJson, "utf8") > UPLOAD_REPORT_MAX_BYTES) {
-    return { outcome: { status: "too_large", maxBytes: UPLOAD_REPORT_MAX_BYTES } };
+    if (!Object.hasOwn(input.report, "changes")) {
+      return { outcome: { status: "too_large", maxBytes: UPLOAD_REPORT_MAX_BYTES } };
+    }
+    ({ reportJson, metaJson } = buildUploadBundle(input.report, meta, { ...bundleOptions, omitChanges: true }));
+    if (Buffer.byteLength(reportJson, "utf8") > UPLOAD_REPORT_MAX_BYTES) {
+      return { outcome: { status: "too_large", maxBytes: UPLOAD_REPORT_MAX_BYTES } };
+    }
+    changesOmitted = true;
   }
   const junitXml = junit === void 0 ? void 0 : buildJunitResultsXml(
     junit,
@@ -56082,7 +56108,8 @@ async function uploadSteps(deps, input, remainingMs) {
       status: "ok",
       runUrl: runs.runUrl,
       ...junitXml === void 0 ? {} : { junit: true },
-      ...runs.appCommented ? { appCommented: true } : {}
+      ...runs.appCommented ? { appCommented: true } : {},
+      ...changesOmitted ? { changesOmitted: true } : {}
     },
     ...runsId
   };

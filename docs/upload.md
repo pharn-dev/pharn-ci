@@ -52,13 +52,16 @@ redacted by the [secret shapes](checks/secrets.md), every message and signal tex
 test-integrity excerpts (`base` and `head`) dropped. `meta.json` is the run metadata ([`schema/upload-meta.v1.json`](../schema/upload-meta.v1.json)).
 `report.json` includes the paths of the changed files and the positions of their added lines, as numbers (the
 `changes` object of [Report v2](output.md#changed-files); what such a number can and cannot be tied to is in
-[Changed lines](LIMITS.md#changed-lines)).
+[Changed lines](LIMITS.md#changed-lines)); it is left out of the uploaded copy when that is what makes the report fit
+the limit below.
 Never file contents, the text of a diff, coverage files or logs. With [`junit-paths`](checks/flaky-tests.md) the archive
 also holds `junit/results.xml`, a minimal JUnit document rebuilt from the parsed test cases (names, status, time, and
 failure messages redacted and cut to 2048 bytes), never the runner's own file or its output; the org's
 `settings.uploadJunit: false` leaves it out. The archive is limited to 5 MiB of `report.json`, 25 MiB of
-`junit/results.xml` and the size the app names; a larger report is not uploaded and adds one `UPLOAD_TOO_LARGE`
-warning (the check ran in full).
+`junit/results.xml` and the size the app names. A `report.json` over 5 MiB that has a `changes` list is built a second
+time without it and, when that fits, uploaded that way; the uploaded report and the job's report then carry one
+`UPLOAD_CHANGES_OMITTED` info message, and the job's `report.json` keeps the list. A report that is still too large (or
+has no list) is not uploaded and adds one `UPLOAD_TOO_LARGE` warning (the check ran in full).
 
 **What the job sees.** The signed URL and the token are masked and never logged. An upload that succeeds sets the
 `run-url` output and logs one line without a URL. The App's answer to `POST /api/v1/runs` says whether it commented:

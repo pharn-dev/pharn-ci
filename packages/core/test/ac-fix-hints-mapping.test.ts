@@ -47,7 +47,9 @@ const OPERATIONAL = ids(
     // CORE-408: the fix is to the checkout or the base copy of the config, like DIFF_UNAVAILABLE.
     "CONFIG_BASE_UNREADABLE " +
     // CORE-603: an info message naming the vendored files no test-integrity signal read; there is nothing to fix.
-    "TEST_INTEGRITY_VENDORED_SKIPPED",
+    "TEST_INTEGRITY_VENDORED_SKIPPED " +
+    // upload-drop-changes-2: an info message that the upload left out `changes`; there is nothing to fix.
+    "UPLOAD_CHANGES_OMITTED",
 );
 
 /** The kind of every message code, from the SPEC's Data section. */

@@ -73,6 +73,7 @@ be added within v2, so a consumer must tolerate one it does not know, and no cod
 | `POLICY_OVERRIDE_IGNORED`       | Settings looser than the org policy, or not allowed from a policy file, were not applied; the policy's value applies (`warn`). For a `file:` policy this includes a setting the pull request's copy has looser than the copy at the base commit (a lower value, a deleted key or object, a list that lost an entry), which the stricter base value overrides. The text names each setting, and not the layer that gave it (up to 20, then a count), with both numbers for a coverage threshold and never a pattern, root or label |
 | `POLICY_KEYS_UNKNOWN`           | The [org policy](policy.md) the app served holds keys or ids this version of pharn-ci does not know (a newer signal, rule, response key or agent tool), so they were skipped and the rest of the policy applies (`warn`, at most once). The text names up to 20 of them as code spans, sorted, each cut to 64 characters, and counts the rest. Only an app policy: a `file:` policy with an unknown key still fails the run |
 | `UPLOAD_TOO_LARGE`              | The run was not [uploaded to pharn.dev](upload.md) because its report is larger than the upload limit (`warn`; the check ran in full). The text names the limit in bytes when the app gave one |
+| `UPLOAD_CHANGES_OMITTED`        | The run was [uploaded to pharn.dev](upload.md) without its [changed-files list](#changed-files) (`changes`), because with the list the report is over the upload limit (`info`; the verdict does not move, and the job's `report.json` keeps the list). The report the job writes and the uploaded one both carry the message |
 | `POLICY_P08` | Tracked files match a forbidden file pattern of the [org policy](policy.md) (`error`, or the level the policy sets for P08). The text names up to 20 paths and the count |
 | `POLICY_P09` | The change edits a file the org policy guards: the policy file, the config while it sets a value looser than the policy, a workflow while a workflow input is looser than the policy, or an agent settings or MCP file (`error` when the file fails P02 to P06 or could not be checked, `warn` when it only warns or when the files were not read; an edited file that complies or supplies a required deny rule or hook is no finding). The text names up to 20 paths; each reason is in `policy.violations` |
 | `POLICY_P11` | An agent pull request changes a path that the org policy's `agents.protected_paths` lists, or could not be checked because the diff, or the policy file at the base commit, could not be read (`error`; `warn` when the policy sets the mode or the rule to `warn`). The text names up to 20 paths and the evidence as fixed words, never a pattern, label or login |
@@ -170,14 +171,17 @@ a different object from `testIntegrity.changes`, the summary of changed tests.
   A header with such a number ends that file's `hunks` (it and every later header are not listed), and such a line
   number is not listed in `addedLines`. Neither is marked. No diff from git or GitHub holds one.
 - **Not rendered.** The pull request comment and the job summary never show it; it is in `report.json` and in the
-  uploaded report.
+  uploaded report, except that the uploaded report lacks it when it was left out to fit the upload limit
+  (`UPLOAD_CHANGES_OMITTED`, below).
 - **Size.** The 2 MiB budget is measured on `changes` on its own. `report.json` holds the object one level deeper, where
   each of its lines gains two spaces, so at its cap `changes` can take about 2.3 MiB of `report.json`. The cap bounds
   `changes`, not the report: the rest of the report has no byte cap (`diffCoverage.files[].uncoveredLines` is never
   cut). A run whose report is over about 2.6 MiB without `changes` can therefore cross the 5 MiB (5,242,880 bytes)
-  upload limit; the exact point depends on how many short lines `changes` holds. Such a run is then not
-  [uploaded](upload.md) and gets `UPLOAD_TOO_LARGE`, a warning that moves a passing verdict to warn, where the same run
-  uploaded before 0.13.0. The check itself runs in full.
+  upload limit; the exact point depends on how many short lines `changes` holds. Such a run is then
+  [uploaded](upload.md) without `changes`, and both the uploaded report and the job's report carry
+  `UPLOAD_CHANGES_OMITTED`, an `info` message that does not move the verdict; the job's `report.json` keeps `changes`.
+  Only a report that is still over the limit without `changes` is not uploaded: it gets `UPLOAD_TOO_LARGE`, a warning
+  that moves a passing verdict to warn, where the same run uploaded before 0.13.0. The check itself runs in full.
 
 ## Validate a report
 

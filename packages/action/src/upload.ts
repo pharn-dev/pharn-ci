@@ -191,12 +191,22 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
   const meta = buildUploadMeta(input.report, { version: VERSION, createdAt, commentUrl });
   if (meta === null) return { outcome: { status: "skipped", reason: "no-meta" } };
   const junit = input.junit !== undefined && input.junit.parsed > 0 ? input.junit : undefined;
-  const { reportJson, metaJson } = buildUploadBundle(input.report, meta, {
+  const bundleOptions = {
     ...(input.messageMaxBytes === undefined ? {} : { messageMaxBytes: input.messageMaxBytes }),
     ...(junit === undefined ? {} : { junit: true }),
-  });
+  };
+  let { reportJson, metaJson } = buildUploadBundle(input.report, meta, bundleOptions);
+  let changesOmitted = false;
   if (Buffer.byteLength(reportJson, "utf8") > UPLOAD_REPORT_MAX_BYTES) {
-    return { outcome: { status: "too_large", maxBytes: UPLOAD_REPORT_MAX_BYTES } };
+    // Over the limit: the changed-files list is the one section left out to make the copy fit, when the report has one.
+    if (!Object.hasOwn(input.report, "changes")) {
+      return { outcome: { status: "too_large", maxBytes: UPLOAD_REPORT_MAX_BYTES } };
+    }
+    ({ reportJson, metaJson } = buildUploadBundle(input.report, meta, { ...bundleOptions, omitChanges: true }));
+    if (Buffer.byteLength(reportJson, "utf8") > UPLOAD_REPORT_MAX_BYTES) {
+      return { outcome: { status: "too_large", maxBytes: UPLOAD_REPORT_MAX_BYTES } };
+    }
+    changesOmitted = true;
   }
   const junitXml =
     junit === undefined
@@ -298,6 +308,7 @@ async function uploadSteps(deps: UploadDeps, input: UploadInput, remainingMs: ()
       runUrl: runs.runUrl,
       ...(junitXml === undefined ? {} : { junit: true }),
       ...(runs.appCommented ? { appCommented: true } : {}),
+      ...(changesOmitted ? { changesOmitted: true as const } : {}),
     },
     ...runsId,
   };
