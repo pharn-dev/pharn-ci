@@ -319,9 +319,10 @@ export interface CheckInput {
   selfModificationSources?: TestSources | undefined;
   /**
    * What the stale-instruction signals (SI01 to SI03; SI04 is not emitted) read, gathered by the CLI and the Action
-   * when the diff is available: the instruction files at HEAD and the root package.json and Makefile (see
-   * `StaleInstructionSources`). Only a diff starts them, and a finding is kept only when the change touches the
-   * instruction file or removes what it names. Absent means the signals add nothing and the report is the one it was.
+   * when the diff is available: the instruction files and the agent settings files (for their command hooks) at HEAD
+   * and the root package.json and Makefile (see `StaleInstructionSources`). Only a diff starts them, and a finding is
+   * kept only when the change touches the instruction or settings file or removes what it names. Absent means the
+   * signals add nothing and the report is the one it was.
    */
   staleInstructionSources?: StaleInstructionSources | undefined;
   /**

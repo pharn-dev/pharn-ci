@@ -424,7 +424,7 @@
       }
     },
     "setupHealth": {
-      "description": "Stale agent instructions (since 0.7.0): instruction files that name a command, path or file the repository does not have. Present only when there is at least one finding, and only for a change that touches the instruction file or removes what it names. At most 20 findings per file and id and 100 in all; the stale-instruction messages count the rest.",
+      "description": "Stale agent instructions (since 0.7.0): instruction files that name a command, path or file the repository does not have, and (since the release after 0.13.0) command hooks of the agent settings files that run a missing script or target or an untracked file. Present only when there is at least one finding, and only for a change that touches the instruction or settings file or removes what it names. At most 20 findings per file and id and 100 in all; the stale-instruction messages count the rest.",
       "type": "object",
       "additionalProperties": false,
       "required": ["stale"],
@@ -439,14 +439,18 @@
             "required": ["id", "path", "line", "kind"],
             "properties": {
               "id": {
-                "description": "SI01 a package-manager script or make target the root package.json or Makefile does not define, SI02 a path in an inline code span that is not tracked, SI03 a file to read (a Markdown link or an @path import) that is not tracked, SI04 an instruction file last changed more than 90 days before HEAD's commit that names a file the change edits (not emitted since the release after v0.11.0; only an older report holds it).",
+                "description": "SI01 a package-manager script or make target the root package.json or Makefile does not define, named by an instruction file or run by a command hook of an agent settings file, SI02 a path in an inline code span, or a file a command hook runs or passes, that is not tracked, SI03 a file to read (a Markdown link or an @path import) that is not tracked, SI04 an instruction file last changed more than 90 days before HEAD's commit that names a file the change edits (not emitted since the release after v0.11.0; only an older report holds it).",
                 "enum": ["SI01", "SI02", "SI03", "SI04"]
               },
-              "path": { "description": "The instruction file, repo-relative.", "type": "string", "minLength": 1 },
+              "path": {
+                "description": "The instruction file or agent settings file (.claude/settings.json or .claude/settings.local.json, for a hook command), repo-relative.",
+                "type": "string",
+                "minLength": 1
+              },
               "line": { "type": "integer", "minimum": 1 },
               "kind": { "enum": ["command", "path", "file"] },
               "token": {
-                "description": "The command in canonical form (pnpm run build, make test) or the path the instruction names; present only when every character is a repo-path character (letters, digits, . _ - + /, and : @ in a script name) and the path or name is at most 200 or 100 long.",
+                "description": "The command in canonical form (pnpm run build, make test) or the path the instruction or hook command names; present only when every character is a repo-path character (letters, digits, . _ - + /, and : @ in a script name) and the path or name is at most 200 or 100 long.",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 220,

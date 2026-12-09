@@ -9,6 +9,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- The stale-instruction check reads the command hooks of `.claude/settings.json` and `.claude/settings.local.json`
+  (root or nested) at `HEAD`, with or without a policy (CORE-627): a hook that runs a missing package-manager script or
+  make target is `SETUP_STALE_SI01`, and one that runs or passes an untracked repository file is `SETUP_STALE_SI02`, at
+  the settings file and the line of the `command` string or `args` element; `warn`, diff-aware, no new code or field.
+  `npm run x` is now compared with the scripts alone, in instruction files too, since npm runs no binary through `run`.
+
 ### Changed
 
 ### Security

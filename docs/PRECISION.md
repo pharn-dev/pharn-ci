@@ -874,6 +874,44 @@ rules it removes none of the kinds those changes added (the coverage-flag and da
 rate is not affected. The baseline is `4d4e37a`; PR 318 and PR 319 (Python corpus) and PR 338 (both corpora) changed
 TI10 after it with no corpus record, and the run shows their rows equal the baseline's for TI10.
 
+### SI01 and SI02 hook commands (CORE-627, 2026-12-09)
+
+SI01 and SI02 now read the command hooks of the agent settings files (`.claude/settings.json` and
+`.claude/settings.local.json`, root or nested), and SI01 compares `npm run x` with the scripts alone, in instruction
+files too (the "Hook commands are read only when plain" and "Builtins and binaries are guessed" bullets of
+[LIMITS.md](./LIMITS.md#stale-agent-instructions)). Both are `warn`; the question is how many findings the change adds
+on real pull requests and how many of them are wrong.
+
+Which PRs can differ: a hook is read only at `HEAD` and reported only when the change touches its settings file, a root
+manifest, or deletes or renames a file, and the `npm run` rule only moves SI01, which needs a touched root-scope
+instruction file or a touched root manifest. So the PRs run are those whose diff (merge base to head, from the cached
+clones' trees, no network) touches the root `package.json` or `Makefile`, an agent instruction or settings file (by a
+path pattern wider than the inventory's), or whose head tree holds a settings file: 237 of the 1,200 frozen PRs
+(TanStack/query 3, shadcn-ui/ui 200, honojs/hono 26, langchain-ai/langchain 2, pydantic/pydantic 6, python-poetry/poetry
+0). Every other PR can give no hook finding and no changed SI01. Of the 1,200 head trees, only the 200 of
+`shadcn-ui/ui` hold a settings file (`.claude/settings.local.json`, the same blob in all 200: permissions and an output
+style, no `hooks` key); no other repository has one.
+
+The run: the 237 PRs as a corpus directory of their own, once with the baseline (main `ac9a52e8`) and once with the
+CORE-627 change, each through the recorder of "Full re-run after N1", no policy shim, Python 3.13, `--jobs 2`; 237 PR
+runs per build with 0 errors:
+
+```
+pnpm build
+node scripts/corpus-run.mjs --corpus <subset> --jobs 2 --cli <recorder> --out <build>.csv
+```
+
+The `setupHealth.stale` entries were read from the saved JSON reports and compared by id, path, line and token.
+
+| Signal | PRs run | Findings, baseline (PRs) | Findings, CORE-627 (PRs) | Hook-command findings | Wrong |
+|---|---:|---:|---:|---:|---:|
+| SI01 and SI02 | 237 | 0 (0) | 0 (0) | 0 | 0 |
+
+The test-integrity CSVs of the two builds are identical. What this means: the frozen corpora hold no command hook, so
+the change adds no finding and no wrong one there, and the zero is no precision measurement of the hook reader; its
+precision rests on the fixtures (`fixtures/stale-hooks/`). Limits of this run: the three TypeScript and three Python repositories are not
+agent-heavy; a corpus of repositories that commit Claude Code hooks would measure it, and none was frozen for this run.
+
 ### Limits
 
 - **Base branch is the default branch today.** A PR whose base was changed after it merged is not

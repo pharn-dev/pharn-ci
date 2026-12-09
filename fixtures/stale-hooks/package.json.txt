@@ -1,0 +1,14 @@
+{
+  "name": "stale-hooks-fixture",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p .",
+    "lint": "biome check .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "typescript": "5.9.3",
+    "vitest": "5.0.5"
+  }
+}

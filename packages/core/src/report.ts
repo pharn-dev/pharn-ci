@@ -41,7 +41,7 @@ export interface Report {
   changes?: ReportChanges;
   /** The org policy's findings; present only when a policy was asked for and is in force or unavailable. */
   policy?: ReportPolicy;
-  /** Stale agent instructions (SI01 to SI03; SI04 is not emitted); present only when there is at least one finding. */
+  /** Stale agent instructions and hook commands (SI01 to SI03; SI04 is not emitted); present only when there is at least one finding. */
   setupHealth?: ReportSetupHealth;
   /** The prompt-injection scan's findings; present only when there is at least one. */
   injection?: ReportInjection;
@@ -54,8 +54,8 @@ export interface Report {
 }
 
 /**
- * One stale-instruction finding: the instruction file, the 1-based line, what it names (`command`, `path` or `file`) and
- * the signal id. `token` is the command in canonical form (`pnpm run build`, `make test`) or the path, present only
+ * One stale-instruction finding: the instruction file or agent settings file (for a hook command, since CORE-627), the
+ * 1-based line, what it names (`command`, `path` or `file`) and the signal id. `token` is the command in canonical form (`pnpm run build`, `make test`) or the path, present only
  * when every character is a repo-path character (plus `:` and `@` in a script name) and it is at most 200 long.
  */
 export interface ReportStaleInstruction {

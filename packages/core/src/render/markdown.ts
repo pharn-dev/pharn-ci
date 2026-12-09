@@ -480,8 +480,9 @@ function staleFindingsOf(report: Report): ReportStaleInstruction[] {
 }
 
 /**
- * The Instructions section: each stale-instruction finding (all warnings) as the id, `path:line` and fixed words with
- * the token as a code span, then one hint per id found. Nothing but the report's paths, numbers and tokens.
+ * The Instructions section: each stale-instruction finding (all warnings; an instruction file or the hook commands of an
+ * agent settings file) as the id, `path:line` and fixed words with the token as a code span, then one hint per id
+ * found. Nothing but the report's paths, numbers and tokens.
  */
 function staleLines(report: Report, maxRows: number): string[] {
   const findings = staleFindingsOf(report);

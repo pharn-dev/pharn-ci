@@ -392,8 +392,12 @@ export function isSafePathToken(token: string): boolean {
   return token.length > 0 && token.length <= MAX_PATH_TOKEN && allChars(token, false);
 }
 
-/** The script a JS package-manager command runs, or null when it runs no checkable root script. */
-function scriptOf(manager: "npm" | "pnpm" | "yarn" | "bun", words: readonly string[], at: number): string | null {
+/** The script a JS package-manager command runs and the index of its word, or null when it runs no checkable root script. */
+function scriptOf(
+  manager: "npm" | "pnpm" | "yarn" | "bun",
+  words: readonly string[],
+  at: number,
+): { name: string; index: number } | null {
   let i = at + 1;
   let word = words[i];
   if (word === undefined || word.startsWith("-")) return null;
@@ -413,12 +417,12 @@ function scriptOf(manager: "npm" | "pnpm" | "yarn" | "bun", words: readonly stri
   if (word.includes("/") || word.startsWith(".")) return null;
   if (manager === "bun" && word.includes(".")) return null;
   for (let j = i + 1; j < words.length; j++) if (isWorkspaceFlag(words[j] as string)) return null;
-  return isSafeScriptName(word) ? word : null;
+  return isSafeScriptName(word) ? { name: word, index: i } : null;
 }
 
-/** The targets a `make` command names, or none when it changes the makefile or directory. */
-function makeTargetsOf(words: readonly string[], at: number): string[] {
-  const targets: string[] = [];
+/** The targets a `make` command names with the index of each word, or none when it changes the makefile or directory. */
+function makeTargetsOf(words: readonly string[], at: number): { name: string; index: number }[] {
+  const targets: { name: string; index: number }[] = [];
   for (let i = at + 1; i < words.length && targets.length < MAX_MAKE_TARGETS; i++) {
     const word = words[i] as string;
     if (word.startsWith("-")) {
@@ -431,9 +435,36 @@ function makeTargetsOf(words: readonly string[], at: number): string[] {
       continue;
     }
     if (word.includes("=")) continue;
-    if (isSafeTargetName(word)) targets.push(word);
+    if (isSafeTargetName(word)) targets.push({ name: word, index: i });
   }
   return targets;
+}
+
+/** A script or make target one command's words name, with the index of the word that names it. */
+export interface ScriptCommand {
+  manager: StaleManager;
+  name: string;
+  index: number;
+}
+
+/**
+ * The scripts or make targets one command runs, from its words and the index of its command word (`commandWordAt`):
+ * none when the command word is not `npm`, `pnpm`, `yarn`, `bun` or `make`, or when the command runs no checkable root
+ * script or target. Shared by the instruction files and the hook commands of the agent settings files (CORE-627).
+ */
+export function scriptCommandsOf(words: readonly string[], at: number): ScriptCommand[] {
+  const first = words[at];
+  if (first === "make") return makeTargetsOf(words, at).map((target) => ({ manager: "make", ...target }));
+  if (first === "npm" || first === "pnpm" || first === "yarn" || first === "bun") {
+    const script = scriptOf(first, words, at);
+    return script === null ? [] : [{ manager: first, ...script }];
+  }
+  return [];
+}
+
+/** True for a word after which the rest of a command runs in another directory (`cd`, `pushd`). */
+export function isDirectoryWord(word: string): boolean {
+  return DIRECTORY_WORDS.has(word);
 }
 
 /** Read one command line for commands; stops at a `cd`, after which the rest runs in another directory. */
@@ -442,14 +473,7 @@ function commandsIn(text: string, line: number, out: InstructionCommand[]): void
     const first = words[at];
     if (first === undefined) continue;
     if (DIRECTORY_WORDS.has(first)) return;
-    if (first === "make") {
-      for (const name of makeTargetsOf(words, at)) out.push({ manager: "make", name, line });
-      continue;
-    }
-    if (first === "npm" || first === "pnpm" || first === "yarn" || first === "bun") {
-      const name = scriptOf(first, words, at);
-      if (name !== null) out.push({ manager: first, name, line });
-    }
+    for (const command of scriptCommandsOf(words, at)) out.push({ manager: command.manager, name: command.name, line });
   }
 }
 

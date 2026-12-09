@@ -115,7 +115,8 @@ export interface GatheredSources {
  *   whether or not there is a diff; otherwise an unavailable marker.
  * - `selfModificationSources` (P13, under an app or file policy) and `dependencySources` (A13, unless the mode is
  *   `never`): read at the base and at HEAD from a local diff only; empty when the diff touches none of their files.
- * - `staleInstructionSources` (SI01 to SI03): only with a local diff.
+ * - `staleInstructionSources` (SI01 to SI03; the instruction files and, for their command hooks, the agent settings
+ *   files): only with a local diff.
  * - `baseGitattributes` (the `linguist-vendored` exemption of the test-integrity signals): the root `.gitattributes` at
  *   the merge base, read from committed objects (never HEAD or the working tree) unless the mode is off or the diff did
  *   not come from local git, and not when the tracked files hold no root `.gitattributes` and the diff does not touch
@@ -476,8 +477,8 @@ export async function gatherPolicyFileBase(
 }
 
 /**
- * What the stale-instruction signals (SI01 to SI03) read; undefined without a local diff. The reads are of committed
- * objects in calls of their own.
+ * What the stale-instruction signals (SI01 to SI03) read, the hook commands of the agent settings files included;
+ * undefined without a local diff. The reads are of committed objects in calls of their own.
  */
 async function gatherStaleInstructionSources(
   deps: GatherSourcesDeps,
@@ -493,6 +494,11 @@ async function gatherStaleInstructionSources(
   if (sources !== undefined && "unavailable" in sources.instructions) {
     options.log(
       `pharn-ci: could not read the agent instruction files from git, so stale instructions are not checked: ${sources.instructions.unavailable}`,
+    );
+  }
+  if (sources?.settings !== undefined && "unavailable" in sources.settings) {
+    options.log(
+      `pharn-ci: could not read the agent settings files from git, so their hook commands are not checked: ${sources.settings.unavailable}`,
     );
   }
   return sources;
