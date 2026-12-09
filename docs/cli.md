@@ -1,9 +1,26 @@
 # CLI
 
+## Run it on your repository
+
+```bash
+npx vitest run --coverage --coverage.reporter=lcov
+npx pharn-ci@<version> check --coverage coverage/lcov.info --threshold 80
+```
+
+`<version>` is a version published to npm (from the first release published to npm; the npm package is `pharn-ci`).
+The CLI needs Node 24 or later. `npx` fetches the package from the npm registry, which is npm's request, not the CLI's:
+the CLI itself makes no network call. `npm audit signatures` checks only the packages installed in the project it runs
+in, so to verify a copy, install the same version in a project (`npm install --save-dev pharn-ci@<version>`) and run
+`npm audit signatures` there ([SECURITY.md](../SECURITY.md#security-surface)).
+
+## Build from source
+
 ```bash
 pnpm install && pnpm build
 node packages/cli/dist/index.js check --coverage coverage/lcov.info --threshold 80
 ```
+
+## Usage
 
 ```text
 pharn-ci check [--coverage <file|glob>]... [--coverage-format lcov|cobertura|auto] [--coverage-root <dir>]
@@ -30,7 +47,12 @@ pharn-ci test [--junit <file|glob>]... [--quarantine-file <path>] [--dry-run] --
 - `--coverage-format` defaults to `coverage.format` from the config, then `auto`, which reads lcov
   or Cobertura XML from the start of the file. The chosen format is printed on stderr, for example
   `coverage: cobertura (auto-detected)`.
-- `--base` defaults to `origin/main`; the diff is `git diff --unified=0 <base>...HEAD`.
+- `--base` defaults to `origin/main`; the diff is `git diff --unified=0 <base>...HEAD`. Without `--base`, when
+  `origin/main` does not resolve, the CLI asks for `origin/master`, then `main`, then `master`, and takes the first that
+  resolves in the local repository (it never fetches). It then prints `base: <ref> (origin/main not found)` on stderr.
+  When none of the four resolves, the run exits `2` with a message that names `--base <branch>`. A `--base` you name
+  never falls back: if it does not resolve, the run exits `2`. When the base taken is the commit `HEAD` is on (a local
+  repository with no remote and `HEAD` on `main`), the run reports that there is no change to measure.
 - `--threshold <n>` defaults to `coverage.threshold` from the config. When both are set the larger applies: the config
   may raise the flag, never lower it.
 - `--exclude <glob>` leaves matching changed files out of diff coverage. Repeat it for several
@@ -67,5 +89,3 @@ pharn-ci test [--junit <file|glob>]... [--quarantine-file <path>] [--dry-run] --
   [Flaky tests and JUnit results](checks/flaky-tests.md).
 - `--format json` prints only the report to stdout, for agents and scripts.
 - Exit codes: `0` pass or warn, `1` fail, `2` usage or runtime error.
-
-The CLI is not published to npm yet; build it from source.

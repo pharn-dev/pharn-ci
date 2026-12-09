@@ -182,7 +182,7 @@ The most-used inputs. Every input and output, with its default and rules, is in 
 | `fail-on-verdict`| `true`          | Fail the step when the verdict is `fail`                                                       |
 
 `.pharn/ci.yml` can hold the same settings, but a pull request can edit it, so it may only tighten what the workflow
-sets: [Config](docs/config.md). The CLI (`pharn-ci check`) is in [CLI](docs/cli.md), and the JSON report and every
+sets: [Config](docs/config.md). The CLI (`npx pharn-ci check`, which works from the first release published to npm) is in [CLI](docs/cli.md), and the JSON report and every
 message code in [Report v2](docs/output.md).
 
 ## What leaves the job

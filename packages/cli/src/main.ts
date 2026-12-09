@@ -35,6 +35,7 @@ import {
   readPolicyFile,
   runRevisions,
 } from "@pharn-ci/node-io";
+import { fallbackLine, findDefaultBase, noDefaultBaseMessage } from "./defaultBase.js";
 import { readJunit, readQuarantineFile, runTestCommand } from "./testCommand.js";
 
 /** Everything the CLI touches outside itself; injected so tests can fake it. */
@@ -109,7 +110,7 @@ Options:
   --coverage <file|glob>  Coverage report path or glob (repeatable). Default: coverage.file from config, then auto-discovery
   --coverage-format <f>  lcov, cobertura or auto. Default: coverage.format, then auto
   --coverage-root <dir>  Directory relative coverage paths start from. Default: coverage.root, then the repo root
-  --base <ref>         Base to diff against (merge-base with HEAD). Default: origin/main
+  --base <ref>         Base to diff against (merge-base with HEAD). Default: origin/main, else origin/master, main, master
   --threshold <n>      Minimum diff coverage percent (0-100). Default: coverage.threshold; a higher coverage.threshold applies over it
   --format <md|json>   Output format. Default: md
   --exclude <glob>     Leave matching changed files out of diff coverage (repeatable; adds to coverage.exclude)
@@ -288,11 +289,24 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
 
   // The diff is read before the config (CORE-95): with --base, the paths it changes decide which copy of the config
   // applies, as in the action.
-  const base = values.base ?? "origin/main";
+  // Without --base the first of origin/main, origin/master, main and master that git resolves locally is the base
+  // (CORE-418); the output of that probe stands in for the base `rev-parse` of `runRevisions`. A named --base is never
+  // probed and never falls back.
+  let base: string;
+  let printedBase: string | undefined;
+  if (values.base !== undefined) {
+    base = values.base;
+  } else {
+    const found = await findDefaultBase((args) => deps.git(args));
+    if (found === null) throw new Error(noDefaultBaseMessage());
+    base = found.ref;
+    printedBase = found.printed;
+    if (base !== "origin/main") deps.stderr(`${fallbackLine(base)}\n`);
+  }
   // The base, HEAD and their merge base are resolved once, before the diff, for every reader of this run. The diff names
   // the commit ids of that resolution, never the base ref again, so a ref that moves during the run cannot make the diff
   // and the base-is-HEAD check below judge different commits (`diffEnds`).
-  const revisions = runRevisions(deps, base);
+  const revisions = runRevisions(deps, base, printedBase);
   const ends = await diffEnds(revisions);
   const diffArgs = gitDiffArgs(ends.base, ends.head);
   // Absolute: core makes it repo-relative against repoRoot, or finds it outside the repo.

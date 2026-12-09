@@ -2827,7 +2827,8 @@ that added it. What those numbers cannot tell:
   name, with a warning, for at least one minor release. Defaults may still change, but only in a
   minor release listed under **Changed** in the changelog, and the comment layout may change in any
   release ([`RELEASING.md`](./RELEASING.md#inputs-outputs-and-message-codes)).
-- **The CLI is not published to npm yet.** Build it from source (`pnpm install && pnpm build`).
+- **The CLI is on npm as `pharn-ci`** (`npx pharn-ci check`), from the first release published to npm. A version from
+  before the first npm release is built from source (`pnpm install && pnpm build`).
 - **The Action runs on the runner's Node 24** (`runs.using: node24`).
 - **Platform.** Developed and tested on Linux and macOS. The Action is tested on `ubuntu-latest`
   only.
