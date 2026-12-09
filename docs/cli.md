@@ -9,8 +9,9 @@ npx pharn-ci@<version> check --coverage coverage/lcov.info --threshold 80
 
 `<version>` is a version published to npm (from the first release published to npm; the npm package is `pharn-ci`).
 The CLI needs Node 24 or later. `npx` fetches the package from the npm registry, which is npm's request, not the CLI's:
-the CLI itself makes no network call. Verify a copy with `npm audit signatures`
-([SECURITY.md](../SECURITY.md#security-surface)).
+the CLI itself makes no network call. `npm audit signatures` checks only the packages installed in the project it runs
+in, so to verify a copy, install the same version in a project (`npm install --save-dev pharn-ci@<version>`) and run
+`npm audit signatures` there ([SECURITY.md](../SECURITY.md#security-surface)).
 
 ## Build from source
 

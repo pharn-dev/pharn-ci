@@ -202,8 +202,10 @@ For the npm package `pharn-ci` (CORE-418), the owner does these steps once, in t
    `npm publish --access public` of `pharn-ci` by hand from that directory. That version carries no provenance
    attestation.
 3. Add the Trusted Publisher on npmjs.com for the package: repository `pharn-dev/pharn-ci`, workflow `release.yml`,
-   environment `npm-publish`. Later releases publish themselves, and a re-run for the version published by hand skips
-   it as already on npm.
+   environment `npm-publish`. Under its allowed actions, tick `npm publish` as well as `npm stage publish`, which is
+   always allowed: a Trusted Publisher created after 2026-09-03 allows only `npm stage publish` by default, and the
+   `Release npm publish` job runs a direct `npm publish`, which npm refuses with a 403 otherwise. Later releases
+   publish themselves, and a re-run for the version published by hand skips it as already on npm.
 4. In the package's settings on npmjs.com, set its publishing access to require two-factor authentication and
    disallow tokens. From then on no npm token, the owner's included, can publish a version, and the Trusted Publisher
    of step 3 still can. This is a setting on npmjs.com that nothing in this repository enforces or checks, and it does

@@ -28,7 +28,7 @@ coordinated disclosure of any vulnerability in this repository.
   runs the command it wraps.
 - **The npm package `pharn-ci`** (CORE-418) is the CLI's second distribution channel, next to building it from source.
   The release workflow publishes it with Trusted Publishing, so `release.yml` keeps no npm token. Verify a copy with
-  `npm audit signatures` after installing it, and with the provenance attestation on its npm page, which links the
+  `npm audit signatures` run in a project where it is installed, and with the provenance attestation on its npm page, which links the
   release workflow run and the commit. The tarball holds only the bundle (`index.js`), `LICENSE`, `README.md` and a
   `package.json` with no install scripts (no scripts at all) and no dependencies. The version published by hand, the
   first one, carries no provenance attestation. `npx` fetching the package from the npm registry is npm's request, not

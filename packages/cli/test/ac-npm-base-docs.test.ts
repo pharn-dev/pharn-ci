@@ -188,14 +188,24 @@ describe("README.md", () => {
 });
 
 describe("CHANGELOG.md", () => {
+  // The release PR moves the Unreleased entries under the new `## [X.Y.Z]` heading (docs/RELEASING.md), so the entries
+  // are read from Unreleased and, once moved, from the first release section; `Release verify` runs this test then.
   it("AC-18: Unreleased / Added has an entry for the npm package and one for the base fallback, each naming CORE-418", () => {
-    const unreleased = section(read("CHANGELOG.md"), /^## \[Unreleased\]/);
-    const lines = unreleased.split("\n");
-    const added = lines.findIndex((line) => line.trim() === "### Added");
-    expect(added).toBeGreaterThanOrEqual(0);
-    const rest = lines.slice(added + 1);
-    const next = rest.findIndex((line) => /^### /.test(line));
-    const items = listItems((next === -1 ? rest : rest.slice(0, next)).join("\n"));
+    const changelog = read("CHANGELOG.md");
+    /** The list items under `### Added` in the `## …` section `heading` starts. */
+    const addedItems = (heading: RegExp): string[] => {
+      const lines = section(changelog, heading).split("\n");
+      const added = lines.findIndex((line) => line.trim() === "### Added");
+      if (added === -1) return [];
+      const rest = lines.slice(added + 1);
+      const next = rest.findIndex((line) => /^### /.test(line));
+      return listItems((next === -1 ? rest : rest.slice(0, next)).join("\n"));
+    };
+    const unreleased = addedItems(/^## \[Unreleased\]/);
+    const items = unreleased.some((item) => item.includes("CORE-418"))
+      ? unreleased
+      : addedItems(/^## \[\d+\.\d+\.\d+\]/);
+    expect(items.length, "Unreleased (or the first release section) has an Added list").toBeGreaterThan(0);
 
     const npm = items.findIndex(
       (item) => item.includes("CORE-418") && /\bnpm\b/.test(item) && item.includes("pharn-ci") && /publish/i.test(item),
