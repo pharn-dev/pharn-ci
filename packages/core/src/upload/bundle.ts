@@ -1,6 +1,7 @@
 import type { Report } from "../report.js";
 import { MESSAGE_MAX_BYTES, redactSecrets, truncateUtf8 } from "../secrets/redact.js";
 import type { UploadMeta } from "./meta.js";
+import { changesOmittedMessage } from "./outcome.js";
 
 /** The two texts of an upload: `report.json` and `meta.json`, each `JSON.stringify(x, null, 2)` and a newline. */
 export interface UploadBundle {
@@ -13,6 +14,11 @@ export interface UploadBundleOptions {
   messageMaxBytes?: number;
   /** True when the archive also holds `junit/results.xml`: the report's `flaky.uploaded` then says true. */
   junit?: boolean;
+  /**
+   * True to leave the report's top-level `changes` out of the copy and end its `messages` with the
+   * `UPLOAD_CHANGES_OMITTED` info message (redacted and cut like every message). The verdict is not changed.
+   */
+  omitChanges?: boolean;
 }
 
 type Container = Record<string, unknown> | unknown[];
@@ -53,7 +59,8 @@ function capField(items: unknown, key: string, cap: number): void {
  * The text of a run as it leaves the job: a copy of the report and of its upload metadata in which every string is
  * redacted, every message text and test-integrity signal detail is cut to the byte budget, the signals carry no
  * `base` or `head` excerpt, `meta.upload` says `ok` (the upload this text is for), and with `junit` the report's
- * `flaky.uploaded` says true (the archive holds the results it is about). The inputs are not changed and
+ * `flaky.uploaded` says true (the archive holds the results it is about). With `omitChanges` the copy has no
+ * `changes` and its `messages` end with the `UPLOAD_CHANGES_OMITTED` info message. The inputs are not changed and
  * key order is kept. Throws a RangeError when `messageMaxBytes` is not a safe integer of at least 32.
  */
 export function buildUploadBundle(report: Report, meta: UploadMeta, options?: UploadBundleOptions): UploadBundle {
@@ -63,6 +70,10 @@ export function buildUploadBundle(report: Report, meta: UploadMeta, options?: Up
 
   const reportCopy = JSON.parse(JSON.stringify(report)) as Record<string, unknown>;
   const metaCopy = JSON.parse(JSON.stringify(meta)) as Record<string, unknown>;
+  if (options?.omitChanges === true) {
+    delete reportCopy.changes;
+    if (Array.isArray(reportCopy.messages)) reportCopy.messages.push(changesOmittedMessage());
+  }
   redactLeaves(reportCopy);
   redactLeaves(metaCopy);
 

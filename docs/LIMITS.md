@@ -2632,8 +2632,11 @@ run. What it does not do:
   one; the fork point is an answer of the checkout, only as deep as the history there. It never fails the run or
   changes the verdict.
 - **The CLI never uploads.** Only the Action does; the CLI makes no network call.
-- **A report over the limit is not uploaded.** A `report.json` over 5 MiB (5242880 bytes), a gzip archive over the
-  `maxBytes` the app names, or a `413` from the app ends in `UPLOAD_TOO_LARGE`; the check ran in full and only the
+- **A report over the limit is not uploaded.** A `report.json` over 5 MiB (5242880 bytes) that has a `changes` list is
+  uploaded without the list when that fits, and both reports carry the `UPLOAD_CHANGES_OMITTED` info message (the
+  verdict does not move, and the job's `report.json` keeps the list). A `report.json` that is still over the limit
+  without it (or has no list), a gzip archive over the `maxBytes` the app names, or a `413` from the app ends in
+  `UPLOAD_TOO_LARGE`; the check ran in full and only the
   history misses the run. A `413` is also what the app answers to a size it will never take; its body is not read, so
   the upload names no limit then (`maxBytes: null`): the app's API defines no body for a `413`.
 - **No retry of a registered run.** The register request can reach the app twice when its first answer is lost to a
@@ -2675,7 +2678,8 @@ that added it. What those numbers cannot tell:
 - **What a match therefore cannot tell.** The app ties a line to the newest landed run that added it, as long as no
   later landed run touched the file. When a later run touched the file, the run's list was cut, or the path was
   redacted, the answer is "cannot tell", not a guess: the earlier run's numbers may no longer point at the same
-  line.
+  line. A run uploaded without its list (`UPLOAD_CHANGES_OMITTED`, because the report was over the upload limit) gives
+  pharn.dev no lines to tie, so that run's answer is "cannot tell".
 
 ## 5. Security limits
 

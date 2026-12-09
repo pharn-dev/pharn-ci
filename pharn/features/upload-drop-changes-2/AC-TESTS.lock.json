@@ -1,0 +1,98 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "upload-drop-changes-2",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "upload-drop-changes-2",
+    "spec_content_hash": "bd04279bcb9fc90222fdaa0d04b63b8b53fe952cb9fef3d98ee9eeb287338d01"
+  },
+  "mapping": {
+    "path": "pharn/features/upload-drop-changes-2/AC-TESTS.md",
+    "sha256": "28bbe75b010e94847a2946e68bdd8645841b131c95a9ddc05aea3cd69af2e58a"
+  },
+  "files": [
+    {
+      "path": "packages/action/test/ac-upload-omit-changes-action.test.ts",
+      "sha256": "d650427e18638170ecd8bc736f20ee4e70d7e8905c5d001e9b1799664f7d67b2"
+    },
+    {
+      "path": "packages/core/test/ac-upload-omit-changes-bundle.test.ts",
+      "sha256": "ca30b3d167f1742e66d647f73e3cb7302707ace9fcb8b9ed0630e7b0a52ae3d0"
+    },
+    {
+      "path": "packages/core/test/ac-upload-omit-changes-outcome.test.ts",
+      "sha256": "2379324cef1617c52fa75c7f3e032aa95f275a8ecd88fc679681415039985e5f"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "9e413657b592691cc838620d124af5da29cac80009e0798e2c5a892b7375b679",
+    "files_sha256": "8f1bc01f024197ecffd4e192745d93f23d640574ef2ebc32f713281192e182d0",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "76943235e29a9d8f94ad8f42d824bc3f2983057665869e929d2e7002108ff3cc"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-upload-omit-changes-bundle.test.ts::the upload bundle without the changed-files list (upload-drop-changes-2) › AC-1: buildUploadBundle with omitChanges uploads the report without changes, with UPLOAD_CHANGES_OMITTED after the no-option messages, the same verdict, a valid report, and the input keeps its changes"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-upload-omit-changes-outcome.test.ts::the job's report when the upload left the changed-files list out (upload-drop-changes-2) › AC-2: an ok outcome with changesOmitted sets meta.upload, keeps changes and the pass verdict, appends exactly one UPLOAD_CHANGES_OMITTED info message, leaves the input unchanged, and does the same with junit and flaky"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/action/test/ac-upload-omit-changes-action.test.ts::the Action uploads the report without the changed-files list when only that makes it fit (upload-drop-changes-2) › AC-3: over the limit with changes and under it without, runUpload uploads the copy without changes and returns ok with the run URL and changesOmitted"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}
