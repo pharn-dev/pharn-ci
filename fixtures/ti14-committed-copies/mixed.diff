@@ -1,0 +1,8 @@
+diff --git a/.pharn/ci.yml b/.pharn/ci.yml
+index 3333333..4444444 100644
+--- a/.pharn/ci.yml
++++ b/.pharn/ci.yml
+@@ -3,0 +4 @@ coverage:
++    - src/gen/**
+@@ -5,0 +7 @@ coverage:
++    - src/legacy/**

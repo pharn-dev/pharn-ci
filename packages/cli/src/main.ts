@@ -332,16 +332,17 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
   // The config the check runs with, and which copy it is (CORE-95), as the action decides it. An explicit --config is
   // relative to where you run the CLI, the default to the repo root; errors name the absolute path.
   const configFile = configPath ?? deps.resolvePath(repoRoot, ".pharn/ci.yml");
-  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies } = await loadConfigInUse(deps, {
-    path: configFile,
-    name: configFile,
-    explicit: configPath !== undefined,
-    configPath,
-    repoRoot,
-    // Only a base the caller names decides the copy; without --base the working tree's config is read, as before.
-    diff: values.base === undefined || "unavailable" in diff ? null : diffFiles,
-    revisions,
-  });
+  const { config, configSource, headConfigExclude, baseConfigExclude, configCopies, committedConfigCopies } =
+    await loadConfigInUse(deps, {
+      path: configFile,
+      name: configFile,
+      explicit: configPath !== undefined,
+      configPath,
+      repoRoot,
+      // Only a base the caller names decides the copy; without --base the working tree's config is read, as before.
+      diff: values.base === undefined || "unavailable" in diff ? null : diffFiles,
+      revisions,
+    });
   // With no coverage path set anywhere, the report is looked for at the discovery candidates.
   const resolved = resolveInputs(config, raw, FLAG_ERRORS, { discoverCoverage: true });
   if (!resolved.ok) throw resolved.errors[0];
@@ -457,6 +458,7 @@ async function runCheck(values: Values, deps: CliDeps): Promise<number> {
     configPath,
     configSource,
     configCopies,
+    committedConfigCopies,
     headConfigExclude,
     baseConfigExclude,
     policy: appliedPolicy,

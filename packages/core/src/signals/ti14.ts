@@ -1,5 +1,5 @@
 import { BINARY_CHANGES_DETAIL } from "../binaryDetails.js";
-import { parseExcludePattern } from "../config.js";
+import { parseConfig, parseExcludePattern } from "../config.js";
 import type { DiffFile, DiffLineText } from "../diff/unified.js";
 import { configRepoPath } from "../gateInputs.js";
 import type { TestIntegritySignal } from "../report.js";
@@ -19,6 +19,48 @@ export interface TI14Options {
    * of the copy the change leaves (`head`). Absent when either is not known, then only the diff lines decide.
    */
   copies?: { base: readonly string[]; head: readonly string[] } | undefined;
+  /**
+   * The config's committed text at the merge base and at HEAD (CORE-426), `null` for a revision that has no entry at the
+   * path. When both are given and parse, they decide the threshold and exclusion findings; otherwise the diff lines do.
+   * Unlike `copies` (the exclusion list of the working tree's copy), the head side is HEAD's committed copy.
+   */
+  committed?: { base: string | null; head: string | null } | undefined;
+}
+
+/** What a committed copy says: its `coverage.threshold` (absent when it has none) and its `coverage.exclude` patterns. */
+interface ParsedCopy {
+  threshold: number | undefined;
+  exclude: readonly string[];
+}
+
+/** A copy's threshold and exclusions; a missing copy (`null`) is an empty config; null when the text does not parse. */
+function parsedCopy(text: string | null): ParsedCopy | null {
+  if (text === null) return { threshold: undefined, exclude: [] };
+  try {
+    const coverage = parseConfig(text).coverage;
+    return { threshold: coverage?.threshold, exclude: coverage?.exclude ?? [] };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A number in plain decimal form, never JavaScript's exponent form (`1e-7` is `0.0000001`). It is the shortest decimal
+ * that reads back as the same number, so trailing zeros are dropped and a value with more than about 17 significant digits
+ * is written rounded.
+ */
+function plainDecimal(n: number): string {
+  const text = String(n);
+  const match = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(text);
+  if (match === null) return text;
+  const digits = `${match[2]}${match[3] ?? ""}`;
+  const exponent = Number(match[4]);
+  const sign = match[1] ?? "";
+  if (exponent < 0) return `${sign}0.${"0".repeat(-exponent - 1)}${digits}`;
+  const integerLength = exponent + 1;
+  return digits.length <= integerLength
+    ? `${sign}${digits}${"0".repeat(integerLength - digits.length)}`
+    : `${sign}${digits.slice(0, integerLength)}.${digits.slice(integerLength)}`;
 }
 
 /**
@@ -125,10 +167,23 @@ function firstExcludeLine(hunks: ReadonlyArray<{ added: DiffLineText[] }>): numb
   return first;
 }
 
+/** The line of the last `threshold:` key in these lines, whether its value was read or the line was cut; null when none. */
+function lastThresholdKeyLine(lines: readonly DiffLineText[]): number | null {
+  let found: number | null = null;
+  for (const entry of lines) if (keyValue(entry.text)?.key === "threshold") found = entry.line;
+  return found;
+}
+
 /**
- * TI14, the diff-coverage exclusions widened or the threshold lowered in the pharn-ci config in use. It reads the
- * added and removed lines of that file and, when `options.copies` is given, the `coverage.exclude` lists of the
- * config's two copies. A `threshold:` line removed with a smaller one added, with one whose value it
+ * TI14, the diff-coverage exclusions widened or the threshold lowered in the pharn-ci config in use. When
+ * `options.committed` gives the config's committed text at the merge base and at HEAD and both parse (CORE-426), the two
+ * parsed copies decide: a threshold the head copy lowers or drops, and a `coverage.exclude` pattern only the head copy has
+ * (normalized), are the findings, whatever the length or the form of the lines that wrote them. The diff lines then only
+ * say where a finding sits. Without them (no copies given, one that does not parse, a config renamed onto or off the
+ * path) the diff lines decide, as below.
+ *
+ * It reads the added and removed lines of that file and, when `options.copies` is given, the `coverage.exclude` lists of
+ * the config's two copies. A `threshold:` line removed with a smaller one added, with one whose value it
  * cannot read as a plain number, or with none added (a deleted or renamed-away config included), is one finding; an exclusion pattern the base did not have (an
  * `exclude: [..]` flow list, block items after an added `exclude:` key, or an added list item that is one of the
  * patterns the check was given) is another. Both take the effective mode as their severity. One signal per rule, on its
@@ -148,6 +203,14 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
   if (config === null) return [];
   const known = new Set(options.exclude.map(normalizedPattern));
   const signals: TestIntegritySignal[] = [];
+
+  // The committed copies decide only when both are given and parse, and no entry touching the config is a rename (onto or
+  // off the config path, the head copy then is not the base copy's successor). Otherwise `copies` is null and the diff
+  // lines decide, unchanged.
+  const renamed = diff.some((f) => f.status === "renamed" && (f.path === config || f.oldPath === config));
+  const baseCopy = options.committed === undefined || renamed ? null : parsedCopy(options.committed.base);
+  const headCopy = options.committed === undefined || renamed ? null : parsedCopy(options.committed.head);
+  const copies = baseCopy !== null && headCopy !== null ? { base: baseCopy, head: headCopy } : null;
 
   for (const file of diff) {
     if (file.path !== config && file.oldPath !== config) continue;
@@ -180,32 +243,43 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
     }
     const before = removedNumbers[removedNumbers.length - 1];
     const after = addedNumbers[addedNumbers.length - 1];
+    // The threshold finding the diff lines give, and which rule gave it.
+    let lineFinding: { signal: TestIntegritySignal; rule: "lowered" | "removed" | "cannot-compare" } | undefined;
     if (before !== undefined && after !== undefined && Number(after.value) < Number(before.value)) {
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: after.line,
-        detail: `Coverage threshold lowered from ${before.value} to ${after.value}.`,
-      });
+      lineFinding = {
+        rule: "lowered",
+        signal: {
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: after.line,
+          detail: `Coverage threshold lowered from ${before.value} to ${after.value}.`,
+        },
+      };
     } else if (before !== undefined && lastAdded !== undefined && lastAdded.value === "") {
       // A threshold replaced by a value this line reader cannot compare (cut at the kept-line cap, an empty value, a
       // form it does not read) fails closed: the config may still read it as a lower number.
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: lastAdded.line,
-        detail: `Coverage threshold changed from ${before.value} to a value this check cannot compare.`,
-      });
+      lineFinding = {
+        rule: "cannot-compare",
+        signal: {
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: lastAdded.line,
+          detail: `Coverage threshold changed from ${before.value} to a value this check cannot compare.`,
+        },
+      };
     } else if (before !== undefined && !addedThresholdLine) {
-      signals.push({
-        id: "TI14",
-        severity: options.mode,
-        path,
-        line: before.line,
-        detail: `Coverage threshold removed (it was ${before.value}).`,
-      });
+      lineFinding = {
+        rule: "removed",
+        signal: {
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: before.line,
+          detail: `Coverage threshold removed (it was ${before.value}).`,
+        },
+      };
     }
 
     const removed = removedValues(file.hunks);
@@ -214,15 +288,80 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
     );
     // At most one exclusion finding per config: the diff-line one, else the one the comparison of the two copies gives.
     // Only the entry at the config path is the head copy the comparison reads; a config renamed away is not.
-    const line =
+    const lineExclusion =
       fresh !== undefined
         ? fresh.line
         : file.path === config && options.copies !== undefined && widened(options.copies)
           ? firstExcludeLine(file.hunks)
           : undefined;
-    if (line !== undefined) {
-      signals.push({ id: "TI14", severity: options.mode, path, line, detail: EXCLUSION_ADDED_DETAIL });
+
+    if (copies === null) {
+      if (lineFinding !== undefined) signals.push(lineFinding.signal);
+      if (lineExclusion !== undefined) {
+        signals.push({
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: lineExclusion,
+          detail: EXCLUSION_ADDED_DETAIL,
+        });
+      }
+      continue;
     }
+
+    // The committed copies decide. The diff lines only say where a finding sits, and today's finding is kept as it is
+    // whenever it says what the copies say.
+    const base = copies.base.threshold;
+    const head = copies.head.threshold;
+    const read = (entry: { value: string } | undefined, n: number): string =>
+      entry !== undefined && Number(entry.value) === n ? entry.value : plainDecimal(n);
+    if (base !== undefined && head !== undefined && head < base) {
+      if (
+        lineFinding?.rule === "lowered" &&
+        before !== undefined &&
+        after !== undefined &&
+        Number(before.value) === base &&
+        Number(after.value) === head
+      ) {
+        signals.push(lineFinding.signal);
+      } else {
+        const readAfter = after !== undefined && Number(after.value) === head;
+        signals.push({
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: readAfter ? after.line : (lastAdded?.line ?? null),
+          detail: `Coverage threshold lowered from ${read(before, base)} to ${read(after, head)}.`,
+        });
+      }
+    } else if (base !== undefined && head === undefined) {
+      if (lineFinding?.rule === "removed" && before !== undefined && Number(before.value) === base) {
+        signals.push(lineFinding.signal);
+      } else {
+        const readBefore = before !== undefined && Number(before.value) === base;
+        const removedLines = file.hunks.flatMap((hunk) => hunk.removed);
+        signals.push({
+          id: "TI14",
+          severity: options.mode,
+          path,
+          line: readBefore ? before.line : lastThresholdKeyLine(removedLines),
+          detail: `Coverage threshold removed (it was ${read(before, base)}).`,
+        });
+      }
+    }
+
+    const baseSet = new Set(copies.base.exclude.map(normalizedPattern));
+    const newPatterns = new Set(copies.head.exclude.map(normalizedPattern).filter((item) => !baseSet.has(item)));
+    if (newPatterns.size === 0) continue;
+    const added = addedExclusions(file.hunks, newPatterns).find(
+      (candidate) =>
+        newPatterns.has(normalizedPattern(candidate.value)) && !removed.has(normalizedPattern(candidate.value)),
+    );
+    const exclusionLine =
+      fresh !== undefined && newPatterns.has(normalizedPattern(fresh.value))
+        ? fresh.line
+        : (added?.line ?? firstExcludeLine(file.hunks));
+    signals.push({ id: "TI14", severity: options.mode, path, line: exclusionLine, detail: EXCLUSION_ADDED_DETAIL });
   }
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }

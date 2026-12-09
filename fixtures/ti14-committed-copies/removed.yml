@@ -1,0 +1,6 @@
+coverage:
+  file: coverage/lcov.info
+  format: lcov
+  exclude:
+    - dist/**
+    - src/gen/**

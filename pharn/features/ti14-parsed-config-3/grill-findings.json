@@ -1,0 +1,42 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti14-parsed-config-3/PLAN.md:127",
+      "problem": "When the copies decide, the exclusion line rule can still put the finding on a coverage.file item, the location the plan rules out under G1-1. Example: the head commit appends `src/legacy/**` to `coverage.file` as line 4 and to `coverage.exclude` as line 7. coverage.file accepts globs (config.ts line 485). Today's `fresh` matches line 4 through `known`, which holds the head list. That pattern is in `newPatterns`, so branch one keeps line 4, and `addedExclusions(hunks, newPatterns)` would also match the bare item on line 4 first. The finding still fires at the mode's severity, so nothing fails open. But it contradicts the SPEC Assumption the plan cites ('an added exclusion on the added line that holds it'). The plan should either prefer a candidate tied to an added `exclude:` key, or state this as a known bound in Risks and docs/LIMITS.md.",
+      "evidence": "`fresh.line` when `normalizedPattern(fresh.value)` is in `newPatterns`; else the first candidate of `addedExclusions(file.hunks, newPatterns)` whose normalized value is in `newPatterns` and is not in the removed values"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti14-parsed-config-3/PLAN.md:171",
+      "problem": "Step 1 gives the builder two instructions that conflict. It says to leave the merge-base path of readConfigFileAt byte for byte as it is, and also to move that path's tail (folder tree, entry mode, blob, decode) into a local helper both paths call. Moving the tail changes the merge-base path's code. The plan should say whether 'byte for byte' means the code or the merge-base results that ac-config-file-at-rev.test.ts pins.",
+      "evidence": "Leave the `\"merge-base\"` path byte for byte as it is. ... Factor the shared tail (folder tree, entry mode, blob, decode) into one local helper both paths call, so the bounds cannot drift apart."
+    },
+    {
+      "id": "G3-3",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti14-parsed-config-3/PLAN.md:330",
+      "problem": "Step 8 is unclear for the table's `deleted` cell. There `s.head` is null. If 'absent when null' is read as omitting `headFiles`, every `<HEAD_OID>:` lookup is missing and the head read is unreadable, so the cell stays on the fallback. Step 8's first bullet and Risks say instead that the deleted cell goes through the copies by way of a HEAD tree with no `.pharn` entry. Step 8 should say that the deleted cell passes `headFiles: {}`, a HEAD tree without the config, so the existing table exercises the walk's absent path, as Risks claims.",
+      "evidence": "Make `packages/cli/test/ac-config-at-merge-base-table.test.ts` pass each scenario's head copy (`s.head`, absent when `null`) as `headFiles`, with every expectation unchanged."
+    },
+    {
+      "id": "G3-4",
+      "type": "FINDING",
+      "rule_id": "P2",
+      "severity": "minor",
+      "file": "pharn/features/ti14-parsed-config-3/PLAN.md:349",
+      "problem": "Step 9 corrects three sentences of THREAT-MODEL row C10 but leaves two that the change makes false or incomplete. First, the third cell's 'Nothing from the text reaches the report: the messages name the path only' becomes false for the merge-base copy too: in AC-1 the `90` in the TI14 detail is parsed from the merge-base copy, because the diff line is cut. Second, the threat cell describes only a copy 'written by an earlier pull request'. The new read is of text the pull request under review wrote, and that text now decides whether TI14 fires. The row should say why that is bounded: the same parser reads that committed copy in every later run, and an unknown copy falls back.",
+      "evidence": "Add that the copy at HEAD is read for TI14 alone, by the same reader, with the same bounds as the copy at the merge base: ... it never reaches a gate, and nothing from its text reaches the report but the two numbers of a threshold finding."
+    }
+  ]
+}

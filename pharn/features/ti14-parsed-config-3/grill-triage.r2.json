@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "f23079263d71d7ac698dc0c60c83069b53e66caf7c1f1315624c9bb6ac0c54df",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "Checked against the live reader this run: packages/node-io/src/configFile.ts line 80 returns absent when the directory that holds the config is not a tree (a link or a file), so the plan's rule in Approach 1 (absent head plus a diff that says deleted is a known null head copy) also covers a config directory replaced by a committed symbolic link, and the copies would then decide with an empty head and can stay silent where today's tree reports. The SPEC's never-fail-open constraint lists a path that is not a regular file as an unknown copy, so the SPEC does not need to change; the plan does. The re-plan must narrow the known-null rule so this case stays on the fallback (for example: the head reader tells a non-tree directory on the way apart from a tree with no entry and reports the former as unreadable for the head read, without changing the merge-base read's results that existing tests pin; or another guard the planner shows cannot turn an unknown copy into null), keep AC-2's deleted config on the copies, add the case to ti14-committed-fallback.test.ts with the literal signal today's tree gives (confirmed against the unchanged source first), and add the matching node-io case for the head read."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "Checked against docs/THREAT-MODEL.md row C10 this run: its first cell limits the read to a change that modifies, deletes or renames away the config, and its third cell counts one batch-check and two batch reads; the plan's head read also runs when the change adds the config and repeats those git calls, and Step 9 only says to widen and add. It is small and would not stop a build on its own, but a re-plan round runs for G2-1 anyway and a threat-model row should not be left stating something false: Step 9 should name both sentences and say how each is corrected (when the head copy is read, the added-config case included, and the call count per revision read)."
+    }
+  ]
+}

@@ -132,31 +132,51 @@ see [`THREAT-MODEL.md`](./THREAT-MODEL.md).
 
 ### What TI14 misses
 
-TI14 reads the added and removed lines of the pharn-ci config in use, one line at a time. The local diff is
-`--unified=0`, so there are no context lines.
+TI14 compares the config's committed copies at the merge base and at HEAD (CORE-426): the CLI with `--base` and the
+Action read both from git objects, parse them as the config is parsed, and report a threshold the head copy lowers or
+drops and a `coverage.exclude` pattern only the head copy has. An edit that exists only in the working tree changes
+nothing, and a line padded past the kept-line cap, a threshold written `080` or an item of `coverage.file` that equals an
+exclusion no longer matters. The diff lines still say which line a finding sits on.
 
-- **No context lines.** A bare `- item` line added to a list cannot be tied to its key. It counts as an exclusion
-  only when it follows an added `exclude:` key line in the same hunk, or when its value is one of the exclusion
-  patterns the check was given or, when the check ran with the config's copy at the merge base, one of the
-  `coverage.exclude` patterns of the copy the change leaves (CORE-95). So a pattern also given by the workflow input
-  can make an item added to `coverage.file` read as an exclusion, and an exclusion appended to a list is missed when
-  neither names it (a copy the change leaves that does not parse names none).
-- **Two copies compared.** When the CLI or the Action has both copies, TI14 also compares the `coverage.exclude` lists
-  of the config's copy at the merge base and the copy the change leaves, so an added exclusion is found whatever the
-  length of the line, even when the line is padded past the kept-line cap. Both copies here means the copy at the merge
-  base (or none for a config the change adds, an empty list) and a copy the change leaves that parses. It falls back to
-  the diff lines alone when there is no readable copy at the merge base, when the copy the change leaves does not parse,
-  is gone or has no list, and when a diff reaches `check()` without them. There is at most one exclusion finding per
-  config, the diff-line one when both rules fire.
+TI14 falls back to reading the added and removed lines of the config, one line at a time, in these cases: a copy at HEAD
+that cannot be read or does not parse (a symbolic link, a file or a submodule on the way to the config at HEAD, a blob
+over 1 MiB, text that is not UTF-8, or an object the clone does not hold), an unreadable copy at the merge base (a
+shallow checkout, a link), a diff given to `check()` without the copies, a config renamed onto or off the config path, a
+run without `--base`, and a binary config. The fallback never reads "nothing changed". The local diff is
+`--unified=0`, so there are no context lines. The misses below apply only when it falls back to the diff lines, except
+where one says otherwise.
+
+- **No context lines.** Only when it falls back to the diff lines: a bare `- item` line added to a list cannot be tied
+  to its key. It counts as an exclusion only when it follows an added `exclude:` key line in the same hunk, or when its
+  value is one of the exclusion patterns the check was given or, when the check ran with the config's copy at the merge
+  base, one of the `coverage.exclude` patterns of the copy the change leaves (CORE-95). So a pattern also given by the
+  workflow input can make an item added to `coverage.file` read as an exclusion (an item of `coverage.file` read as an
+  exclusion), and an exclusion appended to a list is missed when neither names it (a list item that cannot be tied to
+  its key; a copy the change leaves that does not parse names none).
+- **Two copies compared.** In the fallback, when the CLI or the Action has both working-tree copies, TI14 also
+  compares the `coverage.exclude` lists of the config's copy at the merge base and the copy the change leaves (the
+  working tree's), so an added exclusion is found whatever the length of the line, even when the line is padded past the
+  kept-line cap. Both copies here means the copy at the merge base (or none for a config the change adds, an empty list)
+  and a copy the change leaves that parses. It does not apply when the committed copies decide. There is at most one
+  exclusion finding per config, the diff-line one when both rules fire.
+- **Where a finding sits.** When the committed copies decide, an exclusion finding is on the line that holds a new
+  pattern: the added line of the first new pattern, else the first added `exclude:` line. A `coverage.file` item that
+  equals an exclusion pattern is not that line, so with such an item and a real new exclusion in one change the finding
+  moves to the new exclusion's line. A number only a parsed copy gives (a threshold whose line was padded) is written in
+  plain decimal form, the shortest that reads back as the same number, so trailing zeros are dropped (`92.50` is
+  `92.5`) and more than about 17 significant digits are rounded.
 - **What it reports applies later.** Since 0.12.0 a change that edits the config is checked with the config at the
   merge base, so a looser setting TI14 reports does not loosen this pull request's own check; it applies to every pull
   request after this one merges, which is what the finding asks the reviewer to confirm.
 - **Threshold by line.** Only a plain decimal number on a `threshold:` line counts, read as the config reads it:
   the key and the value may be quoted, a double-quoted value is decoded (`"\u0037\u0030"` is 70), and any number of
   decimals is read. A value moved onto another key, and a threshold set by the workflow input (which the config can
-  only raise, and which is out of the diff's reach) are not seen. A config renamed with no edits shows no lines. A removed threshold
-  whose replacement the line cannot be read as a plain number (an empty value, a value padded past the 400-character
-  kept-line cap) is a finding too: TI14 fails closed rather than guess what the config read.
+  only raise, and which is out of the diff's reach) are not seen. A config renamed with no edits shows no lines. In the
+  fallback, a removed threshold whose replacement the line cannot be read as a plain number (an empty value, a value
+  padded past the 400-character kept-line cap, a padded threshold line) is a finding too: TI14 fails closed rather than
+  guess what the config read. When the committed copies decide, the copies are compared as numbers, so a padded value
+  that went up gives no finding, and an emptied `threshold:` (no value, so no threshold) is a removed threshold,
+  reported on the line it had at the merge base.
 - **A binary config.** A config that git shows as binary (a `-diff` or `binary` attribute in `.gitattributes`, or
   non-text content) and that the change modifies, renames or deletes is one finding with a fixed sentence and no line
   number, because the diff shows no line to read. An added binary config gives nothing; a text diff of an added config

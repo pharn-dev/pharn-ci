@@ -18,6 +18,16 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- TI14 compares the config's committed copies at the merge base and at HEAD (CORE-426), parsed as the config is parsed,
+  instead of reading the diff lines alone. A threshold line padded past the 400-character cap, a value written `080`, an
+  item of `coverage.file` that equals an exclusion pattern and an edit that exists only in the working tree no longer give
+  a wrong finding or hide a real one. Two findings read differently: an emptied `threshold:` is now reported as removed
+  (on the line it had at the merge base) instead of "a value this check cannot compare", and when one change appends a
+  `coverage.file` item equal to an exclusion and a real new exclusion, the finding sits on the new exclusion's line, not
+  the `coverage.file` item. A copy at HEAD that cannot be read (a link, file or submodule on the way, over 1 MiB, not UTF-8,
+  an object the clone does not hold) or does not parse falls back to the diff lines. No new message code or field;
+  `docs/LIMITS.md` and `docs/THREAT-MODEL.md` row C10 say what is read.
+
 ### Security
 
 ## [0.13.0] - 2026-12-09
