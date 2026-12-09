@@ -3,7 +3,8 @@
 // `#` or a `|`, a flow collection whose key ends one line and whose `:` starts the next, an alias used as a key, a
 // local action file outside .github, `[uses:` with its value on the next line, a line break other than \n, a `#`
 // after a no-break space and a `uses:` value the script cannot read. Its own gate review then found a `|` line inside a
-// split flow collection read as a block scalar, and text after a pinned ref. Honest workflows still pass.
+// split flow collection read as a block scalar, and text after a pinned ref; a third found a flow collection hidden by
+// quotes that pair up across it, and a ref spelled with an escape. Honest workflows still pass.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -150,7 +151,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
         `- uses: actions/checkout@${SHA} # v4 "quoted" comment, it's fine`,
         "  name: it's here # it's fine",
         `  if: contains(github.ref, '#') && "a" != 'b'`,
-        `  with: { a: '[', b: "{x", c: 'it''s', d: "say \\"hi\\"" }`,
+        `  with: { a: '[x]', b: "{x}", c: 'it''s', d: "say \\"hi\\"" }`,
         "- run: |",
         `    echo "it's`,
         "    echo 'x",
@@ -197,6 +198,25 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     expectFails(runPins(steps(`- uses: a/b@v4c/d@${SHA}`)), [4, `a/b@v4c/d@${SHA}`]);
   });
 
+  it("AC-14: names a flow collection left open behind quotes that pair up across it", () => {
+    const open = (quote: string) => `- { name: rock ${quote}n roll, env: { A: ${quote}x }${quote}, B: d },`;
+    expectFails(runPins(steps(open("'"), `      uses: actions/checkout@${SHA}`, "    main }")), [4, FLOW]);
+    expectFails(runPins(steps(open('"'), `      uses: actions/checkout@${SHA}`, "    main }")), [4, FLOW]);
+    expectFails(runPins(steps(open("'"), `      uses: actions/checkout@${SHA}`, "", "      main }")), [4, FLOW]);
+    expectFails(runPins(`jobs:\n  a:\n    steps: [ ${open("'")}\n      uses: a/b@${SHA}\n      main } ]\n`), [3, FLOW]);
+  });
+
+  it("AC-15: names a pinned-looking ref with a `\\` in it, which YAML may read as an escape", () => {
+    expectFails(runPins(steps(`- uses: "actions/checkout\\x40v4@${SHA}"`)), [4, `actions/checkout\\x40v4@${SHA}`]);
+    expectFails(runPins(steps(`- { uses: "actions/checkout\\u0040v4@${SHA}" }`)), [4, `actions/checkout\\u0040v4@`]);
+    expectFails(runPins(steps(`- uses: actions/checkout\\@${SHA}`)), [4, `actions/checkout\\@${SHA}`]);
+  });
+
+  it("AC-16: names an unclosed `[` or `{` inside a quoted value, a false positive it accepts", () => {
+    expectFails(runPins(steps(`- uses: actions/checkout@${SHA}`, "  with: { a: '[' }")), [5, FLOW]);
+    expectFails(runPins(steps(`- uses: actions/checkout@${SHA}`, `  with: { a: "{x" }`)), [5, FLOW]);
+  });
+
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {
     const run = runFiles({ ".github/actions/node_modules/x/action.yml": steps("- uses: actions/checkout@v4") });
     expect(run.status).toBe(1);
@@ -211,5 +231,6 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     expectFails(runPins(steps(`- uses:${" ".repeat(50000)}# ${long}`)), [4, EMPTY]);
     expectFails(runPins(steps(`- name: ${"'' ".repeat(20000)}'x`)), [4, QUOTE]);
     expectFails(runPins(steps(`- name: x${"[".repeat(50000)}`)), [4, FLOW]);
+    expectFails(runPins(steps(`- name: { ${"' \" [ ".repeat(20000)}`)), [4, FLOW]);
   });
 });

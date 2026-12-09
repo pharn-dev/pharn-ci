@@ -4,7 +4,7 @@
 // or action.yaml in the repository (a step can run a local action from any directory, the root action.yml included).
 // A line this script cannot read as written fails too: a double-quoted key with an escape (`"\x75ses":` is `uses`),
 // the explicit-key marker `?`, an alias used as a key, a key whose `:` starts the next line, a quoted value that may not
-// close on its line, a flow collection it sees left open, text right after a ref, and a line break other than \n. A
+// close on its line, a flow collection that may stay open, text right after a ref, and a line break other than \n. A
 // false positive is preferred over a miss. Run from the repo root: node scripts/check-action-pins.mjs
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -97,32 +97,53 @@ function quoteMayStayOpen(text) {
 }
 
 /**
- * How many flow collections (`{`, `[`) are still open at the end of `text`; brackets inside quotes do not count. Quotes
- * are paired one way here, so a desync can hide an open collection: this rule is a second line of defence, and the
- * rules that keep a split collection from hiding a key are KEY_SPLIT, the comment cut and the `key: |` block form.
+ * The most flow collections (`{`, `[`) any reading of `text` leaves open at its end. Every quote where a node can start
+ * is read both as an opening quote and as plain text, as in quoteMayStayOpen, so quotes that pair up in an unexpected
+ * way (`- { name: rock 'n roll, env: { A: 'x }'`) cannot hide an open collection. A `[` or `{` inside a quoted value
+ * counts in the plain reading, which can only add a false positive. Each reading state keeps only its deepest count,
+ * enough because a character adds the same amount to every reading in one state, so this runs in linear time.
  */
 function flowDepth(text) {
-  let quote = "";
-  let depth = 0;
+  const NONE = Number.NEGATIVE_INFINITY;
+  // The deepest reading in each state: plain text; inside '...'; inside '...' right after a quote (a close, or the
+  // first of ''); inside "..."; inside "..." right after a backslash. A reading that reaches a comment is done.
+  let plain = 0;
+  let single = NONE;
+  let singleQuote = NONE;
+  let double = NONE;
+  let doubleEscape = NONE;
+  let done = NONE;
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
-    if (quote === '"') {
-      if (char === "\\") i++;
-      else if (char === '"') quote = "";
-    } else if (quote === "'") {
-      if (char === "'" && text[i + 1] === "'") i++;
-      else if (char === "'") quote = "";
-    } else if ((char === '"' || char === "'") && (i === 0 || OPENS_AFTER.test(text[i - 1]))) {
-      quote = char;
-    } else if (char === "#" && (i === 0 || text[i - 1] === " " || text[i - 1] === "\t")) {
-      break;
-    } else if (char === "{" || char === "[") {
-      depth++;
-    } else if (char === "}" || char === "]") {
-      depth--;
+    // A quote just before this character closed its '...' scalar unless this character is a second quote.
+    const outside = char === "'" ? plain : Math.max(plain, singleQuote);
+    let nextPlain = NONE;
+    let nextSingle = char === "'" ? singleQuote : single;
+    const nextSingleQuote = char === "'" ? single : NONE;
+    let nextDouble = doubleEscape;
+    let nextDoubleEscape = NONE;
+    if (char === "\\") nextDoubleEscape = double;
+    else if (char === '"') nextPlain = double;
+    else nextDouble = Math.max(nextDouble, double);
+    if (outside !== NONE) {
+      if (char === "#" && (i === 0 || text[i - 1] === " " || text[i - 1] === "\t")) {
+        done = Math.max(done, outside);
+      } else {
+        if ((char === '"' || char === "'") && (i === 0 || OPENS_AFTER.test(text[i - 1]))) {
+          if (char === '"') nextDouble = Math.max(nextDouble, outside);
+          else nextSingle = Math.max(nextSingle, outside);
+        }
+        const step = char === "{" || char === "[" ? 1 : char === "}" || char === "]" ? -1 : 0;
+        nextPlain = Math.max(nextPlain, outside + step);
+      }
     }
+    plain = nextPlain;
+    single = nextSingle;
+    singleQuote = nextSingleQuote;
+    double = nextDouble;
+    doubleEscape = nextDoubleEscape;
   }
-  return depth;
+  return Math.max(done, plain, singleQuote);
 }
 
 /** The number of spaces a line starts with; a tab is not YAML indentation, so it ends the count. */
@@ -166,7 +187,7 @@ function check(file) {
         }
         if (ref.startsWith("./")) continue;
         const at = ref.lastIndexOf("@");
-        if (at === -1 || ref.indexOf("@") !== at || !SHA.test(ref.slice(at + 1))) {
+        if (at === -1 || ref.indexOf("@") !== at || ref.includes("\\") || !SHA.test(ref.slice(at + 1))) {
           flag(ref);
           continue;
         }
