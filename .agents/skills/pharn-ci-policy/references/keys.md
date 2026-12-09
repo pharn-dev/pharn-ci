@@ -1,8 +1,9 @@
-# Policy keys, rules and default levels (pharn-ci 0.4.x to 0.12.x)
+# Policy keys, rules and default levels (pharn-ci 0.4.x to 0.13.x)
 
-Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756` and
-v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f`: `schema/policy.v1.json`
-(the bundled `scripts/policy.v1.json` is a byte copy of v0.12.0's), README and `docs/policy.md` ("Org
+Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
+v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504`: `schema/policy.v1.json`
+(the bundled `scripts/policy.v1.json` is a byte copy of v0.13.0's, unchanged from v0.12.0), README and `docs/policy.md` ("Org
 policy", "P13", "P14", "Prompt-injection scan", "Dependency safety", "Flaky
 tests and JUnit results", "Config"), CHANGELOG and `docs/LIMITS.md`. pharn-ci
 0.1.x to 0.3.x read no policy. The schema closes every object
@@ -39,7 +40,7 @@ Each line names a rule, the policy keys that feed it and its default level.
 - P09, the pull request loosens what it is graded by (the policy file, the config, a workflow or an agent settings file): `error`, `warn` or `info` by what changed; no key feeds it.
 - P10, policy unavailable, fed by `policy.required`: `warn` by default, `error` with `policy: required` or `policy.required: true`; its severity cannot be overridden.
 - P11, agent PR changes a protected path, fed by `agents.protected_paths` and `agents.protected_paths_mode`: `error` by default (`block`).
-- P12, meant for `agents.require_human_approval`: not enforced in 0.4.x to 0.12.x; no finding, no level.
+- P12, meant for `agents.require_human_approval`: not enforced in 0.4.x to 0.13.x; no finding, no level.
 - P13, agent self-modification (0.6.0): an agent pull request widens what an agent may do in an agent settings file, an MCP config, a workflow or CODEOWNERS. No key feeds it; it runs under any app or `file:` policy. `error` by default; an app policy can set `policy.rules.P13`, a `file:` policy cannot lower it.
 - P14, agent PR size cap (0.6.0), fed by `agents.max_files` and `agents.max_changed_lines`: `error` by default, and off until the policy sets a cap (there is no default cap).
 
@@ -91,7 +92,7 @@ Feeds the test-integrity signals TI01 to TI17 (the gate, no P rule).
 | Key | Meaning |
 | --- | ------- |
 | `test_integrity.mode` | `block`, `warn` or `off`. The policy can raise the mode above the workflow input and the config (`block > warn > off`). |
-| `test_integrity.signals` | A severity (`block`, `warn`, `info` or `off`) per signal id `TI01` to `TI17`; any other key, `TI18` included, is an error. `TI17` (an assertion that always passes) is from 0.11.0: an older release rejects the key. TI07 and TI17 are `warn` by default up to 0.12.x and `block` by default from 0.13.0 (`warn` in mode `warn`); a policy that sets either to `warn` brings the old level back. `TI15` still validates in 0.12.0 but changes nothing, since 0.12.0 emits no TI15. |
+| `test_integrity.signals` | A severity (`block`, `warn`, `info` or `off`) per signal id `TI01` to `TI17`; any other key, `TI18` included, is an error. `TI17` (an assertion that always passes) is from 0.11.0: an older release rejects the key. TI07 and TI17 are `warn` by default up to 0.12.x and `block` by default from 0.13.0 (`warn` in mode `warn`), as are, from 0.13.0, TI03's skip call at the top of an existing test's body and TI06's assertion under an always-false condition; an app policy that sets TI07 or TI17 to `warn` brings the old level back (setting TI03 to `warn` lowers every TI03 finding, not only that form), while a `file:` policy can only raise a level (in mode `block` its `warn` gives `POLICY_OVERRIDE_IGNORED`). `TI15` still validates in 0.12.0 but changes nothing, since 0.12.0 emits no TI15. |
 | `test_integrity.accept_label` | The label that signs off test-integrity blocks. Only an app policy may set it; a `file:` policy may not, and `.pharn/ci.yml` never. |
 
 ### `flaky`
@@ -126,7 +127,7 @@ Agent pull request detection and rules.
 | `agents.protected_paths_mode` | `block` (the default) or `warn`; the stricter of it and `policy.rules.P11` applies. |
 | `agents.max_files` | From 0.6.0, P14: most files an agent PR may change, 1 to 100000. A rename counts once; lockfiles, snapshots, `*.generated.*` files and `coverage.exclude` paths do not count (they do when the PR edits the config or a workflow, unless the exclusions are the app policy's). |
 | `agents.max_changed_lines` | From 0.6.0, P14: most changed lines (added plus removed) an agent PR may have, 1 to 10000000, counted the same way. |
-| `agents.require_human_approval` | Accepted by the schema, not enforced: it is meant for rule P12, which 0.4.x to 0.12.x do not apply. |
+| `agents.require_human_approval` | Accepted by the schema, not enforced: it is meant for rule P12, which 0.4.x to 0.13.x do not apply. |
 
 For a cap the smaller limit wins: a `file:` policy the pull request edits applies
 the smaller of its merge-base and head values for each cap, so it can lower a

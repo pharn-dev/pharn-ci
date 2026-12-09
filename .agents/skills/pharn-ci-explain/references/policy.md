@@ -1,7 +1,8 @@
-# Org policy (pharn-ci 0.4.x to 0.12.x)
+# Org policy (pharn-ci 0.4.x to 0.13.x)
 
-Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756` and
-v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f`: README, `docs/policy.md` ("Org policy", "P13",
+Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
+v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504`: README, `docs/policy.md` ("Org policy", "P13",
 "P14", "Policy mode", "Agent PRs", "Prompt-injection scan", "Dependency safety",
 "Flaky tests and JUnit results"), CHANGELOG, `schema/report.v2.json`,
 `schema/policy.v1.json`, `packages/core/src/policy/` and `docs/LIMITS.md`.
@@ -20,7 +21,7 @@ P13 and P14 (`agents.max_files`, `agents.max_changed_lines`); 0.7.0 the
 `injection` keys of the prompt-injection scan; 0.8.0 the `dependencies` keys
 and `flaky.quarantine`; 0.10.0 `dependencies.allowed_hosts`; 0.11.0
 `test_integrity.signals.TI17` and Enterprise Managed User logins
-(`handle_shortcode`) in `agents.extra_logins`; 0.12.0 unites a `file:` policy the pull request edits with its merge-base copy, and adds `POLICY_KEYS_UNKNOWN`. In 0.9.x to 0.12.x
+(`handle_shortcode`) in `agents.extra_logins`; 0.12.0 unites a `file:` policy the pull request edits with its merge-base copy, and adds `POLICY_KEYS_UNKNOWN`; 0.13.0 adds no key, and P04 and P05 also read `.codex/config.toml`. In 0.9.x to 0.13.x
 `agents.require_human_approval` (meant for P12) is still validated and not
 applied. The pharn.dev app's policy response
 also carries settings that are not part of the policy document (for example
@@ -37,7 +38,7 @@ its owner. A pull request that edits the policy it is graded by raises P09.
 Each finding is in the report's `policy.violations` and in the comment's
 📜 Policy section; the message code carries the rule's level. A policy's
 `policy.rules` sets a rule's severity (`block`, `warn`, `info` or `off`); a `file:`
-policy can only raise it. There is no P12 rule in 0.9.x to 0.12.x: `policy.rules.P12` and
+policy can only raise it. There is no P12 rule in 0.9.x to 0.13.x: `policy.rules.P12` and
 `agents.require_human_approval` are accepted by the schema and not enforced.
 
 | Rule | Code | Default level | What it checks |
@@ -137,7 +138,10 @@ fallback from the root. The text names up to 20 locations and the count.
 
 An MCP server is not on the policy's allowlist, or `enableAllProjectMcpServers`
 is on (`error`, or the level the policy sets). Read from `.mcp.json`,
-`.cursor/mcp.json` and `.vscode/mcp.json` when the policy lists MCP servers.
+`.cursor/mcp.json` and `.vscode/mcp.json` when the policy lists MCP servers,
+and from 0.13.0 also from a tracked `.codex/config.toml` (the server names of
+its `mcp_servers` tables only); a Codex file it cannot read is
+`POLICY_SETTINGS_INVALID`.
 
 - Fix: drop the server from the MCP file, or turn `enableAllProjectMcpServers` off.
   Adding a server to the allowlist is the policy owner's decision, outside the PR.
@@ -146,6 +150,7 @@ is on (`error`, or the level the policy sets). Read from `.mcp.json`,
 
 An MCP server matches an entry the policy forbids, by name, command, command line
 or URL (`error`, or the level the policy sets). `env` and `headers` are never read.
+From 0.13.0 a server of `.codex/config.toml` is matched by its name only.
 
 - Fix: drop the server from the MCP file.
 
