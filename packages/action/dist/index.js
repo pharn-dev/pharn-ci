@@ -49002,13 +49002,13 @@ function addedExclusions(hunks, known2) {
         owner = null;
         if (kv.key !== "exclude") continue;
         const flow = flowItems(kv.value);
-        if (flow !== null) for (const value of flow) found2.push({ value, line: entry.line });
+        if (flow !== null) for (const value of flow) found2.push({ value, line: entry.line, owned: true });
         else if (kv.value === "") owner = { indent: kv.indent };
       } else if (item !== null) {
         if (owner !== null && consecutive && indentOf2(entry.text) >= owner.indent) {
-          found2.push({ value: item, line: entry.line });
+          found2.push({ value: item, line: entry.line, owned: true });
         } else if (known2.has(normalizedPattern(item))) {
-          found2.push({ value: item, line: entry.line });
+          found2.push({ value: item, line: entry.line, owned: false });
           owner = null;
         }
       } else {
@@ -49054,14 +49054,21 @@ function lastThresholdKeyLine(lines) {
   for (const entry of lines) if (keyValue(entry.text)?.key === "threshold") found2 = entry.line;
   return found2;
 }
+function copyThresholdLine(text) {
+  if (text === null) return null;
+  return lastThresholdKeyLine(text.split("\n").map((line, index) => ({ line: index + 1, text: line })));
+}
 function detectTI14(diff, options) {
   const config = configRepoPath(options.configPath, options.repoRoot);
   if (config === null) return [];
   const known2 = new Set(options.exclude.map(normalizedPattern));
   const signals = [];
-  const renamed = diff.some((f) => f.status === "renamed" && (f.path === config || f.oldPath === config));
-  const baseCopy = options.committed === void 0 || renamed ? null : parsedCopy(options.committed.base);
-  const headCopy = options.committed === void 0 || renamed ? null : parsedCopy(options.committed.head);
+  const renamedOnto = diff.some((f) => f.status === "renamed" && f.path === config && f.oldPath !== config);
+  const renamedOff = diff.some((f) => f.status === "renamed" && f.oldPath === config && f.path !== config);
+  const replaced = diff.some((f) => f.path === config && f.status !== "deleted");
+  const committed = renamedOnto || renamedOff && replaced ? void 0 : options.committed;
+  const baseCopy = committed === void 0 ? null : parsedCopy(committed.base);
+  const headCopy = committed === void 0 ? null : parsedCopy(committed.head);
   const copies = baseCopy !== null && headCopy !== null ? { base: baseCopy, head: headCopy } : null;
   for (const file of diff) {
     if (file.path !== config && file.oldPath !== config) continue;
@@ -49145,6 +49152,7 @@ function detectTI14(diff, options) {
       }
       continue;
     }
+    const thresholdStart = signals.length;
     const base = copies.base.threshold;
     const head = copies.head.threshold;
     const read2 = (entry, n) => entry !== void 0 && Number(entry.value) === n ? entry.value : plainDecimal(n);
@@ -49171,14 +49179,26 @@ function detectTI14(diff, options) {
           id: "TI14",
           severity: options.mode,
           path,
-          line: readBefore ? before.line : lastThresholdKeyLine(removedLines),
+          // A config renamed away with no edit to its threshold shows no removed line: the line it had at the merge base.
+          line: readBefore ? before.line : lastThresholdKeyLine(removedLines) ?? (file.path === config ? null : copyThresholdLine(committed?.base ?? null)),
           detail: `Coverage threshold removed (it was ${read2(before, base)}).`
         });
       }
     }
+    if (signals.length === thresholdStart && (lineFinding?.rule === "lowered" || lineFinding?.rule === "removed")) {
+      signals.push(lineFinding.signal);
+    }
     const baseSet = new Set(copies.base.exclude.map(normalizedPattern));
     const newPatterns = new Set(copies.head.exclude.map(normalizedPattern).filter((item) => !baseSet.has(item)));
-    if (newPatterns.size === 0) continue;
+    if (newPatterns.size === 0) {
+      const owned = addedExclusions(file.hunks, known2).find(
+        (candidate) => candidate.owned && !removed.has(normalizedPattern(candidate.value))
+      );
+      if (owned !== void 0) {
+        signals.push({ id: "TI14", severity: options.mode, path, line: owned.line, detail: EXCLUSION_ADDED_DETAIL });
+      }
+      continue;
+    }
     const added = addedExclusions(file.hunks, newPatterns).find(
       (candidate) => newPatterns.has(normalizedPattern(candidate.value)) && !removed.has(normalizedPattern(candidate.value))
     );

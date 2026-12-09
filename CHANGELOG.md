@@ -28,6 +28,17 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   an object the clone does not hold) or does not parse falls back to the diff lines. No new message code or field;
   `docs/LIMITS.md` and `docs/THREAT-MODEL.md` row C10 say what is read.
 
+### Fixed
+
+- TI14 reports a config renamed off the config path with nothing in its place (`git mv .pharn/ci.yml .pharn/ci.yaml`, a
+  case-only rename to `.pharn/CI.yml`, or a move to another directory) as a removed config when the run has the
+  config's committed copies (the Action, and the CLI with `--base`): a threshold it had is "Coverage threshold removed
+  (it was N)." on the line it had at the merge base. A rename with no edits used to give no TI14 finding, only
+  `CONFIG_CHANGED_IN_DIFF`, and the threshold was gone once merged. When the committed copies and the diff lines
+  disagree (copies given to `check()` that do not match the diff), a lowered or removed threshold, or a pattern added
+  under an `exclude:` key, that the diff lines read is now kept, so the copies never drop a finding (CORE-426). Same
+  message code, severities and detail text.
+
 ### Security
 
 ## [0.13.0] - 2026-12-09

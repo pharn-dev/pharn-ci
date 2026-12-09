@@ -92,6 +92,8 @@ function thresholdOf(text: string): string | null {
 interface Candidate {
   value: string;
   line: number;
+  /** Whether an `exclude:` key owns it (a flow list, or block items after an added key), not a known pattern alone. */
+  owned: boolean;
 }
 
 /** The exclusion patterns the added lines of this file introduce, in file order. */
@@ -109,15 +111,15 @@ function addedExclusions(hunks: ReadonlyArray<{ added: DiffLineText[] }>, known:
         owner = null;
         if (kv.key !== "exclude") continue;
         const flow = flowItems(kv.value);
-        if (flow !== null) for (const value of flow) found.push({ value, line: entry.line });
+        if (flow !== null) for (const value of flow) found.push({ value, line: entry.line, owned: true });
         else if (kv.value === "") owner = { indent: kv.indent };
       } else if (item !== null) {
         if (owner !== null && consecutive && indentOf(entry.text) >= owner.indent) {
-          found.push({ value: item, line: entry.line });
+          found.push({ value: item, line: entry.line, owned: true });
         } else if (known.has(normalizedPattern(item))) {
           // A bare list item cannot be tied to its key without context lines; the patterns the check was given say
           // which items are exclusions.
-          found.push({ value: item, line: entry.line });
+          found.push({ value: item, line: entry.line, owned: false });
           owner = null;
         }
       } else {
@@ -174,13 +176,22 @@ function lastThresholdKeyLine(lines: readonly DiffLineText[]): number | null {
   return found;
 }
 
+/** The line of the last `threshold:` key in a copy's text, as a diff that deletes the copy shows it; null when none. */
+function copyThresholdLine(text: string | null): number | null {
+  if (text === null) return null;
+  return lastThresholdKeyLine(text.split("\n").map((line, index) => ({ line: index + 1, text: line })));
+}
+
 /**
  * TI14, the diff-coverage exclusions widened or the threshold lowered in the pharn-ci config in use. When
  * `options.committed` gives the config's committed text at the merge base and at HEAD and both parse (CORE-426), the two
  * parsed copies decide: a threshold the head copy lowers or drops, and a `coverage.exclude` pattern only the head copy has
  * (normalized), are the findings, whatever the length or the form of the lines that wrote them. The diff lines then only
- * say where a finding sits. Without them (no copies given, one that does not parse, a config renamed onto or off the
- * path) the diff lines decide, as below.
+ * say where a finding sits, and a finding the diff lines give that the copies do not (a lowered or removed threshold, a
+ * pattern added under an `exclude:` key) is kept too: the copies never drop one. A config renamed off the path with
+ * nothing in its place is compared with no head copy, as a deleted one. Without them (no copies given, one that does not
+ * parse, a config renamed onto the path or renamed off it while another file takes its place) the diff lines decide, as
+ * below.
  *
  * It reads the added and removed lines of that file and, when `options.copies` is given, the `coverage.exclude` lists of
  * the config's two copies. A `threshold:` line removed with a smaller one added, with one whose value it
@@ -204,12 +215,16 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
   const known = new Set(options.exclude.map(normalizedPattern));
   const signals: TestIntegritySignal[] = [];
 
-  // The committed copies decide only when both are given and parse, and no entry touching the config is a rename (onto or
-  // off the config path, the head copy then is not the base copy's successor). Otherwise `copies` is null and the diff
-  // lines decide, unchanged.
-  const renamed = diff.some((f) => f.status === "renamed" && (f.path === config || f.oldPath === config));
-  const baseCopy = options.committed === undefined || renamed ? null : parsedCopy(options.committed.base);
-  const headCopy = options.committed === undefined || renamed ? null : parsedCopy(options.committed.head);
+  // The committed copies decide only when both are given and parse, no file is renamed onto the config path, and a config
+  // renamed off the path leaves nothing in its place (its head copy is then no entry, as for a deleted config). A file
+  // renamed onto the path, or another file at the path beside a config renamed away, is not the base copy's successor:
+  // then `copies` is null and the diff lines decide, unchanged.
+  const renamedOnto = diff.some((f) => f.status === "renamed" && f.path === config && f.oldPath !== config);
+  const renamedOff = diff.some((f) => f.status === "renamed" && f.oldPath === config && f.path !== config);
+  const replaced = diff.some((f) => f.path === config && f.status !== "deleted");
+  const committed = renamedOnto || (renamedOff && replaced) ? undefined : options.committed;
+  const baseCopy = committed === undefined ? null : parsedCopy(committed.base);
+  const headCopy = committed === undefined ? null : parsedCopy(committed.head);
   const copies = baseCopy !== null && headCopy !== null ? { base: baseCopy, head: headCopy } : null;
 
   for (const file of diff) {
@@ -311,6 +326,7 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
 
     // The committed copies decide. The diff lines only say where a finding sits, and today's finding is kept as it is
     // whenever it says what the copies say.
+    const thresholdStart = signals.length;
     const base = copies.base.threshold;
     const head = copies.head.threshold;
     const read = (entry: { value: string } | undefined, n: number): string =>
@@ -344,15 +360,35 @@ export function detectTI14(diff: readonly DiffFile[], options: TI14Options): Tes
           id: "TI14",
           severity: options.mode,
           path,
-          line: readBefore ? before.line : lastThresholdKeyLine(removedLines),
+          // A config renamed away with no edit to its threshold shows no removed line: the line it had at the merge base.
+          line: readBefore
+            ? before.line
+            : (lastThresholdKeyLine(removedLines) ??
+              (file.path === config ? null : copyThresholdLine(committed?.base ?? null))),
           detail: `Coverage threshold removed (it was ${read(before, base)}).`,
         });
       }
     }
 
+    // The union: a lowered or removed threshold the diff lines read that the copies do not give (copies that do not match
+    // the diff) is kept. A threshold the line reader cannot compare is not: the copies settle it.
+    if (signals.length === thresholdStart && (lineFinding?.rule === "lowered" || lineFinding?.rule === "removed")) {
+      signals.push(lineFinding.signal);
+    }
+
     const baseSet = new Set(copies.base.exclude.map(normalizedPattern));
     const newPatterns = new Set(copies.head.exclude.map(normalizedPattern).filter((item) => !baseSet.has(item)));
-    if (newPatterns.size === 0) continue;
+    if (newPatterns.size === 0) {
+      // The union again: a pattern the diff lines add under an `exclude:` key that the copies do not show is kept. A bare
+      // list item that only a known pattern makes an exclusion (a `coverage.file` item, say) is not: the copies settle it.
+      const owned = addedExclusions(file.hunks, known).find(
+        (candidate) => candidate.owned && !removed.has(normalizedPattern(candidate.value)),
+      );
+      if (owned !== undefined) {
+        signals.push({ id: "TI14", severity: options.mode, path, line: owned.line, detail: EXCLUSION_ADDED_DETAIL });
+      }
+      continue;
+    }
     const added = addedExclusions(file.hunks, newPatterns).find(
       (candidate) =>
         newPatterns.has(normalizedPattern(candidate.value)) && !removed.has(normalizedPattern(candidate.value)),
