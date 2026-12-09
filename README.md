@@ -190,11 +190,13 @@ message code in [Report v2](docs/output.md).
 No backend of its own, no telemetry, and no network calls except these, all made by the Action (the CLI makes none):
 the GitHub API; only with `policy` set to `auto` or `required` and an OIDC token granted, one `GET` of the pharn.dev
 policy endpoint that sends the OIDC token and the repository name; with `upload` not set to `never` and an OIDC token
-granted, the redacted `report.json` and `meta.json` of the run to pharn.dev; and only with the `dependencies` mode
-`lookup` (the input, `dependencies.lookup: true` in `.pharn/ci.yml`, or an org policy), one `GET` per added unscoped
-package to `registry.npmjs.org/<name>`, `api.npmjs.org/downloads/point/last-week/<name>` or
+granted, the redacted `report.json` and `meta.json` of the run to pharn.dev, where the report includes
+the paths of the changed files and the positions of their added lines, as numbers; and only with the `dependencies`
+mode `lookup` (the input, `dependencies.lookup: true` in `.pharn/ci.yml`, or an org policy), one `GET` per added
+unscoped package to `registry.npmjs.org/<name>`, `api.npmjs.org/downloads/point/last-week/<name>` or
 `pypi.org/pypi/<name>/json`, which sends the package name in the path and nothing else: no token, no repository name.
-No other host is called. Never file contents, diffs, coverage files or logs.
+No other host is called. Never file contents, the text of a diff, coverage files or logs. What a changed line's
+number can and cannot be tied to is in [Changed lines](docs/LIMITS.md#changed-lines).
 
 Without `id-token: write` nothing is sent to pharn.dev. What pharn-ci reads, sends and stores is listed in
 [Data handling](SECURITY.md#data-handling); the [Safety model](docs/safety.md) and

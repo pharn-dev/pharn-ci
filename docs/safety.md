@@ -7,7 +7,9 @@ that:
   CLI makes none of its own; on a partial clone its git calls may fetch, as below): the GitHub API; only with `policy` set to `auto` or `required` and an OIDC token granted, one `GET`
   of the pharn.dev policy endpoint that sends the OIDC token and the repository name ([Org policy](policy.md)); with
   `upload` not set to `never` and an OIDC token granted, the redacted `report.json` and `meta.json` of the run to
-  pharn.dev ([Upload](upload.md)); and only with the `dependencies` mode `lookup` (the input,
+  pharn.dev, which include the paths of the changed files and the positions of their added lines, as numbers, and
+  never file contents, the text of a diff, coverage files or logs ([Upload](upload.md)); and only with the
+  `dependencies` mode `lookup` (the input,
   `dependencies.lookup: true` in `.pharn/ci.yml`, or an org policy), one `GET` per added unscoped package to
   `registry.npmjs.org/<name>`, `api.npmjs.org/downloads/point/last-week/<name>` or `pypi.org/pypi/<name>/json`, which
   sends the package name in the path and nothing else: no token, no repository name

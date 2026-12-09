@@ -2639,6 +2639,44 @@ run. What it does not do:
 - **No retry of a registered run.** The register request can reach the app twice when its first answer is lost to a
   network error or a `5xx`; the app answers a repeated run with `200` and the upload counts as `ok` then.
 
+## Changed lines
+
+`report.json` lists every file the diff of a run shows, with the positions of its added lines as numbers (the
+`changes` object of [Report v2](output.md#changed-files)), so pharn.dev can tie a line in the repository to the run
+that added it. What those numbers cannot tell:
+
+- **A line number belongs to the commit the run measured.** A `pull_request` run numbers lines as they stand in the
+  commit the job checked out, by default GitHub's test merge commit of the head and the base; a merge queue run, in
+  the queue's temporary commit; a push run, as they landed. A PR-number run (the `pr-number` input) does not check out
+  the pull request: it reads the diff through GitHub's compare API against the PR head, so its numbers are those of
+  the PR head, whatever the checkout holds. A later commit that adds or removes lines above a line shifts it; the
+  earlier report is not rewritten.
+- **A squash or a rebase renumbers.** The commit that lands is not the commit a pull request run measured: a
+  squash, a rebase or other changes merged in between can move its lines. Only the push run of the landed commit
+  numbers them as they landed.
+- **Bundled or generated code has no source line.** A line of a bundle, a minified file or generated code is a line
+  of that file; tying it to a file and a line of its source needs a source map, which pharn-ci does not read.
+- **A moved line is a new line.** A line moved from one file to another is a removed line in the old file and an
+  added line in the new one; the list cannot tell it was moved.
+- **Only what the diff shows.** A conflict resolution in a merge commit, a revert and a cherry-pick are added lines
+  of the run that carried them, not of the run that first wrote those lines. A file the diff shows as binary is
+  listed with no lines.
+- **A long list is cut, and says so.** At most 3000 files, and 1000 added-line ranges and 1000 hunks a file; a file
+  whose path or old path is longer than 4096 UTF-16 code units is left out; and the list as
+  `JSON.stringify(changes, null, 2)` stays within 2 MiB (2,097,152 UTF-8 bytes). That budget is measured on `changes`
+  on its own, before the upload's redaction, so redacting a path can make the uploaded list slightly larger. The list
+  keeps the diff's order but is not always its first files: a file with an overlong path is skipped and a later file
+  can still be listed, while the 3000-file cap and the size budget end the list at the first file that does not fit
+  and leave out every later file. A file cut by a per-file cap carries `linesTruncated: true`, and `truncated` counts
+  every file left out. Lines and files past the caps are not listed at all.
+- **A path that looks like a secret cannot be matched.** In the upload every string of the report is redacted with
+  the secret shapes ([Upload to pharn.dev](#upload-to-pharndev)), paths included, so a file whose path matches one
+  reaches pharn.dev redacted and cannot be tied to its lines.
+- **What a match therefore cannot tell.** The app ties a line to the newest landed run that added it, as long as no
+  later landed run touched the file. When a later run touched the file, the run's list was cut, or the path was
+  redacted, the answer is "cannot tell", not a guess: the earlier run's numbers may no longer point at the same
+  line.
+
 ## 5. Security limits
 
 - **The report is derived from untrusted input.** File paths, coverage data and the config file
