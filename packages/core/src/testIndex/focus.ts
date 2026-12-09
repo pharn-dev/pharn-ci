@@ -35,24 +35,67 @@ export interface TestFocus {
 /** The roots whose focus is a suite. */
 const DESCRIBE_ROOTS: ReadonlySet<string> = new Set(["describe", "context", "fdescribe"]);
 
-/** The root and the members of a plain callee chain (`it.only.each`), or null when the callee is any other shape. */
-function plainChain(
-  call: ts.CallExpression,
+/** The name of the global object, which may stand before a test head with a dot between them. */
+const GLOBAL_PREFIX = "globalThis";
+
+/** An expression with its parentheses, non-null assertions and type assertions (`as`, `satisfies`, `<T>`) taken off. */
+function unwrap(expression: ts.Expression): ts.Expression {
+  let current = expression;
+  for (;;) {
+    if (
+      ts.isParenthesizedExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isTypeAssertionExpression(current)
+    ) {
+      current = current.expression;
+    } else {
+      return current;
+    }
+  }
+}
+
+/** The text of a literal element-access key written with no escape (`it["only"]`, `` it[`only`] ``), or null. */
+function literalKey(argument: ts.Expression, sourceFile: ts.SourceFile): string | null {
+  if (!ts.isStringLiteral(argument) && !ts.isNoSubstitutionTemplateLiteral(argument)) return null;
+  const raw = sourceFile.text.slice(argument.getStart(sourceFile) + 1, argument.end - 1);
+  return raw === argument.text ? argument.text : null;
+}
+
+/**
+ * The root and the members of a callee chain (`it.only.each`), or null when the callee is any other shape. A member is a
+ * `.name` access, with or without `?.`, or an element access whose key is a literal (`["only"]`, `` [`only`] ``); a
+ * parenthesis, a non-null assertion or a type assertion around any link is looked through. A `GLOBAL_PREFIX` root before
+ * a test head is dropped. Every word must be written with no escape.
+ */
+function calleeChain(
+  callee: ts.Expression,
   sourceFile: ts.SourceFile,
-): { root: ts.Identifier; members: string[] } | null {
-  if (call.questionDotToken !== undefined) return null;
+): { root: string; members: string[]; prefixed: boolean } | null {
   const members: string[] = [];
-  let current: ts.Expression = call.expression;
-  while (ts.isPropertyAccessExpression(current)) {
-    if (current.questionDotToken !== undefined) return null;
-    const member = current.name;
-    if (!ts.isIdentifier(member) || !isJsName(member.text) || !isPlain(member, sourceFile)) return null;
-    members.push(member.text);
-    current = current.expression;
+  let current = unwrap(callee);
+  for (;;) {
+    if (ts.isPropertyAccessExpression(current)) {
+      const member = current.name;
+      if (!ts.isIdentifier(member) || !isJsName(member.text) || !isPlain(member, sourceFile)) return null;
+      members.push(member.text);
+    } else if (ts.isElementAccessExpression(current)) {
+      const key = literalKey(current.argumentExpression, sourceFile);
+      if (key === null || !isJsName(key)) return null;
+      members.push(key);
+    } else {
+      break;
+    }
+    current = unwrap(current.expression);
   }
   if (!ts.isIdentifier(current) || !isJsName(current.text) || !isPlain(current, sourceFile)) return null;
   members.reverse();
-  return { root: current, members };
+  const head = members[0];
+  if (current.text === GLOBAL_PREFIX && head !== undefined && isJsTestHead(head)) {
+    return { root: head, members: members.slice(1), prefixed: true };
+  }
+  return { root: current.text, members, prefixed: false };
 }
 
 /**
@@ -78,16 +121,19 @@ function focusName(argument: ts.Expression | undefined, each: boolean, sourceFil
 }
 
 /**
- * Whether a call is a focusing call, read on the syntax tree under the rule of the line reader (`parseJsTestCall`), and
- * if so its kind and name; null otherwise.
+ * Whether a call (or a `new` expression) is a focusing call, read on the syntax tree, and if so its kind and name; null
+ * otherwise.
  *
- * The callee must be a plain root identifier followed only by `.name` property accesses, each word written with no escape.
- * Callee shapes the line reader does not read are not read here either, though each can run as a focus: `?.` in the chain
- * or on the call, element access (`it["only"](`), a parenthesized, asserted or comma callee, a non-null assertion, a call
- * or tagged template inside the chain, an escaped word. The root is a line-reader head word, or a same-file top-level
- * `const` alias (`readConstAliases`), whose spelling is substituted as `blockCall` substitutes it. A `fit` or `fdescribe`
- * root is a focus whatever members follow; for any other root the first member that bears a token decides, and the call
- * is a focus only when that token is `only` (an `x` head never is).
+ * The callee is a root identifier followed by `.name` accesses, `?.name` accesses or element accesses with a literal
+ * key, with parentheses, non-null assertions and type assertions looked through, wherever the lines break: `it.only(`,
+ * `it?.only(`, `it.only?.(`, `it["only"](`, `` it[`only`]( ``, `(it.only)(`, `it.only!(`, `(it as any).only(`. A
+ * `GLOBAL_PREFIX` root before a test head is read through, and `new it.only(` counts as a call.
+ * Callee shapes still not read, though each can run as a focus: an escaped word, a comma callee (`(0, it.only)(`), an
+ * element access whose key is not a literal, another prefix (`global.`, `window.`, `self.`, `vi.`, `jest.`), a call or
+ * tagged template inside the chain. The root is a line-reader head word, or a same-file top-level `const` alias
+ * (`readConstAliases`), whose spelling is substituted as `blockCall` substitutes it. A `fit` or `fdescribe` root is a
+ * focus whatever members follow; for any other root the first member that bears a token decides, and the call is a focus
+ * only when that token is `only` (an `x` head never is).
  *
  * The name is that of the outermost call of the callee chain (`it.only.each(t)("n", fn)` is named after `"n"`), read
  * from at most `MAX_FOCUS_NAME_SOURCE_CHARS` characters of the argument. An alias is read under the binding count of
@@ -95,15 +141,16 @@ function focusName(argument: ts.Expression | undefined, each: boolean, sourceFil
  * Every `ts.` value is read inside a function, never at module level: the Action loads TypeScript lazily.
  */
 export function focusCall(
-  call: ts.CallExpression,
+  call: ts.CallExpression | ts.NewExpression,
   sourceFile: ts.SourceFile,
   aliases?: ReadonlyMap<string, ConstAlias>,
 ): { kind: TestFocus["kind"]; name: string } | null {
-  const chain = plainChain(call, sourceFile);
+  const chain = calleeChain(call.expression, sourceFile);
   if (chain === null) return null;
-  let root = chain.root.text;
+  let root = chain.root;
   let members = chain.members;
   if (!isJsTestHead(root)) {
+    if (chain.prefixed) return null;
     const alias = aliases?.get(root);
     if (alias === undefined) return null;
     root = alias.root;
@@ -123,9 +170,9 @@ export function focusCall(
   const kind = DESCRIBE_ROOTS.has(root) || (root === "test" && members[0] === "describe") ? "describe" : "test";
   const each = members.includes("each") || members.includes("for");
 
-  let outer: ts.CallExpression = call;
+  let outer: ts.CallExpression | ts.NewExpression = call;
   for (let parent = outer.parent; ts.isCallExpression(parent) && parent.expression === outer; parent = outer.parent) {
     outer = parent;
   }
-  return { kind, name: focusName(outer.arguments[0], each, sourceFile) };
+  return { kind, name: focusName(outer.arguments?.[0], each, sourceFile) };
 }

@@ -27837,6 +27837,28 @@ var TI04_TAIL_TRIGGERS = [
   }
 ];
 var DETAIL = "A focused-run marker (`.only`, `fit` or `fdescribe`) was added, so the runner may skip the other tests of this file or of the whole run.";
+var focusKey = (record2) => `${record2.kind}\0${record2.name}`;
+function newFocus(base, head, added) {
+  const counts2 = /* @__PURE__ */ new Map();
+  for (const record2 of base) counts2.set(focusKey(record2), (counts2.get(focusKey(record2)) ?? 0) + 1);
+  const byKey = /* @__PURE__ */ new Map();
+  for (const record2 of head) {
+    const key = focusKey(record2);
+    const records = byKey.get(key);
+    if (records === void 0) byKey.set(key, [record2]);
+    else records.push(record2);
+  }
+  const fresh = [];
+  for (const [key, records] of byKey) {
+    const excess = records.length - (counts2.get(key) ?? 0);
+    if (excess <= 0) continue;
+    const ranked = [...records].sort(
+      (a, b) => Number(added.has(b.line)) - Number(added.has(a.line)) || b.line - a.line
+    );
+    fresh.push(...ranked.slice(0, excess));
+  }
+  return fresh;
+}
 function detectTI04(diff, mode, aliases, focus) {
   const signals = [];
   for (const file of diff) {
@@ -27844,12 +27866,11 @@ function detectTI04(diff, mode, aliases, focus) {
     if (testLanguage(file.path) !== "jsts") continue;
     const indexed = focus?.get(file.path);
     if (indexed !== void 0) {
-      const known2 = new Set(indexed.base.map((record2) => `${record2.kind}\0${record2.name}`));
-      const lines = /* @__PURE__ */ new Set();
-      for (const record2 of indexed.head) {
-        if (known2.has(`${record2.kind}\0${record2.name}`) || lines.has(record2.line)) continue;
-        lines.add(record2.line);
-        signals.push({ id: "TI04", severity: mode, path: file.path, line: record2.line, detail: DETAIL });
+      const added = /* @__PURE__ */ new Set();
+      for (const hunk of file.hunks) for (const entry of hunk.added) added.add(entry.line);
+      const lines = new Set(newFocus(indexed.base, indexed.head, added).map((record2) => record2.line));
+      for (const line of [...lines].sort((a, b) => a - b)) {
+        signals.push({ id: "TI04", severity: mode, path: file.path, line, detail: DETAIL });
       }
       continue;
     }
@@ -42383,20 +42404,46 @@ function isLiteralFalse(expression) {
 // ../core/src/testIndex/focus.ts
 var MAX_FOCUS_NAME_SOURCE_CHARS = 2e3;
 var DESCRIBE_ROOTS = /* @__PURE__ */ new Set(["describe", "context", "fdescribe"]);
-function plainChain(call, sourceFile) {
-  if (call.questionDotToken !== void 0) return null;
+var GLOBAL_PREFIX = "globalThis";
+function unwrap(expression) {
+  let current = expression;
+  for (; ; ) {
+    if (ts.isParenthesizedExpression(current) || ts.isNonNullExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current) || ts.isTypeAssertionExpression(current)) {
+      current = current.expression;
+    } else {
+      return current;
+    }
+  }
+}
+function literalKey(argument, sourceFile) {
+  if (!ts.isStringLiteral(argument) && !ts.isNoSubstitutionTemplateLiteral(argument)) return null;
+  const raw = sourceFile.text.slice(argument.getStart(sourceFile) + 1, argument.end - 1);
+  return raw === argument.text ? argument.text : null;
+}
+function calleeChain(callee, sourceFile) {
   const members = [];
-  let current = call.expression;
-  while (ts.isPropertyAccessExpression(current)) {
-    if (current.questionDotToken !== void 0) return null;
-    const member = current.name;
-    if (!ts.isIdentifier(member) || !isJsName(member.text) || !isPlain(member, sourceFile)) return null;
-    members.push(member.text);
-    current = current.expression;
+  let current = unwrap(callee);
+  for (; ; ) {
+    if (ts.isPropertyAccessExpression(current)) {
+      const member = current.name;
+      if (!ts.isIdentifier(member) || !isJsName(member.text) || !isPlain(member, sourceFile)) return null;
+      members.push(member.text);
+    } else if (ts.isElementAccessExpression(current)) {
+      const key = literalKey(current.argumentExpression, sourceFile);
+      if (key === null || !isJsName(key)) return null;
+      members.push(key);
+    } else {
+      break;
+    }
+    current = unwrap(current.expression);
   }
   if (!ts.isIdentifier(current) || !isJsName(current.text) || !isPlain(current, sourceFile)) return null;
   members.reverse();
-  return { root: current, members };
+  const head = members[0];
+  if (current.text === GLOBAL_PREFIX && head !== void 0 && isJsTestHead(head)) {
+    return { root: head, members: members.slice(1), prefixed: true };
+  }
+  return { root: current.text, members, prefixed: false };
 }
 function focusName(argument, each, sourceFile) {
   if (argument === void 0) return "";
@@ -42412,11 +42459,12 @@ function focusName(argument, each, sourceFile) {
   return cutName(collapseWhitespace(source));
 }
 function focusCall(call, sourceFile, aliases) {
-  const chain = plainChain(call, sourceFile);
+  const chain = calleeChain(call.expression, sourceFile);
   if (chain === null) return null;
-  let root = chain.root.text;
+  let root = chain.root;
   let members = chain.members;
   if (!isJsTestHead(root)) {
+    if (chain.prefixed) return null;
     const alias = aliases?.get(root);
     if (alias === void 0) return null;
     root = alias.root;
@@ -42437,7 +42485,7 @@ function focusCall(call, sourceFile, aliases) {
   for (let parent = outer.parent; ts.isCallExpression(parent) && parent.expression === outer; parent = outer.parent) {
     outer = parent;
   }
-  return { kind, name: focusName(outer.arguments[0], each, sourceFile) };
+  return { kind, name: focusName(outer.arguments?.[0], each, sourceFile) };
 }
 
 // ../core/src/testIndex/mocks.ts
@@ -42600,9 +42648,11 @@ function walkTestFile(sourceFile, aliases) {
       const specifier = importSpecifier(node);
       if (specifier !== null) imports.add(specifier);
     }
-    if (ts.isCallExpression(node)) {
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       const focused = focusCall(node, sourceFile, aliases);
       if (focused !== null) focus.push({ ...focused, line: lineOf3(node.getStart(sourceFile)) });
+    }
+    if (ts.isCallExpression(node)) {
       const parent = node.parent;
       const calleeOfCall = parent !== void 0 && ts.isCallExpression(parent) && parent.expression === node;
       const found2 = calleeOfCall ? null : blockCall(node, sourceFile, owner?.kind === "test" ? owner.param : null, aliases);

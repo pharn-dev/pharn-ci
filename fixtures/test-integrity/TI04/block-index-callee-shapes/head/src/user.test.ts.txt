@@ -1,0 +1,11 @@
+setup();
+it["only"]("a", () => {});
+it[`only`]("b", () => {});
+it?.only("c", () => {});
+(it.only)("d", () => {});
+it.only!("e", () => {});
+globalThis.it.only("f", () => {});
+globalThis.
+  describe.only("g", () => {});
+new
+  it.only("h", function () {});

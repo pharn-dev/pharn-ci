@@ -17,20 +17,24 @@ const PATH = "src/user.test.ts";
 
 interface Case {
   name: string;
-  /** The line of the one TI04 signal, or null for a case that gives none. */
-  line: number | null;
+  /** The lines of the TI04 signals, in order; empty for a case that gives none. */
+  lines: number[];
 }
 
 // "block-index-alias-other-binding-removed" pins a known false positive that docs/LIMITS.md names (a change that only
 // removes another binding of an alias name reads a focus the base already had through it as added), so a later fix
-// changes this expectation on purpose.
+// changes this expectation on purpose. "block-index-copy-same-name" is PR 363's review case: a focus the base has only in
+// a helper called with its flag off does not hide a new focus of the same kind and name, because the counts are compared.
 const CASES: Case[] = [
-  { name: "block-index-after-statement", line: 1 },
-  { name: "block-index-wrapped-call", line: 1 },
-  { name: "block-index-alias-declaration-only", line: 2 },
-  { name: "block-index-alias-other-binding-removed", line: 2 },
-  { name: "pass-index-template-literal", line: null },
-  { name: "pass-index-focus-reformatted", line: null },
+  { name: "block-index-after-statement", lines: [1] },
+  { name: "block-index-wrapped-call", lines: [1] },
+  { name: "block-index-alias-declaration-only", lines: [2] },
+  { name: "block-index-alias-other-binding-removed", lines: [2] },
+  { name: "block-index-copy-same-name", lines: [7] },
+  { name: "block-index-callee-shapes", lines: [2, 3, 4, 5, 6, 7, 8, 10] },
+  { name: "pass-index-template-literal", lines: [] },
+  { name: "pass-index-focus-reformatted", lines: [] },
+  { name: "pass-index-focus-moved", lines: [] },
 ];
 
 const byPath = (a: TestSourceFile, b: TestSourceFile) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -84,15 +88,15 @@ describe("CORE-426: the TI04 test-index fixture cases", () => {
     it(c.name, () => {
       const blocked = run(c, "block");
       const warned = run(c, "warn");
-      if (c.line === null) {
+      if (c.lines.length === 0) {
         for (const report of [blocked, warned]) {
           expect(ti04Of(report)).toEqual([]);
           expect(messagesOf(report)).toEqual([]);
         }
         return;
       }
-      expect(ti04Of(blocked).map((s) => [s.line, s.severity])).toEqual([[c.line, "block"]]);
-      expect(ti04Of(warned).map((s) => [s.line, s.severity])).toEqual([[c.line, "warn"]]);
+      expect(ti04Of(blocked).map((s) => [s.line, s.severity])).toEqual(c.lines.map((line) => [line, "block"]));
+      expect(ti04Of(warned).map((s) => [s.line, s.severity])).toEqual(c.lines.map((line) => [line, "warn"]));
       expect(messagesOf(blocked)).toHaveLength(1);
       expect(messagesOf(warned)).toHaveLength(1);
     });

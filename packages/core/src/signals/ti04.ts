@@ -32,9 +32,11 @@ const DETAIL =
  * not tests give nothing. No test text reaches a signal: the detail is one fixed sentence.
  *
  * Two readers decide, by file. For a file in `focus` (a file whose test index is known: both sides indexed for a compared
- * file, the head side for an added one) the test index's focusing calls decide: a call at head whose kind and own name
- * the base list lacks is one signal at the line where the call starts, at most one per line, and no diff line of that file is
- * read. Every other JS/TS test file keeps the line reader: an added line that starts with a test call carrying `.only`
+ * file, the head side for an added one) the test index's focusing calls decide, counted per kind and own name: every call
+ * at head beyond the base's count of its kind and name is one signal at the line where the call starts (`newFocus`), at
+ * most one per line, and no diff line of that file is read. A focus that only moved, or whose suite was renamed, keeps its
+ * count and gives nothing; a second call of the same kind and name gives one, even when the base's call never runs (dead
+ * code, a helper called with its flag off, a skipped suite). Every other JS/TS test file keeps the line reader: an added line that starts with a test call carrying `.only`
  * (`it.only(`, `describe.only(`, `test.describe.only(`) or the bare `fit(` and `fdescribe(`; a removed line of the same
  * file with the same marker and the same name (an edit or a move) accounts for it.
  *
@@ -42,6 +44,35 @@ const DETAIL =
  * it.only;`, then `f("a", ...)`), under the rule of `detectTI03`: removed lines with the base side's map, added lines with
  * the head side's. A focus that only a changed alias declaration adds is not read there, because only call lines are.
  */
+/** The key a focus is counted under: its kind and its own name. */
+const focusKey = (record: TestFocus): string => `${record.kind}\0${record.name}`;
+
+/**
+ * The focus records at head beyond the base's count of their key. Of the head records of one key, those whose line is an
+ * added line of the diff are taken first, then the later lines, so a new copy is reported where it was written.
+ */
+function newFocus(base: readonly TestFocus[], head: readonly TestFocus[], added: ReadonlySet<number>): TestFocus[] {
+  const counts = new Map<string, number>();
+  for (const record of base) counts.set(focusKey(record), (counts.get(focusKey(record)) ?? 0) + 1);
+  const byKey = new Map<string, TestFocus[]>();
+  for (const record of head) {
+    const key = focusKey(record);
+    const records = byKey.get(key);
+    if (records === undefined) byKey.set(key, [record]);
+    else records.push(record);
+  }
+  const fresh: TestFocus[] = [];
+  for (const [key, records] of byKey) {
+    const excess = records.length - (counts.get(key) ?? 0);
+    if (excess <= 0) continue;
+    const ranked = [...records].sort(
+      (a, b) => Number(added.has(b.line)) - Number(added.has(a.line)) || b.line - a.line,
+    );
+    fresh.push(...ranked.slice(0, excess));
+  }
+  return fresh;
+}
+
 export function detectTI04(
   diff: readonly DiffFile[],
   mode: "block" | "warn",
@@ -55,12 +86,11 @@ export function detectTI04(
 
     const indexed = focus?.get(file.path);
     if (indexed !== undefined) {
-      const known = new Set(indexed.base.map((record) => `${record.kind}\0${record.name}`));
-      const lines = new Set<number>();
-      for (const record of indexed.head) {
-        if (known.has(`${record.kind}\0${record.name}`) || lines.has(record.line)) continue;
-        lines.add(record.line);
-        signals.push({ id: "TI04", severity: mode, path: file.path, line: record.line, detail: DETAIL });
+      const added = new Set<number>();
+      for (const hunk of file.hunks) for (const entry of hunk.added) added.add(entry.line);
+      const lines = new Set(newFocus(indexed.base, indexed.head, added).map((record) => record.line));
+      for (const line of [...lines].sort((a, b) => a - b)) {
+        signals.push({ id: "TI04", severity: mode, path: file.path, line, detail: DETAIL });
       }
       continue;
     }

@@ -685,29 +685,36 @@ Both readings give one finding per line, the stronger one kept.
 
 ### What TI04 misses
 
-TI04 compares the focus the JS/TS test index records at the merge base and at `HEAD`. A focusing call (`it.only(`,
-`describe.only(`, `test.describe.only(`, bare `fit(` and `fdescribe(`, spelled literally or through a same-file
-top-level `const` alias) at `HEAD` is a signal at the line where the call starts, unless the merge base had a focus of
-the same kind and name: the kind is a test or a suite, and the name is the call's own name, never the path of its
-suites. A form after another statement on a line, a call wrapped over lines, a line past the 400-character cap and a
-marker an alias declaration adds are all read, because the index reads the whole file. The kept diff lines are read
+TI04 compares the focus the JS/TS test index records at the merge base and at `HEAD`, counted per kind and name. A
+focusing call (`it.only(`, `describe.only(`, `test.describe.only(`, bare `fit(` and `fdescribe(`, spelled literally or
+through a same-file top-level `const` alias) at `HEAD` beyond the merge base's count of focusing calls of the same kind
+and name is a signal at the line where the call starts, an added line first: the kind is a test or a suite, and the
+name is the call's own name, never the path of its suites. So a focus that only moved, or whose suite was renamed,
+gives none, and a second focus of the same kind and name gives one even when the merge base's never runs (dead code, a
+helper called with its flag off, a skipped suite). A form after another statement on a line, a call wrapped over
+lines, a line past the 400-character cap and a marker an alias declaration adds are all read, because the index reads
+the whole file. So are the callee shapes `it?.only(`, `it.only?.(`, `it["only"](`, `` it[`only`]( ``, `(it.only)(`,
+`it.only!(`, `(it as any).only(`, a `globalThis.` prefix (`globalThis.it.only(`) and `new it.only(`, wherever the
+lines break. The kept diff lines are read
 only for a file whose base or head index is unknown (a side the index refused, or the sources dropped or did not hold,
 or an added file whose head is unreadable), by the line reader that follows.
 
 - **What the index does not read.** The index parses by file extension, so a runner that compiles `.ts` as TSX reads a
   file the index read another way. A focus inside text run through `eval` or `new Function` is not a call in the
-  tree, and nor is one in V8's HTML-like comments. A focus copied onto a second block of the same kind and name is
-  missed, because the identity is the kind and own name only. A side the index parsed with up to ten syntax errors is
-  decided by the index, through TypeScript's error recovery, so whether a focus call exists there is TypeScript's
-  reading. The callee shapes the index does not read, though each runs as a focus, are the same ones the line reader
-  does not read: a word written with an escape, an optional chain or optional call (`it?.only(`, `it.only?.(`),
-  element access (`it["only"](`), a parenthesized, asserted or comma callee (`(it.only)(`, `(0, it.only)(`), a
-  non-null assertion (`it!.only(`) and a tagged-template `each`. The name of a focusing call is read from at most 2000
+  tree, and nor is one in V8's HTML-like comments. Counts are compared, never positions, so a change that removes one
+  focus and adds another of the same kind and name elsewhere (a dead one dropped while a live one is written) gives
+  none. A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
+  recovery, so whether a focus call exists there is TypeScript's reading (an unterminated template literal before the
+  call, which no runner can load either, a `module { }` block, a one-line `#{ }` record). The callee shapes the index
+  does not read, though each can run as a focus: a word written with an escape, a comma callee (`(0, it.only)(`), an
+  element access whose key is not a literal, a prefix other than `globalThis.` (`global.`, `window.`, `self.`; no
+  runner exposes `vi.it` or `jest.it`), a destructured `const { only } = it`, an imported alias, and a call or tagged
+  template inside the chain (a tagged-template `each`). The name of a focusing call is read from at most 2000
   characters of its argument's source, so a focused block whose argument is longer and whose name changes only past
   that point reads as the same block. The signal line is TypeScript's line, which also counts a lone CR, U+2028 and
   U+2029 as line breaks, so in a file holding one before the focus the line is later than the one git shows.
 - **False positives.** In an indexed file a call to a function named `fit` or `fdescribe` anywhere in the code (a test
-  helper, `expect(fit(points))`) gives TI04 unless the base had a focus of the same kind and name; in a file with an
+  helper, `expect(fit(points))`) gives TI04 unless the base had as many of the same kind and name; in a file with an
   unknown index it fires only at the start of a line, as before. A focus through an alias is read under the TI03 rule
   above, whose binding count is made on each side's own text, so a change that only removes another binding of the
   alias name (a parameter, a second declaration) reads a focus the base already had through that alias as added, and

@@ -88,17 +88,40 @@ describe("CORE-426: the test index records focusing calls", () => {
     expect(focusOf(text)).toEqual([]);
   });
 
-  it("does not read the callee shapes the line reader does not read", () => {
+  // PR 363 review: the index reads these callee shapes, which the line reader never read, wherever the lines break.
+  it("reads the callee shapes a runner runs as a focus: ?., literal keys, parentheses, assertions, globalThis. and new", () => {
+    const shapes: Array<[string, "test" | "describe"]> = [
+      [`it?.${ON}("a", ${FN});`, "test"],
+      [`it.${ON}?.("a", ${FN});`, "test"],
+      [`it["${ON}"]("a", ${FN});`, "test"],
+      [`it[\`${ON}\`]("a", ${FN});`, "test"],
+      [`(it.${ON})("a", ${FN});`, "test"],
+      [`it!.${ON}("a", ${FN});`, "test"],
+      [`it.${ON}!("a", ${FN});`, "test"],
+      [`(it as any).${ON}("a", ${FN});`, "test"],
+      [`(it.${ON} satisfies unknown as any)("a", ${FN});`, "test"],
+      [`globalThis.it.${ON}("a", ${FN});`, "test"],
+      [`globalThis.describe.${ON}("a", ${FN});`, "describe"],
+      [`globalThis.${FIT}("a", ${FN});`, "test"],
+      [`globalThis.\n  it.${ON}("a", ${FN});`, "test"],
+      [`new it.${ON}("a", function () {});`, "test"],
+      [`new\n  it.${ON}("a", function () {});`, "test"],
+    ];
+    for (const [shape, kind] of shapes) {
+      expect(focusOf(lines(shape)), shape).toEqual([{ kind, name: "a", line: 1 }]);
+    }
+  });
+
+  it("does not read the callee shapes no runner exposes or that need more than a literal", () => {
     const shapes = [
       `i\\u0074.${ON}("a", ${FN});`,
-      `it?.${ON}("a", ${FN});`,
-      `it.${ON}?.("a", ${FN});`,
-      `it["${ON}"]("a", ${FN});`,
-      `(it.${ON})("a", ${FN});`,
+      `it["\\x6f${ON.slice(1)}"]("a", ${FN});`,
+      `it[key]("a", ${FN});`,
       `(0, it.${ON})("a", ${FN});`,
-      `it!.${ON}("a", ${FN});`,
       `it.${ON}.each\`a\${1}\`("a", ${FN});`,
-      `(it as any).${ON}("a", ${FN});`,
+      `global.it.${ON}("a", ${FN});`,
+      `vi.it.${ON}("a", ${FN});`,
+      `globalThis.f("a", ${FN});`,
     ];
     for (const shape of shapes) expect(focusOf(lines(shape)), shape).toEqual([]);
   });

@@ -65,7 +65,7 @@ export interface WalkResult {
   imports: string[];
   /** The runner names the file imports and calls as globals (see `createRunnerNameCollector`). */
   runner: RunnerNames;
-  /** Every focusing call (`it.only(`, `fit(`, …) in source order, one record per call; only TI04 reads it. */
+  /** Every focusing call (`it.only(`, `fit(`, `new it.only(`, …) in source order, one record per call; only TI04 reads it. */
   focus: TestFocus[];
 }
 
@@ -199,9 +199,11 @@ export function walkTestFile(
       if (specifier !== null) imports.add(specifier);
     }
 
-    if (ts.isCallExpression(node)) {
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       const focused = focusCall(node, sourceFile, aliases);
       if (focused !== null) focus.push({ ...focused, line: lineOf(node.getStart(sourceFile)) });
+    }
+    if (ts.isCallExpression(node)) {
       const parent = node.parent;
       const calleeOfCall = parent !== undefined && ts.isCallExpression(parent) && parent.expression === node;
       const found = calleeOfCall
