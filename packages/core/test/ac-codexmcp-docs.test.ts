@@ -125,7 +125,7 @@ describe("the documents say which agents' configuration each policy rule reads (
     ).toBe(false);
   });
 
-  it("AC-17: LIMITS names the Codex misses and the patterns that can guard them, THREAT-MODEL row C5 covers the TOML reader, and one Unreleased CHANGELOG bullet names .codex/config.toml, P04 and P05", () => {
+  it("AC-17: LIMITS names the Codex misses and the patterns that can guard them, THREAT-MODEL row C5 covers the TOML reader, and one 0.13.0 CHANGELOG bullet names .codex/config.toml, P04 and P05", () => {
     const limits = passages(section(read("docs/LIMITS.md"), "### What P02–P06 miss"));
     const unjudged = limits.filter(
       (p) =>
@@ -186,8 +186,8 @@ describe("the documents say which agents' configuration each policy rule reads (
     ).toBe(true);
 
     const changelog = read("CHANGELOG.md").split("\n");
-    const unreleased = changelog.indexOf("## [Unreleased]");
-    expect(unreleased, "CHANGELOG.md has an Unreleased section").not.toBe(-1);
+    const unreleased = changelog.indexOf("## [0.13.0] - 2026-12-09");
+    expect(unreleased, "CHANGELOG.md has a 0.13.0 section").not.toBe(-1);
     const next = changelog.findIndex((line, i) => i > unreleased && line.startsWith("## "));
     const part = changelog.slice(unreleased + 1, next === -1 ? undefined : next);
     const bullets: { heading: string; text: string }[] = [];
@@ -201,7 +201,7 @@ describe("the documents say which agents' configuration each policy rule reads (
       }
     }
     const named = bullets.filter((b) => b.text.includes(CODEX) && /\bP04\b/.test(b.text) && /\bP05\b/.test(b.text));
-    expect(named, `one Unreleased bullet names ${CODEX}, P04 and P05`).toHaveLength(1);
+    expect(named, `one 0.13.0 bullet names ${CODEX}, P04 and P05`).toHaveLength(1);
     expect(["### Added", "### Changed", "### Fixed", "### Security"], "under an existing heading").toContain(
       named[0]?.heading,
     );

@@ -69,18 +69,18 @@ describe("the product documents name TI06's Python endswith and startswith pairs
     expect(text).toMatch(/(stays|remains|is still) a finding/i);
   });
 
-  it("AC-3: the Unreleased section of CHANGELOG.md holds a line naming TI06 with endswith and startswith", () => {
+  it("AC-3: the 0.13.0 section of CHANGELOG.md holds a line naming TI06 with endswith and startswith", () => {
     const text = read("CHANGELOG.md");
     const lines = text.split("\n");
-    const start = lines.findIndex((l) => l.trim() === "## [Unreleased]");
-    expect(start, "CHANGELOG.md has ## [Unreleased]").toBeGreaterThanOrEqual(0);
+    const start = lines.findIndex((l) => l.trim() === "## [0.13.0] - 2026-12-09");
+    expect(start, "CHANGELOG.md has ## [0.13.0] - 2026-12-09").toBeGreaterThanOrEqual(0);
     const rest = lines.slice(start + 1);
     const end = rest.findIndex((l) => l.startsWith("## ["));
     const unreleased = (end === -1 ? rest : rest.slice(0, end)).join("\n");
     const hit = entries(unreleased).filter(
       (e) => /\bTI06\b/.test(e) && e.includes("endswith") && e.includes("startswith"),
     );
-    expect(hit.length, "an Unreleased line names TI06, endswith and startswith").toBeGreaterThanOrEqual(1);
+    expect(hit.length, "a 0.13.0 line names TI06, endswith and startswith").toBeGreaterThanOrEqual(1);
   });
 
   it("AC-3: docs/PRECISION.md, below the per-signal table of 2026-12-01, names python-poetry/poetry#10877 and pass-py-endswith-pair and says the shape gives no TI06 finding now", () => {

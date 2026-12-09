@@ -26,11 +26,11 @@ function limitsEntry(): string {
   return fold(marker + (end === -1 ? after : after.slice(0, end)));
 }
 
-/** The CHANGELOG bullets of the Unreleased section, each with the `###` heading it stands under. */
+/** The CHANGELOG bullets of the 0.13.0 section, each with the `###` heading it stands under. */
 function unreleasedBullets(): { heading: string; text: string }[] {
   const text = read("CHANGELOG.md");
-  const start = text.indexOf("\n## [Unreleased]");
-  if (start === -1) throw new Error("CHANGELOG.md has no Unreleased section");
+  const start = text.indexOf("\n## [0.13.0] - 2026-12-09");
+  if (start === -1) throw new Error("CHANGELOG.md has no 0.13.0 section");
   const rest = text.slice(start + 1);
   const next = rest.indexOf("\n## [");
   const section = next === -1 ? rest : rest.slice(0, next);
@@ -116,13 +116,13 @@ describe("CORE-592: the docs describe PI01's default-ignorable code points", () 
     expect(missing, "phrases the PI01 row must hold").toEqual([]);
   });
 
-  it("AC-21: one Unreleased bullet under an existing heading names PI01 and CORE-592, the newly read characters, and that a pull request that passed before can now be blocked", () => {
+  it("AC-21: one 0.13.0 bullet under an existing heading names PI01 and CORE-592, the newly read characters, and that a pull request that passed before can now be blocked", () => {
     const bullets = unreleasedBullets();
     const existing = ["Added", "Changed", "Fixed", "Security"];
     const headings = [...new Set(bullets.map((b) => b.heading))];
     expect(
       headings.filter((h) => !existing.includes(h)),
-      "no new heading kind in Unreleased",
+      "no new heading kind in 0.13.0",
     ).toEqual([]);
     const entries = bullets.filter((b) => b.text.includes("CORE-592"));
     expect(entries, "one bullet names CORE-592").toHaveLength(1);

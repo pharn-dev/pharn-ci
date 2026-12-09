@@ -55,7 +55,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx vitest run --coverage --coverage.reporter=lcov
-      - uses: pharn-dev/pharn-ci@v0.12.0 # or, better, the tag's full commit SHA
+      - uses: pharn-dev/pharn-ci@v0.13.0 # or, better, the tag's full commit SHA
         timeout-minutes: 5
         with:
           coverage-file: coverage/lcov.info
@@ -68,8 +68,8 @@ jobs:
 - `test-integrity: block` fails the check when a change deletes, skips or empties a test, edits an expected value to
   match a source change, adds an assertion that always passes, loosens the runner or stops CI from running tests. The
   edited expected value (TI07), the always-true assertion (TI17), a skip call at the top of an existing test's body
-  (TI03) and an assertion moved under `if (false)` (TI06) block from the next release; on the v0.12.0 pinned above
-  they warn without failing it. Leave it out and the default `warn` shows those findings but never fails the
+  (TI03) and an assertion moved under `if (false)` (TI06) block since v0.13.0; on v0.12.0 and earlier they warn
+  without failing it. Leave it out and the default `warn` shows those findings but never fails the
   check on them.
   A weakened matcher (TI06), a mocked module under test (TI12) and injection phrases in agent files (PI02, PI03) only
   warn even in `block`; the policy in
@@ -90,7 +90,7 @@ Every choice above is explained in [Quick start](docs/quick-start.md); other run
 [Coverage](docs/coverage.md). Working with Claude Code? The `pharn-ci-install` skill can do this setup for you; see
 [Agent skills](docs/agent-skills.md).
 
-**Status:** pre-1.0; the latest release is `v0.12.0` ([changelog](CHANGELOG.md)), and the [versioning policy](docs/RELEASING.md#inputs-outputs-and-message-codes) says what may change before 1.0.
+**Status:** pre-1.0; the latest release is `v0.13.0` ([changelog](CHANGELOG.md)), and the [versioning policy](docs/RELEASING.md#inputs-outputs-and-message-codes) says what may change before 1.0.
 
 ## The PR comment
 

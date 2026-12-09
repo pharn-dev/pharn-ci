@@ -49,11 +49,11 @@ describe("TI11: the documents name the changed-command finding (CORE-412)", () =
     ).toBe(true);
   });
 
-  it("AC-17: docs/checks/test-integrity.md holds the changed-command sentence and CHANGELOG.md Unreleased, Changed, has a CORE-412 TI11 entry", () => {
+  it("AC-17: docs/checks/test-integrity.md holds the changed-command sentence and CHANGELOG.md 0.13.0, Changed, has a CORE-412 TI11 entry", () => {
     expect(flat(lines("docs/checks/test-integrity.md")), "docs/checks/test-integrity.md").toContain(CHANGED);
 
-    const unreleased = section(lines("CHANGELOG.md"), "CHANGELOG.md", "## [Unreleased]", "## ");
-    const changed = section(unreleased, "CHANGELOG.md [Unreleased]", "### Changed", "### ");
+    const unreleased = section(lines("CHANGELOG.md"), "CHANGELOG.md", "## [0.13.0] - 2026-12-09", "## ");
+    const changed = section(unreleased, "CHANGELOG.md [0.13.0]", "### Changed", "### ");
     const entries = items(changed).filter((entry) => entry.includes("CORE-412") && entry.includes("TI11"));
     expect(entries.length, "a Changed entry naming CORE-412 and TI11").toBeGreaterThan(0);
   });

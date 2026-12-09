@@ -94,7 +94,7 @@ describe("CORE-591: docs/LIMITS.md, What TI10 misses", () => {
 });
 
 describe("CORE-591: docs/checks/test-integrity.md and CHANGELOG.md", () => {
-  it("AC-9: the TI10 row and one Unreleased line of the changelog say what is no longer counted", () => {
+  it("AC-9: the TI10 row and one 0.13.0 line of the changelog say what is no longer counted", () => {
     const row = read("docs/checks/test-integrity.md")
       .split("\n")
       .find((line) => line.startsWith("| TI10 |"));
@@ -104,8 +104,8 @@ describe("CORE-591: docs/checks/test-integrity.md and CHANGELOG.md", () => {
     expect.soft(row ?? "", "the row says they are not counted").toContain("not counted");
 
     const lines = read("CHANGELOG.md").split("\n");
-    const start = lines.findIndex((line) => line.startsWith("## [Unreleased]"));
-    expect(start, "the Unreleased heading").toBeGreaterThanOrEqual(0);
+    const start = lines.findIndex((line) => line.startsWith("## [0.13.0] - 2026-12-09"));
+    expect(start, "the 0.13.0 heading").toBeGreaterThanOrEqual(0);
     const rest = lines.slice(start + 1);
     const end = rest.findIndex((line) => line.startsWith("## ["));
     const unreleased = end === -1 ? rest : rest.slice(0, end);
@@ -131,7 +131,7 @@ describe("CORE-591: docs/checks/test-integrity.md and CHANGELOG.md", () => {
           item.text.includes("upload piped after the run") &&
           item.text.includes("pipe inside quotes"),
       );
-    expect(matches.length, "one Unreleased item names CORE-591 and TI10 and says both forms").toBeGreaterThan(0);
+    expect(matches.length, "one 0.13.0 item names CORE-591 and TI10 and says both forms").toBeGreaterThan(0);
     for (const match of matches) {
       expect.soft(["Added", "Changed", "Fixed", "Security"], "the item's ### heading").toContain(match.heading);
     }

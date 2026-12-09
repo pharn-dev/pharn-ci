@@ -200,7 +200,7 @@ the default `warn`, none of them fails the check.
 | adds a lint or type suppression to a test file | TI16 | info | info |
 
 TI07, TI17, the body skip of TI03 (`ctx.skip()`, `this.skip()`) and the always-false condition of TI06 fail as shown
-from the next release; on v0.12.0, the version the README quick start pins, they warn without failing the check.
+since v0.13.0; on v0.12.0 and earlier they warn without failing the check.
 
 The table names each signal's main case; the levels of the other cases (a conditional skip, fewer assertions, a raised
 retry count) are in the signal table above, and a block in any row can be signed off with the accept label.

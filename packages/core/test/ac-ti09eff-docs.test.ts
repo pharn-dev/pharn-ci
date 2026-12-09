@@ -119,17 +119,17 @@ describe("CORE-614: coverage.py's effective config is documented", () => {
     ]);
   });
 
-  it("AC-20: THREAT-MODEL has a line naming the five root coverage.py files as read at the merge base whenever the change touches one, and the CHANGELOG Unreleased section has a line naming TI09, the effective config, CONFIG_FILE_OPTIONS and COVERAGE_RCFILE", () => {
+  it("AC-20: THREAT-MODEL has a line naming the five root coverage.py files as read at the merge base whenever the change touches one, and the CHANGELOG 0.13.0 section has a line naming TI09, the effective config, CONFIG_FILE_OPTIONS and COVERAGE_RCFILE", () => {
     const threat = read("docs/THREAT-MODEL.md").split("\n");
     expect(
       threat.some((line) => holdsAll(line, [...ROOT_FILES, /merge base/i, /touch/i])),
       "a docs/THREAT-MODEL.md line names the five root coverage.py files, the merge base and a change that touches one",
     ).toBe(true);
 
-    const unreleased = bullets(section(read("CHANGELOG.md"), "## [Unreleased]"));
+    const unreleased = bullets(section(read("CHANGELOG.md"), "## [0.13.0] - 2026-12-09"));
     expect(
       unreleased.some((entry) => holdsAll(entry, ["TI09", /effective/i, "CONFIG_FILE_OPTIONS", "COVERAGE_RCFILE"])),
-      "a CHANGELOG Unreleased entry names TI09, the effective config, CONFIG_FILE_OPTIONS and COVERAGE_RCFILE",
+      "a CHANGELOG 0.13.0 entry names TI09, the effective config, CONFIG_FILE_OPTIONS and COVERAGE_RCFILE",
     ).toBe(true);
   });
 });
