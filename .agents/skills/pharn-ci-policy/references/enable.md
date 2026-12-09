@@ -1,10 +1,14 @@
-# Turning a policy on (pharn-ci 0.4.x to 0.12.x)
+# Turning a policy on (pharn-ci 0.4.x to 0.13.x)
 
-Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756` and
-v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f`: README and `docs/policy.md` ("Org policy",
+Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
+v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504`: README and `docs/policy.md` ("Org policy",
 "Policy mode", "Upload to pharn.dev", "Action reference"), CHANGELOG and
 `docs/LIMITS.md`. pharn-ci 0.1.x to 0.3.x have no `policy` input and read no
-policy. The `policy` input and its values are unchanged from 0.4.0 to 0.12.0.
+policy. The `policy` input and its values are unchanged from 0.4.0 to 0.13.0.
+From 0.13.0 pharn-ci's quick start and example workflows no longer grant
+`id-token: write`: the org policy and the upload are opt-in, and granting the
+permission is the step that turns them on.
 
 A policy reaches a run in one of two ways: the pharn.dev app serves it for the
 repository (an app policy), or the repository carries it in a file
@@ -46,7 +50,9 @@ the job: no file content, diff, coverage file or log.
 
 `id-token: write` also turns on `upload: auto` (the default): when the
 organization installed the Pharn GitHub App, the Action uploads the redacted run
-(`report.json` and `meta.json`) to pharn.dev. Say so before adding it, and offer
+(`report.json` and `meta.json`) to pharn.dev; from 0.13.0 that report also
+holds the paths of the changed files and the positions of their added lines, as
+numbers (`changes`), never their text. Say so before adding it, and offer
 `upload: never` to a person who does not want the run uploaded. A failed upload
 never fails the check.
 

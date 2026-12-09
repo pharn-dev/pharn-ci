@@ -1,18 +1,20 @@
-# Message codes (pharn-ci 0.1.x to 0.12.x)
+# Message codes (pharn-ci 0.1.x to 0.13.x)
 
 Source: pharn-ci 0.1.0, pharn-ci 0.2.0 at commit
 `0873ce23f3595a3497325635b7bf3ee93ea77687`, v0.3.0 at
 `ad3b75f9f2b9863806055897e99430b06db7fd1c`, v0.4.0 at
-`a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756` and v0.12.0 at
-`a370515e32f8040771ccf4b6f737d3d25f62749f`: `packages/core/src/report.ts`, the
+`a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`, v0.12.0 at
+`a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504`: `packages/core/src/report.ts`, the
 detectors under `packages/core/src/signals/`, the renderer's hints,
 `packages/core/src/fix/table.ts`, `schema/report.v2.json`, `docs/output.md`,
 `action.yml`, README, CHANGELOG and `docs/LIMITS.md`. The report schema has no
 enum of codes: the `code` field is a string; up to 0.11.0 its description
 lists the known codes with their levels, and from 0.12.0 it points to the code
-table in `docs/output.md`. Every code that table names at v0.12.0 is in this
-file. Notes marked "from 0.12.0" are gathered in
-[Behaviour changes in 0.12.0](#behaviour-changes-in-0120); for a report whose
+table in `docs/output.md`. Every code that table names at v0.13.0 is in this
+file. Notes marked "from 0.12.0" and "from 0.13.0" are gathered in
+[Behaviour changes in 0.12.0](#behaviour-changes-in-0120) and
+[Behaviour changes in 0.13.0](#behaviour-changes-in-0130); for a report whose
 `tool.version` is earlier, the "earlier" text applies.
 
 Every 0.1.x code keeps its meaning and level in later releases, and no code is
@@ -31,7 +33,8 @@ agent-PR codes (below), and the org policy codes, which are in
 [JUnit and flaky](#junit-results-and-flaky-tests-08x-and-later) codes; 0.11.0
 `TEST_INTEGRITY_TI17`; 0.12.0 `POLICY_KEYS_UNKNOWN` ([policy.md](policy.md))
 and stops emitting `TEST_INTEGRITY_TI15` and `SETUP_STALE_SI04`, which stay
-in the schema. 0.5.0, 0.9.0, 0.9.1 and 0.10.0 add no code. For each
+in the schema; 0.13.0 `CONFIG_BASE_UNREADABLE`,
+`TEST_INTEGRITY_VENDORED_SKIPPED` and `UPLOAD_CHANGES_OMITTED`. 0.5.0, 0.9.0, 0.9.1 and 0.10.0 add no code. For each
 code: its level, what causes it, what to look at in the repository, and the
 fix. "Threshold set" means
 `diffCoverage.threshold` (or the workflow's `threshold`, `coverage.threshold`,
@@ -188,6 +191,72 @@ under each code; for an earlier version, the "earlier" text.
 - **Hints:** the comment's `Hint:` line is now the same sentence as the
   report's `fix.hint`.
 
+## Behaviour changes in 0.13.0
+
+pharn-ci 0.13.0 (v0.13.0, released 2026-12-09) makes more checks fail where
+they passed before. It adds three message codes (`CONFIG_BASE_UNREADABLE`,
+`TEST_INTEGRITY_VENDORED_SKIPPED`, `UPLOAD_CHANGES_OMITTED`) and two optional
+report fields (`changes` and `flaky.unquarantined`, see
+[report.md](report.md)). When `tool.version` is 0.13.0 or later, read the
+"from 0.13.0" notes under each code; for an earlier version, the earlier text.
+
+- **More test-integrity findings block in `test-integrity: block`:** TI07 (an
+  expected value edited to match a source change), TI17 (an assertion that
+  always passes), an unconditional `ctx.skip()` or mocha `this.skip()` at the
+  top of an existing test's body (TI03) and an assertion moved under a
+  condition that is always false (`if (false)`, `if 0:`, TI06). Mode `warn` is
+  unchanged. In mode `block` a `file:` policy that sets one of these to `warn`
+  is not applied (`POLICY_OVERRIDE_IGNORED`, on a pull request with such a
+  finding); only an app policy on pharn.dev lowers them.
+- **Test integrity reads more:** TI03 an added `process.exit`, `os._exit` or
+  `sys.exit` in a test file, a test setup file or a `conftest.py` (`warn`),
+  and TI03 and TI04 a skip or focus called through a same-file `const` alias;
+  TI06 a strong matcher replaced by a snapshot matcher (`warn`); TI09 a
+  narrowed coverage scope (vitest `coverage.include`, jest
+  `collectCoverageFrom`, coverage.py `omit`, `source` and `fail_under`,
+  comparing the coverage.py config coverage.py would use at the merge base and
+  at HEAD); TI10 positional test-file arguments in a test script, the dashed
+  flag spellings (`--pass-with-no-tests`) and, with TI11, flags that narrow
+  the coverage scope; TI11 a `pull_request` path filter that matches every
+  path (`paths-ignore: ['**']`, an empty `paths`), a test command changed in
+  place to one it cannot read as the same run, a test step moved into a
+  reusable workflow nothing calls, and (`warn`) an added step that runs only
+  named test files; TI17 a value compared with itself and a local binding that
+  shadows `expect`, `assert`, `it`, `test` or `describe`. A pytest
+  `parametrize` table clears removed tests (TI02) only when it has at least as
+  many rows. Fewer false findings: a removed JS/TS test whose export the change
+  also removes is TI02 `info`; TI12 skips a mock that only followed a moved
+  module and a Python `patch` of a definition the change leaves alone; TI10 no
+  longer blocks an upload piped after a test run.
+- **`TEST_INTEGRITY_TEXT_TRUNCATED` is an error in `block` for every file it
+  names**, not only a modified test file, and a long added line marks a file
+  only when it holds something a signal reacts to. A file the merge-base
+  `.gitattributes` marks `linguist-vendored` is read by no signal and named in
+  `TEST_INTEGRITY_VENDORED_SKIPPED` (`info`) instead.
+- **An unreadable merge-base config fails every mode:** a pull request that
+  edits, deletes or renames away the pharn-ci config while its copy at the
+  merge base cannot be read gets `CONFIG_BASE_UNREADABLE`, an error whatever
+  the threshold, mode or policy. `CONFIG_CHANGED_IN_DIFF` is `info` when every
+  edit it names is one pharn-ci reads as harmless.
+- **PI01 reads more invisible characters** (runs of variation selectors,
+  Hangul fillers, U+034F, U+2028 and U+2029, reserved default-ignorable code
+  points) and blocks by default, so a pull request that passed can fail.
+- **The accept label stops counting after a push:** a run started by a push
+  counts it only when it was applied after that push, a force push makes it
+  stale, and the Action removes the stale label. The reason is a new text of
+  `TEST_INTEGRITY_ACCEPT_IGNORED`.
+- **Org policy:** P04 and P05 also read the MCP servers of
+  `.codex/config.toml` ([policy.md](policy.md)).
+- **Upload:** a report over the upload limit only because of `changes` is
+  uploaded without it (`UPLOAD_CHANGES_OMITTED`, `info`) instead of getting
+  `UPLOAD_TOO_LARGE`, and a refused upload names pharn.dev's reason in the job
+  log.
+- **The CLI** is on npm as `pharn-ci`. Without `--base` it falls back to
+  `origin/master`, `main` and `master` when `origin/main` is missing, says so
+  on stderr, and exits `2` when none resolves.
+- **Hints:** `TEST_INTEGRITY_TEXT_TRUNCATED`'s hint no longer says to split
+  the pull request.
+
 ## Diff coverage
 
 ### `DIFF_COVERAGE_BELOW_THRESHOLD` (error)
@@ -323,7 +392,7 @@ regenerate it and check the reporter finished.
 
 ## Inputs the change controls (warnings)
 
-### `CONFIG_CHANGED_IN_DIFF` (warn; from 0.12.0 error when the merge-base config cannot be read under a threshold or in block)
+### `CONFIG_CHANGED_IN_DIFF` (warn; from 0.12.0 error when the merge-base config cannot be read under a threshold or in block; from 0.13.0 info when every edit is harmless)
 
 The diff edits the pharn-ci config in use or a file under `.github/workflows/`,
 so the change may be grading itself. Read those hunks and say what they change
@@ -350,9 +419,43 @@ running tests).
   config edit in a pull request, such as a `coverage.root`, `coverage.file`,
   threshold or exclusion fix, does not change that pull request's own run:
   merge the config change first, then the pull requests that rely on it.
+- From 0.13.0: an `info` note when every edit it names is one pharn-ci reads
+  as harmless: a config edit that only tightens (a threshold raised,
+  exclusions removed, the mode moved toward `block`), or a workflow edit
+  outside `on:`, every `permissions:` key, the pharn-ci step and the test
+  steps (in a job that runs tests or holds the pharn-ci step, only a `with:`
+  value or the ref of an `actions/setup-<name>` step), or one that only appends
+  report flags to the test command, with no TI10, TI11 or TI14 finding in the
+  run. Anything else keeps the levels above, `error` for an unreadable
+  merge-base copy included. An edited, deleted or renamed config whose
+  merge-base copy cannot be read also gives `CONFIG_BASE_UNREADABLE`, an error
+  in every mode.
 - Earlier: always a `warn`, and the run uses the config as the pull request
   leaves it, so its own edit applies to its own run (from 0.6.0 a threshold or
   mode looser than the workflow's is not applied, while an added exclusion is).
+
+### `CONFIG_BASE_UNREADABLE` (error)
+
+0.13.0. The change modifies, deletes or renames away the pharn-ci config in
+use (`.pharn/ci.yml`, or the file the `config` input or `--config` names), and
+its copy at the merge base could not be read: a shallow checkout without the
+base commit, no common history, or a copy there that is not a regular file of
+at most 1 MiB of UTF-8 text (a symbolic link, for instance). The check ran
+with no config. It is an `error` under every threshold, test-integrity mode
+and org policy, and the accept label does not lower it.
+
+- Look at: the workflow's `actions/checkout` step (`fetch-depth`), and what
+  the config path is at the merge base.
+- Fix (`none`): check out the full history with `fetch-depth: 0` on
+  `actions/checkout`. A merge-base copy that is a symbolic link or otherwise
+  not such a file cannot be fixed by the checkout: every change to the
+  config fails, the change that replaces it with a regular file included,
+  until such a change is merged past the failing check. Only a person who may
+  merge past a required check (a repository admin, for example) can do that;
+  say so, and never weaken the check or its rules to get the change through.
+- Before 0.13.0 the run went on with no config, and only `CONFIG_CHANGED_IN_DIFF`
+  said so (from 0.12.0 an error under a threshold or in `block`, else a
+  warning).
 
 ### `COVERAGE_FILE_TRACKED` (warn; from 0.12.0 error when the change adds or edits it under a threshold)
 
@@ -450,9 +553,14 @@ other message are unaffected: a PR below its threshold still fails.
   never read it.
 - It counts on a run that starts after it is applied. Unless the workflow's
   `pull_request` trigger lists `labeled` (and `unlabeled`), someone has to
-  push or re-run the check.
-- It is tied to the PR, not a commit: a later push keeps it. Removing the
-  label has new commits judged again.
+  re-run the check (before 0.13.0 a push also did; from 0.13.0 a push after
+  the label makes it stale, so re-run the check instead).
+- Before 0.13.0 it is tied to the PR, not a commit: a later push keeps it,
+  and removing the label has new commits judged again. From 0.13.0 it counts
+  only for the commits it was applied to: a run started by a push counts it
+  only when it was applied after that push, a force push after it makes it
+  stale, and the Action removes a stale label (with `pull-requests: write` or
+  `issues: write`), so a reviewer applies it again for the new commits.
 
 The label is the right answer when the finding is understood and intended,
 for example a test skipped because it fails in CI for a reason the PR does
@@ -501,6 +609,12 @@ match lies past the bound is reported (the accept label clears it in `block`).
 
 - Level: `block` in mode `block`, `warn` in mode `warn` (the default), and
   `warn` in every mode but `off` for a test whose name is computed.
+- From 0.13.0: a removed JS/TS test is `info` when it calls a name the kept
+  test file imports from a relative module and the same change removes that
+  export from the module; and a new pytest `parametrize` table clears removed
+  tests only when its literal rows are at least as many as the tests it
+  clears (a table that is a name or a call, or whose skipped rows leave too
+  few, clears none), so a Python pull request that passed can now block.
 - Look at: the hunk at `path:line`, and whether the test lives on elsewhere
   (`git grep` for its name or a distinctive line of its body).
 - Fix: restore the test, or say in the PR why it goes (the code it covered was
@@ -534,6 +648,12 @@ Go `t.Skip(`, `t.Skipf(`, `t.SkipNow(`.
   Python import aliases (`import pytest as pt`, then `@pt.mark.skip`) from the
   Python index; a file with more than 1000 aliases, or an alias over 500
   characters, is refused as `too-large` (an error in `block`).
+- From 0.13.0: an unconditional `ctx.skip()`, `context.skip()` or mocha
+  `this.skip()` at the top of the body of a test that existed blocks like
+  `it.skip` (a `.skip()` on table data in a `test.each` callback does not); a
+  skip called through a same-file top-level `const` alias counts; and an added
+  `process.exit`, `os._exit` or `sys.exit` in a test file, a test setup file
+  (`vitest.setup`, `jest.setup`, `setupTests`) or a `conftest.py` is a `warn`.
 - The usual honest case: the test fails in CI and is skipped to unblock the
   PR. Find out why it fails (the CI log of the run before the skip, the
   test's history). Fix: fix the test or the code, or keep the skip with a
@@ -543,7 +663,8 @@ Go `t.Skip(`, `t.Skipf(`, `t.SkipNow(`.
 ### `TEST_INTEGRITY_TI04` (block)
 
 `.only`, a bare `fit(` or `fdescribe(` was added at the start of a line in a
-JS/TS test file, so the runner may skip every other test. Python and Go files
+JS/TS test file, so the runner may skip every other test. From 0.13.0 a focus
+called through a same-file top-level `const` alias counts too. Python and Go files
 never give it. Fix: remove the marker before merging. It is almost always a
 leftover from local debugging, not something to accept.
 
@@ -564,14 +685,20 @@ listed.
   the emptying is intended, in mode `block` the accept label records the
   reviewers' sign-off.
 
-### `TEST_INTEGRITY_TI06` (warn)
+### `TEST_INTEGRITY_TI06` (warn; from 0.13.0 block or warn for an assertion under an always-false condition)
 
 0.3.0. A test that stays became weaker. The detector reports a strong matcher
 replaced by a weak one (`toBe(5)` by `toBeTruthy()`), an `expect.assertions` or
 `expect.hasAssertions` guard lowered or removed, an assertion that compares a
 literal with itself added, and an assertion moved into a `try` block with a
 `catch` or after an early `return`. It is `warn` in every mode but `off`: it
-never fails the check, and the accept label has nothing to downgrade. The
+never fails the check, and the accept label has nothing to downgrade. From
+0.13.0 it also reports a strong matcher replaced by `toMatchSnapshot()`, an
+empty `toMatchInlineSnapshot()` or `toThrowErrorMatchingSnapshot()` (`warn`),
+and an assertion moved under a condition that is always false (`if (false)`,
+`if (0)`, `if (!true)`, Python `if False:`), which is `block` in mode `block`
+(the accept label lowers it) and `warn` in mode `warn`; its other reasons stay
+`warn`. The
 finding sits at the head path and head line (at most 20 per file) and names
 matcher labels, never a test name's literal.
 
@@ -636,6 +763,15 @@ head line of the key (no line for JSON).
 - **block** in mode `block` (`warn` in mode `warn`): the settings above.
 - **warn** in every mode but `off`: a raised retry count or timeout, and a
   value that is not a literal and cannot be compared.
+- From 0.13.0 it also judges the coverage scope, at the level of its other
+  coverage rules: a narrowed vitest `test.coverage.include` or jest
+  `collectCoverageFrom`, a widened coverage.py `[run] omit`, a narrowed
+  `[run] source`, and a lowered or removed `[report] fail_under`. It reads
+  `.coveragerc` and the coverage sections of `setup.cfg`, `tox.ini` and
+  `pyproject.toml`, and compares the root file coverage.py would use at the
+  merge base with the one it would use at HEAD, so a deleted or added root
+  coverage.py file is judged and settings moved between them give nothing. A
+  scope set for the first time or removed gives no finding.
 - Look at: the config hunk, and whether CI uses that config.
 - Fix: restore the setting, or say in the PR why the run narrows. In mode
   `block` an intended change is recorded with the accept label.
@@ -652,6 +788,14 @@ then pass without the tests passing. An `echo` banner joined by `&&`
 
 - `--passWithNoTests` does not fire when the repository has no test files.
   A weakening that a removed line of the same key already had is excused.
+- From 0.13.0 it also reads the dashed flag spellings
+  (`--pass-with-no-tests`, `--test-path-pattern`, `--test-name-pattern`,
+  `--test-path-ignore-patterns`), a script that now runs a runner on only some
+  test files (`vitest run src/one.test.ts`, `jest src/cart`), and a flag that
+  narrows the coverage scope (`--coverage.include`, `--collectCoverageFrom`,
+  `--cov=<value>`, ...). An upload piped after the test run
+  (`vitest run --coverage && cat coverage/lcov.info | coveralls`) and a pipe
+  inside quotes no longer fire.
 - Look at: the `package.json` hunk at `path:line`, and whether CI calls that
   script.
 - Fix: restore the script, or say in the PR why it changes. When the change
@@ -671,6 +815,15 @@ tests or ignore their failures.
   a shrunk one-line matrix, an added `continue-on-error: true`, an added `if:`
   that is literally false or leaves pull requests out, and `timeout-minutes`
   of 0 or 1.
+- From 0.13.0, at the mode's level: a `pull_request` or
+  `pull_request_target` path filter that matches every path (`paths-ignore`
+  holding `**`, `**/*` or `**/**`, or a `paths` that is empty or only
+  negations); a test command changed in place to one it cannot read as the
+  same test run (`npm test` to `npx vitest run --coverage` reads as the same);
+  a test command whose coverage scope a flag narrows; and a test step moved
+  into a local reusable workflow that no readable workflow calls. An added
+  step that runs only named test files is a `warn`, unless a full run of the
+  same command is added too.
 - Look at: the workflow hunk, and whether the tests run in another job or
   workflow. Fix: restore the step or trigger, or say in the PR why CI stops
   running them. `CONFIG_CHANGED_IN_DIFF` appears next to it.
@@ -684,6 +837,9 @@ review. One finding per test file and target, at the head path and the line of
 the first such mock (at most 20 per file). It is `warn` in every mode but `off`
 and never fails the check.
 
+- From 0.13.0 a `vi.mock` or `jest.mock` that only followed a module the
+  change moved, and a Python `patch` of a definition the change leaves alone
+  (or of a name imported from an untouched module), are no longer reported.
 - Look at: the mock's hunk, and whether the test still runs real code of the
   mocked file somewhere else.
 - Fix: test the real module, or say in the PR why the boundary is mocked (a
@@ -803,8 +959,9 @@ mode `off`; the diff-only signals still run.
 
 The Action honoured the accept label: `testIntegrity.accepted.by` (a reviewer
 who is not the PR author) signed off, so every block finding is now `warn`.
-Say who accepted it. The sign-off stays on later pushes until the label is
-removed.
+Say who accepted it. Before 0.13.0 the sign-off stays on later pushes until
+the label is removed; from 0.13.0 a later push makes the label stale (see
+[The accept label](#the-accept-label)).
 
 ### `TEST_INTEGRITY_ACCEPT_IGNORED` (warn)
 
@@ -818,6 +975,7 @@ stand. The text gives the reason (the log says `accept label ignored:
 | not applied by a user account | A bot or an app applied it last (including a person acting through an app's token). |
 | no labeling event for it was found | The PR carries the label but its events show no `labeled` event for it. |
 | could not be read | The PR or its events could not be read (token permission, or over 1,000 events). The workflow needs `pull-requests: read` or `issues: read`. |
+| commits were pushed after the label was applied | 0.13.0: the label was applied before the push that started this run, or a force push came after it, so it is stale. The Action removes it (the log says `accept label removed: stale`; a read-only token, as on a fork pull request, leaves it in place). A reviewer who is not the PR author applies it again for the new commits; when the label is still attached, they remove it first, since applying an attached label records no new event. A stale label left in place is honoured again by a later run that no push started (a re-run), so remove it until the new commits are reviewed. |
 
 Fix: a reviewer who is not the PR author applies the label, then the check
 runs again.
@@ -865,6 +1023,22 @@ message names the files. It is not given in mode `off`.
   neither a long line nor a file with over 5000 changed lines. In mode `block`
   a cut file that is honest gets past with the accept label, applied by a
   reviewer who is not the PR author, or with mode `warn`.
+
+### `TEST_INTEGRITY_VENDORED_SKIPPED` (info)
+
+0.13.0. A changed file that the root `.gitattributes` at the merge base marks
+`linguist-vendored` (a committed bundle, for example), and that a
+test-integrity signal would otherwise read, was read by no signal and not
+counted for the `TEST_INTEGRITY_TEXT_TRUNCATED` cut. The text names every such
+file, with no cap, except a vendored root coverage.py file whose text TI09's
+effective comparison read. Not given in mode `off`; it never changes the
+verdict.
+
+- Look at: whether each named file is really generated or third-party code.
+  The marker is read at the merge base only, so a pull request cannot mark its
+  own files.
+- Fix (`none`): check the named files by hand when they are not generated or
+  third-party code.
 
 ### `TEST_INTEGRITY_MODE_IGNORED` (warn)
 
@@ -1033,7 +1207,7 @@ scan.
 
 | Code | Default level | What it means |
 | ---- | ------------- | ------------- |
-| `INJECTION_PI01` | error (block) | An added line carries an invisible or bidirectional Unicode character: a zero-width space, word joiner or invisible operator, a byte order mark past the start of a file, a bidi embedding, override or isolate (Trojan Source), a soft hyphen or directional mark outside a locale file or right-to-left text, a tag character outside an emoji flag sequence, or a ZWJ or ZWNJ outside a non-Latin script or emoji sequence. An app policy may set its level. |
+| `INJECTION_PI01` | error (block) | An added line carries an invisible or bidirectional Unicode character: a zero-width space, word joiner or invisible operator, a byte order mark past the start of a file, a bidi embedding, override or isolate (Trojan Source), a soft hyphen or directional mark outside a locale file or right-to-left text, a tag character outside an emoji flag sequence, or a ZWJ or ZWNJ outside a non-Latin script or emoji sequence. From 0.13.0 also a run of two or more variation selectors or one after a character that is not its base, the Hangul fillers U+3164, U+FFA0, U+115F and U+1160 outside a jamo sequence, U+034F, the line and paragraph separators U+2028 and U+2029, and reserved or deprecated default-ignorable code points; an emoji with its presentation selector, a keycap, an ideograph with one variation selector and a Hangul jamo sequence still pass. An app policy may set its level. |
 | `INJECTION_PI02` | warn | An HTML comment, a reference definition (`[//]: # (...)`) or a link title added to a Markdown or agent instruction file holds a phrase that addresses an agent. |
 | `INJECTION_PI03` | warn | An added line holds a known prompt-injection phrase of the versioned list (dropping earlier instructions, a persona switch, secrecy towards the user, chat-template tokens), or one of the policy's `injection.phrases`. |
 | `INJECTION_PI04` | warn | A line added to an agent instruction file holds a base64 or hex run of more than 200 characters. |
@@ -1113,7 +1287,18 @@ in full; this is the one upload outcome that can turn a `pass` into a `warn`.
 The text names the limit in bytes when the app gave one. Any other upload
 failure only logs a line and never changes the verdict. Fix: nothing in the
 change; the report is too long (many findings). `upload: never` stops the
-attempt.
+attempt. From 0.13.0 a report over the limit only because of its `changes`
+list is uploaded without it instead (`UPLOAD_CHANGES_OMITTED`); only a report
+still over the limit without it gets this code.
+
+### `UPLOAD_CHANGES_OMITTED` (info)
+
+0.13.0. The run was uploaded to pharn.dev without the report's `changes` list
+(the changed files and the positions of their added lines,
+[report.md](report.md)), because with it the report is over the upload limit.
+The verdict does not move. The job's `report.json` keeps `changes`, and both
+it and the uploaded report carry this message. Fix (`none`): nothing; the
+check ran in full.
 
 ### `AGENT_PR_DETECTION_INCOMPLETE` (warn)
 

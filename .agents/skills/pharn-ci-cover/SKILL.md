@@ -1,6 +1,6 @@
 ---
 name: pharn-ci-cover
-description: Write tests for the added lines a pharn-ci report (pharn-ci 0.1.x to 0.12.x) lists as uncovered, so diff coverage meets its threshold and the gate stays put. Use when diff coverage is below the threshold (DIFF_COVERAGE_BELOW_THRESHOLD), to cover uncovered lines, for a TESTS_NOT_EXERCISING_CHANGES warning, or when asked to exclude a file or lower the gate (it explains and asks first). Not for acting on fix hints (pharn-ci-fix), explaining a result (pharn-ci-explain) or setup (pharn-ci-install).
+description: Write tests for the added lines a pharn-ci report (pharn-ci 0.1.x to 0.13.x) lists as uncovered, so diff coverage meets its threshold and the gate stays put. Use when diff coverage is below the threshold (DIFF_COVERAGE_BELOW_THRESHOLD), to cover uncovered lines, for a TESTS_NOT_EXERCISING_CHANGES warning, or when asked to exclude a file or lower the gate (it explains and asks first). Not for acting on fix hints (pharn-ci-fix), explaining a result (pharn-ci-explain) or setup (pharn-ci-install).
 compatibility: Node.js >=22 for scripts/check-lines.mjs; git; the project's own test runner.
 ---
 
@@ -8,7 +8,7 @@ compatibility: Node.js >=22 for scripts/check-lines.mjs; git; the project's own 
 
 Closes a diff coverage gap the honest way: tests that run the added lines
 pharn-ci reported as uncovered and check what those lines do. The gate stays
-where it is. Written for pharn-ci 0.1.x (Report v1) and 0.2.x to 0.12.x
+where it is. Written for pharn-ci 0.1.x (Report v1) and 0.2.x to 0.13.x
 (Report v2); both carry `diffCoverage` the same way. From 0.2.x the check also
 reports test-integrity findings (a skipped, deleted or focused test, a
 weakened test script). 0.3.0's new signals add the tests themselves: a test

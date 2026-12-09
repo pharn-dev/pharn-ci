@@ -1,14 +1,14 @@
-# Workflow and config templates (pharn-ci 0.12.0)
+# Workflow and config templates (pharn-ci 0.13.0)
 
-From pharn-ci 0.12.0's README, `docs/action.md`, `action.yml` and `examples/workflows/`, at its
-release commit `a370515e32f8040771ccf4b6f737d3d25f62749f` (tag `v0.12.0`). Copy
+From pharn-ci 0.13.0's README, `docs/action.md`, `action.yml` and `examples/workflows/`, at its
+release commit `ac9a52e8f238c7756fe7dcde6b32034bf6452504` (tag `v0.13.0`). Copy
 the pins exactly; they are the only ones this skill writes.
 
 ## Pins
 
 | Action | Pin |
 | ------ | --- |
-| pharn-ci | `pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0` |
+| pharn-ci | `pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0` |
 | checkout | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` |
 | Node | `actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0` |
 | Python | `actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0` |
@@ -67,6 +67,8 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  # The org policy and the upload to pharn.dev are opt-in: each needs the id-token
+  # permission (write) on this job. See pharn-ci's docs/policy.md and docs/upload.md.
 
 # One run per PR at a time, so pushes do not race on the sticky comment. The github.ref
 # fallback gives each merge-queue entry its own group, since merge_group has no PR number.
@@ -89,7 +91,7 @@ jobs:
       - run: npm ci
       - run: npm run test:coverage
       - id: pharn-ci
-        uses: pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0
+        uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           test-integrity: warn # or block; never in .pharn/ci.yml
@@ -102,7 +104,19 @@ jobs:
 ```
 
 - `fetch-depth: 0` lets pharn-ci diff against the PR base locally; a shallow
-  checkout falls back to the API and can end in `DIFF_UNAVAILABLE`.
+  checkout falls back to the API and can end in `DIFF_UNAVAILABLE`, and from
+  0.13.0 a pull request that edits `.pharn/ci.yml` on it fails with
+  `CONFIG_BASE_UNREADABLE` in every mode.
+- The comment under `permissions:` says how the org policy and the upload are
+  turned on; the template grants no `id-token: write` (see
+  [Org policy](#org-policy-only-when-asked)).
+- pharn-ci 0.13.0's own quick start also runs on `push` to the default branch,
+  with `github.sha` in the concurrency group and `cancel-in-progress` only for
+  `pull_request`, so each merge leaves a run. This template stays on
+  `pull_request`; add the `push` run only when the person asks, from
+  pharn-ci's `docs/action.md` ("Runs on the default branch"): a `fail`
+  verdict then fails the default branch too unless the step sets
+  `fail-on-verdict: ${{ github.event_name != 'push' }}`.
 - The pharn-ci step's input is `test-integrity`; every other setting is in
   `.pharn/ci.yml`. The one other input this skill writes is `junit-paths`, and
   only when the person asks or the repository already writes JUnit XML (see
@@ -145,7 +159,7 @@ only:
 ```yaml
       - id: pharn-ci
         if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && matrix.node == 24
-        uses: pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0
+        uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           test-integrity: warn
@@ -208,7 +222,7 @@ jobs:
           path: |
             coverage/lcov.info
             pr-number
-      - uses: pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0
+      - uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           comment: false
@@ -249,7 +263,7 @@ jobs:
         env:
           PR_FILE: ${{ runner.temp }}/pharn-ci-input/pr-number
         run: echo "number=$(tr -dc '0-9' < "$PR_FILE" | head -c 10)" >> "$GITHUB_OUTPUT"
-      - uses: pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0
+      - uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           coverage-file: ${{ runner.temp }}/pharn-ci-input/coverage/lcov.info
@@ -294,7 +308,7 @@ jobs:
 
 ## Test integrity and the accept label
 
-pharn-ci 0.2.x and later (0.12.0 included) check every PR for changes that weaken the tests: a
+pharn-ci 0.2.x and later (0.13.0 included) check every PR for changes that weaken the tests: a
 test file deleted (TI01), a test removed from a file that stays (TI02), a skip
 added (TI03), `.only`/`fit` added (TI04), a test emptied of its assertions
 (TI05), a test script weakened (TI10), CI no longer running tests (TI11), a
@@ -303,7 +317,9 @@ coverage-ignore comment (TI13), a lower threshold or a new exclusion in
 expected values, bulk snapshot updates, loosened runner settings, mocked
 modules under test, lint suppressions and, from 0.11.0, assertions that always
 pass (TI06 to TI09, TI12, TI15 to TI17; 0.12.0 no longer emits TI15, and
-from 0.13.0 TI07 and TI17 block in mode `block`). From
+from 0.13.0 TI07, TI17, a skip call at the top of an existing test's body
+(TI03) and an assertion moved under `if (false)` (TI06) block in mode
+`block`). From
 0.12.0, in `test-integrity: block`, a test file pharn-ci could not read fails
 the check too (`TEST_INTEGRITY_INDEX_UNAVAILABLE`), so a Python project needs
 `python3` 3.8 or newer on the runner. Each
@@ -330,9 +346,13 @@ applies `pharn/accepted` to the PR; the next run turns that PR's block findings
 into warnings and the comment names who accepted them. It counts only when the
 newest `labeled` event for it was made by a user account other than the PR
 author; a bot's or the author's label is ignored with
-`TEST_INTEGRITY_ACCEPT_IGNORED`. The label is tied to the PR, not a commit, so
-a later push keeps it until someone removes it. Diff coverage is never
-affected. For it to work:
+`TEST_INTEGRITY_ACCEPT_IGNORED`. From 0.13.0 the label counts only for the
+commits it was applied to: a run started by a push counts it only when it was
+applied after that push, a force push after it makes it stale, and the Action
+removes a stale label (with `pull-requests: write` or `issues: write`; the
+fork template's read-only first workflow leaves it in place, and it still does
+not count). A reviewer then applies it again for the new commits. Diff
+coverage is never affected. For it to work:
 
 - The label must exist in the repository. The person creates it, for example
   `gh label create pharn/accepted --description "Test-integrity findings
@@ -345,7 +365,8 @@ affected. For it to work:
       types: [opened, synchronize, reopened, labeled, unlabeled]
   ```
 
-  Otherwise someone pushes or re-runs the check after labeling.
+  Otherwise someone re-runs the check after labeling (from 0.13.0 a push
+  after the label makes it stale, so a push no longer does).
 - The token reads the PR and its issue events: `pull-requests: read` or
   `issues: read`. The templates' `pull-requests: write` includes it, and the
   fork template's first workflow has `pull-requests: read`.
@@ -373,7 +394,7 @@ input out.
       - run: npm test -- --reporters=default --reporters=jest-junit   # writes junit.xml
       - id: pharn-ci
         if: ${{ !cancelled() }}   # also after a failed test step
-        uses: pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0
+        uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           test-integrity: warn
@@ -514,14 +535,16 @@ versions it crosses:
 | 0.8.0 | Dependency safety runs by default (`dependencies: auto`) and D04 and D05 are errors: a PR that changes a manifest's dependencies without its lockfile, or adds a git, URL or local-file dependency, now fails the check where it passed. `dependencies: never` gets the old behaviour back. |
 | 0.11.0 | A PR that adds an assertion that always passes gets a `warn` verdict where it got `pass` (`TEST_INTEGRITY_TI17`); it never fails the check unless an org policy sets TI17 to `block`. An exclusion or coverage-file glob longer than 1,024 characters now fails the run. With no diff, `DIFF_UNAVAILABLE` is reported first, so a run under a threshold or `test-integrity: block` fails on it even when the coverage file is also missing. PI01 now flags tag characters after a black flag emoji unless they spell a subdivision flag. With an org policy that sets `forbidden_permissions`, `allowed_mcp_servers` or `forbidden_mcp_servers` at block, a shallow checkout or `pr-number` run now fails with `POLICY_SETTINGS_INVALID`. |
 | 0.12.0 | Breaking: a PR that edits `.pharn/ci.yml` (or the `config` input's file) is checked with the config at the merge base, and the edit applies after merge; on a shallow checkout that copy cannot be read and `CONFIG_CHANGED_IN_DIFF` fails the run under a threshold or in `block` (use `fetch-depth: 0`, as these templates do). Under a threshold, a PR that adds or edits a tracked coverage report (`COVERAGE_FILE_TRACKED`), or changes a covered file the diff shows as binary, now fails. In `test-integrity: block`, a test file pharn-ci could not read now fails the check (`TEST_INTEGRITY_INDEX_UNAVAILABLE`, which the accept label lowers), and TI01, TI03, TI05, TI09 and TI10 catch more. Dependency safety reads more lockfile and manifest spellings and fails on a file it cannot read (`DEPENDENCY_CHECK_INCOMPLETE`), and an instruction or Markdown file cut for size fails the injection scan (`INJECTION_TEXT_TRUNCATED`). A PR that changes Python source without a test importing it gets a `warn` (`TESTS_NOT_EXERCISING_CHANGES`). |
+| 0.13.0 | In `test-integrity: block`, TI07 (an expected value edited to match a source change), TI17 (an assertion that always passes), a skip call at the top of an existing test's body (TI03) and an assertion moved under `if (false)` (TI06) now fail the check, and TI02, TI03, TI09, TI10, TI11 and TI17 catch more (a `paths-ignore: ['**']` filter, a coverage scope narrowed in a config or by a flag, a value compared with itself); `TEST_INTEGRITY_TEXT_TRUNCATED` is an error for every file it names. The accept label lowers each of these, but from 0.13.0 it stops counting after a push: the Action removes a stale label and a reviewer applies it again. A PR that edits, deletes or renames `.pharn/ci.yml` while its merge-base copy cannot be read (a shallow checkout) fails with `CONFIG_BASE_UNREADABLE` in every mode, which the label does not lower. PI01 flags more invisible characters and blocks. With an org policy, P04 and P05 also read the MCP servers of `.codex/config.toml`. |
 
 Between those rows nothing changes a verdict: 0.9.0 added the `fix` objects
 to the report and says verdicts, inputs and the comment are unchanged, 0.9.1
 changes only how the release is published, and 0.10.0 adds the opt-in
 `dependency-allowed-hosts` input (see
-[Private registries](#private-registries)). A pin of 0.12.0 or later crosses
-none. Name only the rows the pin crosses (a `# v0.5.0` pin crosses all five, a
-`# v0.9.1` pin the last two, a `# v0.11.0` pin only the last). A pin older than 0.5.0 crosses all five as well; for what 0.2.0 to 0.4.0
+[Private registries](#private-registries)). A pin of 0.13.0 crosses none.
+Name only the rows the pin crosses (a `# v0.5.0` pin crosses all six, a
+`# v0.9.1` pin the last three, a `# v0.11.0` pin the last two, a `# v0.12.0`
+pin only the last). A pin older than 0.5.0 crosses all six as well; for what 0.2.0 to 0.4.0
 added (test integrity, the secret scan, the opt-in org policy and upload), see
 the Test integrity and Org policy sections.
 
@@ -546,8 +569,9 @@ test is on the `--quarantine-file` list (a JSON array of test ids,
 exits with the command's own code. `--dry-run` prints what would run. It makes
 no network call.
 
-- The CLI is not published to npm: it is built from pharn-ci's source
-  (`pnpm install && pnpm build`). Never run `npx pharn-ci`, and build nothing
+- From 0.13.0 the CLI is on npm as `pharn-ci`; 0.12.x and earlier are built
+  from pharn-ci's source (`pnpm install && pnpm build`). `npx pharn-ci`
+  downloads and runs it, so never run it, and install or build nothing,
   without asking.
 - A quarantine file the pull request can edit lets the pull request quarantine
   its own failures; keep it where the pull request cannot change it.
@@ -602,7 +626,9 @@ permissions:
 `id-token: write` also lets `upload: auto` (the default) upload the redacted
 run (`report.json` and `meta.json`) to pharn.dev when the org installed the
 Pharn GitHub App. Only the OIDC token and those two files leave the job, and a
-failed upload never fails the check. Say so before adding `id-token: write`,
+failed upload never fails the check. From 0.13.0 the uploaded report also
+holds the paths of the changed files and the positions of their added lines,
+as numbers (`changes`), never their text. Say so before adding `id-token: write`,
 and write `upload: never` in the step when the person does not want the run
 uploaded. A fork pull request never gets the token, so it runs without an app
 policy and without an upload.

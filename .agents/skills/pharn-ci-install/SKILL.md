@@ -1,6 +1,6 @@
 ---
 name: pharn-ci-install
-description: Add or update the pharn-ci pull request check (the pharn-dev/pharn-ci GitHub Action) - coverage output from the project's tests, checked locally, a .pharn/ci.yml threshold and a workflow pinned to a full commit SHA. Writes pharn-ci 0.12.0; recognises an existing 0.1.x to 0.12.x setup. Use when asked to set up, add, install, update or wire in pharn-ci, a diff coverage gate or test integrity. Not for explaining a result (pharn-ci-explain), covering lines (pharn-ci-cover) or an org policy (pharn-ci-policy).
+description: Add or update the pharn-ci pull request check (the pharn-dev/pharn-ci GitHub Action) - coverage output from the project's tests, checked locally, a .pharn/ci.yml threshold and a workflow pinned to a full commit SHA. Writes pharn-ci 0.13.0; recognises an existing 0.1.x to 0.13.x setup. Use when asked to set up, add, install, update or wire in pharn-ci, a diff coverage gate or test integrity. Not for explaining a result (pharn-ci-explain), covering lines (pharn-ci-cover) or an org policy (pharn-ci-policy).
 compatibility: Node.js >=22 for scripts/check-coverage.mjs; git optional; the project's own test runner.
 ---
 
@@ -8,16 +8,17 @@ compatibility: Node.js >=22 for scripts/check-coverage.mjs; git optional; the pr
 
 Sets pharn-ci up so its first pull request measures something: coverage the
 check can read, settings in one place, and a workflow that is safe to run on
-pull requests. Writes pharn-ci 0.12.0, pinned to its release commit
-`a370515e32f8040771ccf4b6f737d3d25f62749f` (tag `v0.12.0`). pharn-ci 0.1.x
+pull requests. Writes pharn-ci 0.13.0, pinned to its release commit
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504` (tag `v0.13.0`). pharn-ci 0.1.x
 (release commit `a88e62a8febf5cd9a77b8e0252cd060c3b94782c`, Report v1) has no
-test integrity and no `test-integrity` input; 0.2.x to 0.12.x write Report v2
+test integrity and no `test-integrity` input; 0.2.x to 0.13.x write Report v2
 (`schemaVersion` 2). Since 0.8.0 the check also looks at the dependencies a
 pull request adds or changes, on by default (the `dependencies` input, step 5),
 and since 0.10.0 it takes a private registry's host as an allow-list (the
 `dependency-allowed-hosts` input).
-The default templates stay small: no `policy` input and no `id-token: write`.
-An org policy is opt-in (step 6).
+The default templates stay small: no `policy` input and no `id-token: write`,
+as in pharn-ci 0.13.0's own quick start, so a first run makes no call to
+pharn.dev. The org policy and the upload to pharn.dev are opt-in (step 6).
 
 - Workflow and config templates, with every pin, the `dependencies` input, the
   private-registry question, what an upgrade changes and `pharn-ci test`:
@@ -50,13 +51,14 @@ something, and point it out to the person.
     Unreadable (a SHA with no `# vX.Y.Z` comment, or a branch): say so and
     ask. Older: offer to update that setup, and say what the update changes,
     for the versions it crosses: the behaviour changes of 0.6.0, 0.7.0, 0.8.0,
-    0.11.0 and 0.12.0 (some pull requests that passed now warn or fail) and the
+    0.11.0, 0.12.0 and 0.13.0 (some pull requests that passed now warn or
+    fail) and the
     `fail-on-threshold` rename. On a 0.1.x
     pin, also the test-integrity check and Report v2, whose `schemaVersion` is
     the number 2, so a tool that validates `report.json` against the v1 schema
     must switch on it. On a `# v0.2.0` or `# v0.3.0` pin, the later
     test-integrity signals, the secret scan of agent configs, and the opt-in
-    org policy and upload. A setup on 0.12.x has no behaviour change to
+    org policy and upload. A setup on 0.13.x has no behaviour change to
     announce.
   - a job on `pull_request` that runs the tests: note its triggers (`push`
     too?), `paths` filters, matrix, `permissions` and runner (`node24`
@@ -241,7 +243,9 @@ From [references/workflows.md](references/workflows.md):
   - what it does: a reviewer who is **not the PR author** applies
     `pharn/accepted`, and the next run turns that PR's block findings into
     warnings, naming the reviewer. The author's or a bot's label is ignored.
-    It never touches diff coverage, and it stays on later pushes until removed;
+    It never touches diff coverage. From 0.13.0 it counts only for the
+    commits it was applied to: after a push it is stale, the Action removes
+    it, and a reviewer applies it again for the new commits;
   - the label must exist in the repository: give them the `gh label create
     pharn/accepted ...` command to run themselves;
   - the `labeled` and `unlabeled` trigger types, so labeling re-runs the
@@ -252,8 +256,8 @@ From [references/workflows.md](references/workflows.md):
   already in the templates.
 - `pharn-ci test -- <command>`, only as an option, for a team that wants a
   test failure caused only by quarantined flaky tests not to fail the job. It
-  needs the CLI built from pharn-ci's source and a quarantine file the pull
-  request cannot edit, and it changes what fails the job; the reference's
+  needs the pharn-ci CLI (on npm as `pharn-ci` from 0.13.0, built from
+  pharn-ci's source before) and a quarantine file the pull request cannot edit, and it changes what fails the job; the reference's
   [`pharn-ci test`](references/workflows.md#pharn-ci-test-optional-never-written-by-default)
   section has what to tell them. Write nothing for it unless they ask.
 - Leave the agent setup inputs (`setup.require`, `setup.expect`) off unless
@@ -265,6 +269,9 @@ From [references/workflows.md](references/workflows.md):
     app policy; `file:<path>` is for a team with no pharn.dev account;
   - an app policy needs `id-token: write`, which also lets `upload: auto`
     upload the redacted run when the org installed the Pharn GitHub App;
+    from 0.13.0 the uploaded report also holds the paths of the changed
+    files and the positions of their added lines, as numbers, never their
+    text. The permission is the opt-in step: the templates leave it out;
   - drafting the policy document is the `pharn-ci-policy` skill's job.
   Add `policy:` or `id-token: write` to a workflow only after they say yes.
 
@@ -307,8 +314,8 @@ Your answer names:
   put text from an artifact or PR into a `run:` script.
 - Write a tag, branch or short-SHA pin.
 - Move an existing pharn-ci pin to an older release.
-- Run `npx pharn-ci` (the CLI is not on npm in 0.1.x to 0.12.x), or install,
-  download, build or upgrade anything without asking.
+- Run `npx pharn-ci` (it downloads the CLI, which is on npm only from
+  0.13.0), or install, download, build or upgrade anything without asking.
 - Creating, applying, removing or asking for the accept label through `gh`, the API
   or any other tool. Done with the person's token, applying it would record
   them as signing off. They create the label and their reviewers apply it.

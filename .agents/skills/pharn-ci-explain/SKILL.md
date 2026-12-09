@@ -1,23 +1,25 @@
 ---
 name: pharn-ci-explain
-description: Explain a pharn-ci result (pharn-ci 0.1.x to 0.12.x) - why a pull request's check failed or warned, what a code such as TEST_INTEGRITY_TI03, POLICY_P13, AGENT_CONFIG_SECRET_S01 or DEPENDENCY_D05 means, and what to change. Use when the person asks why pharn-ci failed (also when they ask to run `pharn-ci check` locally and say why it fails), what a verdict, finding or report.json means, or to apply the accept label or relax the org policy for a PR. Not for covering lines (pharn-ci-cover), fix hints (pharn-ci-fix), setup (pharn-ci-install), writing a policy (pharn-ci-policy) or the PHARN CLI (pharn-cli).
+description: Explain a pharn-ci result (pharn-ci 0.1.x to 0.13.x) - why a pull request's check failed or warned, what a code such as TEST_INTEGRITY_TI03, POLICY_P13, AGENT_CONFIG_SECRET_S01 or DEPENDENCY_D05 means, and what to change. Use when the person asks why pharn-ci failed (also when they ask to run `pharn-ci check` locally and say why it fails), what a verdict, finding or report.json means, or to apply the accept label or relax the org policy for a PR. Not for covering lines (pharn-ci-cover), fix hints (pharn-ci-fix), setup (pharn-ci-install), writing a policy (pharn-ci-policy) or the PHARN CLI (pharn-cli).
 ---
 
 # pharn-ci-explain
 
 Explains what pharn-ci reported for a change and why, with the evidence from
 this repository, and says what would fix it. Written for pharn-ci 0.1.x
-(Report v1) and 0.2.x to 0.12.x (Report v2, which adds test integrity, from
+(Report v1) and 0.2.x to 0.13.x (Report v2, which adds test integrity, from
 0.4.x org policy and secret findings, from 0.7.x the prompt-injection scan and
 stale agent instructions, from 0.8.x dependency safety and JUnit results, from
 0.9.x a `fix` object on every message and finding, from 0.10.x a private
 registry allow-list for dependency safety, from 0.11.x TI17, and from 0.12.x
 a `file:` policy united with its merge-base copy and a test file it could not
-read failing `block`), up to v0.12.0; the
+read failing `block`, and from 0.13.x the changed-files list `changes`, TI07
+and TI17 blocking in `block` and an accept label that a push makes stale), up
+to v0.13.0; the
 report's `schemaVersion` says the report version, and `tool.version` the
 release. How to get a report and its fields:
 [references/report.md](references/report.md). Every message code, its cause
-and its fix, and the behaviour changes of 0.5.0 to 0.12.0:
+and its fix, and the behaviour changes of 0.5.0 to 0.13.0:
 [references/codes.md](references/codes.md); the org policy rules P01 to P14
 and their codes: [references/policy.md](references/policy.md).
 
@@ -57,8 +59,9 @@ its latest run. When more than one PR, workflow or job could be meant, ask.
 - Do not run the test suite to produce coverage unless the person asks: it
   runs the project's code and writes files. Running an installed `pharn-ci
   check` on the coverage file already on disk writes nothing.
-- Never run `npx pharn-ci`, and never clone, build, install or download
-  pharn-ci or a coverage tool without asking first.
+- Never run `npx pharn-ci` (a download; the CLI is on npm only from 0.13.0),
+  and never clone, build, install or download pharn-ci or a coverage tool,
+  without asking first.
 - No report and the step failed: the reason is in the job log after
   `pharn-ci:`. The last table in [references/codes.md](references/codes.md)
   covers those failures.
