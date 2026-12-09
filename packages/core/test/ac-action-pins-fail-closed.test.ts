@@ -2,7 +2,8 @@
 // a second review of PR 356 found still passing: quotes that pair up in an unexpected way and hid a `uses:` behind a
 // `#` or a `|`, a flow collection whose key ends one line and whose `:` starts the next, an alias used as a key, a
 // local action file outside .github, `[uses:` with its value on the next line, a line break other than \n, a `#`
-// after a no-break space and a `uses:` value the script cannot read. Honest workflows still pass.
+// after a no-break space and a `uses:` value the script cannot read. Its own gate review then found a `|` line inside a
+// split flow collection read as a block scalar, and text after a pinned ref. Honest workflows still pass.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +22,7 @@ const ALIAS = "alias (*) used as a key: write the key plainly, as in uses:";
 const BREAK = "line break other than \\n inside a line: end lines with \\n";
 const EMPTY = "uses: with no value on its line";
 const UNREADABLE = "uses: with a value this script cannot read: write the ref plainly";
+const MORE = "with more text after it: write the ref alone, then a space and a comment";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -160,11 +162,47 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
         `  uses: "actions/setup-node@${SHA}"`,
         "  env: { A: [1, 2], B: '*.txt' }",
         "- uses: ./local",
+        `- { uses: actions/cache@${SHA}, with: { key: x } }`,
+        `- uses: actions/cache@${SHA}`,
+        "  with:",
+        "    key: x",
       ),
     );
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     expect(run.stdout).toContain(OK);
+  });
+
+  it("AC-11: a `|` or `- |` line inside a split flow collection is not read as a block scalar", () => {
+    const open = (quote: string) => `- { name: rock ${quote}n roll, env: { A: ${quote}x }${quote}, B: d`;
+    expectFails(runPins(steps(open("'"), "    |", "      }, uses: actions/checkout@v4 }")), [6, "actions/checkout@v4"]);
+    expectFails(runPins(steps(open('"'), "    >-", "      }, uses: actions/checkout@v4 }")), [
+      6,
+      "actions/checkout@v4",
+    ]);
+    expectFails(runPins(steps(open("'"), "   - |", "      }, uses: actions/checkout@v4 }")), [
+      6,
+      "actions/checkout@v4",
+    ]);
+  });
+
+  it("AC-12: names text right after a pinned ref, on its line or a more-indented next line, and a second @", () => {
+    for (const value of [`a/b@${SHA},main`, `a/b@${SHA}#main`, `'a/b@${SHA} x'`, `a/b@${SHA} main`, `"a/b@${SHA}"x`]) {
+      expectFails(runPins(steps(`- uses: ${value}`)), [4, `a/b@${SHA} ${MORE}`]);
+    }
+    expectFails(runPins(steps(`- { name: x, uses: a/b@${SHA}`, "  }")), [4, `a/b@${SHA} ${MORE}`]);
+    expectFails(runPins(steps(`- uses: a/b@${SHA}`, "    main", "  name: x")), [5, "line continues the ref on line 4"]);
+    expectFails(runPins(steps(`- !!str uses: a/b@${SHA}`, "   main")), [5, "line continues the ref on line 4"]);
+    expectFails(runPins(steps(`- uses: a/b@${SHA}`, "    \u00a0")), [5, "line continues the ref on line 4"]);
+    expectFails(runPins(steps(`- uses: a/b@v4c/d@${SHA}`)), [4, `a/b@v4c/d@${SHA}`]);
+  });
+
+  it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {
+    const run = runFiles({ ".github/actions/node_modules/x/action.yml": steps("- uses: actions/checkout@v4") });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(
+      `${join(".github", "actions", "node_modules", "x", "action.yml")}:4  actions/checkout@v4`,
+    );
   });
 
   it("AC-10: still names each rule's line after a long run of the text it reads", () => {

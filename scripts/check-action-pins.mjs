@@ -3,9 +3,9 @@
 // Local actions (./...) are fine. It reads the files under .github/workflows and .github/actions and every action.yml
 // or action.yaml in the repository (a step can run a local action from any directory, the root action.yml included).
 // A line this script cannot read as written fails too: a double-quoted key with an escape (`"\x75ses":` is `uses`),
-// the explicit-key marker `?`, an alias used as a key, a key whose `:` starts the next line, a quoted value or a flow
-// collection that does not close on its line, and a line break other than \n. A false positive is preferred over a
-// miss. Run from the repo root: node scripts/check-action-pins.mjs
+// the explicit-key marker `?`, an alias used as a key, a key whose `:` starts the next line, a quoted value that may not
+// close on its line, a flow collection it sees left open, text right after a ref, and a line break other than \n. A
+// false positive is preferred over a miss. Run from the repo root: node scripts/check-action-pins.mjs
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,14 @@ const SHA = /^[0-9a-f]{40}$/;
 // `- { uses: actions/checkout@v4 }` or a flow sequence such as `[uses: actions/checkout@v4]`. A false positive (a
 // quoted string that holds "uses:") is preferred over a miss. The ref ends at `}`, `]` or `,`; a ref cut short there
 // has no `@<sha>` left and still fails, and so does an empty one (`uses: \u00a0"#"`, a value this script cannot read).
-const USES = /(?:^|[\s[{,-])["']?uses["']?\s*:\s*['"]?([^\s'"#,}\]]*)/g;
+// What follows the ref is checked too (REF_END), so `@<sha>,main` or `'…@<sha> x'` cannot pass as `@<sha>`.
+const USES = /(?:^|[\s[{,-])["']?uses["']?\s*:\s*(['"]?)([^\s'"#,}\]]*)/g;
+// What may follow a ref (after its closing quote, if it has one): blanks to the end of the line, or blanks and a
+// comment; in a flow collection only `,`, `}` or `]`, since a ref that ends the line leaves the collection open.
+// Anything else is part of the value YAML reads. A plain value can also go on in a more-indented next line, which is
+// checked when that line comes.
+const REF_END = /[ \t]*$|[ \t]+#/y;
+const REF_END_FLOW = /[ \t]*[,}\]]/y;
 // A `uses` key with no value on its line: the value is on the next line, only a comment follows, or a flow collection
 // is split after the key. The `:` may be followed by blanks, one quote and a comment, each matched one way only.
 const USES_EMPTY = /(?:^|[\s[{,-])["']?uses["']?\s*:[ \t]*(?:["'][ \t]*)?(?:#.*)?$/s;
@@ -39,9 +46,12 @@ const KEY_SPLIT = /^\s*:/;
 // Line breaks other than \n that some YAML parsers read as one (YAML 1.1 counts U+0085, U+2028 and U+2029): a line this
 // script reads whole could be two lines to GitHub.
 const OTHER_BREAK = /[\r\u0085\u2028\u2029]/;
-// A line that opens a block scalar (`run: |`, `script: >-`, `- |`): its more-indented lines are text, not keys.
+// A line that opens a block scalar as a mapping value (`run: |`, `script: >-`): its more-indented lines are text, not
+// keys. Only the `key: |` form counts: inside a flow collection YAML rejects it, while a bare `|` or `- |` can be text
+// that continues a plain value of a flow collection split over lines (CORE-425 second review). A `- |` block scalar is
+// read line by line, which can only add a false positive.
 const BLOCK_SCALAR = /^([ \t]*)((?:-[ \t]+)*)(.*)$/s;
-const BLOCK_INDICATOR = /(?:^|:[ \t])[ \t]*[|>][0-9+-]*$/;
+const BLOCK_INDICATOR = /:[ \t][ \t]*[|>][0-9+-]*$/;
 // A quote opens a scalar only where a node starts: at the line start, after white space or after one of `{ [ , :`.
 const OPENS_AFTER = /[\s{[,:]/;
 const bad = [];
@@ -86,7 +96,11 @@ function quoteMayStayOpen(text) {
   return false;
 }
 
-/** How many flow collections (`{`, `[`) are still open at the end of `text`; brackets inside quotes do not count. */
+/**
+ * How many flow collections (`{`, `[`) are still open at the end of `text`; brackets inside quotes do not count. Quotes
+ * are paired one way here, so a desync can hide an open collection: this rule is a second line of defence, and the
+ * rules that keep a split collection from hiding a key are KEY_SPLIT, the comment cut and the `key: |` block form.
+ */
 function flowDepth(text) {
   let quote = "";
   let depth = 0;
@@ -121,28 +135,53 @@ function indentOf(line) {
 function check(file) {
   // While inside a block scalar: the column of its key; a later line indented further (or blank) is scalar text.
   let blockKeyColumn = -1;
+  // After a pinned ref: the column its key node starts at (after the indent and any `- `, so before a tag or an anchor
+  // too) and its line. A later line indented further continues the value.
+  let refKeyColumn = -1;
+  let refLine = 0;
   readFileSync(file, "utf8")
     .split("\n")
     .forEach((rawLine, index) => {
       const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
       const flag = (message) => bad.push(`${file}:${index + 1}  ${message}`);
       if (OTHER_BREAK.test(line)) flag("line break other than \\n inside a line: end lines with \\n");
+      if (refKeyColumn >= 0 && !/^[ \t]*(?:#|$)/.test(line)) {
+        const continues = /^[ \t]*/.exec(line)[0].length > refKeyColumn;
+        if (continues) flag(`line continues the ref on line ${refLine}: keep the ref on one line`);
+        refKeyColumn = -1;
+      }
       if (blockKeyColumn >= 0) {
-        if (line.trim() === "" || indentOf(line) > blockKeyColumn) return;
+        if (/^[ \t]*$/.test(line) || indentOf(line) > blockKeyColumn) return;
         blockKeyColumn = -1;
       }
       const { text, certain } = readable(line);
       const empty = USES_EMPTY.test(text);
       if (empty) flag("uses: with no value on its line");
+      const flowAt = text.search(/[[{]/);
       for (const match of text.matchAll(USES)) {
-        const ref = match[1];
+        const [, quote, ref] = match;
         if (ref === "") {
           if (!empty) flag("uses: with a value this script cannot read: write the ref plainly");
           continue;
         }
         if (ref.startsWith("./")) continue;
         const at = ref.lastIndexOf("@");
-        if (at === -1 || !SHA.test(ref.slice(at + 1))) flag(ref);
+        if (at === -1 || ref.indexOf("@") !== at || !SHA.test(ref.slice(at + 1))) {
+          flag(ref);
+          continue;
+        }
+        let end = match.index + match[0].length;
+        if (quote !== "" && text[end++] !== quote) end = -1;
+        const inFlow = flowAt !== -1 && flowAt <= match.index;
+        const tail = inFlow ? REF_END_FLOW : REF_END;
+        tail.lastIndex = end;
+        if (end < 0 || !tail.test(text)) {
+          flag(`${ref} with more text after it: write the ref alone, then a space and a comment`);
+        } else if (!inFlow) {
+          const [, indent, dashes] = BLOCK_SCALAR.exec(text);
+          refKeyColumn = indent.length + dashes.length;
+          refLine = index + 1;
+        }
       }
       if (ESCAPED_KEY.test(text)) flag("quoted key with an escape (\\): write the key plainly, as in uses:");
       if (EXPLICIT_KEY.test(text)) flag("explicit key (?): write the key plainly, as in uses:");
@@ -161,7 +200,7 @@ function check(file) {
     });
 }
 
-function walk(dir, keep) {
+function walk(dir, keep, skip = []) {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -171,7 +210,7 @@ function walk(dir, keep) {
   }
   return entries.flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === ".git" || entry.name === "node_modules" ? [] : walk(path, keep);
+    if (entry.isDirectory()) return skip.includes(entry.name) ? [] : walk(path, keep, skip);
     return keep(entry.name) ? [path] : [];
   });
 }
@@ -186,7 +225,7 @@ function actionFiles() {
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 256 * 1024 * 1024,
   });
-  if (git.status !== 0 || git.error) return walk(".", (name) => ACTION_FILE.test(name));
+  if (git.status !== 0 || git.error) return walk(".", (name) => ACTION_FILE.test(name), [".git", "node_modules"]);
   return git.stdout.split("\0").filter((path) => path !== "" && ACTION_FILE.test(path.split("/").pop()));
 }
 
