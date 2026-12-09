@@ -189,23 +189,25 @@ describe("README.md", () => {
 
 describe("CHANGELOG.md", () => {
   // The release PR moves the Unreleased entries under the new `## [X.Y.Z]` heading (docs/RELEASING.md), so the entries
-  // are read from Unreleased and, once moved, from the first release section; `Release verify` runs this test then.
+  // are read from Unreleased or, once moved, from the release section that holds them, through every later release;
+  // `Release verify` runs this test each time.
   it("AC-18: Unreleased / Added has an entry for the npm package and one for the base fallback, each naming CORE-418", () => {
-    const changelog = read("CHANGELOG.md");
-    /** The list items under `### Added` in the `## …` section `heading` starts. */
-    const addedItems = (heading: RegExp): string[] => {
-      const lines = section(changelog, heading).split("\n");
-      const added = lines.findIndex((line) => line.trim() === "### Added");
+    const lines = read("CHANGELOG.md").split("\n");
+    /** The list items under `### Added` in the `## ` section that starts at line `start`. */
+    const addedItems = (start: number): string[] => {
+      const rest = lines.slice(start + 1);
+      const end = rest.findIndex((line) => /^## /.test(line));
+      const body = end === -1 ? rest : rest.slice(0, end);
+      const added = body.findIndex((line) => line.trim() === "### Added");
       if (added === -1) return [];
-      const rest = lines.slice(added + 1);
-      const next = rest.findIndex((line) => /^### /.test(line));
-      return listItems((next === -1 ? rest : rest.slice(0, next)).join("\n"));
+      const after = body.slice(added + 1);
+      const next = after.findIndex((line) => /^### /.test(line));
+      return listItems((next === -1 ? after : after.slice(0, next)).join("\n"));
     };
-    const unreleased = addedItems(/^## \[Unreleased\]/);
-    const items = unreleased.some((item) => item.includes("CORE-418"))
-      ? unreleased
-      : addedItems(/^## \[\d+\.\d+\.\d+\]/);
-    expect(items.length, "Unreleased (or the first release section) has an Added list").toBeGreaterThan(0);
+    // Unreleased first, then each release section in order; the first whose Added list names CORE-418 is read.
+    const starts = lines.flatMap((line, i) => (/^## \[(?:Unreleased|\d+\.\d+\.\d+)\]/.test(line) ? [i] : []));
+    const items = starts.map(addedItems).find((list) => list.some((item) => item.includes("CORE-418"))) ?? [];
+    expect(items.length, "Unreleased or a release section has an Added list naming CORE-418").toBeGreaterThan(0);
 
     const npm = items.findIndex(
       (item) => item.includes("CORE-418") && /\bnpm\b/.test(item) && item.includes("pharn-ci") && /publish/i.test(item),
