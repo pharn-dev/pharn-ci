@@ -1,0 +1,7 @@
+# Agent instructions
+
+Type-check with `npm run tsc --if-present` before you commit.
+
+Or run `npm run --if-present tsc`.
+
+Run `npm run tsc -- --if-present` to pass the flag to the script.

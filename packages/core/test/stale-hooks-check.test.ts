@@ -64,7 +64,10 @@ describe("check() and stale hook commands (CORE-627)", () => {
     );
     // The message holds fixed words, the path and the line only, never the command.
     expect(messages[0]?.text).not.toContain("tsc");
-    expect(report.setupHealth?.stale[0]?.fix?.hint).toContain("hook command");
+    // The hint is SI01's fix-table hint, the same for an instruction file and a settings file.
+    expect(report.setupHealth?.stale[0]?.fix?.hint).toBe(
+      "Update this agent instruction so the command names a script in the root package.json or a target in the root Makefile, or remove it.",
+    );
   });
 
   it("AC-1 must not trigger: the script is present, so nothing is reported and the report is the one without the sources", () => {
@@ -185,14 +188,14 @@ describe("check() and stale hook commands (CORE-627)", () => {
     expect(unavailable.setupHealth).toBeUndefined();
   });
 
-  it("the comment lists a hook finding under Instructions with the settings path, the line and the hint that names hook commands", () => {
+  it("the comment lists a hook finding under Instructions with the settings path, the line and SI01's hint", () => {
     const report = check(input(touched, sources(fixture("stale-hooks/settings-npm-script.json.txt"))));
     const markdown = renderMarkdown(report);
     expect(markdown).toContain("### 📄 Instructions");
     expect(markdown).toContain(
       "- ⚠️ **SI01** `.claude/settings.json:12` — command `npm run tsc` is not defined in the root package.json or Makefile",
     );
-    expect(markdown).toContain("- SI01 hint: Update this agent instruction or hook command so the command names");
+    expect(markdown).toContain("- SI01 hint: Update this agent instruction so the command names");
   });
 
   // The repository's own settings file belongs to the workflow tooling, not the product, so its presence is not

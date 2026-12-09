@@ -121,12 +121,9 @@ export const SIGNAL_FIXES: Readonly<Record<FixSignalId, FixEntry>> = {
   },
   SI01: {
     kind: "none",
-    hint: "Update this agent instruction or hook command so the command names a script in the root package.json or a target in the root Makefile, or remove it.",
+    hint: "Update this agent instruction so the command names a script in the root package.json or a target in the root Makefile, or remove it.",
   },
-  SI02: {
-    kind: "none",
-    hint: "Update this agent instruction or hook command so it names a script, path or file that exists.",
-  },
+  SI02: { kind: "none", hint: "Update this agent instruction so it names a script, path or file that exists." },
   SI03: { kind: "none", hint: "Update this agent instruction so it names a script, path or file that exists." },
   SI04: {
     kind: "none",

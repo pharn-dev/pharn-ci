@@ -28,7 +28,8 @@ instruction kinds: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursor/rules`, `.cla
   glob, a backtick, a backslash, a comment or any other `$VAR` makes it name nothing, and so does a bare binary on the
   `PATH`, an absolute or `~` path, and the arguments of `touch`, `mkdir`, `rm`, `cp`, `mv`, `ln`, `tee`, `echo` and
   `printf`. No org policy is needed, and P06 still counts a stale hook as present. `npm run x` is compared with the
-  scripts alone, in hooks and instruction files alike: npm runs no binary through `run`.
+  scripts alone, in hooks and instruction files alike: npm runs no binary through `run`. `npm run x --if-present` is
+  not compared, since npm then exits 0 when there is no `x` script.
 - **SI04**: not emitted since the release after v0.11.0. It reported an instruction file whose last commit was more
   than 90 days older than HEAD's commit while the change edited a file it named; it needed the history, so on the
   default shallow checkout it was silent, and it cost a `git log` call per file. The `SETUP_STALE_SI04` code stays in

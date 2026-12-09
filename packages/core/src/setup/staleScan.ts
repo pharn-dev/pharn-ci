@@ -417,7 +417,23 @@ function scriptOf(
   if (word.includes("/") || word.startsWith(".")) return null;
   if (manager === "bun" && word.includes(".")) return null;
   for (let j = i + 1; j < words.length; j++) if (isWorkspaceFlag(words[j] as string)) return null;
+  if (manager === "npm" && ifPresentAfter(words, i + 1)) return null;
   return isSafeScriptName(word) ? { name: word, index: i } : null;
+}
+
+/**
+ * Whether npm's `--if-present` (or `--if-present=true`) comes before any `--` from `from` on: `npm run x --if-present`
+ * exits 0 when there is no `x` script, so it names no missing script. A flag before the script name already stops the
+ * check; pnpm reads `--if-present` only there and passes it to the script after the name, as bun does, and yarn has
+ * no such flag.
+ */
+function ifPresentAfter(words: readonly string[], from: number): boolean {
+  for (let j = from; j < words.length; j++) {
+    const word = words[j] as string;
+    if (word === "--") return false;
+    if (word === "--if-present" || word === "--if-present=true") return true;
+  }
+  return false;
 }
 
 /** The targets a `make` command names with the index of each word, or none when it changes the makefile or directory. */

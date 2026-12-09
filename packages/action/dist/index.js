@@ -25787,12 +25787,9 @@ var SIGNAL_FIXES = {
   },
   SI01: {
     kind: "none",
-    hint: "Update this agent instruction or hook command so the command names a script in the root package.json or a target in the root Makefile, or remove it."
+    hint: "Update this agent instruction so the command names a script in the root package.json or a target in the root Makefile, or remove it."
   },
-  SI02: {
-    kind: "none",
-    hint: "Update this agent instruction or hook command so it names a script, path or file that exists."
-  },
+  SI02: { kind: "none", hint: "Update this agent instruction so it names a script, path or file that exists." },
   SI03: { kind: "none", hint: "Update this agent instruction so it names a script, path or file that exists." },
   SI04: {
     kind: "none",
@@ -40746,7 +40743,16 @@ function scriptOf(manager, words, at) {
   if (word.includes("/") || word.startsWith(".")) return null;
   if (manager === "bun" && word.includes(".")) return null;
   for (let j = i + 1; j < words.length; j++) if (isWorkspaceFlag(words[j])) return null;
+  if (manager === "npm" && ifPresentAfter(words, i + 1)) return null;
   return isSafeScriptName(word) ? { name: word, index: i } : null;
+}
+function ifPresentAfter(words, from) {
+  for (let j = from; j < words.length; j++) {
+    const word = words[j];
+    if (word === "--") return false;
+    if (word === "--if-present" || word === "--if-present=true") return true;
+  }
+  return false;
 }
 function makeTargetsOf(words, at) {
   const targets = [];
@@ -41431,13 +41437,54 @@ function commandToken(manager, name) {
   if (manager === "make") return isSafeTargetName(name) ? `make ${name}` : void 0;
   return isSafeScriptName(name) ? `${manager} run ${name}` : void 0;
 }
-function hookCandidates(reference, anchor) {
+function hookCandidates(reference, anchor, anchorNormalized) {
+  if (anchorNormalized) return anchor === "" ? [reference.token] : [anchor + reference.token, reference.token];
   const out = [];
   const inProject = normalize3(anchor + reference.token);
   if (inProject !== null) out.push(inProject);
   const atRoot = normalize3(reference.token);
   if (atRoot !== null && atRoot !== inProject) out.push(atRoot);
   return out;
+}
+var withinFileOrder = (line, token, finding2) => line - finding2.line || byCodeUnit(token, finding2.token ?? "");
+function offerFinding(pending, id, path, line, kind, token) {
+  let byId = pending.get(path);
+  if (byId === void 0) {
+    byId = /* @__PURE__ */ new Map();
+    pending.set(path, byId);
+  }
+  let entry = byId.get(id);
+  if (entry === void 0) {
+    entry = { kept: [], seen: /* @__PURE__ */ new Map(), distinct: 0 };
+    byId.set(id, entry);
+  }
+  const key = token ?? "";
+  let tokens2 = entry.seen.get(line);
+  if (tokens2 === void 0) {
+    tokens2 = /* @__PURE__ */ new Set();
+    entry.seen.set(line, tokens2);
+  }
+  if (tokens2.has(key)) return;
+  tokens2.add(key);
+  entry.distinct++;
+  const { kept } = entry;
+  if (kept.length >= MAX_STALE_PER_FILE) {
+    if (withinFileOrder(line, key, kept[kept.length - 1]) > 0) return;
+    kept.pop();
+  }
+  let at = kept.length;
+  while (at > 0 && withinFileOrder(line, key, kept[at - 1]) < 0) at--;
+  kept.splice(at, 0, { id, path, line, kind, ...token === void 0 ? {} : { token } });
+}
+function settleFindings(pending, path, found2, omitted) {
+  const byId = pending.get(path);
+  if (byId === void 0) return;
+  pending.delete(path);
+  for (const [id, entry] of byId) {
+    for (const finding2 of entry.kept) found2.push(finding2);
+    const left = entry.distinct - entry.kept.length;
+    if (left > 0) omitted[id] = (omitted[id] ?? 0) + left;
+  }
 }
 function detectStaleInstructions(input) {
   const { sources, diff } = input;
@@ -41452,6 +41499,8 @@ function detectStaleInstructions(input) {
   const baseTargets = targetsAt(sources.makefile?.base);
   const dependencies2 = headScripts?.binaries ?? /* @__PURE__ */ new Set();
   const found2 = [];
+  const pending = /* @__PURE__ */ new Map();
+  const omittedEarly = {};
   const commandFinding = (command, path, touched) => {
     let stale;
     let removed;
@@ -41465,8 +41514,7 @@ function detectStaleInstructions(input) {
       removed = baseScripts?.scripts.has(command.name) === true;
     }
     if (!stale || !(touched || removed)) return;
-    const token = commandToken(command.manager, command.name);
-    found2.push({ id: "SI01", path, line: command.line, kind: "command", ...token === void 0 ? {} : { token } });
+    offerFinding(pending, "SI01", path, command.line, "command", commandToken(command.manager, command.name));
   };
   for (const file of staleInstructionFiles(input.agentSetup)) {
     const text = texts.get(file.path);
@@ -41483,14 +41531,8 @@ function detectStaleInstructions(input) {
       const removed = removedByChange(reference, candidates, facts);
       if (!removed && !pathShaped(reference, candidates, dir, index, dependencies2)) continue;
       if (exists2(reference, candidates, index) || !(fileTouched || removed)) continue;
-      const token = referenceToken(reference, candidates);
-      found2.push({
-        id: reference.kind === "path" ? "SI02" : "SI03",
-        path: file.path,
-        line: reference.line,
-        kind: reference.kind,
-        ...token === void 0 ? {} : { token }
-      });
+      const id = reference.kind === "path" ? "SI02" : "SI03";
+      offerFinding(pending, id, file.path, reference.line, reference.kind, referenceToken(reference, candidates));
     }
   }
   for (const path of staleSettingsPaths(input.repoFiles)) {
@@ -41498,25 +41540,27 @@ function detectStaleInstructions(input) {
     if (text === void 0) continue;
     const fileTouched = facts.touched.has(path);
     const anchor = settingsUnitAnchor(path);
+    const anchorNormalized = anchor === "" || normalize3(anchor) + "/" === anchor;
     const tokens2 = scanHookCommands(text);
     if (anchor === "") for (const command of tokens2.commands) commandFinding(command, path, fileTouched);
     for (const reference of tokens2.references) {
-      const candidates = hookCandidates(reference, anchor);
+      const candidates = hookCandidates(reference, anchor, anchorNormalized);
       if (candidates.length === 0) continue;
       const removed = candidates.some((candidate) => facts.removed.has(candidate));
       if (!removed && candidates.every((c) => throughUntrackedDotDir(c, reference.extensionless, index))) continue;
       if (candidates.some((c) => index.files.has(c) || index.dirs.has(c)) || !(fileTouched || removed)) continue;
       const token = candidates[0];
-      found2.push({
-        id: "SI02",
-        path,
-        line: reference.line,
-        kind: "path",
-        ...isSafePathToken(token) ? { token } : {}
-      });
+      offerFinding(pending, "SI02", path, reference.line, "path", isSafePathToken(token) ? token : void 0);
     }
+    settleFindings(pending, path, found2, omittedEarly);
   }
-  return capStale(found2);
+  for (const path of [...pending.keys()]) settleFindings(pending, path, found2, omittedEarly);
+  const capped = capStale(found2);
+  for (const id of STALE_IDS) {
+    const early = omittedEarly[id];
+    if (early !== void 0) capped.omitted[id] = (capped.omitted[id] ?? 0) + early;
+  }
+  return capped;
 }
 function capStale(found2) {
   const seen = /* @__PURE__ */ new Set();

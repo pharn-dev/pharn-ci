@@ -2019,7 +2019,8 @@ instruction file that went old next to the code it describes is not reported. Wh
   targets, and only for instruction files that apply to the whole repository. A nested `package.json` in a monorepo,
   scripts defined in a workspace package, a non-root `Makefile`, a `Taskfile`, a `justfile`, `turbo` or `nx` tasks,
   `composer`, `cargo`, `poetry` and `npx` commands are not compared. A command with a workspace flag (`--filter`, `-w`,
-  `-r`, `--prefix`, `-C`) or after a `cd` is skipped.
+  `-r`, `--prefix`, `-C`) or after a `cd` is skipped, and so is `npm run x --if-present`, since npm then exits 0
+  when there is no `x` script (pnpm passes the flag after the script name to the script, and yarn has no such flag).
 - **Builtins and binaries are guessed.** pnpm's and yarn's own commands and a fixed list of common binaries
   (`tsc`, `eslint`, `vitest`, ...) plus every dependency name are never called missing scripts, so `pnpm misspelled`
   is reported only when it is none of those. `npm run x`, `bun run x`, `pnpm run x` and `yarn run x` always name a
