@@ -16,19 +16,6 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-const canSymlink = (() => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "pharn-ci-head-link-probe-")));
-  try {
-    writeFileSync(join(dir, "target"), "x");
-    symlinkSync("target", join(dir, "link"));
-    return true;
-  } catch {
-    return false;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-})();
-
 interface Repo {
   dir: string;
   sh(...args: string[]): string;
@@ -117,7 +104,7 @@ describe("readConfigFileAt at HEAD", () => {
     expect(await read(repo, "config/deep/ci.yml", "head")).toEqual({ kind: "absent" });
   });
 
-  it.skipIf(!canSymlink)("is unreadable for a symbolic link at the path", async () => {
+  it("is unreadable for a symbolic link at the path", async () => {
     const repo = makeRepo(
       (r) => r.write(CONFIG, BASE_TEXT),
       (r) => {
@@ -129,7 +116,7 @@ describe("readConfigFileAt at HEAD", () => {
     expect(await read(repo, CONFIG, "head")).toEqual({ kind: "unreadable" });
   });
 
-  it.skipIf(!canSymlink)("is unreadable for a directory on the way replaced by a committed symbolic link", async () => {
+  it("is unreadable for a directory on the way replaced by a committed symbolic link", async () => {
     const repo = makeRepo(
       (r) => r.write(CONFIG, BASE_TEXT),
       (r) => {
@@ -191,18 +178,15 @@ describe("readConfigFileAt at HEAD", () => {
     expect(await read(repo, ".pharn/./ci.yml", "head")).toEqual({ kind: "unreadable" });
   });
 
-  it.skipIf(!canSymlink)(
-    "differs from the merge-base read for a link on the way: absent at the merge base, unreadable at HEAD",
-    async () => {
-      const repo = makeRepo(
-        (r) => {
-          r.write("conf/ci.yml", BASE_TEXT);
-          symlinkSync("conf", join(r.dir, ".pharn"));
-        },
-        (r) => r.write("README.md", "x\n"),
-      );
-      expect(await read(repo, CONFIG)).toEqual({ kind: "absent" });
-      expect(await read(repo, CONFIG, "head")).toEqual({ kind: "unreadable" });
-    },
-  );
+  it("differs from the merge-base read for a link on the way: absent at the merge base, unreadable at HEAD", async () => {
+    const repo = makeRepo(
+      (r) => {
+        r.write("conf/ci.yml", BASE_TEXT);
+        symlinkSync("conf", join(r.dir, ".pharn"));
+      },
+      (r) => r.write("README.md", "x\n"),
+    );
+    expect(await read(repo, CONFIG)).toEqual({ kind: "absent" });
+    expect(await read(repo, CONFIG, "head")).toEqual({ kind: "unreadable" });
+  });
 });

@@ -18,19 +18,6 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-const canSymlink = (() => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "pharn-ci-copies-link-probe-")));
-  try {
-    writeFileSync(join(dir, "target"), "x");
-    symlinkSync("target", join(dir, "link"));
-    return true;
-  } catch {
-    return false;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-})();
-
 const CONFIG = ".pharn/ci.yml";
 const BASE_TEXT = "coverage:\n  threshold: 90\n  exclude:\n    - dist/**\n";
 const HEAD_TEXT = "coverage:\n  threshold: 50\n  exclude:\n    - dist/**\n";
@@ -174,24 +161,21 @@ describe("loadConfigInUse: committedConfigCopies", () => {
     expect(result.baseConfigExclude).toEqual(["dist/**"]);
   });
 
-  it.skipIf(!canSymlink)(
-    "gives no field for a config directory replaced at HEAD by a committed symbolic link",
-    async () => {
-      const repo = makeRepo(
-        (r) => r.write(CONFIG, BASE_TEXT),
-        (r) => {
-          r.sh("rm", "-q", "-r", ".pharn");
-          r.write("conf/ci.yml", `# one\n# two\n# three\n${HEAD_TEXT}    - src/**\n`);
-          symlinkSync("conf", join(r.dir, ".pharn"));
-        },
-      );
-      const { result, diffText } = await load(repo);
-      // The diff says the config was deleted, and HEAD's tree has an entry `.pharn`, a link: an unknown copy.
-      expect(diffText).toContain("deleted file mode");
-      expect(result.configSource).toBe("merge-base");
-      expect(result.committedConfigCopies).toBeUndefined();
-    },
-  );
+  it("gives no field for a config directory replaced at HEAD by a committed symbolic link", async () => {
+    const repo = makeRepo(
+      (r) => r.write(CONFIG, BASE_TEXT),
+      (r) => {
+        r.sh("rm", "-q", "-r", ".pharn");
+        r.write("conf/ci.yml", `# one\n# two\n# three\n${HEAD_TEXT}    - src/**\n`);
+        symlinkSync("conf", join(r.dir, ".pharn"));
+      },
+    );
+    const { result, diffText } = await load(repo);
+    // The diff says the config was deleted, and HEAD's tree has an entry `.pharn`, a link: an unknown copy.
+    expect(diffText).toContain("deleted file mode");
+    expect(result.configSource).toBe("merge-base");
+    expect(result.committedConfigCopies).toBeUndefined();
+  });
 
   it("a head object the clone does not hold is an unknown copy: no field, and check() keeps today's TI14 signal", async () => {
     const repo = makeRepo(

@@ -17,19 +17,6 @@ const CONFIG = ".pharn/ci.yml";
 const LCOV = "SF:src/app.ts\nDA:1,1\nend_of_record\n";
 const EXCLUSION_DETAIL =
   "A coverage exclusion was added to the check config, so changed files it matches leave diff coverage.";
-const canSymlink = (() => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "pharn-ci-ti14-fallback-probe-")));
-  try {
-    writeFileSync(join(dir, "target"), "x");
-    symlinkSync("target", join(dir, "link"));
-    return true;
-  } catch {
-    return false;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-})();
-
 interface Repo {
   dir: string;
   baseSha: string;
@@ -215,20 +202,18 @@ beforeAll(() => {
     put(CONFIG, "coverage:\n  threshold: 50\n  exclude: dist/**\n"),
   );
   // A symbolic link at HEAD: other.yml holds the lowered threshold, ci.yml links to it.
-  if (canSymlink) {
-    linkAtHead = repository({ [CONFIG]: `${THRESHOLD_90}  exclude:\n    - dist/**\n` }, (sh, put, dir) => {
-      sh("rm", "-q", CONFIG);
-      put(".pharn/other.yml", THRESHOLD_50);
-      symlinkSync("other.yml", join(dir, CONFIG));
-    });
-    // The config's directory replaced at HEAD by a committed link: `.pharn` is a link to `conf`.
-    dirLinkAtHead = repository({ [CONFIG]: "coverage:\n  exclude:\n    - dist/**\n" }, (sh, put, dir) => {
-      sh("rm", "-q", "-r", ".pharn");
-      const header = "# one\n# two\n# three\n";
-      put("conf/ci.yml", `${header}coverage:\n  format: lcov\n  exclude:\n    - dist/**\n    - src/**\n`);
-      symlinkSync("conf", join(dir, ".pharn"));
-    });
-  }
+  linkAtHead = repository({ [CONFIG]: `${THRESHOLD_90}  exclude:\n    - dist/**\n` }, (sh, put, dir) => {
+    sh("rm", "-q", CONFIG);
+    put(".pharn/other.yml", THRESHOLD_50);
+    symlinkSync("other.yml", join(dir, CONFIG));
+  });
+  // The config's directory replaced at HEAD by a committed link: `.pharn` is a link to `conf`.
+  dirLinkAtHead = repository({ [CONFIG]: "coverage:\n  exclude:\n    - dist/**\n" }, (sh, put, dir) => {
+    sh("rm", "-q", "-r", ".pharn");
+    const header = "# one\n# two\n# three\n";
+    put("conf/ci.yml", `${header}coverage:\n  format: lcov\n  exclude:\n    - dist/**\n    - src/**\n`);
+    symlinkSync("conf", join(dir, ".pharn"));
+  });
   // A head copy that is not UTF-8: a comment line holding the byte 0xE9.
   notUtf8 = repository({ [CONFIG]: THRESHOLD_90 }, (_sh, put) =>
     put(CONFIG, Buffer.concat([Buffer.from(THRESHOLD_50), Buffer.from([0x23, 0x20, 0xe9, 0x0a])])),
@@ -255,39 +240,31 @@ describe("CORE-426: an unknown copy keeps today's TI14 finding", () => {
     await expectFinding(unparseable, 2, LOWERED_90_50);
   }, 60_000);
 
-  it.skipIf(!canSymlink)(
-    "a symbolic link at HEAD is never followed: the threshold is read as removed",
-    async () => {
-      await expectFinding(linkAtHead, 2, "Coverage threshold removed (it was 90).");
-    },
-    60_000,
-  );
+  it("a symbolic link at HEAD is never followed: the threshold is read as removed", async () => {
+    await expectFinding(linkAtHead, 2, "Coverage threshold removed (it was 90).");
+  }, 60_000);
 
-  it.skipIf(!canSymlink)(
-    "the config's directory replaced at HEAD by a committed link gives the diff lines' finding, never a deleted config",
-    async () => {
-      await expectFinding(dirLinkAtHead, null, EXCLUSION_DETAIL);
-      // The finding does not come from the copies: node-io gives none for this run.
-      const git = (args: string[]) => runGit(dirLinkAtHead.dir, args);
-      const deps = {
-        git,
-        gitBatch: (args: string[], input: string) => runGitBatch(dirLinkAtHead.dir, args, input),
-        readFile,
-      };
-      const diff = parseUnifiedDiff(await git(gitDiffArgs(dirLinkAtHead.baseSha, "HEAD")));
-      const loaded = await loadConfigInUse(deps, {
-        path: join(dirLinkAtHead.dir, CONFIG),
-        name: CONFIG,
-        explicit: false,
-        configPath: undefined,
-        repoRoot: dirLinkAtHead.dir,
-        diff,
-        revisions: runRevisions(deps, dirLinkAtHead.baseSha),
-      });
-      expect(loaded.committedConfigCopies).toBeUndefined();
-    },
-    60_000,
-  );
+  it("the config's directory replaced at HEAD by a committed link gives the diff lines' finding, never a deleted config", async () => {
+    await expectFinding(dirLinkAtHead, null, EXCLUSION_DETAIL);
+    // The finding does not come from the copies: node-io gives none for this run.
+    const git = (args: string[]) => runGit(dirLinkAtHead.dir, args);
+    const deps = {
+      git,
+      gitBatch: (args: string[], input: string) => runGitBatch(dirLinkAtHead.dir, args, input),
+      readFile,
+    };
+    const diff = parseUnifiedDiff(await git(gitDiffArgs(dirLinkAtHead.baseSha, "HEAD")));
+    const loaded = await loadConfigInUse(deps, {
+      path: join(dirLinkAtHead.dir, CONFIG),
+      name: CONFIG,
+      explicit: false,
+      configPath: undefined,
+      repoRoot: dirLinkAtHead.dir,
+      diff,
+      revisions: runRevisions(deps, dirLinkAtHead.baseSha),
+    });
+    expect(loaded.committedConfigCopies).toBeUndefined();
+  }, 60_000);
 
   it("a head copy that is not UTF-8", async () => {
     await expectFinding(notUtf8, 2, LOWERED_90_50);
