@@ -1,0 +1,214 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "ti04-test-index-2",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "ti04-test-index-2",
+    "spec_content_hash": "499d260eefb8446882f9770fdef724d2353041355fb6dc0c2a4760ee14ef4df7"
+  },
+  "mapping": {
+    "path": "pharn/features/ti04-test-index-2/AC-TESTS.md",
+    "sha256": "e1581da92585672f84aabcfd26cac6aaf5226826b8a58e5858b863853c0d9e45"
+  },
+  "files": [
+    {
+      "path": "packages/cli/test/ac-ti04idx-cli.test.ts",
+      "sha256": "bd743649d094dcf9585b9f992076a08d63867c7916142337b859ed2ba393b224"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-added-fallback.test.ts",
+      "sha256": "2577cd5f5daee74f5ca77b3747c419435822b9d5e9acba61f44e24c8174a9b26"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-added.test.ts",
+      "sha256": "cc5f558875c5850f500c08a66564a8d2ebd9713034046d781c940321b3c00482"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-alias-decl.test.ts",
+      "sha256": "0d6b64a4cc7cd99840a388da7fd2853a4b999a018540ab7e62727ad0d7591589"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-caps.test.ts",
+      "sha256": "6ffaf501a7f332cc28474dfe578701b130796d2eb49336563197f027194b387c"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-docs.test.ts",
+      "sha256": "cb5c2bffbda706bb73f2125254929acd4d229144dbf86f01b3901613d05da321"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-fallback.test.ts",
+      "sha256": "a3a6f97d52ddbeb7ce123e1b28e6a1527a6ad86a6b758435d062f4dc37c0894e"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-forms.test.ts",
+      "sha256": "9e5ec47e7e8e54179bbbac3a633825fafc54d346e0b106b3f42ad59253527d2b"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-growth.test.ts",
+      "sha256": "38d1d36829d14d738e47a8ee5d218618fca7672a842b427febf840cc6e9bef63"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-identity.test.ts",
+      "sha256": "aa1d90b4bceb355daad84cdd21c1eb6ab38dff7caba489e4efbbb8c2483aa20a"
+    },
+    {
+      "path": "packages/core/test/ac-ti04idx-literals.test.ts",
+      "sha256": "0a08bd3e68ba413c0e304fcf4cbac9bd4b72cfb0753d39a09075262943f42a3a"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "94dd7abf96dfb53603bb18c3820ec3145caad46e1548b6c52ef97a3e91fd50a2",
+    "files_sha256": "b8eff8c83a948c781b4fc0f5794e0765a32ee84fdcac979d970fc5d53d17ec6e",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "0ff3f6c80367ad118529584dbb8c2fe32d17a3bd820eeff4e77e07ff5d081008"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-ti04idx-alias-decl.test.ts::CORE-426: TI04 reads a focus that only a changed alias declaration adds › AC-1: const f = it -> it.only gives one TI04 at line 2, block then warn, with the line reader's detail and fix hint and one TEST_INTEGRITY_TI04 message"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-ti04idx-forms.test.ts::CORE-426: TI04 reads a focus wherever the call stands › AC-2: a focus after another statement and a focus wrapped over two lines each give one TI04 at line 1"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-ti04idx-forms.test.ts::CORE-426: TI04 reads a focus wherever the call stands › AC-3: each of the ten focus spellings after setup(); gives one TI04 at line 1"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/core/test/ac-ti04idx-caps.test.ts::CORE-426: TI04 on an indexed file is not bound by the kept-text caps › AC-4: a focus after 420 spaces on line 1 gives one TI04 at line 1"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/core/test/ac-ti04idx-caps.test.ts::CORE-426: TI04 on an indexed file is not bound by the kept-text caps › AC-5: a focus after 5001 added lines gives one TI04 at line 5005"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/core/test/ac-ti04idx-literals.test.ts::CORE-426: a focus spelling inside a literal or a comment gives no TI04 in an indexed file › AC-6: a template literal, a block comment and an added file's template literal give no TI04 signal and no TEST_INTEGRITY_TI04 message"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/core/test/ac-ti04idx-identity.test.ts::CORE-426: TI04 compares focus by kind and own name › AC-7: a focus split onto its own line and a focus whose suite is renamed give no TI04"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/core/test/ac-ti04idx-identity.test.ts::CORE-426: TI04 compares focus by kind and own name › AC-8: a focused test a that becomes a focused suite a gives one TI04 at line 1"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti04idx-added.test.ts::CORE-426: TI04 on an added test file indexed at HEAD › AC-9: setup(); followed by a focus on line 1 of an added file gives one TI04 at line 1"
+        ]
+      },
+      {
+        "id": "AC-10",
+        "tests": [
+          "packages/core/test/ac-ti04idx-fallback.test.ts::CORE-426: a file whose base or head index is unknown keeps the diff-line reader › AC-10: in each of five unknown-index variants of src/b.test.ts both files give TI04 at line 1 and one TEST_INTEGRITY_INDEX_UNAVAILABLE names src/b.test.ts"
+        ]
+      },
+      {
+        "id": "AC-11",
+        "tests": [
+          "packages/core/test/ac-ti04idx-caps.test.ts::CORE-426: TI04 on an indexed file is not bound by the kept-text caps › AC-11: 25 lines each focused after setup(); give exactly 20 TI04 signals, at lines 1 to 20"
+        ]
+      },
+      {
+        "id": "AC-12",
+        "tests": [
+          "packages/cli/test/ac-ti04idx-cli.test.ts::pharn-ci check: TI04 from the test index of the HEAD commit › AC-12: a focus after setup(); committed at HEAD, with the base text back in the working tree, gives one TI04 for src/user.test.ts at line 1 and exit code 1"
+        ]
+      },
+      {
+        "id": "AC-13",
+        "tests": [
+          "packages/core/test/ac-ti04idx-docs.test.ts::CORE-426: the docs say TI04 decides from the test index › AC-13: docs/LIMITS.md says TI04 compares the indexed focus by kind and own name, names the residuals, and limits the TI03 alias-declaration miss to an unknown index"
+        ]
+      },
+      {
+        "id": "AC-14",
+        "tests": [
+          "packages/core/test/ac-ti04idx-docs.test.ts::CORE-426: the docs say TI04 decides from the test index › AC-14: residual 15 of docs/THREAT-MODEL.md says TI04 decides from the test index with the kept lines as the fallback, and names what the index does not read"
+        ]
+      },
+      {
+        "id": "AC-15",
+        "tests": [
+          "packages/core/test/ac-ti04idx-docs.test.ts::CORE-426: the docs say TI04 decides from the test index › AC-15: CHANGELOG.md holds exactly one Unreleased entry under Added, Changed or Security naming TI04, the test index and CORE-426"
+        ]
+      },
+      {
+        "id": "AC-16",
+        "tests": [
+          "packages/core/test/ac-ti04idx-growth.test.ts::CORE-426: the indexed TI04 stays linear in the file's length › AC-16: nested focusing calls give TI04 at line 1, and four times the depth and argument cost less than 8 times the time"
+        ]
+      },
+      {
+        "id": "AC-17",
+        "tests": [
+          "packages/core/test/ac-ti04idx-added-fallback.test.ts::CORE-426: an added test file whose index is unknown keeps the diff-line reader › AC-17: a refused or dropped added head, and a run with an unavailable base side, still give TI04 for src/new.test.ts at line 1"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

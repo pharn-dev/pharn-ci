@@ -1,0 +1,8 @@
+function maybeOnly(focus, title, fn) {
+  if (focus) it.only(title, fn);
+  else it(title, fn);
+}
+maybeOnly(false, "a", () => {});
+for (const { title } of cases) {
+  it(title, () => {});
+}

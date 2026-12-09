@@ -1,5 +1,6 @@
 import { byCodeUnit } from "../text.js";
 import { readConstAliases } from "./constAliases.js";
+import type { TestFocus } from "./focus.js";
 import { fnv1a32Hex } from "./hash.js";
 import { parseTestFile } from "./parse.js";
 import type { RunnerNames } from "./runnerNames.js";
@@ -71,11 +72,19 @@ export function indexTestFile(path: string, text: string): TestIndexResult {
  * (the runner names the file imports and calls as globals) is present only on a parsed file: a refusal is exactly
  * `{ result, imports }`. `aliases` (name and spelling pairs, sorted by name) are the same-file top-level `const` aliases
  * of a runner spelling the file binds exactly once (`readConstAliases`); present only on a parsed file that has one.
+ * `focus` (every focusing call in source order, `walkTestFile`) is present only on a parsed file, whatever its count of
+ * syntax errors up to the refusal cap, and never on a refusal. Only TI04 reads it.
  */
 export function indexTestFileWithImports(
   path: string,
   text: string,
-): { result: TestIndexResult; imports: string[]; runner?: RunnerNames; aliases?: Array<[string, string]> } {
+): {
+  result: TestIndexResult;
+  imports: string[];
+  runner?: RunnerNames;
+  aliases?: Array<[string, string]>;
+  focus?: TestFocus[];
+} {
   if (typeof path !== "string" || typeof text !== "string") return { result: refuse("parser-threw"), imports: [] };
   if (text.length > MAX_TEST_INDEX_CHARS) return { result: refuse("too-large"), imports: [] };
   const parsed = parseTestFile(scriptKindOf(path), text);
@@ -90,6 +99,7 @@ export function indexTestFileWithImports(
     result: { parsed: true, syntaxErrors, tests: buildBlocks(text, walked), mocks: walked.mocks },
     imports: walked.imports,
     runner: walked.runner,
+    focus: walked.focus,
     ...(named.length === 0 ? {} : { aliases: named }),
   };
 }

@@ -1,0 +1,6 @@
+it("a", () => {
+  const text = `
+it.only("x", () => {});
+`;
+  expect(1).toBe(1);
+});

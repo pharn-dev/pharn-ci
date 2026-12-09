@@ -1,0 +1,17 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "eaaf120a478aeaa2f194f2f227f258705e012c823915cf66fc99fb7480b69d74",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "The plan must name this false positive; the SPEC does not need to change. Read this run: the doc comment of readConstAliases in packages/core/src/testIndex/constAliases.ts says the bound-once count is made on each side's own text and that a parameter counts, and docs/LIMITS.md (TI03, 'Forms at the start of a line') already names the same effect for a skip only ('a change that only removes another binding of the name reads a skip the base already had as added'). On the indexed path the plan compares the two sides' focus records, so a base whose alias is unread because of a second binding has no record, and a change that only removes that binding gives a block-level TI04 on a pull request that added no focus, where today's line reader gives nothing because no call line is added. That follows from the SPEC's own scope (the existing alias rule, a focus present at HEAD and absent at the merge base), and AC-13 does not forbid a further residual, so it is a plan change: step 11 should add one sentence to docs/LIMITS.md naming it for TI04 (beside the widened fit sentence, or by widening the TI03 sentence to a skip or focus while keeping the phrases ac-ti03const-docs.test.ts pins), the Risks section should list it beside the widened fit false positive, and step 10 or a fixture case can pin the behaviour so the sentence stays true."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "A claim in the plan is wrong, and the build cannot add a fixture the plan lists as not touched. Checked this run: every test that lists fixtures/test-integrity/TI04 for a digest or a pinned table keeps only top-level names ending in .diff (ac-ti0205-regression, ac-ti06-ti12-unchanged, ac-ti081516-regression, ac-ti0304-docs, and the action's ac-accept-signoff-regression); ac-ti1013-regression uses a fixed table of .diff names; ac-simpler-pairing-regression reads TI01, TI02, TI05 and TI06 only. The one test that lists TI04 case directories is ti03-const-name-fixtures.test.ts, for names holding -const-name-, and the directory already holds five case directories (block-test-mts-it-only among them) beside those digests. So a new TI04 case directory changes no digest, and the reason given in 'Explicitly not touched' does not hold. AGENTS.md rule 3 asks for fixture-based tests of a core change, and the plan and the AC tests use inline texts only. The re-plan should either declare case directories under fixtures/test-integrity/TI04/ (base/, head/ and change.diff, sources stored as .txt) with a declared test that runs them through check() with both sides, or state the real reason it adds none. If it adds them, a directory whose name holds -const-name- must also be listed in the CASES of ti03-const-name-fixtures.test.ts, which compares the directory listing with its list; any other name is read by no existing test."
+    }
+  ]
+}

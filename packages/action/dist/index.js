@@ -26907,6 +26907,13 @@ function isJsName(text) {
 function isJsTestHead(word) {
   return JS_HEADS.has(word) || JS_SKIP_HEADS.has(word) || JS_ONLY_HEADS.has(word);
 }
+var JS_SKIP_WORDS = ["skip", "todo", "fails", "skipIf", "runIf"];
+var JS_ONLY_WORD = "only";
+function jsMemberToken(word) {
+  if (word === JS_ONLY_WORD) return JS_ONLY_WORD;
+  const token = JS_SKIP_WORDS.find((skip) => skip === word);
+  return token ?? "none";
+}
 
 // ../core/src/signals/testLines.ts
 function testLanguage(path) {
@@ -26950,13 +26957,6 @@ function stringContent(arg, prefixes) {
 function argName(arg, python = false) {
   return (stringContent(arg, python) ?? arg).slice(0, MAX_NAME);
 }
-var JS_SKIP_WORDS = ["skip", "todo", "fails", "skipIf", "runIf"];
-var JS_ONLY_WORD = "only";
-function tokenOf(word) {
-  if (word === JS_ONLY_WORD) return JS_ONLY_WORD;
-  const token = JS_SKIP_WORDS.find((skip) => skip === word);
-  return token ?? "none";
-}
 function parseJsTestCall(text, aliases) {
   const literal2 = parseLiteralJsTestCall(text);
   if (literal2 !== null || aliases === void 0 || aliases.size === 0) return literal2;
@@ -26987,7 +26987,7 @@ function parseLiteralJsTestCall(text) {
   while (line.charAt(i) === ".") {
     const end = wordEnd2(line, i + 1);
     if (end === i + 1) return null;
-    if (token === "none") token = tokenOf(line.slice(i + 1, end));
+    if (token === "none") token = jsMemberToken(line.slice(i + 1, end));
     i = end;
   }
   while (isSpace(line.charAt(i))) i++;
@@ -27837,11 +27837,43 @@ var TI04_TAIL_TRIGGERS = [
   }
 ];
 var DETAIL = "A focused-run marker (`.only`, `fit` or `fdescribe`) was added, so the runner may skip the other tests of this file or of the whole run.";
-function detectTI04(diff, mode, aliases) {
+var focusKey = (record2) => `${record2.kind}\0${record2.name}`;
+function newFocus(base, head, added) {
+  const counts2 = /* @__PURE__ */ new Map();
+  for (const record2 of base) counts2.set(focusKey(record2), (counts2.get(focusKey(record2)) ?? 0) + 1);
+  const byKey = /* @__PURE__ */ new Map();
+  for (const record2 of head) {
+    const key = focusKey(record2);
+    const records = byKey.get(key);
+    if (records === void 0) byKey.set(key, [record2]);
+    else records.push(record2);
+  }
+  const fresh = [];
+  for (const [key, records] of byKey) {
+    const excess = records.length - (counts2.get(key) ?? 0);
+    if (excess <= 0) continue;
+    const ranked = [...records].sort(
+      (a, b) => Number(added.has(b.line)) - Number(added.has(a.line)) || b.line - a.line
+    );
+    fresh.push(...ranked.slice(0, excess));
+  }
+  return fresh;
+}
+function detectTI04(diff, mode, aliases, focus) {
   const signals = [];
   for (const file of diff) {
     if (file.hunks === void 0 || file.binary === true || !isTestFile(file.path)) continue;
     if (testLanguage(file.path) !== "jsts") continue;
+    const indexed = focus?.get(file.path);
+    if (indexed !== void 0) {
+      const added = /* @__PURE__ */ new Set();
+      for (const hunk of file.hunks) for (const entry of hunk.added) added.add(entry.line);
+      const lines = new Set(newFocus(indexed.base, indexed.head, added).map((record2) => record2.line));
+      for (const line of [...lines].sort((a, b) => a - b)) {
+        signals.push({ id: "TI04", severity: mode, path: file.path, line, detail: DETAIL });
+      }
+      continue;
+    }
     const maps = aliases?.forFile(file) ?? {};
     const removed = /* @__PURE__ */ new Set();
     for (const hunk of file.hunks) {
@@ -42369,6 +42401,93 @@ function isLiteralFalse(expression) {
   }
 }
 
+// ../core/src/testIndex/focus.ts
+var MAX_FOCUS_NAME_SOURCE_CHARS = 2e3;
+var DESCRIBE_ROOTS = /* @__PURE__ */ new Set(["describe", "context", "fdescribe"]);
+var GLOBAL_PREFIX = "globalThis";
+function unwrap(expression) {
+  let current = expression;
+  for (; ; ) {
+    if (ts.isParenthesizedExpression(current) || ts.isNonNullExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current) || ts.isTypeAssertionExpression(current)) {
+      current = current.expression;
+    } else {
+      return current;
+    }
+  }
+}
+function literalKey(argument, sourceFile) {
+  if (!ts.isStringLiteral(argument) && !ts.isNoSubstitutionTemplateLiteral(argument)) return null;
+  const raw = sourceFile.text.slice(argument.getStart(sourceFile) + 1, argument.end - 1);
+  return raw === argument.text ? argument.text : null;
+}
+function calleeChain(callee, sourceFile) {
+  const members = [];
+  let current = unwrap(callee);
+  for (; ; ) {
+    if (ts.isPropertyAccessExpression(current)) {
+      const member = current.name;
+      if (!ts.isIdentifier(member) || !isJsName(member.text) || !isPlain(member, sourceFile)) return null;
+      members.push(member.text);
+    } else if (ts.isElementAccessExpression(current)) {
+      const key = literalKey(current.argumentExpression, sourceFile);
+      if (key === null || !isJsName(key)) return null;
+      members.push(key);
+    } else {
+      break;
+    }
+    current = unwrap(current.expression);
+  }
+  if (!ts.isIdentifier(current) || !isJsName(current.text) || !isPlain(current, sourceFile)) return null;
+  members.reverse();
+  const head = members[0];
+  if (current.text === GLOBAL_PREFIX && head !== void 0 && isJsTestHead(head)) {
+    return { root: head, members: members.slice(1), prefixed: true };
+  }
+  return { root: current.text, members, prefixed: false };
+}
+function focusName(argument, each, sourceFile) {
+  if (argument === void 0) return "";
+  if ((ts.isStringLiteral(argument) || ts.isNoSubstitutionTemplateLiteral(argument)) && !each) {
+    return cutName(argument.text);
+  }
+  const start = argument.getStart(sourceFile);
+  const end = Math.min(argument.end, start + MAX_FOCUS_NAME_SOURCE_CHARS);
+  let source = sourceFile.text.slice(start, end);
+  if (ts.isStringLiteral(argument) || ts.isNoSubstitutionTemplateLiteral(argument) || ts.isTemplateExpression(argument)) {
+    source = source.slice(1, end === argument.end ? -1 : void 0);
+  }
+  return cutName(collapseWhitespace(source));
+}
+function focusCall(call, sourceFile, aliases) {
+  const chain = calleeChain(call.expression, sourceFile);
+  if (chain === null) return null;
+  let root = chain.root;
+  let members = chain.members;
+  if (!isJsTestHead(root)) {
+    if (chain.prefixed) return null;
+    const alias = aliases?.get(root);
+    if (alias === void 0) return null;
+    root = alias.root;
+    members = [...alias.members, ...members];
+  }
+  if (!JS_ONLY_HEADS.has(root)) {
+    if (JS_SKIP_HEADS.has(root)) return null;
+    let token = "none";
+    for (const member of members) {
+      token = jsMemberToken(member);
+      if (token !== "none") break;
+    }
+    if (token !== JS_ONLY_WORD) return null;
+  }
+  const kind = DESCRIBE_ROOTS.has(root) || root === "test" && members[0] === "describe" ? "describe" : "test";
+  const each = members.includes("each") || members.includes("for");
+  let outer = call;
+  for (let parent = outer.parent; ts.isCallExpression(parent) && parent.expression === outer; parent = outer.parent) {
+    outer = parent;
+  }
+  return { kind, name: focusName(outer.arguments?.[0], each, sourceFile) };
+}
+
 // ../core/src/testIndex/mocks.ts
 var OBJECTS = /* @__PURE__ */ new Set(["vi", "jest"]);
 var METHODS = /* @__PURE__ */ new Set(["mock", "doMock"]);
@@ -42468,6 +42587,7 @@ function walkTestFile(sourceFile, aliases) {
   const mocks = [];
   const ranges = [];
   const imports = /* @__PURE__ */ new Set();
+  const focus = [];
   const lineOf3 = (position) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
   const stack = [
     {
@@ -42527,6 +42647,10 @@ function walkTestFile(sourceFile, aliases) {
     if (imports.size < MAX_TEST_IMPORTS) {
       const specifier = importSpecifier(node);
       if (specifier !== null) imports.add(specifier);
+    }
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+      const focused = focusCall(node, sourceFile, aliases);
+      if (focused !== null) focus.push({ ...focused, line: lineOf3(node.getStart(sourceFile)) });
     }
     if (ts.isCallExpression(node)) {
       const parent = node.parent;
@@ -42620,7 +42744,7 @@ function walkTestFile(sourceFile, aliases) {
       draft.guarded = "uncalled-function";
     }
   }
-  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result() };
+  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result(), focus };
 }
 
 // ../core/src/testIndex/indexTestFile.ts
@@ -42670,6 +42794,7 @@ function indexTestFileWithImports(path, text) {
     result: { parsed: true, syntaxErrors, tests: buildBlocks(text, walked), mocks: walked.mocks },
     imports: walked.imports,
     runner: walked.runner,
+    focus: walked.focus,
     ...named.length === 0 ? {} : { aliases: named }
   };
 }
@@ -42685,7 +42810,7 @@ function lookupOf(side) {
   }
   return { texts, dropped };
 }
-function testsOf(result, imports, runner, aliases) {
+function testsOf(result, imports, runner, aliases, focus) {
   return result.parsed ? {
     ok: true,
     tests: result.tests.filter((block) => block.kind === "test"),
@@ -42693,7 +42818,8 @@ function testsOf(result, imports, runner, aliases) {
     mocks: result.mocks,
     imports,
     runner,
-    aliases
+    aliases,
+    focus
   } : { ok: false, reason: result.reason, hadText: true, fromPythonIndex: false };
 }
 function pythonLookupOf(index) {
@@ -42803,6 +42929,7 @@ function indexTouchedTestFiles(diff, sources, python) {
     let imports;
     let runner;
     let aliases;
+    let focus;
     let fromPython = false;
     if (language === "py") {
       if (pythonSide.unavailable !== null) {
@@ -42818,13 +42945,15 @@ function indexTouchedTestFiles(diff, sources, python) {
       result = indexed2.result;
       imports = indexed2.imports;
       runner = indexed2.runner;
+      focus = indexed2.focus;
       if (indexed2.aliases !== void 0 && indexed2.aliases.length > 0) aliases = new Map(indexed2.aliases);
     }
-    const indexed = testsOf(result, imports, runner, aliases);
+    const indexed = testsOf(result, imports, runner, aliases, focus);
     if (indexed.ok) languages.add(language);
     if (indexed.ok && aliases !== void 0) jsAliases[side].set(path, aliases);
     return indexed.ok ? indexed : { ...indexed, fromPythonIndex: fromPython };
   };
+  const jsFocus = /* @__PURE__ */ new Map();
   const pairs = [];
   const unavailable2 = [];
   const headOnly = [];
@@ -42835,6 +42964,9 @@ function indexTouchedTestFiles(diff, sources, python) {
     const base = indexSide3("base", file.basePath, file.language);
     const head = indexSide3("head", file.headPath, file.language);
     if (base.ok && head.ok) {
+      if (base.focus !== void 0 && head.focus !== void 0) {
+        jsFocus.set(file.headPath, { base: base.focus, head: head.focus });
+      }
       const runnerNames = [
         .../* @__PURE__ */ new Set([
           ...base.runner?.imported ?? [],
@@ -42885,6 +43017,7 @@ function indexTouchedTestFiles(diff, sources, python) {
   for (const [headPath, language] of [...addedPaths].sort((a, b) => byCodeUnit(a[0], b[0]))) {
     const head = indexSide3("head", headPath, language);
     if (head.ok) {
+      if (head.focus !== void 0) jsFocus.set(headPath, { base: [], head: head.focus });
       added.push({
         headPath,
         head: head.tests,
@@ -42905,7 +43038,8 @@ function indexTouchedTestFiles(diff, sources, python) {
     unreadAdded,
     notRun: null,
     languages: [...languages].sort(byCodeUnit),
-    ...jsAliases.base.size > 0 || jsAliases.head.size > 0 ? { jsAliases } : {}
+    ...jsAliases.base.size > 0 || jsAliases.head.size > 0 ? { jsAliases } : {},
+    ...jsFocus.size > 0 ? { jsFocus } : {}
   };
 }
 
@@ -49453,7 +49587,7 @@ function check(input) {
       deletedFiles?.unparsed,
       input.repoFiles
     ),
-    ...detectTI04(signalDiff, testIntegrity2.mode, ti03AliasMaps),
+    ...detectTI04(signalDiff, testIntegrity2.mode, ti03AliasMaps, touched?.jsFocus),
     ...detectTI08(signalDiff),
     ...detectTI10(signalDiff, {
       repoFiles: input.repoFiles,

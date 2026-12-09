@@ -1,0 +1,4 @@
+const f = it.only;
+f("a", () => {
+  expect(1).toBe(1);
+});
