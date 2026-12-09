@@ -7,7 +7,7 @@ name: release
 # Tags are exact versions only and never move: the `release-tags` ruleset forbids updating or
 # deleting `v*`. A bad release is fixed with a new patch release, never by retagging.
 #
-# THREE JOBS, and the split is the point (the same split as phargus's publish.yml):
+# FIVE JOBS, and the split is the point (the same split as phargus's publish.yml):
 #   - `verify` has NO write permission. It refuses anything but main and a strict X.Y.Z that equals
 #     the package version and is not tagged yet, and a CHANGELOG with exactly one
 #     `## [X.Y.Z] - <real date>` heading whose notes carry no YYYY-MM-DD placeholder or maintainer
@@ -22,6 +22,17 @@ name: release
 #     tag points at it, and runs scripts/smoke-release.mjs against that checkout's bundle. Red means: do not
 #     publish the draft (docs/RELEASING.md). `verify` runs the same script on the committed bundle, so
 #     a broken smoke is caught in the dry run, before any tag exists.
+#   - `npm-pack` (CORE-418) has NO id-token and no write permission. It checks out the verified commit, installs,
+#     builds the CLI, stages the npm package with scripts/npm-package.mjs (the bundle, LICENSE, a README and a
+#     package.json with no scripts and no dependencies), runs `npm pack`, checks that the tarball carries
+#     the requested version and that the staged bundle prints it, and uploads the tarball. It also runs on a dry run,
+#     so a dry run proves the tarball.
+#   - `npm-publish` is the ONLY job with `id-token: write`, and runs in the `npm-publish` environment (give it a
+#     required reviewer, like `release`). It runs after `publish`, so the tag exists first, and never on a dry run. It
+#     checks out nothing and installs nothing: it publishes the tarball `npm-pack` built, with
+#     `--provenance --access public --ignore-scripts`, through npm Trusted Publishing, so this workflow keeps no npm
+#     token. It skips the publish when the registry already has the version, so a re-run after a later failure, and the
+#     re-run after the owner's first hand publish, are safe (docs/RELEASING.md, One-time setup).
 #
 # Job names must not collide with the required check names in ci.yml. This workflow never runs on a
 # pull request, so it is not a required check.
@@ -219,3 +230,159 @@ jobs:
       # Runs the checked-out (released) bundle, not the one on main, with no token and no event.
       - name: Smoke the released bundle
         run: node scripts/smoke-release.mjs .
+
+  # The npm package (CORE-418). `npm-pack` installs and builds, so it holds no id-token; `npm-publish` holds the
+  # id-token and installs nothing. A compromised dev dependency in `npm-pack` can still alter the tarball's content
+  # (docs/THREAT-MODEL.md, row G3 and residual 50), but it cannot mint an npm token or publish.
+  npm-pack:
+    name: Release npm pack
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # no id-token here: this job installs dependencies and runs their build
+    steps:
+      # The commit `verify` checked, by SHA, not main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The CLI bundle (packages/cli/dist/index.js) is git-ignored, so it is built here.
+      - run: pnpm build
+
+      # npm does not create --pack-destination, so both directories are made first. scripts/npm-package.mjs needs
+      # an empty target. The staged package holds no script, so `npm pack` runs none.
+      - name: Stage and pack the npm package
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version \"$VERSION\" is not X.Y.Z"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/npm-stage" "$RUNNER_TEMP/npm-pkg"
+          node scripts/npm-package.mjs "$RUNNER_TEMP/npm-stage"
+          npm pack "$RUNNER_TEMP/npm-stage" --pack-destination "$RUNNER_TEMP/npm-pkg"
+
+      # The tarball must be the requested version, hold exactly the four files, and the staged bundle must print
+      # that version: the same bundle that was verified runs here once, with no token and no network.
+      - name: Check the tarball and smoke the staged bundle
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          TARBALL="$RUNNER_TEMP/npm-pkg/pharn-ci-${VERSION}.tgz"
+          [ -f "$TARBALL" ] || { echo "::error::npm pack did not write $TARBALL"; exit 1; }
+          PACKED="$(tar -xzOf "$TARBALL" package/package.json | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")"
+          [ "$PACKED" = "$VERSION" ] || { echo "::error::the tarball is version $PACKED, not $VERSION"; exit 1; }
+          FILES="$(tar -tzf "$TARBALL" | sort | tr '\n' ' ')"
+          EXPECTED="package/LICENSE package/README.md package/index.js package/package.json "
+          [ "$FILES" = "$EXPECTED" ] || { echo "::error::the tarball holds: $FILES"; exit 1; }
+          PRINTED="$(node "$RUNNER_TEMP/npm-stage/index.js" --version)"
+          [ "$PRINTED" = "$VERSION" ] || { echo "::error::the staged bundle prints \"$PRINTED\", not $VERSION"; exit 1; }
+          echo "### npm package pharn-ci $VERSION ($FILES)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-tarball
+          path: ${{ runner.temp }}/npm-pkg/pharn-ci-${{ inputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  npm-publish:
+    name: Release npm publish
+    needs: [verify, npm-pack, publish]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing and the provenance attestation. THIS job only.
+    steps:
+      # Before anything else is fetched, so a bad request costs nothing.
+      - name: Refuse anything but a strict X.Y.Z
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version \"$VERSION\" is not X.Y.Z"; exit 1; }
+
+      # No checkout and no install in this job: nothing from the repository or its dependencies runs while the
+      # id-token can be requested.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Trusted Publishing needs npm >= 11.5.1 (and node >= 22.14.0). node 24 bundles a satisfying npm, so the floor is
+      # asserted here and nothing is installed. Fail-closed rests on the parse: an `npm --version` that prints nothing
+      # arrives as "" and exits 1 as an unparseable version.
+      - name: Assert npm floor
+        run: |
+          set -euo pipefail
+          node -e '
+            const parse = (v) => {
+              const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? "").trim());
+              if (!m) { console.error(`npm floor: unparseable version ${JSON.stringify(v)}`); process.exit(1); }
+              return m.slice(1, 4).map(Number);
+            };
+            const [found, floor] = process.argv.slice(1);
+            const f = parse(found), n = parse(floor);
+            if ((f[0] - n[0] || f[1] - n[1] || f[2] - n[2]) < 0) {
+              console.error(`npm floor NOT met: found ${found.trim()}, need >= ${floor} (npm Trusted Publishing minimum)`);
+              process.exit(1);
+            }
+            console.log(`npm floor OK: npm ${found.trim()} >= ${floor}`);
+          ' "$(npm --version)" 11.5.1
+
+      # Idempotency: a re-run, and the re-run after the owner's first hand publish, must not publish the version
+      # again. Only the HTTP status is read: 200 (already on npm) skips the publish, 404 publishes, anything else
+      # or no answer fails the run. Node built-ins only.
+      - name: Registry check
+        id: registry
+        env:
+          VERSION_URL: https://registry.npmjs.org/pharn-ci/${{ inputs.version }}
+        run: |
+          node --input-type=module -e '
+            import { appendFileSync } from "node:fs";
+            const url = process.env.VERSION_URL;
+            let status;
+            try {
+              const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000) });
+              status = res.status;
+              await res.body?.cancel();
+            } catch (err) {
+              console.error(`registry check: no answer from ${url}: ${err.message}`);
+              process.exit(1);
+            }
+            const published = { 200: "true", 404: "false" }[status];
+            if (published === undefined) {
+              console.error(`registry check: unexpected HTTP ${status} from ${url}`);
+              process.exit(1);
+            }
+            console.log(`registry check: HTTP ${status} from ${url} -> published=${published}`);
+            appendFileSync(process.env.GITHUB_OUTPUT, `published=${published}\n`);
+          '
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarball
+          path: pkg
+
+      # Exactly the tarball of the requested version, by name; --ignore-scripts so nothing from the package runs here.
+      # `--provenance` signs an attestation with the same id-token. The leading `./` is load-bearing: a bare
+      # `pkg/x.tgz` matches npm's GitHub `owner/repo` shorthand and is resolved as a git repository.
+      - name: Publish
+        if: steps.registry.outputs.published == 'false'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm publish "./pkg/pharn-ci-${VERSION}.tgz" --provenance --access public --ignore-scripts
