@@ -647,12 +647,12 @@ and the tests cite them.
     `scripts/check-action-pins.mjs` runs in this repository's own CI, never in the Action or the CLI. It reads the files
     under `.github/workflows` and `.github/actions` and every `action.yml` or `action.yaml` in the repository: those
     `git ls-files --cached --others --exclude-standard` lists, or, outside a git work tree, those a directory walk finds
-    (it skips `.git`, and `node_modules` outside `.github`). A pull request controls that text. The scanner fails on any
-    spelling it cannot read for certain: a quote or a flow collection that may stay open, an escaped, explicit or alias
-    key, a ref with a `\` or with text after it, a line break other than `\n`, a file that is not UTF-8 text. So its
-    known errors are false positives, and every regex in it is linear. What it may still miss is a spelling no test or
-    fuzz run has found; the repository's SHA-pinning requirement stops an unpinned action at run time whatever the
-    script says.
+    (it skips `.git`, and `node_modules` except under `.github/workflows` and `.github/actions`). A pull request
+    controls that text. The scanner fails on any spelling it cannot read for certain: a quote or a flow collection that
+    may stay open, an escaped, explicit or alias key, a verbatim tag, a ref with a `\` or with text after it, a line
+    break other than `\n`, a file that is not UTF-8 text. So its known errors are false positives, and every regex in it
+    is linear. What it may still miss is a spelling no test or fuzz run has found; the repository's SHA-pinning
+    requirement stops an unpinned action at run time whatever the script says.
 
 ## 4. Keeping this document honest
 

@@ -5,7 +5,8 @@
 // after a no-break space and a `uses:` value the script cannot read. Its own gate review then found a `|` line inside a
 // split flow collection read as a block scalar, and text after a pinned ref; a third found a flow collection hidden by
 // quotes that pair up across it, and a ref spelled with an escape; a bot review found UTF-16 text read as UTF-8. Honest
-// workflows still pass. A fourth gate review found a `]` in a block key that cancelled the `{` after it.
+// workflows still pass. A fourth gate review found a `]` in a block key that cancelled the `{` after it, and a fifth a
+// bracket inside a verbatim tag.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -254,6 +255,21 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     }
     expectFails(runPins(`x]: &j { uses: o/r/.github/workflows/w.yml@${SHA}\n  main }\njobs:\n  a: *j\n`), [1, FLOW]);
     expectFails(runPins(steps("- run: echo ] [")), [4, FLOW]);
+  });
+
+  it("AC-19: names a verbatim tag, whose text can hold a flow bracket", () => {
+    const TAG = "verbatim tag (!<...>): drop the tag";
+    for (const tag of ["!<x]>", "!<]>", "!<x}>", "!<x]]>"]) {
+      const run = runPins(steps(`- { name: x, env: ${tag} {},`, `    uses: actions/checkout@${SHA}`, "  main }"));
+      expectFails(run, [4, TAG]);
+    }
+    expectFails(runPins(steps(`- !<x[]> uses: actions/checkout@${SHA},main`)), [4, TAG]);
+    expectFails(runPins(steps(`- !<x[]> uses: actions/checkout@${SHA}]`)), [4, TAG]);
+    const job = runFiles({
+      ".github/workflows/x.yml": `jobs:\n  a: !<x[]> { uses: o/r/.github/workflows/w.yml@${SHA},main }\n`,
+    });
+    expect(job.status).toBe(1);
+    expect(job.stderr).toContain(`${X}:2  ${TAG}`);
   });
 
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {

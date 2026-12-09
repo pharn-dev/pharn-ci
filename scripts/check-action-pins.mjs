@@ -3,7 +3,8 @@
 // Local actions (./...) are fine. It reads the files under .github/workflows and .github/actions and every action.yml
 // or action.yaml in the repository (a step can run a local action from any directory, the root action.yml included).
 // A line this script cannot read as written fails too: a double-quoted key with an escape (`"\x75ses":` is `uses`),
-// the explicit-key marker `?`, an alias used as a key, a key whose `:` starts the next line, a quoted value that may not
+// the explicit-key marker `?`, an alias used as a key, a verbatim tag (`!<...>`), a key whose `:` starts the next line,
+// a quoted value that may not
 // close on its line, a flow collection that may stay open, text right after a ref, a line break other than \n and a
 // file that is not UTF-8 text. A false positive is preferred over a miss. Run from the repo root:
 // node scripts/check-action-pins.mjs
@@ -44,6 +45,9 @@ const ALIAS_KEY = /(?:^|[\s[{,])\*[^\s,[\]{}]+\s*:/;
 // A line whose first character is `:`: in a flow collection a key can end one line and its `:` start the next
 // (`- { name: x, uses` then `: actions/checkout@v4 }`), so the key is not on the line USES reads.
 const KEY_SPLIT = /^\s*:/;
+// A verbatim tag (`!<x]>`): the one token outside quotes and comments whose text can hold `[`, `]`, `{` or `}`, which
+// would count as flow brackets, so any `!<` fails. A false positive inside a quoted value is accepted.
+const VERBATIM_TAG = /!</;
 // Line breaks other than \n that some YAML parsers read as one (YAML 1.1 counts U+0085, U+2028 and U+2029): a line this
 // script reads whole could be two lines to GitHub.
 const OTHER_BREAK = /[\r\u0085\u2028\u2029]/;
@@ -227,6 +231,7 @@ function check(file) {
       if (EXPLICIT_KEY.test(text)) flag("explicit key (?): write the key plainly, as in uses:");
       if (ALIAS_KEY.test(text)) flag("alias (*) used as a key: write the key plainly, as in uses:");
       if (KEY_SPLIT.test(text)) flag("line starts with ':': write a key and its ':' on one line");
+      if (VERBATIM_TAG.test(text)) flag("verbatim tag (!<...>): drop the tag");
       const open = quoteMayStayOpen(text);
       if (open) flag("quote that may not close on its line: keep a quoted value on one line");
       if (flowDepth(text) > 0) flag("flow collection ({ or [) not closed on its line: keep it on one line");
