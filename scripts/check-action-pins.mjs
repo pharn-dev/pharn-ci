@@ -9,8 +9,9 @@ const dirs = [".github/workflows", ".github/actions"];
 const SHA = /^[0-9a-f]{40}$/;
 // Every `uses` key on a line: plain or quoted, at the start of the line, after `-`, or inside a flow mapping such as
 // `- { uses: actions/checkout@v4 }` or a flow sequence such as `[uses: actions/checkout@v4]`. A false positive (a
-// quoted string that holds "uses:") is preferred over a miss.
-const USES = /(?:^|[\s[{,-])["']?uses["']?\s*:\s*['"]?([^\s'"#,}]+)/g;
+// quoted string that holds "uses:") is preferred over a miss. The ref ends at `}`, `]` or `,`; a ref cut short there
+// has no `@<sha>` left and still fails.
+const USES = /(?:^|[\s[{,-])["']?uses["']?\s*:\s*['"]?([^\s'"#,}\]]+)/g;
 // A `uses` key with no value on its line: the value is on the next line, only a comment follows, or a flow mapping is split after the key.
 const USES_EMPTY = /(?:^|[\s{,-])["']?uses["']?\s*:\s*["']?\s*$/;
 // A double-quoted mapping key with an escape in it: YAML decodes `"\x75ses"` or `"\u0075ses"` to `uses`, which USES

@@ -110,4 +110,19 @@ describe("CORE-425: Action pins fails on an escaped or explicit uses key", () =>
     expect(run.status).toBe(1);
     expect(run.stderr).toContain(`${X}:4  ${ESCAPED}`);
   });
+
+  it("AC-7: passes a pinned uses that closes a flow sequence, and still names a tag or a ref cut at `]`", () => {
+    const pinned = runPins(`jobs:\n  a:\n    steps: [uses: actions/checkout@${SHA}]\n`);
+    expect(pinned.stderr).toBe("");
+    expect(pinned.status).toBe(0);
+    expect(pinned.stdout).toContain(OK);
+
+    const tag = runPins("jobs:\n  a:\n    steps: [uses: actions/checkout@v4]\n");
+    expect(tag.status).toBe(1);
+    expect(tag.stderr).toContain(`${X}:3  actions/checkout@v4`);
+
+    const cut = runPins(`jobs:\n  a:\n    steps: [uses: actions/checkout]@${SHA}\n`);
+    expect(cut.status).toBe(1);
+    expect(cut.stderr).toContain(`${X}:3  actions/checkout`);
+  });
 });
