@@ -9,6 +9,14 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+### Changed
+
+### Security
+
+## [0.13.0] - 2026-12-09
+
+### Added
+
 - The report has an optional top-level `changes` object (CORE-466): every file of the diff with its added-line ranges
   and its hunk header positions, paths and numbers only, capped at 3000 files, 1000 ranges and 1000 hunks per file and
   2 MiB of its own JSON, and never rendered in the comment or the job summary. The 2 MiB cap bounds `changes`, not the

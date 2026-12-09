@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(new URL(path, ROOT), "utf8");
 /** White space, line breaks included, collapsed to one space, so a sentence wrapped over lines reads as one. */
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** The `### ` heading kinds under `## [Unreleased]` in CHANGELOG.md at the base commit 3019cf9f. */
+/** The `### ` heading kinds under `## [0.13.0] - 2026-12-09` in CHANGELOG.md at the base commit 3019cf9f. */
 const BASE_HEADINGS = ["### Added", "### Changed", "### Fixed", "### Security"];
 
 /** The lines from the first line that starts with `start` up to the line before the next line matching `end`. */
@@ -66,14 +66,14 @@ describe("the documentation of the stale accept label", () => {
     expect(token).toMatch(/remov/i);
   });
 
-  it("AC-12: the TEST_INTEGRITY_ACCEPT_IGNORED row of docs/output.md names the stale reason, and CHANGELOG.md has a CORE-589 line under an existing Unreleased heading", () => {
+  it("AC-12: the TEST_INTEGRITY_ACCEPT_IGNORED row of docs/output.md names the stale reason, and CHANGELOG.md has a CORE-589 line under an existing 0.13.0 heading", () => {
     const row = read("docs/output.md")
       .split("\n")
       .find((line) => line.startsWith("| `TEST_INTEGRITY_ACCEPT_IGNORED`"));
     expect(row).toBeTypeOf("string");
     expect(row).toMatch(/commits were pushed after the label was applied/i);
 
-    const unreleased = block(read("CHANGELOG.md"), "## [Unreleased]", /^## \[/);
+    const unreleased = block(read("CHANGELOG.md"), "## [0.13.0] - 2026-12-09", /^## \[/);
     const headings = unreleased.split("\n").filter((line) => line.startsWith("### "));
     for (const heading of headings) expect(BASE_HEADINGS, heading).toContain(heading);
 

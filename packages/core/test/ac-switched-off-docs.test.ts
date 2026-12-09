@@ -72,7 +72,7 @@ const TI17_MISSES: Phrase[] = [
 ];
 
 describe("the docs name the four switched-off forms, their misses and their known false positives", () => {
-  it("AC-10: the test-integrity table, LIMITS, THREAT-MODEL residual 15 and the CHANGELOG Unreleased section name the new TI06, TI03 and TI17 forms and every out-of-scope miss", () => {
+  it("AC-10: the test-integrity table, LIMITS, THREAT-MODEL residual 15 and the CHANGELOG 0.13.0 section name the new TI06, TI03 and TI17 forms and every out-of-scope miss", () => {
     const table = read("docs/checks/test-integrity.md");
     const ti06Row = lineStarting(table, "| TI06 |");
     const ti03Row = lineStarting(table, "| TI03 |");
@@ -112,7 +112,7 @@ describe("the docs name the four switched-off forms, their misses and their know
     ).toEqual([]);
 
     const changelog = read("CHANGELOG.md");
-    const unreleased = sectionFrom(changelog, "## [Unreleased]", (l) => l.startsWith("## "));
+    const unreleased = sectionFrom(changelog, "## [0.13.0] - 2026-12-09", (l) => l.startsWith("## "));
     expect(
       missing(unreleased, [
         { prose: "always false" },
@@ -121,7 +121,7 @@ describe("the docs name the four switched-off forms, their misses and their know
         { prose: "shadows" },
         { code: "process.exit" },
       ]),
-      "CHANGELOG Unreleased",
+      "CHANGELOG 0.13.0",
     ).toEqual([]);
   });
 });

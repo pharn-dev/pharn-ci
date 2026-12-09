@@ -36,7 +36,7 @@ function passages(markdown: string): string[] {
 }
 
 describe("the documents name the info level of CONFIG_CHANGED_IN_DIFF (CORE-415)", () => {
-  it("AC-12: one docs/output.md row under 400 characters names info, warn and error; an Unreleased Changed entry names the code, info and CORE-415; docs/LIMITS.md has an info passage and no longer calls the message a warning, never a fail", () => {
+  it("AC-12: one docs/output.md row under 400 characters names info, warn and error; a 0.13.0 Changed entry names the code, info and CORE-415; docs/LIMITS.md has an info passage and no longer calls the message a warning, never a fail", () => {
     const rows = read("docs/output.md")
       .split("\n")
       .filter((line) => line.startsWith(`| \`${CODE}\``));
@@ -48,16 +48,16 @@ describe("the documents name the info level of CONFIG_CHANGED_IN_DIFF (CORE-415)
     }
 
     const changelog = read("CHANGELOG.md").split("\n");
-    const unreleased = changelog.indexOf("## [Unreleased]");
-    expect(unreleased, "CHANGELOG.md has an Unreleased section").not.toBe(-1);
+    const unreleased = changelog.indexOf("## [0.13.0] - 2026-12-09");
+    expect(unreleased, "CHANGELOG.md has a 0.13.0 section").not.toBe(-1);
     const nextRelease = changelog.findIndex((line, i) => i > unreleased && line.startsWith("## "));
     const section = changelog.slice(unreleased + 1, nextRelease === -1 ? undefined : nextRelease);
     const changed = section.indexOf("### Changed");
-    expect(changed, "the Unreleased section has a ### Changed heading").not.toBe(-1);
+    expect(changed, "the 0.13.0 section has a ### Changed heading").not.toBe(-1);
     const nextHeading = section.findIndex((line, i) => i > changed && line.startsWith("### "));
     const changedPart = section.slice(changed + 1, nextHeading === -1 ? undefined : nextHeading);
     const entry = entries(changedPart).find((e) => e.includes(CODE) && /\binfo\b/.test(e) && e.includes("CORE-415"));
-    expect(entry, `an Unreleased ### Changed entry with ${CODE}, info and CORE-415`).toBeDefined();
+    expect(entry, `a 0.13.0 ### Changed entry with ${CODE}, info and CORE-415`).toBeDefined();
 
     const limits = read("docs/LIMITS.md");
     const passage = passages(limits).find((p) => p.includes(CODE) && /\binfo\b/.test(p));

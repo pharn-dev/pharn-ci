@@ -88,7 +88,7 @@ describe("docs: the Python patch rule of TI12", () => {
     ).toBeGreaterThan(0);
 
     const changelog = read("CHANGELOG.md");
-    const unreleased = between(changelog, "## [Unreleased]", /^## \[/);
+    const unreleased = between(changelog, "## [0.13.0] - 2026-12-09", /^## \[/);
     const entries: string[] = [];
     for (const line of unreleased.split("\n")) {
       if (line.startsWith("- ")) entries.push(line);
@@ -102,9 +102,6 @@ describe("docs: the Python patch rule of TI12", () => {
         has(entry, "patched definition") &&
         has(entry, "no new message code"),
     );
-    expect(
-      line,
-      "an Unreleased line names CORE-643 and TI12, the patched definition and no new message code",
-    ).toBeDefined();
+    expect(line, "a 0.13.0 line names CORE-643 and TI12, the patched definition and no new message code").toBeDefined();
   });
 });

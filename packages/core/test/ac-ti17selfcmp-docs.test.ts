@@ -40,7 +40,7 @@ function items(section: string): string[] {
 }
 
 describe("the docs say TI17 reports a value compared with itself", () => {
-  it("AC-10: the TEST_INTEGRITY_TI17 row of output.md, the TI17 signal row and which-cheats-fail row of test-integrity.md and threat-model item 44 say compared with itself; the CHANGELOG Unreleased section names CORE-623 with no new message code", () => {
+  it("AC-10: the TEST_INTEGRITY_TI17 row of output.md, the TI17 signal row and which-cheats-fail row of test-integrity.md and threat-model item 44 say compared with itself; the CHANGELOG 0.13.0 section names CORE-623 with no new message code", () => {
     const output = read("docs/output.md");
     const outputRow = oneLine(output, "`TEST_INTEGRITY_TI17` in docs/output.md", (l) =>
       l.includes("`TEST_INTEGRITY_TI17`"),
@@ -62,9 +62,9 @@ describe("the docs say TI17 reports a value compared with itself", () => {
     expect(fold(item44), "THREAT-MODEL item 44").toContain(PHRASE);
 
     const changelog = read("CHANGELOG.md");
-    const unreleased = sectionFrom(changelog, "## [Unreleased]", (l) => l.startsWith("## "));
+    const unreleased = sectionFrom(changelog, "## [0.13.0] - 2026-12-09", (l) => l.startsWith("## "));
     const named = items(unreleased).filter((item) => item.includes("CORE-623"));
-    expect(named.length, "an Unreleased line names CORE-623").toBeGreaterThan(0);
+    expect(named.length, "a 0.13.0 line names CORE-623").toBeGreaterThan(0);
     const matching = named.filter(
       (item) => item.includes("TI17") && fold(item).includes(PHRASE) && fold(item).includes("no new message code"),
     );

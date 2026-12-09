@@ -40,7 +40,7 @@ function items(section: string): string[] {
 }
 
 describe("the docs say TI17 reads the node:assert, chai and unittest self-comparison spellings", () => {
-  it("AC-10: the TI17 signal row of test-integrity.md names node:assert and chai; the CHANGELOG Unreleased section holds a CORE-400 N1.14 line saying TI17 reports a value compared with itself in the node:assert, chai and unittest spellings with no new message code", () => {
+  it("AC-10: the TI17 signal row of test-integrity.md names node:assert and chai; the CHANGELOG 0.13.0 section holds a CORE-400 N1.14 line saying TI17 reports a value compared with itself in the node:assert, chai and unittest spellings with no new message code", () => {
     const checks = read("docs/checks/test-integrity.md");
     const row = oneLine(checks, "starts `| TI17 |`", (l) => l.startsWith("| TI17 |"));
     expect(row, "the TI17 row names node:assert").toContain("node:assert");
@@ -48,9 +48,9 @@ describe("the docs say TI17 reads the node:assert, chai and unittest self-compar
     expect(fold(row).toLowerCase(), "the TI17 row says compared with itself").toContain("compared with itself");
 
     const changelog = read("CHANGELOG.md");
-    const unreleased = sectionFrom(changelog, "## [Unreleased]", (l) => l.startsWith("## "));
+    const unreleased = sectionFrom(changelog, "## [0.13.0] - 2026-12-09", (l) => l.startsWith("## "));
     const named = items(unreleased).filter((item) => item.includes("CORE-400") && item.includes("N1.14"));
-    expect(named.length, "an Unreleased line names CORE-400 and N1.14").toBeGreaterThan(0);
+    expect(named.length, "a 0.13.0 line names CORE-400 and N1.14").toBeGreaterThan(0);
     const matching = named.filter((item) => {
       const lower = fold(item).toLowerCase();
       return (

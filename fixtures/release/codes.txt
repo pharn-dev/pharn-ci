@@ -94,3 +94,9 @@ DEPENDENCY_LOOKUP_UNAVAILABLE
 DEPENDENCY_CHECK_INCOMPLETE
 # v0.11.0: the code `git show v0.11.0:packages/core/src/report.ts` adds to v0.10.0's.
 TEST_INTEGRITY_TI17
+# v0.12.0: the code `git show v0.12.0:packages/core/src/report.ts` adds to v0.11.0's.
+POLICY_KEYS_UNKNOWN
+# v0.13.0: the codes `git show v0.13.0:packages/core/src/report.ts` adds to v0.12.0's, in its order.
+CONFIG_BASE_UNREADABLE
+TEST_INTEGRITY_VENDORED_SKIPPED
+UPLOAD_CHANGES_OMITTED

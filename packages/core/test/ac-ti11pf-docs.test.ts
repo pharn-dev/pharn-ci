@@ -43,7 +43,7 @@ function items(lines: readonly string[]): string[] {
 const joined = (lines: readonly string[]) => lines.map((l) => l.trim()).join(" ");
 
 describe("the documents name the TI11 path filter rule", () => {
-  it("AC-19: the output code row and the signal table row say matches every path, threat-model C7 and residual 14 say could not be read in full, and the Unreleased changelog names CORE-622", () => {
+  it("AC-19: the output code row and the signal table row say matches every path, threat-model C7 and residual 14 say could not be read in full, and the 0.13.0 changelog names CORE-622", () => {
     const output = oneLine(read("docs/output.md"), "docs/output.md TI11 row", (l) =>
       l.includes("`TEST_INTEGRITY_TI11`"),
     );
@@ -63,10 +63,10 @@ describe("the documents name the TI11 path filter rule", () => {
     const residual14 = joined(span(threat, "THREAT-MODEL residual 14", "14. ", "15. "));
     expect(residual14, "THREAT-MODEL residual 14").toContain("could not be read in full");
 
-    const unreleased = span(read("CHANGELOG.md"), "CHANGELOG Unreleased", "## [Unreleased]", "## ");
+    const unreleased = span(read("CHANGELOG.md"), "CHANGELOG 0.13.0", "## [0.13.0] - 2026-12-09", "## ");
     const entries = items(unreleased.slice(1)).filter(
       (e) => e.includes("CORE-622") && e.includes("TI11") && e.includes("no new message code"),
     );
-    expect(entries.length, "an Unreleased entry naming CORE-622, TI11 and no new message code").toBeGreaterThan(0);
+    expect(entries.length, "a 0.13.0 entry naming CORE-622, TI11 and no new message code").toBeGreaterThan(0);
   });
 });

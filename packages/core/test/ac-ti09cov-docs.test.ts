@@ -37,7 +37,7 @@ function expectNames(text: string, where: string, tokens: readonly (string | Reg
 const SETTINGS = ["coverage.include", "collectCoverageFrom", "omit", "source", "fail_under"];
 
 describe("CORE-405: the coverage-scope rules are documented", () => {
-  it("AC-14: LIMITS names each coverage-scope limit under What TI09 misses and .coveragerc in its section 8 list; coverage.md, the TI09 rows of test-integrity.md and output.md name the settings; THREAT-MODEL names the coverage INI and TOML reading as untrusted input; the CHANGELOG Unreleased section names the rules, .coveragerc and the limits", () => {
+  it("AC-14: LIMITS names each coverage-scope limit under What TI09 misses and .coveragerc in its section 8 list; coverage.md, the TI09 rows of test-integrity.md and output.md name the settings; THREAT-MODEL names the coverage INI and TOML reading as untrusted input; the CHANGELOG 0.13.0 section names the rules, .coveragerc and the limits", () => {
     const limits = read("docs/LIMITS.md");
     const misses = section(limits, "### What TI09 misses");
     expectNames(misses, "What TI09 misses", [
@@ -94,8 +94,8 @@ describe("CORE-405: the coverage-scope rules are documented", () => {
       "docs/THREAT-MODEL.md has a line that names the .coveragerc and [tool.coverage] reading as untrusted input",
     ).toBe(true);
 
-    const unreleased = section(read("CHANGELOG.md"), "## [Unreleased]");
-    expectNames(unreleased, "CHANGELOG Unreleased", [
+    const unreleased = section(read("CHANGELOG.md"), "## [0.13.0] - 2026-12-09");
+    expectNames(unreleased, "CHANGELOG 0.13.0", [
       "TI09",
       "test.coverage.include",
       "collectCoverageFrom",
