@@ -643,6 +643,16 @@ and the tests cite them.
     merge of the docs that say `npx pharn-ci` until the owner's first hand publish, so a package someone else publishes
     under that name in the window would run for readers who follow the docs. The order rests on the owner releasing
     directly after the merge.
+51. **`Action pins` reads workflow and action files with a line scanner, not a YAML parser.** (G2)
+    `scripts/check-action-pins.mjs` runs in this repository's own CI, never in the Action or the CLI. It reads the files
+    under `.github/workflows` and `.github/actions` and every `action.yml` or `action.yaml` in the repository: those
+    `git ls-files --cached --others --exclude-standard` lists, or, outside a git work tree, those a directory walk finds
+    (it skips `.git`, and `node_modules` outside `.github`). A pull request controls that text. The scanner fails on any
+    spelling it cannot read for certain: a quote or a flow collection that may stay open, an escaped, explicit or alias
+    key, a ref with a `\` or with text after it, a line break other than `\n`, a file that is not UTF-8 text. So its
+    known errors are false positives, and every regex in it is linear. What it may still miss is a spelling no test or
+    fuzz run has found; the repository's SHA-pinning requirement stops an unpinned action at run time whatever the
+    script says.
 
 ## 4. Keeping this document honest
 

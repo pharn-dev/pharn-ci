@@ -4,8 +4,9 @@
 // or action.yaml in the repository (a step can run a local action from any directory, the root action.yml included).
 // A line this script cannot read as written fails too: a double-quoted key with an escape (`"\x75ses":` is `uses`),
 // the explicit-key marker `?`, an alias used as a key, a key whose `:` starts the next line, a quoted value that may not
-// close on its line, a flow collection that may stay open, text right after a ref, and a line break other than \n. A
-// false positive is preferred over a miss. Run from the repo root: node scripts/check-action-pins.mjs
+// close on its line, a flow collection that may stay open, text right after a ref, a line break other than \n and a
+// file that is not UTF-8 text. A false positive is preferred over a miss. Run from the repo root:
+// node scripts/check-action-pins.mjs
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,8 +24,8 @@ const USES = /(?:^|[\s[{,-])["']?uses["']?\s*:\s*(['"]?)([^\s'"#,}\]]*)/g;
 // comment; in a flow collection only `,`, `}` or `]`, since a ref that ends the line leaves the collection open.
 // Anything else is part of the value YAML reads. A plain value can also go on in a more-indented next line, which is
 // checked when that line comes.
-const REF_END = /[ \t]*$|[ \t]+#/y;
-const REF_END_FLOW = /[ \t]*[,}\]]/y;
+const REF_END = /^(?:[ \t]*$|[ \t]+#)/;
+const REF_END_FLOW = /^[ \t]*[,}\]]/;
 // A `uses` key with no value on its line: the value is on the next line, only a comment follows, or a flow collection
 // is split after the key. The `:` may be followed by blanks, one quote and a comment, each matched one way only.
 const USES_EMPTY = /(?:^|[\s[{,-])["']?uses["']?\s*:[ \t]*(?:["'][ \t]*)?(?:#.*)?$/s;
@@ -100,8 +101,10 @@ function quoteMayStayOpen(text) {
  * The most flow collections (`{`, `[`) any reading of `text` leaves open at its end. Every quote where a node can start
  * is read both as an opening quote and as plain text, as in quoteMayStayOpen, so quotes that pair up in an unexpected
  * way (`- { name: rock 'n roll, env: { A: 'x }'`) cannot hide an open collection. A `[` or `{` inside a quoted value
- * counts in the plain reading, which can only add a false positive. Each reading state keeps only its deepest count,
- * enough because a character adds the same amount to every reading in one state, so this runs in linear time.
+ * counts in the plain reading, which can only add a false positive. A `]` or `}` never takes the count below 0: in a
+ * block key (`x]: { a: b,`) it is text and must not cancel the `{` after it. Each reading state keeps only its deepest
+ * count, enough because a character changes every reading in one state the same way and never reorders them, so this
+ * runs in linear time.
  */
 function flowDepth(text) {
   const NONE = Number.NEGATIVE_INFINITY;
@@ -134,7 +137,7 @@ function flowDepth(text) {
           else nextSingle = Math.max(nextSingle, outside);
         }
         const step = char === "{" || char === "[" ? 1 : char === "}" || char === "]" ? -1 : 0;
-        nextPlain = Math.max(nextPlain, outside + step);
+        nextPlain = Math.max(nextPlain, outside + step, 0);
       }
     }
     plain = nextPlain;
@@ -153,6 +156,24 @@ function indentOf(line) {
   return i;
 }
 
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+/**
+ * The text of `file`. The runner decodes a file by its byte order mark, so UTF-16 text would hide its keys from a UTF-8
+ * read: a file with a NUL byte or a byte sequence that is not UTF-8 fails, and reads as empty. A UTF-8 byte order mark
+ * is dropped, as the runner does. A read error other than a decoding one is thrown.
+ */
+function textOf(file) {
+  try {
+    const text = UTF8.decode(readFileSync(file));
+    if (!text.includes("\0")) return text;
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+  }
+  bad.push(`${file}:1  not UTF-8 text (a NUL byte, a UTF-16 byte order mark or an invalid byte): save it as UTF-8`);
+  return "";
+}
+
 function check(file) {
   // While inside a block scalar: the column of its key; a later line indented further (or blank) is scalar text.
   let blockKeyColumn = -1;
@@ -160,7 +181,7 @@ function check(file) {
   // too) and its line. A later line indented further continues the value.
   let refKeyColumn = -1;
   let refLine = 0;
-  readFileSync(file, "utf8")
+  textOf(file)
     .split("\n")
     .forEach((rawLine, index) => {
       const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
@@ -194,9 +215,7 @@ function check(file) {
         let end = match.index + match[0].length;
         if (quote !== "" && text[end++] !== quote) end = -1;
         const inFlow = flowAt !== -1 && flowAt <= match.index;
-        const tail = inFlow ? REF_END_FLOW : REF_END;
-        tail.lastIndex = end;
-        if (end < 0 || !tail.test(text)) {
+        if (end < 0 || !(inFlow ? REF_END_FLOW : REF_END).test(text.slice(end))) {
           flag(`${ref} with more text after it: write the ref alone, then a space and a comment`);
         } else if (!inFlow) {
           const [, indent, dashes] = BLOCK_SCALAR.exec(text);

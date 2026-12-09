@@ -4,7 +4,8 @@
 // local action file outside .github, `[uses:` with its value on the next line, a line break other than \n, a `#`
 // after a no-break space and a `uses:` value the script cannot read. Its own gate review then found a `|` line inside a
 // split flow collection read as a block scalar, and text after a pinned ref; a third found a flow collection hidden by
-// quotes that pair up across it, and a ref spelled with an escape. Honest workflows still pass.
+// quotes that pair up across it, and a ref spelled with an escape; a bot review found UTF-16 text read as UTF-8. Honest
+// workflows still pass. A fourth gate review found a `]` in a block key that cancelled the `{` after it.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +34,7 @@ afterEach(() => {
 type Run = { status: number | null; stdout: string; stderr: string };
 
 /** Writes `files` (path relative to a new temp dir -> text) and runs the pins script there, optionally in a git repo. */
-function runFiles(files: Record<string, string>, git: string[][] = []): Run {
+function runFiles(files: Record<string, string | Uint8Array>, git: string[][] = []): Run {
   const dir = mkdtempSync(join(tmpdir(), "pharn-pins-"));
   temps.push(dir);
   for (const [path, text] of Object.entries(files)) {
@@ -215,6 +216,44 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
   it("AC-16: names an unclosed `[` or `{` inside a quoted value, a false positive it accepts", () => {
     expectFails(runPins(steps(`- uses: actions/checkout@${SHA}`, "  with: { a: '[' }")), [5, FLOW]);
     expectFails(runPins(steps(`- uses: actions/checkout@${SHA}`, `  with: { a: "{x" }`)), [5, FLOW]);
+  });
+
+  it("AC-17: names a file that is not UTF-8 text, and drops a UTF-8 byte order mark", () => {
+    const text = steps("- uses: actions/checkout@v4");
+    const NOT_UTF8 = "not UTF-8 text (a NUL byte, a UTF-16 byte order mark or an invalid byte): save it as UTF-8";
+    const utf16le = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+    const utf16be = Buffer.from(utf16le).swap16();
+    for (const bytes of [utf16le, utf16be, Buffer.from(text, "utf16le"), Buffer.from(`${text}\0`)]) {
+      expectFails(runFiles({ ".github/workflows/x.yml": bytes }), [1, NOT_UTF8]);
+      const action = runFiles({ "tools/x/action.yml": bytes });
+      expect(action.status).toBe(1);
+      expect(action.stderr).toContain(`${join("tools", "x", "action.yml")}:1  ${NOT_UTF8}`);
+    }
+    const bom = (body: string) => Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(body)]);
+    expectFails(runFiles({ ".github/workflows/x.yml": bom(text) }), [4, "actions/checkout@v4"]);
+    const honest = runFiles({ ".github/workflows/x.yml": bom(steps(`- uses: actions/checkout@${SHA}`)) });
+    expect(honest.stderr).toBe("");
+    expect(honest.status).toBe(0);
+    // A tracked action file deleted from the work tree is still skipped, not read as text that is not UTF-8.
+    const empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+    const gone = runFiles({ "e.txt": "" }, [
+      ["init", "-q"],
+      ["add", "e.txt"],
+      ["update-index", "--add", "--cacheinfo", `100644,${empty},tools/x/action.yml`],
+    ]);
+    expect(gone.stderr).toBe("");
+    expect(gone.status).toBe(0);
+  });
+
+  it("AC-18: a `]` or `}` in a block key does not cancel the flow collection after it", () => {
+    const hidden = (key: string, gap = "") =>
+      `jobs:\n  a:\n    strategy:\n      matrix:\n        include:\n          - ${key}: &s { name: x,\n` +
+      `              uses: actions/checkout@${SHA}\n${gap}             main }\n    steps:\n      - *s\n`;
+    for (const workflow of [hidden("x]"), hidden("x}"), hidden("x]", "\n"), hidden("a]]")]) {
+      expectFails(runPins(workflow), [6, FLOW]);
+    }
+    expectFails(runPins(`x]: &j { uses: o/r/.github/workflows/w.yml@${SHA}\n  main }\njobs:\n  a: *j\n`), [1, FLOW]);
+    expectFails(runPins(steps("- run: echo ] [")), [4, FLOW]);
   });
 
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {
