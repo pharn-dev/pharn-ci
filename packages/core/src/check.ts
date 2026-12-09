@@ -433,7 +433,8 @@ export function check(input: CheckInput): Report {
   const match = touched === null || touched.notRun !== null ? undefined : matchTests(touched, deletedFiles);
   // TI03's and TI04's alias maps, built once: the Python index's import bindings per side, and the JS/TS test index's
   // same-file top-level `const` aliases per side (the deleted files' base maps serve the base side of a moved file). Never
-  // read from the test text here.
+  // read from the test text here. TI04 reads the maps only on its line-reader fallback, for a JS/TS test file whose index
+  // is unknown; a file whose index is known is decided by the index's focus records (`touched.jsFocus`).
   const ti03AliasMaps =
     testIntegrity.mode === "off"
       ? undefined
@@ -459,7 +460,7 @@ export function check(input: CheckInput): Report {
             deletedFiles?.unparsed,
             input.repoFiles,
           ),
-          ...detectTI04(signalDiff, testIntegrity.mode, ti03AliasMaps),
+          ...detectTI04(signalDiff, testIntegrity.mode, ti03AliasMaps, touched?.jsFocus),
           ...detectTI08(signalDiff),
           ...detectTI10(signalDiff, {
             repoFiles: input.repoFiles,

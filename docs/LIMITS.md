@@ -554,7 +554,7 @@ Both readings give one finding per line, the stronger one kept.
   alias named like a word either reader already reads (`const it = test.skip`, `const suite = context`), which is never
   read, so that an alias cannot change a literal reading; a side whose text is unavailable or that the test index
   refused, where only literal spellings are read; and a focus that only a changed alias declaration adds, because
-  TI04 reads call lines only (a skip added that way is caught by the pair reading). The name is counted on
+  TI04 reads call lines only in a file whose index is unknown (a skip added that way is caught by the pair reading). The name is counted on
   each side's own text. So a change that only removes another binding of the name reads a skip the base already had as added: an extra
   finding at the test's line, for a skip that was already there. A change that only adds another binding lists the tests
   under the alias call as renamed in the tests-changed summary, and gives no finding. A call wrapped over lines is read
@@ -685,20 +685,45 @@ Both readings give one finding per line, the stronger one kept.
 
 ### What TI04 misses
 
-TI04 reads the added and removed lines of JS/TS test files the same way.
+TI04 compares the focus the JS/TS test index records at the merge base and at `HEAD`. A focusing call (`it.only(`,
+`describe.only(`, `test.describe.only(`, bare `fit(` and `fdescribe(`, spelled literally or through a same-file
+top-level `const` alias) at `HEAD` is a signal at the line where the call starts, unless the merge base had a focus of
+the same kind and name: the kind is a test or a suite, and the name is the call's own name, never the path of its
+suites. A form after another statement on a line, a call wrapped over lines, a line past the 400-character cap and a
+marker an alias declaration adds are all read, because the index reads the whole file. The kept diff lines are read
+only for a file whose base or head index is unknown (a side the index refused, or the sources dropped or did not hold,
+or an added file whose head is unreadable), by the line reader that follows.
 
-- **Forms at the start of a line.** `.only` is recognised only on a test call at the start of a line after white space,
-  so a marker after another statement on the same line, or in a call built through a helper, is missed. A bare `fit(`
-  at the start of a line is read as the Jasmine `fit`; a test helper that happens to be named `fit` and is called at
-  the start of a line fires. A focus through a same-file top-level `const` alias (`const f = it.only; f("a", ...)`) is
-  read under the TI03 rule above, and a focus that only a changed alias declaration adds is missed.
+- **What the index does not read.** The index parses by file extension, so a runner that compiles `.ts` as TSX reads a
+  file the index read another way. A focus inside text run through `eval` or `new Function` is not a call in the
+  tree, and nor is one in V8's HTML-like comments. A focus copied onto a second block of the same kind and name is
+  missed, because the identity is the kind and own name only. A side the index parsed with up to ten syntax errors is
+  decided by the index, through TypeScript's error recovery, so whether a focus call exists there is TypeScript's
+  reading. The callee shapes the index does not read, though each runs as a focus, are the same ones the line reader
+  does not read: a word written with an escape, an optional chain or optional call (`it?.only(`, `it.only?.(`),
+  element access (`it["only"](`), a parenthesized, asserted or comma callee (`(it.only)(`, `(0, it.only)(`), a
+  non-null assertion (`it!.only(`) and a tagged-template `each`. The name of a focusing call is read from at most 2000
+  characters of its argument's source, so a focused block whose argument is longer and whose name changes only past
+  that point reads as the same block. The signal line is TypeScript's line, which also counts a lone CR, U+2028 and
+  U+2029 as line breaks, so in a file holding one before the focus the line is later than the one git shows.
+- **False positives.** In an indexed file a call to a function named `fit` or `fdescribe` anywhere in the code (a test
+  helper, `expect(fit(points))`) gives TI04 unless the base had a focus of the same kind and name; in a file with an
+  unknown index it fires only at the start of a line, as before. A focus through an alias is read under the TI03 rule
+  above, whose binding count is made on each side's own text, so a change that only removes another binding of the
+  alias name (a parameter, a second declaration) reads a focus the base already had through that alias as added, and
+  TI04 fires at the call's line for a focus that was already there. A change that only adds another binding gives no
+  finding.
+- **A file with an unknown index keeps the line reader's misses.** `.only` is recognised only on a test call at the
+  start of a line after white space, so a marker after another statement on the same line, or in a call built through
+  a helper, is missed; a removed line of the same file with the same name excuses an added one, so an `.only` copied
+  from one test to another of the same name is missed; a focus that only a changed alias declaration adds is missed,
+  because only call lines are read; and the kept text is capped at 5000 lines per file and 400 characters per line
+  (section 8). A compared `.py` test file with no Python interpreter stops the whole comparison (see "Python
+  parity"), so every JS/TS test file of that change has an unknown index.
 - **JS/TS only.** Python (`pytest -k`, `-m`) and Go (`-run`, `t.Parallel` filters) have no marker in the source that this
   reads, so a Python or Go test file never gives TI04. `.only` written in a file that is not a test file, or in a
   JSON fixture, is not read.
-- **No context lines.** A marker that was already there is excused when a removed line of the same file has the same
-  name, so an `.only` copied from one test to another of the same name is missed.
-- **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8); at most 20 signals are
-  given per file.
+- **At most 20 signals are given per file.**
 
 ### What TI05 misses
 

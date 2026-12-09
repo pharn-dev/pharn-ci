@@ -37,3 +37,17 @@ export function isJsName(text: string): boolean {
 export function isJsTestHead(word: string): boolean {
   return JS_HEADS.has(word) || JS_SKIP_HEADS.has(word) || JS_ONLY_HEADS.has(word);
 }
+
+export type JsToken = "skip" | "only" | "todo" | "fails" | "skipIf" | "runIf" | "none";
+
+/** The `.word` modifiers that skip a JS/TS test (or run it only under a condition), as `jsMemberToken` reads them. */
+export const JS_SKIP_WORDS: readonly JsToken[] = ["skip", "todo", "fails", "skipIf", "runIf"];
+/** The `.word` modifier that focuses a JS/TS test, as `jsMemberToken` reads it (TI04 reads the token). */
+export const JS_ONLY_WORD = "only";
+
+/** What one `.word` member of a test call's chain does: `only`, one of the skip words, or `none`. */
+export function jsMemberToken(word: string): JsToken {
+  if (word === JS_ONLY_WORD) return JS_ONLY_WORD;
+  const token = JS_SKIP_WORDS.find((skip) => skip === word);
+  return token ?? "none";
+}

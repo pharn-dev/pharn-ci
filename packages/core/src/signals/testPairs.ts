@@ -2,6 +2,7 @@ import type { DiffFile } from "../diff/unified.js";
 import type { TestIndexUnavailable } from "../report.js";
 import { type SourceLanguage, sourceLanguage } from "../sourceLanguage.js";
 import { isTestFile } from "../testFiles.js";
+import type { TestFocus } from "../testIndex/focus.js";
 import { indexTestFileWithImports } from "../testIndex/indexTestFile.js";
 import type { PythonTestIndex } from "../testIndex/pythonSides.js";
 import type { PythonIndexFile } from "../testIndex/pythonTypes.js";
@@ -118,6 +119,14 @@ export interface TouchedTests {
     base: ReadonlyMap<string, ReadonlyMap<string, string>>;
     head: ReadonlyMap<string, ReadonlyMap<string, string>>;
   };
+  /**
+   * The focusing calls (`it.only(`, `fit(`, …) of the JS/TS test files whose focus the test index can decide, by head path:
+   * a compared file indexed on both sides (base and head lists), or an added file indexed at head (an empty base list). A
+   * file with a side that was refused, dropped or missing, an added file whose head is unreadable, and every file of a run
+   * with no comparison (`notRun`) have no entry. Only TI04 reads it, and a file without an entry keeps TI04's line reader.
+   * Absent when empty, and never in the report.
+   */
+  jsFocus?: ReadonlyMap<string, { base: readonly TestFocus[]; head: readonly TestFocus[] }>;
 }
 
 type SideIndex =
@@ -131,6 +140,8 @@ type SideIndex =
       runner: RunnerNames | undefined;
       /** The alias map of a parsed JS/TS file that has one; undefined for Python, a refused side and no alias. */
       aliases: ReadonlyMap<string, string> | undefined;
+      /** The focusing calls of a parsed JS/TS file; undefined for Python and for a refused side. */
+      focus: readonly TestFocus[] | undefined;
     }
   | { ok: false; reason: string; hadText: boolean; fromPythonIndex: boolean };
 
@@ -154,6 +165,7 @@ function testsOf(
   imports: string[] | undefined,
   runner: RunnerNames | undefined,
   aliases: ReadonlyMap<string, string> | undefined,
+  focus: readonly TestFocus[] | undefined,
 ): SideIndex {
   return result.parsed
     ? {
@@ -164,6 +176,7 @@ function testsOf(
         imports,
         runner,
         aliases,
+        focus,
       }
     : { ok: false, reason: result.reason, hadText: true, fromPythonIndex: false };
 }
@@ -373,6 +386,7 @@ export function indexTouchedTestFiles(
     let imports: string[] | undefined;
     let runner: RunnerNames | undefined;
     let aliases: ReadonlyMap<string, string> | undefined;
+    let focus: readonly TestFocus[] | undefined;
     let fromPython = false;
     if (language === "py") {
       if (pythonSide.unavailable !== null) {
@@ -388,14 +402,16 @@ export function indexTouchedTestFiles(
       result = indexed.result;
       imports = indexed.imports;
       runner = indexed.runner;
+      focus = indexed.focus;
       if (indexed.aliases !== undefined && indexed.aliases.length > 0) aliases = new Map(indexed.aliases);
     }
-    const indexed = testsOf(result, imports, runner, aliases);
+    const indexed = testsOf(result, imports, runner, aliases, focus);
     if (indexed.ok) languages.add(language);
     if (indexed.ok && aliases !== undefined) jsAliases[side].set(path, aliases);
     return indexed.ok ? indexed : { ...indexed, fromPythonIndex: fromPython };
   };
 
+  const jsFocus = new Map<string, { base: readonly TestFocus[]; head: readonly TestFocus[] }>();
   const pairs: ComparedTestFile[] = [];
   const unavailable: UncomparedTestFile[] = [];
   const headOnly: AddedTestFile[] = [];
@@ -406,6 +422,9 @@ export function indexTouchedTestFiles(
     const base = indexSide("base", file.basePath, file.language);
     const head = indexSide("head", file.headPath, file.language);
     if (base.ok && head.ok) {
+      if (base.focus !== undefined && head.focus !== undefined) {
+        jsFocus.set(file.headPath, { base: base.focus, head: head.focus });
+      }
       const runnerNames = [
         ...new Set([
           ...(base.runner?.imported ?? []),
@@ -460,6 +479,7 @@ export function indexTouchedTestFiles(
   for (const [headPath, language] of [...addedPaths].sort((a, b) => byCodeUnit(a[0], b[0]))) {
     const head = indexSide("head", headPath, language);
     if (head.ok) {
+      if (head.focus !== undefined) jsFocus.set(headPath, { base: [], head: head.focus });
       added.push({
         headPath,
         head: head.tests,
@@ -481,5 +501,6 @@ export function indexTouchedTestFiles(
     notRun: null,
     languages: [...languages].sort(byCodeUnit),
     ...(jsAliases.base.size > 0 || jsAliases.head.size > 0 ? { jsAliases } : {}),
+    ...(jsFocus.size > 0 ? { jsFocus } : {}),
   };
 }

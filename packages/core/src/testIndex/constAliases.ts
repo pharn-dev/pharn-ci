@@ -19,7 +19,7 @@ export const MAX_ALIAS_MEMBERS = 3;
 export const MAX_ALIAS_SPELLING_CHARS = 64;
 
 /** Whether the identifier is written with no escape: its source text is its decoded text. */
-function isPlain(id: ts.Identifier, sourceFile: ts.SourceFile): boolean {
+export function isPlain(id: ts.Identifier, sourceFile: ts.SourceFile): boolean {
   return sourceFile.text.slice(id.getStart(sourceFile), id.end) === id.text;
 }
 
@@ -90,8 +90,10 @@ interface Entry {
  * parameter, a function, class, enum or namespace declaration or expression, an imported name (default, namespace,
  * named, or `import x = ...`), the identifier on the left of an assignment (compound and logical ones too), the operand of `++` and
  * `--`, the identifier of a `for...of` or `for...in` head, and every identifier of a candidate name inside the target of a
- * destructuring assignment (except a property name; this is over-inclusive on purpose, and can only stop a name from
- * being read, which is a miss and never a false signal). Type-only declarations do not count.
+ * destructuring assignment (except a property name; this is over-inclusive on purpose, and it can only stop a name from
+ * being read on that side). A name stopped on one side only changes what TI03 and TI04 read: a miss when the head side
+ * is the one stopped, and, for TI04 on an indexed file, a focus the base already had through the alias read as added
+ * when only the base side is stopped (`docs/LIMITS.md`, "What TI04 misses"). Type-only declarations do not count.
  *
  * The count is made on one side's own parsed text, so another binding added or removed elsewhere in the file changes the
  * reading on that side only. A file whose tree is deeper than `MAX_TEST_INDEX_DEPTH` gives an empty map (the index then

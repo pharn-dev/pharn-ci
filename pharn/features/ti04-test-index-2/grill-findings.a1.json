@@ -1,0 +1,42 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 3,
+  "findings": [
+    {
+      "id": "G3-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "important",
+      "file": "pharn/features/ti04-test-index-2/PLAN.md:72",
+      "problem": "The claim that the time stays linear leaves out the name step. For a first argument that is not a string literal, nameFromArgument calls getText and then collapseWhitespace over the whole argument source, and only after that cuts the result to 500 code units. Nested focus calls such as fit(fit(fit(...payload...))) need no block arguments, and each level's argument holds every deeper level, so the cost is nesting depth times argument length. A probe this run (TypeScript 5.9.3, a 500 KB payload with whitespace, getText + /\\s+/ replace + 500-unit cut per call, iterative walk) took 136 ms at depth 10, 862 ms at depth 100 and 3,364 ms at depth 400 for one side. The parser overflowed its stack at depth 900, so the index refuses that as too-deep. That contradicts the SPEC Constraint 'the time stays linear in the file's length'. blockCall has the same pattern today, but only for nested calls that carry block arguments. Option: in focus.ts, cut the argument source to a fixed bound before collapsing it. The name then differs from the block index's only for a whitespace-heavy argument past the bound, and identically on both sides. Or state the bound and ask the human.",
+      "evidence": "Recording the focus adds no parse and no second walk. It is one extra check per call expression in `walkTestFile`, and"
+    },
+    {
+      "id": "G3-2",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti04-test-index-2/PLAN.md:122",
+      "problem": "No planned test pins the fallback for an added JS/TS test file whose head the index refuses or the sources drop (it goes to unreadAdded), or for a run where touched.notRun is set. AC-10 covers only a compared file. If a build put such an added file into jsFocus with an empty head list, the file would give no TI04 and the line reader would never run for it, which is a fail-open against the SPEC's 'Never fail open' Constraint that no test would catch. Step 10 or an extra case should show that an added file with a refused or dropped head still gives the line reader's TI04 for an added it.only line.",
+      "evidence": "path. It has an entry for a compared JS/TS file whose two sides indexed (`base.ok && head.ok`), and for an added"
+    },
+    {
+      "id": "G3-3",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti04-test-index-2/PLAN.md:176",
+      "problem": "If the change also modifies a .py test file and no python3 is found, indexTouchedTestFiles returns notRun python-not-found before indexing anything (testPairs.ts, read this run). So jsFocus is absent, and every JS/TS test file of that change goes back to the line reader with its misses, even though its texts were read. The SPEC's list of unknown-index causes does not name this case, and step 11's residual wording ('a file with an unknown index') does not tell a reader that a Python file can cause it. In mode block the run still fails closed through TEST_INTEGRITY_INDEX_UNAVAILABLE, but in mode warn the old evasions work again. LIMITS should name the case.",
+      "evidence": "- a file with an unknown index keeps the line reader's misses: the start of a line, the removed-line excuse, the"
+    },
+    {
+      "id": "G3-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti04-test-index-2/PLAN.md:70",
+      "problem": "The signal line comes from TypeScript's line map, which counts a lone CR, U+2028 and U+2029 as line breaks, while git and the diff reader count LF only. A probe this run gave TypeScript line 4 against git line 2 for a fit( call after a block comment holding U+2028 and a lone CR. So on the indexed path, a HEAD text with such a character before the focus puts TI04 at a later line than the file shows. The finding still fires, so nothing fails open. TI03's pair pass already compares index lines with diff lines the same way. Neither the plan nor step 11 says this. Name it in LIMITS, or ask the human whether the line should be mapped to LF lines.",
+      "evidence": "The line is `lineOf(C.getStart(sourceFile))`, which is also the line where the outermost call starts."
+    }
+  ]
+}

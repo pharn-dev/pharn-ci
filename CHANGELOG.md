@@ -27,6 +27,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   the `coverage.file` item. A copy at HEAD that cannot be read (a link, file or submodule on the way, over 1 MiB, not UTF-8,
   an object the clone does not hold) or does not parse falls back to the diff lines. No new message code or field;
   `docs/LIMITS.md` and `docs/THREAT-MODEL.md` row C10 say what is read.
+- TI04 (a focused-run marker added to a test file) reads the JS/TS test index (CORE-426): it compares the focusing
+  calls at the merge base and at `HEAD` by kind and own name, so a focus after another statement, one wrapped over lines,
+  one past the 400-character cap and one a changed alias declaration adds are found, and a template literal or a
+  reformat is not. A file whose test index is unknown keeps the line reader; see `docs/LIMITS.md`.
 
 ### Fixed
 
