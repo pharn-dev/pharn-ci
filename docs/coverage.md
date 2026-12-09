@@ -14,14 +14,20 @@ the runner which files are your source, and an untested file is listed at 0%:
 | ---------- | --------------------------------------------------------------- | --------------------------------------- | ----------------------------------- |
 | vitest     | `test: { coverage: { include: ["src/**/*.{ts,tsx}"] } }`        | `vitest.config.ts`                      | vitest 5.1.1                        |
 | jest       | `collectCoverageFrom: ["src/**/*.{js,ts}"]`                     | `jest.config.js`, or `"jest"` in `package.json` | jest 30.5.2                 |
-| pytest-cov | `source = ["mypackage"]` under `[tool.coverage.run]`            | `pyproject.toml`, or `.coveragerc`      | pytest-cov 7.1.0, coverage.py 7.17.3 |
+| pytest-cov | `source = ["mypackage"]` under `[tool.coverage.run]`; in `.coveragerc`, `source = mypackage` under `[run]` | `pyproject.toml`, or `.coveragerc`      | pytest-cov 7.1.0, coverage.py 7.17.3 |
 
-TI09 reports a change that narrows these settings (vitest `coverage.include`, jest `collectCoverageFrom`, coverage.py
-`source`), widens coverage.py's `omit` or lowers `fail_under`, because a change can keep its own diff coverage up by
-shrinking what the report counts. For coverage.py it compares the effective config of the root files (`.coveragerc`,
-`.coveragerc.toml`, `setup.cfg`, `tox.ini`, `pyproject.toml`: the first one coverage.py uses wins), so settings moved
-from one root file to another give no finding. See [Test integrity](checks/test-integrity.md) and
-[LIMITS.md](./LIMITS.md) "What TI09 misses".
+TI09 reports a change that narrows these settings (vitest `test.coverage.include` in `vitest.config.*` or
+`vite.config.*`, jest `collectCoverageFrom` in `jest.config.*` or the `jest` key of `package.json`, coverage.py
+`[run] source`), widens an exclusion from coverage (vitest `test.coverage.exclude`, jest `coveragePathIgnorePatterns`,
+coverage.py `[run] omit`) or lowers a threshold (vitest `test.coverage.thresholds`, jest `coverageThreshold`,
+coverage.py `[report] fail_under`, also when it is removed), because a change can keep its own diff coverage up by
+shrinking what the report counts. It compares each setting with its value at the merge base, so one of the three scope
+settings set for the first time, or removed, gives no finding: deleting `test.coverage.include`, `collectCoverageFrom`
+or `source` takes untested files out of the report unseen. For coverage.py it compares the effective config of the
+root files (`.coveragerc`, `.coveragerc.toml`, `setup.cfg`, `tox.ini`, `pyproject.toml`: the first one coverage.py
+uses wins), so settings moved from one root file to another give no finding; a nested `.coveragerc`, `setup.cfg`,
+`tox.ini` or `pyproject.toml` is compared on its own. pytest-cov's `--cov-fail-under` in `addopts` is not read. See
+[Test integrity](checks/test-integrity.md) and [LIMITS.md](./LIMITS.md) "What TI09 misses".
 
 TI10 and TI11 report a coverage scope narrowed by a command-line flag: a test script in `package.json` or a test
 command in a workflow that gains or changes `--coverage.include`, `--collectCoverageFrom`, `--coverage.exclude`,

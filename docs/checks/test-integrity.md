@@ -21,7 +21,7 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI06 | a test weakened: a weaker matcher (a snapshot matcher with no inline value in place of a concrete one included), a lower assertion guard, an assertion that compares a literal with itself, or an assertion moved into a `try`/`catch` or after an early `return`, or an assertion moved under a condition that is always false (`if (false)`, `if False:`) | block for an assertion moved under a condition that is always false; `warn` otherwise | yes | yes |
 | TI07 | an expected value of a test edited to match, in a change that also edits source | `block` | yes | yes |
 | TI08 | snapshots regenerated or updated in bulk | `warn` | yes | yes (pytest config) |
-| TI09 | a test-runner setting or the coverage scope loosened (`test.coverage.include`, `collectCoverageFrom`, coverage.py `omit`, `source`, `fail_under`) | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, a value that is not a literal, or a `.coveragerc` added beside another coverage config | yes | yes |
+| TI09 | a test-runner setting or the coverage scope loosened (`test.coverage.include`, `collectCoverageFrom`, coverage.py `[run] omit`, `[run] source`, `[report] fail_under`) | block; `warn` for a raised retry count or timeout, a narrowing key set in a config new at head, a value that is not a literal, or a `.coveragerc` added beside another coverage config | yes | yes |
 | TI10 | a test script in `package.json` weakened; a flag it names counts in its camelCase and its dashed spelling (`--passWithNoTests` and `--pass-with-no-tests`); a pipe after the run (a pipeline right after `&&` that follows the test run, such as a coverage upload) and an operator inside quotes are not counted, and a flag written in quotes counts | block | yes | no |
 | TI11 | CI stopped running tests | block for a removed test command or `pull_request` trigger, a narrowed coverage scope flag on a test command that switched coverage on, or a pull request path filter that matches every path; `warn` otherwise, an added step that runs only named test files included. A command that only gains report flags from an allow-list (`--coverage`, `--coverage.enabled`, `--cov`, `--cov=<value>`, `--cov-branch`, `--cov-report`, `--coverage.reporter`, `--coverage.provider`, `--coverage.reportsDirectory`, `--coverageReporters`, `--coverageProvider`, `--coverageDirectory`, `--reporter`, `--reporters`, `--junitxml`, `--ci`, and `-v` or `-q` for pytest, `python -m unittest`, tox and `go test`; `docs/LIMITS.md` has the exact spellings) is the same command; anything else it gains (a path, `-k`, a shell operator, a flag that narrows or turns off coverage such as `--coverage.exclude` or `--cov-config`, another flag) is a removal on a command that had no coverage switch; on a command with one, a widened, reordered or removed single `--flag=value` scope word is the same command; `docs/LIMITS.md` has the forms that keep the removed-step finding | yes | yes |
 | TI12 | a module under test mocked: a new `vi.mock`, `jest.mock` or Python `patch` of a source file the change also edits (for Python, only when the patched definition holds a changed line) | `warn` | yes | yes |
@@ -52,8 +52,15 @@ test-runner config files the same way (`vitest.config.*`, `vite.config.*`, `vite
 `.coveragerc` and, at the root, `.coveragerc.toml`; when one of the five root coverage.py files is touched it reads all
 five on both sides and compares coverage.py's effective settings, and it says it did not run, when a side of the text is
 unavailable, if a root coverage.py file is deleted or moved away from the root or a `.coveragerc.toml` is added) and
-compares a fixed list of settings between the two: a lowered coverage threshold, a narrower test list (`include`,
-`testMatch`, `testpaths`, `spec`), a wider exclusion (build directories, `node_modules` and `.d.ts` files excepted),
+compares a fixed list of settings between the two: a lowered coverage threshold (vitest `test.coverage.thresholds` or
+`test.coverage.lines`, `functions`, `branches` and `statements` in `vitest.config.*` and `vite.config.*`, jest
+`coverageThreshold` in `jest.config.*` and the `jest` key of `package.json`, and coverage.py `[report] fail_under`,
+lowered or removed, in `.coveragerc`, `.coveragerc.toml`, `setup.cfg`, `tox.ini` and `pyproject.toml`; pytest-cov's
+`--cov-fail-under` in `addopts` is not read), a narrower test list (`include`, `testMatch`, `testpaths`, `spec`), a
+narrower coverage scope (vitest `test.coverage.include`, jest `collectCoverageFrom` and coverage.py `[run] source`, each
+compared only when it was set at the merge base), a wider exclusion from the tests or from coverage (vitest
+`test.coverage.exclude`, jest `coveragePathIgnorePatterns` and coverage.py `[run] omit` included; build directories,
+`node_modules` and `.d.ts` files excepted, and in `omit` test files too),
 `passWithNoTests`, `allowOnly` or `bail` turned on, a `grep` added, `forbidOnly` turned off, or a pytest `addopts` that
 gains `-k`, `-m`, `--deselect`, `--ignore` or `-x`. A raised retry count or timeout is a warning only, and so is a value
 that is not a literal and cannot be compared; a modified config that was read at the merge base but cannot be read or
