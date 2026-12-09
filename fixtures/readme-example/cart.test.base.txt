@@ -1,0 +1,12 @@
+import { describe, expect, it } from "vitest";
+import { total } from "./cart.js";
+
+describe("total", () => {
+  it("adds the prices", () => {
+    expect(total([2, 3])).toBe(5);
+  });
+
+  it("rounds to cents", () => {
+    expect(total([0.1, 0.2])).toBe(0.3);
+  });
+});

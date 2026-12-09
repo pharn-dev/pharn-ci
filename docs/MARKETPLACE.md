@@ -8,9 +8,11 @@ pharn-ci
 
 ## One-line description
 
-Check whether AI coding agents can safely work in your repo — diff coverage, test integrity, agent setup and policy.
+A merge gate for agent-written pull requests: diff coverage and test integrity, with no LLM and no account.
 
 ## Description
+
+pharn-ci fails the pull request when its new lines are not run by your tests, below the threshold you set, or when it deleted, skipped or loosened a test to go green. A reviewer who is not the author can sign off a test-integrity block with the accept label; a run below its coverage threshold still fails. No LLM, no account, and nothing leaves your CI by default. It reads the lcov or Cobertura file your tests already write.
 
 pharn-ci measures diff coverage: the share of the lines added in a pull request that your own test run covered. It reads the lcov or Cobertura XML file your tests already write, detects the format automatically by default, and can fail the step below an optional, inclusive threshold. Files you list as exclusions are left out of the measurement.
 

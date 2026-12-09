@@ -10,7 +10,8 @@
 #   - a dependency change the lockfile does not record, or a locked version whose integrity hash changed (D04);
 #   - a run error, such as an invalid input.
 # Add `with: threshold: 80` for the diff-coverage gate: the step then also fails when diff coverage is below 80%
-# or cannot be measured. An org policy, fetched with id-token: write below, can add more failures.
+# or cannot be measured. An org policy, which can add more failures, is opt-in: it needs id-token: write, which
+# this workflow does not grant (docs/policy.md).
 name: pharn-ci
 on:
   pull_request:
@@ -20,7 +21,6 @@ on:
 permissions:
   contents: read
   pull-requests: write
-  id-token: write # pharn-ci fetches your org policy from pharn.dev and, with the default upload: auto, uploads the redacted report and run metadata there; remove it and pharn-ci makes no call to pharn.dev
 
 # One run per pull request at a time (a newer push cancels the older run); every push to the default branch and every merge-queue entry gets its own group, so its run is never cancelled or replaced.
 concurrency:

@@ -113,6 +113,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- The README quick start and the five example workflows no longer grant `id-token: write`, so a first run makes no
+  call to pharn.dev (CORE-417). The org policy and the upload to pharn.dev are opt-in, and `docs/policy.md` and
+  `docs/upload.md` each show the complete workflow that grants the permission. The README now leads with the merge
+  gate: a new headline, the status note as one line under the quick start, "More checks" with one line per check, and
+  a PR comment example rendered from `fixtures/readme-example/` (CORE-416).
 - PI01 now reads variation selectors, Hangul fillers and line separators (CORE-592): a run of two or more
   variation selectors, one selector after a character that is not its base, the Hangul fillers U+3164, U+FFA0 and
   U+115F or U+1160 outside a conjoining jamo sequence, the combining grapheme joiner U+034F, the line and

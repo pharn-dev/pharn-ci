@@ -4,11 +4,12 @@
 
 # Pharn CI
 
-**Know whether AI coding agents can safely work in your repo.**
+**A merge gate for agent-written pull requests.**
 
-A GitHub Action and CLI that checks every pull request for the two things an agent-written change
-leans on most: tests that actually run the new code, and the setup files that tell agents how to
-behave. AI-agnostic, no telemetry, and stateless unless you opt in to the upload to pharn.dev.
+pharn-ci fails the pull request when its new lines are not run by your tests, below the threshold you set, or when it
+deleted, skipped or loosened a test to go green. A reviewer who is not the author can sign off a test-integrity block
+with the accept label; a run below its coverage threshold still fails. No LLM, no account, and nothing leaves your CI
+by default. It reads the lcov or Cobertura file your tests already write.
 
 [![CI](https://github.com/pharn-dev/pharn-ci/actions/workflows/ci.yml/badge.svg)](https://github.com/pharn-dev/pharn-ci/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/pharn-dev/pharn-ci/actions/workflows/codeql.yml/badge.svg)](https://github.com/pharn-dev/pharn-ci/actions/workflows/codeql.yml)
@@ -18,23 +19,6 @@ behave. AI-agnostic, no telemetry, and stateless unless you opt in to the upload
 [![Part of Pharn](https://img.shields.io/badge/part%20of-Pharn-609AA4)](https://pharn.dev)
 
 </div>
-
-> **Status:** pre-1.0; the latest release is `v0.12.0` ([changelog](CHANGELOG.md)). Pin the tag's
-> full commit SHA for integrity. The report schema is stable within a version (v2 from 0.2.0). Before 1.0, inputs, outputs and message
-> codes are never removed, and a renamed input keeps working under its old name, with a warning, for
-> at least one minor release; defaults change only in a minor release and the changelog says so. The
-> comment layout may change in any release ([versioning policy](docs/RELEASING.md#inputs-outputs-and-message-codes)).
-
-## What pharn-ci is
-
-pharn-ci runs in your CI on every pull request. It measures **diff coverage**, the share of the lines the PR adds that
-your own test run executes, from the lcov or Cobertura XML file your tests already write. It checks whether the change
-**weakened the tests**, lists the **agent setup files** the repo carries (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules`,
-MCP configs and the files of Cursor, Copilot, Codex, Gemini and other tools), and looks at what a change adds for secrets, hidden instructions and
-risky dependencies. It never decides with a model: every verdict comes from numbers and stable message codes.
-
-The output is one sticky PR comment, the job summary, a pass/warn/fail verdict, and a JSON report with a published
-schema that agents and scripts can read. More in [How pharn-ci works](docs/how-it-works.md).
 
 ## Quick start
 
@@ -52,7 +36,6 @@ on:
 permissions:
   contents: read
   pull-requests: write
-  id-token: write # pharn-ci fetches your org policy from pharn.dev and, with the default upload: auto, uploads the redacted report and run metadata there; remove it and pharn-ci makes no call to pharn.dev
 
 # One run per pull request at a time (a newer push cancels the older run); every push to the default branch and every merge-queue entry gets its own group, so its run is never cancelled or replaced.
 concurrency:
@@ -92,7 +75,7 @@ jobs:
   warn even in `block`; the policy in
   [`examples/policy-strict.json`](examples/policy-strict.json) raises them to block. Which cheat fails and which warns:
   [Test integrity](docs/checks/test-integrity.md#what-fails-in-the-quick-start).
-- `timeout-minutes: 5` bounds a slow GitHub or pharn.dev without cutting a normal run short.
+- `timeout-minutes: 5` bounds a slow GitHub API without cutting a normal run short.
 - `push` to `main` (put your default branch there) runs pharn-ci on each merge as well. Each pushed commit has its
   own `concurrency` group (`github.sha`) and `cancel-in-progress` holds only for pull requests, so a newer merge never
   cancels or replaces that run: [Runs on the default branch](docs/action.md#runs-on-the-default-branch).
@@ -101,32 +84,54 @@ jobs:
   `coverage.xml`, ...). Workflows for vitest, jest, pytest, .NET and cargo are in
   [`examples/workflows/`](examples/workflows/).
 
+To use an [org policy](docs/policy.md) or the [upload to pharn.dev](docs/upload.md), also grant the job `id-token: write`.
+
 Every choice above is explained in [Quick start](docs/quick-start.md); other runners and monorepos are in
 [Coverage](docs/coverage.md). Working with Claude Code? The `pharn-ci-install` skill can do this setup for you; see
 [Agent skills](docs/agent-skills.md).
 
+**Status:** pre-1.0; the latest release is `v0.12.0` ([changelog](CHANGELOG.md)), and the [versioning policy](docs/RELEASING.md#inputs-outputs-and-message-codes) says what may change before 1.0.
+
 ## The PR comment
 
-The top of the sticky comment on a pull request below its threshold (the full example is in
+The top of the sticky comment on a pull request that skips an existing test and leaves new lines uncovered, under the
+quick start's `threshold: 80` and `test-integrity: block` (the full example is in
 [How pharn-ci works](docs/how-it-works.md#example-pr-comment)):
 
+<!-- readme-example:start -->
 > ## 🛡️ pharn-ci · ❌ Fail
 >
 > > [!CAUTION]
-> > **Fail** · Diff coverage of this change is 71.43% against a threshold of 80%; 8 agent setup files found.
+> > **Fail** · Diff coverage of this change is 40% against a threshold of 80%; 1 test-integrity finding, 1 blocking; 1 agent setup file found.
 >
 > | Verdict | Diff coverage | Test integrity | Agent setup |
 > | --- | --- | --- | --- |
-> | ❌ Fail | 71.43% (threshold 80%) | none (warn) | 8 files |
+> | ❌ Fail | 40% (threshold 80%) | ❌ 1 finding, 1 blocking | 1 file |
 >
 > ### 🧪 Diff coverage
 >
-> `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱` 71.43%
+> `▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱` 40%
 >
-> **71.43%** of changed lines covered (5/7, threshold 80%)
+> **40%** of changed lines covered (2/5, threshold 80%)
+>
+> <details open>
+> <summary>Changed files (1)</summary>
+>
+> | File | Coverage | Covered | Uncovered lines |
+> | --- | ---: | ---: | --- |
+> | `src/cart.ts` | 40% | 2/5 | 4-6 |
+>
+> </details>
+>
+> ### 🔍 Test integrity
+>
+> - ❌ **TI03** `src/cart.test.ts:9` — An unconditional skip was added to a test that the diff shows existed before this change, so that test no longer runs.
+>   - Hint: Remove the skipping of the test so it runs again, or say in the PR why it must stay, for example a test that fails in CI; a reviewer who is not the PR author can record that sign-off by applying the accept label `pharn/accepted`.
+<!-- readme-example:end -->
 
-Below it come the changed files with their uncovered lines, the test-integrity findings, every message with a hint,
-and the agent setup files. The same report is in the job summary and in `report.json`.
+Below it come the tests that changed, every message with a hint, and the agent setup files. The output is one sticky PR
+comment, the job summary, a pass/warn/fail verdict, and a JSON report with a published schema that agents and scripts
+can read ([How pharn-ci works](docs/how-it-works.md)).
 
 ## What it checks
 
@@ -147,52 +152,16 @@ accidental and lazy weakening and makes tampering visible; it does not stop an a
 check (what it misses is in [`docs/LIMITS.md`](docs/LIMITS.md#what-test-integrity-does-not-catch)).
 [Test integrity](docs/checks/test-integrity.md).
 
-### Secrets in agent configs
+## More checks
 
-Check A7 reads the machine-readable agent config files (`.mcp.json`, `.claude/settings.json`, `.codex/config.toml`, ...)
-for committed secrets such as GitHub, Anthropic, OpenAI, AWS or Stripe keys. A message names the shape and the location,
-never the value. [Secrets in agent configs](docs/checks/secrets.md).
-
-### Stale agent instructions
-
-An instruction file that names a script, path or file the repository no longer has produces a confidently wrong agent
-PR. When a change touches an instruction file, or removes what one names, SI01 to SI03 report the stale command, path
-or link (SI04 is not emitted since the release after v0.11.0). [Stale agent instructions](docs/checks/stale-instructions.md).
-
-### Prompt-injection scan
-
-The added lines of the diff are scanned for invisible or bidirectional Unicode, hidden Markdown that addresses an
-agent, known injection phrases, long encoded blobs in instruction files and instruction files added in vendored
-directories. Text-only and deterministic. [Prompt-injection scan](docs/checks/prompt-injection.md).
-
-### Flaky tests and JUnit results
-
-With `junit-paths`, pharn-ci reads the JUnit XML your test step writes, lists what failed, and applies the
-organization's quarantine list from pharn.dev. Test results never change the verdict.
-[Flaky tests and JUnit results](docs/checks/flaky-tests.md).
-
-### Dependency safety
-
-The dependencies a pull request adds or changes in npm and Python manifests and lockfiles, `package.json` overrides
-(`overrides`, `resolutions`, `pnpm.overrides`) included, are checked for lockfile drift (D04) and sources outside the
-public registries (D05). With `dependencies: lookup` the Action also looks each
-added package up for one that does not exist, is days old or is barely downloaded (D01 to D03).
-What D04 and D05 do not read is in [What dependency safety does not read](docs/LIMITS.md#what-dependency-safety-does-not-read).
-[Dependency safety](docs/checks/dependencies.md).
-
-### Org policy
-
-A policy sets one gate for every repository of an organization, so a pull request cannot loosen it: a coverage
-floor, test-integrity severities, agent settings and MCP rules, protected paths and size caps for agent PRs (P01 to
-P14). The pharn.dev app serves it, or the repository carries it in a file that can only tighten.
-[Org policy](docs/policy.md).
-
-### Upload to pharn.dev (optional)
-
-When the job grants `id-token: write` and the organization installed the Pharn GitHub App, the Action uploads the
-redacted report and run metadata to pharn.dev, so the app can keep the history of runs and comment on the pull
-request itself. A failed upload never fails the check; `upload: never` turns it off.
-[Upload to pharn.dev](docs/upload.md).
+- Committed secrets in agent config files such as `.mcp.json` and `.claude/settings.json`: [Secrets in agent configs](docs/checks/secrets.md).
+- Agent instructions that name a script, path or file the repository no longer has: [Stale agent instructions](docs/checks/stale-instructions.md).
+- Invisible Unicode, hidden Markdown and known injection phrases in the added lines: [Prompt-injection scan](docs/checks/prompt-injection.md).
+- JUnit results listed from `junit-paths`, which never change the verdict: [Flaky tests and JUnit results](docs/checks/flaky-tests.md).
+- Added or changed npm and Python dependencies, checked for lockfile drift and sources outside the public registries: [Dependency safety](docs/checks/dependencies.md).
+- One gate for every repository of an organization, which a pull request cannot loosen: [Org policy](docs/policy.md).
+- Upload of the redacted report to pharn.dev, opt-in with `id-token: write`: [Upload to pharn.dev](docs/upload.md).
+- The `CLAUDE.md`, `AGENTS.md`, `.cursor/rules` and MCP files the repo carries, listed as the agent setup inventory: [How pharn-ci works](docs/how-it-works.md#what-pharn-ci-is).
 
 ## Inputs
 
@@ -257,7 +226,7 @@ PR with an 80% diff-coverage threshold, so every change here passes the same gat
 
 - More coverage formats (Clover, JaCoCo native XML)
 - Flaky test detection across runs on pharn.dev (the Action already sends the JUnit results and applies the app's
-  quarantine list; see [Flaky tests and JUnit results](#flaky-tests-and-junit-results))
+  quarantine list; see [Flaky tests and JUnit results](docs/checks/flaky-tests.md))
 - Test-integrity signals for the cases still missed, such as a hard-coded answer in source (see
   [Test integrity](#test-integrity))
 

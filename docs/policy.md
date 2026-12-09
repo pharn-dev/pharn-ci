@@ -20,6 +20,43 @@ class and nothing else of it. The `policy` and `app-url` inputs are in the
 [Action reference](action.md). `app-url` takes an `https` origin only: no credentials, path, query or fragment.
 The CLI never fetches a policy.
 
+**Turn it on.** The [quick start](../README.md#quick-start) workflow grants no `id-token: write`, so a first run
+makes no call to pharn.dev. To fetch a served policy, grant the job that permission, as the `permissions:` block below
+does, and install the Pharn GitHub App for the repository:
+
+```yaml
+# .github/workflows/pharn-ci.yml
+name: pharn-ci
+on:
+  pull_request:
+  push:
+    branches: [main] # your default branch: its runs record what landed
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write # lets pharn-ci fetch the org policy and, with the default upload: auto, upload the redacted run
+
+jobs:
+  pharn-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx vitest run --coverage --coverage.reporter=lcov
+      - uses: pharn-dev/pharn-ci@v0.12.0 # or, better, the tag's full commit SHA
+        timeout-minutes: 5
+        with:
+          coverage-file: coverage/lcov.info
+          threshold: 80
+          test-integrity: block
+```
+
 **Precedence.** The app's policy beats the workflow inputs, which beat `.pharn/ci.yml`. `coverage.threshold` (the
 larger value applies), `setup.require` (`true` wins) and the test-integrity mode are merged to the stricter value, so
 for these three the config may raise an input but never lower it. An input still replaces the config's `file`, `root`
