@@ -63,7 +63,8 @@ describe("examples/workflows/: the shape of each example", () => {
       const permissions = topLevelBlock(lines, "permissions").map(refOf);
       expect(permissions, `${name}: permissions`).toContain("contents: read");
       expect(permissions, `${name}: permissions`).toContain("pull-requests: write");
-      expect(permissions, `${name}: permissions`).toContain("id-token: write");
+      // CORE-417: the example grants no id-token: write, so a first run makes no call to pharn.dev.
+      expect(permissions, `${name}: permissions`).not.toContain("id-token: write");
 
       const concurrency = topLevelBlock(lines, "concurrency").map((line) => line.trim());
       expect(concurrency, `${name}: concurrency group`).toContain(GROUP);

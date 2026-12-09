@@ -65,7 +65,7 @@ that worked on the previous release. Before 1.0 the rules are:
    | `package.json` (root) | `"version": "X.Y.Z"`: **the one source**. `scripts/bundle.mjs` and `vitest.config.ts` compile it into `VERSION` (`packages/core/src/version.ts`, which holds no literal), so the report's `tool.version`, the upload's `meta.json`, the pharn.dev User-Agent, `pharn-ci --version` and the comment footer follow it. |
    | `packages/core/package.json`, `packages/cli/package.json`, `packages/action/package.json`, `packages/node-io/package.json` | `"version": "X.Y.Z"`, equal to the root (`version.test.ts`). `release.yml` reads the action's. |
    | `CHANGELOG.md` | the new `## [X.Y.Z] - YYYY-MM-DD` heading (below). |
-   | `README.md` | the `uses: pharn-dev/pharn-ci@vX.Y.Z` line of the workflow under Quick start, and the **Status** note under the badges. |
+   | `README.md` | the `uses: pharn-dev/pharn-ci@vX.Y.Z` line of the workflow under Quick start, and the **Status** line under the quick start. |
    | `docs/action.md` | the two `uses: pharn-dev/pharn-ci@vX.Y.Z` lines (the workflows under "Fork PRs: comment from workflow_run"). |
    | `docs/MARKETPLACE.md` | the `uses: pharn-dev/pharn-ci@vX.Y.Z` line of the quick start. |
    | `packages/action/dist/index.js` | derived: rebuilt by `pnpm build`. |

@@ -1,0 +1,98 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "readme-merge-gate-no-id-token-2",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "readme-merge-gate-no-id-token-2",
+    "spec_content_hash": "99119d5e37f66c33128880bd98b20bff8a986d774a33a8e03c5c256cdf7f400e"
+  },
+  "mapping": {
+    "path": "pharn/features/readme-merge-gate-no-id-token-2/AC-TESTS.md",
+    "sha256": "f044dd84f294ee4b7bcb768e16f482dbff4a7a4765c6d46f1fb8e8844827c19d"
+  },
+  "files": [
+    {
+      "path": "packages/core/test/ac-merge-gate-comment.test.ts",
+      "sha256": "544b437fa1734e7ab6b5f00ca7b625f568f20ca950028db6e820ae5290b8f8f7"
+    },
+    {
+      "path": "packages/core/test/ac-merge-gate-headline.test.ts",
+      "sha256": "61b843302f67f9220e68bd97f897ce019f92bef11544c30f994a48b246254e5f"
+    },
+    {
+      "path": "packages/core/test/ac-merge-gate-optin.test.ts",
+      "sha256": "31a0733863b2b2f5946dfd02da31742c86884da23a27e6182978d0707ff10f37"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "9999f361c2239c033fade7f71b53e93d04b634445f7ab8cb41707cba384ab905",
+    "files_sha256": "fd640c7d52c4289124f07caa0c77b4af35ca41fec470704eeb83055870e7f8db",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "37e73fbb10b7dcbc410dbc6005a30a1f508c095fbe879c01eb0240697b6f9c51"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/core/test/ac-merge-gate-optin.test.ts::a first run grants no id-token: write; the org policy and the upload are opt-in › AC-1: no first-run snippet has an id-token: write line, the example headers and the README name the opt-in, and docs/policy.md and docs/upload.md each show a complete workflow granting it"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/core/test/ac-merge-gate-headline.test.ts::the README leads with the merge gate › AC-2: the README headline and paragraph name what fails the pull request, the accept-label sign-off and that nothing leaves CI, MARKETPLACE carries the headline, the status is one line under the quick start, and the checks are Diff coverage, Test integrity and More checks"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/core/test/ac-merge-gate-comment.test.ts::the README's PR comment example is rendered from a fixture › AC-3: the fixture's comment reports a diff-coverage failure and a TI03 finding, and the README example between its markers equals the top of that comment quoted line by line"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

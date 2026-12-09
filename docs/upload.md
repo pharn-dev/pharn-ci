@@ -7,6 +7,44 @@ never from `.pharn/ci.yml`, so a pull request cannot turn it on or off. A run on
 uploaded like any other, with `event: push` and no pull request number (`prNumber: null`); pharn.dev joins it to the
 merged pull request by its merge commit ([Runs on the default branch](action.md#runs-on-the-default-branch)).
 
+**Turn it on.** The [quick start](../README.md#quick-start) workflow grants no `id-token: write`, so a first run
+uploads nothing and makes no call to pharn.dev. To opt in, grant the job that permission, as the `permissions:` block
+below does, and install the Pharn GitHub App for the repository. `upload: never` keeps an
+[org policy](policy.md) and drops the upload.
+
+```yaml
+# .github/workflows/pharn-ci.yml
+name: pharn-ci
+on:
+  pull_request:
+  push:
+    branches: [main] # your default branch: its runs record what landed
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write # lets pharn-ci fetch the org policy and, with the default upload: auto, upload the redacted run
+
+jobs:
+  pharn-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx vitest run --coverage --coverage.reporter=lcov
+      - uses: pharn-dev/pharn-ci@v0.12.0 # or, better, the tag's full commit SHA
+        timeout-minutes: 5
+        with:
+          coverage-file: coverage/lcov.info
+          threshold: 80
+          test-integrity: block
+```
+
 **What is sent.** One gzip archive of two files, `report.json` and `meta.json`, and three requests: one `POST` to ask
 the app for a signed storage URL, one `PUT` of the archive to that URL, and one `POST` to register the run. Only the OIDC
 token (to the app, never to storage) and these two files leave the job. `report.json` is the report with every string
