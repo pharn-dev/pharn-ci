@@ -6,9 +6,9 @@
 // split flow collection read as a block scalar, and text after a pinned ref; a third found a flow collection hidden by
 // quotes that pair up across it, and a ref spelled with an escape; a bot review found UTF-16 text read as UTF-8. Honest
 // workflows still pass. A fourth gate review found a `]` in a block key that cancelled the `{` after it, and a fifth a
-// bracket inside a verbatim tag.
+// bracket inside a verbatim tag. The last found a file that cannot be read skipped, where it used to fail.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -270,6 +270,28 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     });
     expect(job.status).toBe(1);
     expect(job.stderr).toContain(`${X}:2  ${TAG}`);
+  });
+
+  it("AC-20: names a workflow or action file that cannot be read, as a broken link, with or without git", () => {
+    const READ = "file cannot be read (ENOENT): fix the link or rename the file";
+    for (const path of [".github/workflows/x.yml", "tools/x/action.yml"]) {
+      for (const git of [
+        [],
+        [
+          ["init", "-q"],
+          ["add", "-A"],
+        ],
+      ]) {
+        const dir = mkdtempSync(join(tmpdir(), "pharn-pins-"));
+        temps.push(dir);
+        mkdirSync(join(dir, dirname(path)), { recursive: true });
+        symlinkSync("missing.yml", join(dir, path));
+        for (const args of git) expect(spawnSync("git", args, { cwd: dir, encoding: "utf8" }).status).toBe(0);
+        const run = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain(`${join(...path.split("/"))}:1  ${READ}`);
+      }
+    }
   });
 
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {

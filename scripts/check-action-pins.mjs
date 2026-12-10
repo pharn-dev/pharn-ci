@@ -262,7 +262,8 @@ function walk(dir, keep, skip = []) {
 
 /**
  * Every action.yml or action.yaml in the repository, tracked or not yet committed (git ls-files, which leaves out
- * ignored files such as node_modules); outside a git work tree, every one found under the current directory.
+ * ignored files such as node_modules), less those git reports deleted from the work tree, which leave nothing for a
+ * step to run; outside a git work tree, every one found under the current directory.
  */
 function actionFiles() {
   const git = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
@@ -271,7 +272,15 @@ function actionFiles() {
     maxBuffer: 256 * 1024 * 1024,
   });
   if (git.status !== 0 || git.error) return walk(".", (name) => ACTION_FILE.test(name), [".git", "node_modules"]);
-  return git.stdout.split("\0").filter((path) => path !== "" && ACTION_FILE.test(path.split("/").pop()));
+  const gone = spawnSync("git", ["ls-files", "-z", "--deleted"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const deleted = new Set(gone.status === 0 && !gone.error ? gone.stdout.split("\0") : []);
+  return (
+    git.stdout
+      .split("\0")
+      .filter((path) => path !== "" && ACTION_FILE.test(path.split("/").pop()))
+      // A name that is not UTF-8 reads with U+FFFD and could match another deleted name, so it is never left out.
+      .filter((path) => path.includes("\ufffd") || !deleted.has(path))
+  );
 }
 
 const files = new Set([...dirs.flatMap((dir) => walk(dir, (name) => /\.ya?ml$/i.test(name))), ...actionFiles()]);
@@ -279,8 +288,9 @@ for (const file of files) {
   try {
     check(file);
   } catch (error) {
-    // A tracked file deleted from the work tree has nothing for a step to run.
-    if (!(error && error.code === "ENOENT")) throw error;
+    // A file listed but not readable (a broken link, a name that is not UTF-8, which Node lists with U+FFFD) fails.
+    if (!(error && typeof error.code === "string")) throw error;
+    bad.push(`${file}:1  file cannot be read (${error.code}): fix the link or rename the file`);
   }
 }
 
