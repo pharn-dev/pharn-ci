@@ -34,6 +34,10 @@ const CASES: Record<string, Case> = {
   narrowed: load("narrowed", "src/narrowed.ts"),
   "added-py": load("added-py", "src/added.py"),
   "added-ts": load("added-ts", "src/added.ts"),
+  "range-to-file": load("range-to-file", "src/range-to-file.ts"),
+  "next-to-file": load("next-to-file", "src/next-to-file.ts"),
+  "next-widened": load("next-widened", "src/next-widened.ts"),
+  "next-narrowed": load("next-narrowed", "src/next-narrowed.ts"),
 };
 
 type Found = { line: number | null; severity: string };
@@ -85,6 +89,30 @@ describe("CORE-426: TI13 from the source copies, fixture cases", () => {
     const c = CASES.narrowed as Case;
     expect(run(c, undefined)).toEqual([]);
     expect(run(c, both(c))).toEqual([{ line: 4, severity: "block" }]);
+  });
+
+  it("range-to-file: the end of a range rewritten in place as a file hint gives one finding, where the diff-line reader gives none", () => {
+    const c = CASES["range-to-file"] as Case;
+    expect(run(c, undefined)).toEqual([]);
+    expect(run(c, both(c))).toEqual([{ line: 3, severity: "block" }]);
+  });
+
+  it("next-to-file: a next hint with a count rewritten in place as a file hint gives one finding", () => {
+    const c = CASES["next-to-file"] as Case;
+    expect(run(c, undefined)).toEqual([]);
+    expect(run(c, both(c))).toEqual([{ line: 2, severity: "block" }]);
+  });
+
+  it("next-widened: a next hint whose count rises from 2 to 500 gives one finding", () => {
+    const c = CASES["next-widened"] as Case;
+    expect(run(c, undefined)).toEqual([]);
+    expect(run(c, both(c))).toEqual([{ line: 2, severity: "block" }]);
+  });
+
+  it("next-narrowed: a next hint whose count falls from 500 to 2 gives none", () => {
+    const c = CASES["next-narrowed"] as Case;
+    expect(run(c, undefined)).toEqual([]);
+    expect(run(c, both(c))).toEqual([]);
   });
 
   it("added-py: an added .py file with a pragma line gives one warn", () => {

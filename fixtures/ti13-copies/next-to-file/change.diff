@@ -1,0 +1,7 @@
+diff --git a/src/next-to-file.ts b/src/next-to-file.ts
+index 1111111..2222222 100644
+--- a/src/next-to-file.ts
++++ b/src/next-to-file.ts
+@@ -2 +2 @@ export const a = 1;
+-/* istanbul ignore next 3 */
++/* istanbul ignore file */

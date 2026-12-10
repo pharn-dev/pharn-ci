@@ -1453,13 +1453,28 @@ unknown it reads the added and removed lines of the diff instead.
   not JS/TS or Python.
 - **A marker inside a string fires,** because the scan sees a comment start in the text of the line, not the syntax. A
   marker on a later line of a block comment (without its own comment start) is missed, and two hints on one line count
-  as one: only the first hint of a line is read.
+  as one: only the first hint of a line is read, so a second hint on the same line can hide a wider one
+  (`/* istanbul ignore next */ f(); /* istanbul ignore file */` counts as a one-line hint, and in a file the change adds
+  it is `warn`).
+- **Line endings.** A copy is split into lines at line feeds only. A file whose lines end in a carriage return alone, or
+  in U+2028 or U+2029 (which JavaScript also reads as line ends), reads as fewer, longer lines, and only the first hint
+  of each such line is read.
 - **Counting per family and per reach.** With both copies read, the hints are counted per family (Istanbul, V8, C8 or
-  the Python pragma) and per reach (one line or branch, or a whole file or a range), and a finding is a head count above
-  the base count. A hint that is respelled or re-indented in place is not found again. A hint the base already held and
-  the change widened from one line to a whole file or a range is found; one narrowed from a whole file or a range to one
-  line is found too, because the count of its new reach rose. A hint removed elsewhere in the same file excuses an added
-  one of the same family and reach, whatever the text; a hint moved to another file reads as added.
+  the Python pragma) and per reach: one line or branch, `next` with a count, a range (`start` or `stop`), the whole file,
+  or another word. A head hint that no base hint of the same family and reach accounts for is a finding, and a base
+  `next` hint accounts for a head one only when its count is at least as large. A hint that is respelled or re-indented
+  in place is not found again. A hint the base already held and the change widened in place is found: from one line to a
+  range or the whole file, from a range to the whole file, or to a larger `next` count (`next 2` to `next 500`). One
+  narrowed from a whole file or a range to one line is found too, because the count of its new reach rose; a smaller
+  `next` count is not. A hint removed elsewhere in the same file excuses an added one of the same family and reach,
+  whatever the text, so a one-line hint removed in one place and added in new code under another comment start (`//`
+  for `/*`) is not found, where the diff-line reader finds it: the copies cannot tell that move from a respelling in
+  place. A hint moved to another file reads as added.
+- **A removed range end.** Removing an `ignore stop` and keeping its `ignore start` makes the range run to the end of
+  the file, and nothing is reported: the count of a reach cannot rise by a removal.
+- **A source file git shows as binary.** A JS/TS or Python source file that git shows as binary (a `-diff` or `binary`
+  attribute in `.gitattributes`) gives no TI13, although the copies are read from the blobs, which ignore those
+  attributes (section 6).
 - **A file whose copy is unknown.** A file whose base or head copy is unknown (it passed a cap of the read, was not a
   blob or was not read, or git could not be read) is decided from the kept lines of the diff, as before: a removed marker
   of the same text accounts for one added marker of the same file, the text compared after lower-casing and collapsing

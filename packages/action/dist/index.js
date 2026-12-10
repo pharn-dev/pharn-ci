@@ -29230,26 +29230,33 @@ function skipBlanks3(text, from) {
   while (text[i] === " " || text[i] === "	") i++;
   return i;
 }
-function lineLevelJs(text, end) {
+function reachJs(text, end) {
   const start = skipBlanks3(text, end);
-  if (start === end) return false;
+  if (start === end) return { kind: "other" };
   let stop = start;
   while (stop < text.length && /[A-Za-z]/.test(text[stop])) stop++;
-  if (stop === start || /[0-9_]/.test(text[stop] ?? "")) return false;
+  if (stop === start || /[0-9_]/.test(text[stop] ?? "")) return { kind: "other" };
   const word = text.slice(start, stop).toLowerCase();
   if (word === "next") {
     const after = skipBlanks3(text, stop);
-    return !(after > stop && /[0-9]/.test(text[after] ?? ""));
+    if (!(after > stop && /[0-9]/.test(text[after] ?? ""))) return { kind: "line" };
+    let digitsEnd2 = after;
+    while (digitsEnd2 < text.length && /[0-9]/.test(text[digitsEnd2])) digitsEnd2++;
+    const digits = text.slice(after, digitsEnd2);
+    return { kind: "next", lines: digits.length > 15 ? Number.MAX_SAFE_INTEGER : Number(digits) };
   }
-  return word === "if" || word === "else";
+  if (word === "if" || word === "else") return { kind: "line" };
+  if (word === "start" || word === "stop") return { kind: "range" };
+  if (word === "file") return { kind: "file" };
+  return { kind: "other" };
 }
 function markerOf(text, language) {
   const match = (language === "jsts" ? JS_MARKER : PY_MARKER).exec(text);
   if (match === null) return null;
   const marker = language === "python" ? match[0].toLowerCase().replace(/[ \t:]+/g, "") : match[0].toLowerCase().replace(/[ \t]+/g, " ");
   const family = language === "python" ? "pragma" : match[1].toLowerCase();
-  const lineLevel = language === "python" || lineLevelJs(text, match.index + match[0].length);
-  return { family, marker, lineLevel };
+  const reach = language === "python" ? { kind: "line" } : reachJs(text, match.index + match[0].length);
+  return { family, marker, lineLevel: reach.kind === "line", reach };
 }
 function fromDiffLines(file, language, mode) {
   const removed = /* @__PURE__ */ new Map();
@@ -29263,7 +29270,8 @@ function fromDiffLines(file, language, mode) {
   for (const hunk of file.hunks ?? []) {
     for (const entry of hunk.added) {
       const found2 = markerOf(entry.text, language);
-      if (found2 !== null) added.push({ line: entry.line, ...found2 });
+      if (found2 !== null)
+        added.push({ line: entry.line, family: found2.family, marker: found2.marker, lineLevel: found2.lineLevel });
     }
   }
   added.sort((a, b) => a.line - b.line);
@@ -29287,36 +29295,50 @@ function scanCopy(text, language) {
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const marker = markerOf(lines[i], language);
-    if (marker !== null) found2.push({ line: i + 1, family: marker.family, kind: marker.lineLevel ? "line" : "wide" });
+    if (marker === null) continue;
+    const count2 = marker.reach.kind === "next" ? marker.reach.lines : 0;
+    found2.push({ line: i + 1, family: marker.family, kind: marker.reach.kind, lines: count2 });
   }
   return found2;
 }
-function fromCopies(file, language, mode, baseText, headText) {
-  const baseCount = /* @__PURE__ */ new Map();
-  for (const hit of scanCopy(baseText, language)) {
-    const key = `${hit.family}:${hit.kind}`;
-    baseCount.set(key, (baseCount.get(key) ?? 0) + 1);
+function unaccounted(base, head, addedLines) {
+  const byReach = (a, b) => a.lines - b.lines || a.line - b.line;
+  let left = [...base].sort((a, b) => a - b);
+  const rest = [];
+  for (const group of [head.filter((h) => !addedLines.has(h.line)), head.filter((h) => addedLines.has(h.line))]) {
+    const kept = [];
+    let at = 0;
+    for (const hint of group.sort(byReach)) {
+      while (at < left.length && left[at] < hint.lines) kept.push(left[at++]);
+      if (at < left.length) at++;
+      else rest.push(hint);
+    }
+    while (at < left.length) kept.push(left[at++]);
+    left = kept;
   }
-  const headLines = /* @__PURE__ */ new Map();
-  for (const hit of scanCopy(headText, language)) {
-    const key = `${hit.family}:${hit.kind}`;
-    const entry = headLines.get(key);
-    if (entry === void 0) headLines.set(key, { family: hit.family, kind: hit.kind, lines: [hit.line] });
-    else entry.lines.push(hit.line);
+  return rest;
+}
+function fromCopies(file, language, mode, baseText, headText) {
+  const keyOf3 = (hint) => `${hint.family}:${hint.kind}`;
+  const base = /* @__PURE__ */ new Map();
+  for (const hint of scanCopy(baseText, language)) {
+    const counts2 = base.get(keyOf3(hint));
+    if (counts2 === void 0) base.set(keyOf3(hint), [hint.lines]);
+    else counts2.push(hint.lines);
+  }
+  const head = /* @__PURE__ */ new Map();
+  for (const hint of scanCopy(headText, language)) {
+    const hints = head.get(keyOf3(hint));
+    if (hints === void 0) head.set(keyOf3(hint), [hint]);
+    else hints.push(hint);
   }
   const addedLines = new Set(file.addedLines);
   const newFile = file.status === "added";
   const signals = [];
-  for (const [key, entry] of headLines) {
-    const extra = entry.lines.length - (baseCount.get(key) ?? 0);
-    if (extra <= 0) continue;
-    const order = [
-      ...entry.lines.filter((line) => !addedLines.has(line)),
-      ...entry.lines.filter((l) => addedLines.has(l))
-    ];
-    for (const line of order.slice(order.length - extra)) {
-      const severity2 = newFile && entry.kind === "line" ? "warn" : mode;
-      signals.push({ id: "TI13", severity: severity2, path: file.path, line, detail: DETAILS2[entry.family] });
+  for (const [key, hints] of head) {
+    for (const hint of unaccounted(base.get(key) ?? [], hints, addedLines)) {
+      const severity2 = newFile && hint.kind === "line" ? "warn" : mode;
+      signals.push({ id: "TI13", severity: severity2, path: file.path, line: hint.line, detail: DETAILS2[hint.family] });
     }
   }
   return signals;
