@@ -238,15 +238,17 @@ and the tests cite them.
     of JS/TS and Python test files for an exit call; that text is already kept (residual 16), the read is the same
     linear start-of-line scan, and a finding still holds only a path, a line and a fixed sentence.
     TI04 decides from the JS/TS test index where it can: it counts the focusing calls the index records at the merge
-    base and at `HEAD` per kind and own name, reading the syntax tree of text `gatherSources()` already holds, and reads
-    the kept lines only as the fallback for a file whose index is unknown.
+    base and at `HEAD` per kind and own name, and flags a focus written on an added line unless a removed base focus of
+    the same kind and name stood as a statement of its own, reading the syntax tree of text `gatherSources()`
+    already holds and the diff's line numbers; it reads the kept lines only as the fallback for a file whose index is
+    unknown.
     **Residual:** a PR can write a skip or a focused-run marker
     in a form the scans and the index do not read: a runner that compiles `.ts` as TSX where the index parses it
     another way, text run through `eval` or `new Function`, V8's HTML-like comments, or a callee shape the index does
     not read (an escaped word, a comma callee, an element access whose key is not a literal, a prefix other than
-    `globalThis.`, a tagged-template `each`). It can also drop one focus while adding another of the same kind and
-    name, and, for a file whose index is unknown, keep a matching line in the removed side of the file to excuse an
-    added one; the
+    `globalThis.`, a tagged-template `each`). It can also remove a focus that never ran but stood as a statement of its
+    own (in a skipped suite or an uncalled helper) while writing a live one of the same kind and name, and, for a file whose index is
+    unknown, keep a matching line in the removed side of the file to excuse an added one; the
     findings are recorded prompts for a reviewer, and `docs/LIMITS.md` lists what TI03 and TI04 miss.
 16. **TI10 and TI13 make the diff reader keep the text of source files and `package.json`.** The diff parser now
     also keeps the text of added and removed lines (same caps as in 13: 5000 lines per file, 400 characters per line)

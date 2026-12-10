@@ -697,7 +697,12 @@ through a same-file top-level `const` alias) at `HEAD` beyond the merge base's c
 and name is a signal at the line where the call starts, an added line first: the kind is a test or a suite, and the
 name is the call's own name, never the path of its suites. So a focus that only moved, or whose suite was renamed,
 gives none, and a second focus of the same kind and name gives one even when the merge base's never runs (dead code, a
-helper called with its flag off, a skipped suite). A form after another statement on a line, a call wrapped over
+helper called with its flag off, a skipped suite). On top of that count, a focusing call that starts on a line the
+change adds is a signal, unless a merge-base focus of the same kind and name started on a removed line and stood as a
+statement of its own (at the top level or directly in a function body, not under a condition, a loop or an operator):
+that is a move, a reformat or an edit of a focus that was already there. So a focus
+that never ran (`false && it.only(`, a helper's flag, a commented-out or unfocused alias) dropped while a live one of
+the same kind and name is written gives one. A form after another statement on a line, a call wrapped over
 lines, a line past the 400-character cap and a marker an alias declaration adds are all read, because the index reads
 the whole file. So are the callee shapes `it?.only(`, `it.only?.(`, `it["only"](`, `` it[`only`]( ``, `(it.only)(`,
 `it.only!(`, `(it as any).only(`, a `globalThis.` prefix (`globalThis.it.only(`) and `new it.only(`, wherever the
@@ -707,9 +712,9 @@ or an added file whose head is unreadable), by the line reader that follows.
 
 - **What the index does not read.** The index parses by file extension, so a runner that compiles `.ts` as TSX reads a
   file the index read another way. A focus inside text run through `eval` or `new Function` is not a call in the
-  tree, and nor is one in V8's HTML-like comments. Counts are compared, never positions, so a change that removes one
-  focus and adds another of the same kind and name elsewhere (a dead one dropped while a live one is written) gives
-  none. A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
+  tree, and nor is one in V8's HTML-like comments. A focus that never ran but stood as a statement of its own (in a
+  skipped suite, in a helper nobody calls), removed while a live focus of the same kind and name is written, reads as a
+  move and gives none. A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
   recovery, so whether a focus call exists there is TypeScript's reading (an unterminated template literal before the
   call, which no runner can load either, a `module { }` block, a one-line `#{ }` record). The callee shapes the index
   does not read, though each can run as a focus: a word written with an escape, a comma callee (`(0, it.only)(`), an
@@ -725,7 +730,9 @@ or an added file whose head is unreadable), by the line reader that follows.
   above, whose binding count is made on each side's own text, so a change that only removes another binding of the
   alias name (a parameter, a second declaration) reads a focus the base already had through that alias as added, and
   TI04 fires at the call's line for a focus that was already there. A change that only adds another binding gives no
-  finding.
+  finding. A local object named like a test head called through a focus shape, such as `(test as any).only("x")` on a
+  `const test = { only }`, gives TI04, as `test.only(` on it does in either reader. A focus written in place of a
+  removed one under an operator or a condition gives TI04 even when the new call is just as dead.
 - **A file with an unknown index keeps the line reader's misses.** `.only` is recognised only on a test call at the
   start of a line after white space, so a marker after another statement on the same line, or in a call built through
   a helper, is missed; a removed line of the same file with the same name excuses an added one, so an `.only` copied
