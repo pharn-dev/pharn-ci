@@ -6,7 +6,8 @@
 // split flow collection read as a block scalar, and text after a pinned ref; a third found a flow collection hidden by
 // quotes that pair up across it, and a ref spelled with an escape; a bot review found UTF-16 text read as UTF-8. Honest
 // workflows still pass. A fourth gate review found a `]` in a block key that cancelled the `{` after it, and a fifth a
-// bracket inside a verbatim tag. The last found a file that cannot be read skipped, where it used to fail.
+// bracket inside a verbatim tag. The fifth found a file that cannot be read skipped, where it used to fail; the sixth a
+// git attribute that makes the work tree differ from the committed blob GitHub reads.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -306,6 +307,37 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     ]);
     expect(action.status).toBe(1);
     expect(action.stderr).toContain(`tools/\ufffd/action.yml:1  ${NAME}`);
+  });
+
+  it("AC-22: names a file a git attribute rewrites in the work tree, and keeps `text` and `eol`", () => {
+    const git = [
+      ["init", "-q"],
+      ["add", "-A"],
+    ];
+    const rewrites = (attribute: string) => `git attribute ${attribute} rewrites the file in the work tree: remove it`;
+    // The committed blob holds `- "uses": actions/checkout@v4`; the work tree holds its UTF-7 spelling.
+    const utf7 = runFiles(
+      {
+        ".gitattributes": ".github/workflows/x.yml working-tree-encoding=UTF-7\n",
+        ".github/workflows/x.yml": steps("- +ACI-uses+ACI-: actions/checkout+AEA-v4"),
+      },
+      git,
+    );
+    expectFails(utf7, [1, rewrites("working-tree-encoding")]);
+    const pinned = steps(`- uses: actions/checkout@${SHA}`);
+    const filter = runFiles({ ".gitattributes": "*.yml filter=hide\n", ".github/workflows/x.yml": pinned }, git);
+    expectFails(filter, [1, rewrites("filter")]);
+    const action = runFiles({ ".gitattributes": "action.yml ident\n", "tools/x/action.yml": pinned }, git);
+    expect(action.status).toBe(1);
+    expect(action.stderr).toContain(`tools/x/action.yml:1  ${rewrites("ident")}`);
+    for (const attributes of ["*.yml text eol=lf\n", "* text=auto\n*.yml -filter -ident\n"]) {
+      const honest = runFiles({ ".gitattributes": attributes, ".github/workflows/x.yml": pinned }, git);
+      expect(honest.stderr).toBe("");
+      expect(honest.status).toBe(0);
+    }
+    // Without git there are no attributes, as before.
+    const plain = runFiles({ ".gitattributes": "*.yml filter=hide\n", ".github/workflows/x.yml": pinned });
+    expect(plain.status).toBe(0);
   });
 
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {

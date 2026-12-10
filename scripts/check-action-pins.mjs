@@ -1,13 +1,12 @@
-// Fails if any GitHub Actions workflow or action uses a third-party action that is not pinned to a full
-// 40-character commit SHA. A tag such as @v4 can be moved to point at different code; a SHA cannot.
-// Local actions (./...) are fine. It reads the files under .github/workflows and .github/actions and every action.yml
-// or action.yaml in the repository (a step can run a local action from any directory, the root action.yml included).
-// A line this script cannot read as written fails too: a double-quoted key with an escape (`"\x75ses":` is `uses`),
-// the explicit-key marker `?`, an alias used as a key, a verbatim tag (`!<...>`), a key whose `:` starts the next line,
-// a quoted value that may not
-// close on its line, a flow collection that may stay open, text right after a ref, a line break other than \n and a
-// file that is not UTF-8 text. A false positive is preferred over a miss. Run from the repo root:
-// node scripts/check-action-pins.mjs
+// Fails if any GitHub Actions workflow or action uses a third-party action that is not pinned to a full 40-character
+// commit SHA. A tag such as @v4 can be moved to point at different code; a SHA cannot. Local actions (./...) are fine.
+// It reads the files under .github/workflows and .github/actions and every action.yml or action.yaml in the repository
+// (a step can run a local action from any directory, the root action.yml included). A line this script cannot read as
+// written fails too: a double-quoted key with an escape (`"\x75ses":` is `uses`), the explicit-key marker `?`, an alias
+// used as a key, a verbatim tag (`!<...>`), a key whose `:` starts the next line, a quoted value that may not close on
+// its line, a flow collection that may stay open, text right after a ref, a line break other than \n, a file that is
+// not UTF-8 text and a file git rewrites in the work tree. A false positive is preferred over a miss. Run from the repo
+// root: node scripts/check-action-pins.mjs
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -265,6 +264,8 @@ function walk(dir, keep, skip = []) {
  * ignored files such as node_modules), less those git reports deleted from the work tree, which leave nothing for a
  * step to run; outside a git work tree, every one found under the current directory.
  */
+let inGitWorkTree = false;
+
 function actionFiles() {
   const git = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
     encoding: "utf8",
@@ -272,6 +273,7 @@ function actionFiles() {
     maxBuffer: 256 * 1024 * 1024,
   });
   if (git.status !== 0 || git.error) return walk(".", (name) => ACTION_FILE.test(name), [".git", "node_modules"]);
+  inGitWorkTree = true;
   const gone = spawnSync("git", ["ls-files", "-z", "--deleted"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const deleted = new Set(gone.status === 0 && !gone.error ? gone.stdout.split("\0") : []);
   return (
@@ -283,12 +285,45 @@ function actionFiles() {
   );
 }
 
-const files = new Set([...dirs.flatMap((dir) => walk(dir, (name) => /\.ya?ml$/i.test(name))), ...actionFiles()]);
-for (const file of files) {
+// Git attributes that make the work-tree copy differ from the committed blob GitHub reads: `working-tree-encoding`
+// (UTF-7 turns `"uses":` into `+ACI-uses+ACI-:`), `filter` (any clean/smudge command) and `ident` (`$Id$`).
+// `text` and `eol` only change line endings, which check() reads either way.
+const REWRITES = ["working-tree-encoding", "filter", "ident"];
+
+/**
+ * For each of `paths`, the first attribute in REWRITES that git sets on it, or undefined. One `git check-attr` call;
+ * its answer is read by position, so a path git spells differently cannot drop out. Outside a git work tree nothing
+ * is rewritten; inside one, a failed call throws, so the script fails.
+ */
+function rewrittenByGit(paths) {
+  if (!inGitWorkTree || paths.length === 0) return [];
+  const git = spawnSync("git", ["check-attr", "-z", "--stdin", ...REWRITES], {
+    input: paths.map((path) => `${path}\0`).join(""),
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  const fields = git.status === 0 && !git.error ? git.stdout.split("\0") : [];
+  if (fields.length !== paths.length * REWRITES.length * 3 + 1) throw new Error(`git check-attr failed: ${git.stderr}`);
+  return paths.map((_, p) => {
+    for (let a = 0; a < REWRITES.length; a++) {
+      const value = fields[(p * REWRITES.length + a) * 3 + 2];
+      if (value !== "unspecified" && value !== "unset") return REWRITES[a];
+    }
+    return undefined;
+  });
+}
+
+const files = [...new Set([...dirs.flatMap((dir) => walk(dir, (name) => /\.ya?ml$/i.test(name))), ...actionFiles()])];
+const rewritten = rewrittenByGit(files);
+for (const [index, file] of files.entries()) {
   // Node lists a name that is not UTF-8 with U+FFFD, so two different names can read as one and one file shadow the
   // other: any name with U+FFFD fails.
   if (file.includes("\ufffd")) {
     bad.push(`${file}:1  file name is not UTF-8 or holds U+FFFD: rename the file`);
+    continue;
+  }
+  if (rewritten[index]) {
+    bad.push(`${file}:1  git attribute ${rewritten[index]} rewrites the file in the work tree: remove it`);
     continue;
   }
   try {
