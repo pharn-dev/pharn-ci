@@ -7,7 +7,9 @@
 // quotes that pair up across it, and a ref spelled with an escape; a bot review found UTF-16 text read as UTF-8. Honest
 // workflows still pass. A fourth gate review found a `]` in a block key that cancelled the `{` after it, and a fifth a
 // bracket inside a verbatim tag. The fifth found a file that cannot be read skipped, where it used to fail; the sixth a
-// git attribute that makes the work tree differ from the committed blob GitHub reads.
+// git attribute that makes the work tree differ from the committed blob GitHub reads; the seventh a `.gitattributes`
+// that rewrites itself on checkout, and a failed `git ls-files` that turned the attribute check off. So a tracked file
+// is now read from its blob.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,6 +61,43 @@ const X = join(".github", "workflows", "x.yml");
 function expectFails(run: Run, ...entries: [number, string][]) {
   expect(run.status).toBe(1);
   for (const [line, message] of entries) expect(run.stderr).toContain(`${X}:${line}  ${message}`);
+}
+
+/**
+ * A git repository whose index holds `blobs` (path -> committed text, stored without filters), cloned afresh as a
+ * checkout would; `edits` are then written into the clone's work tree, and the script runs there.
+ */
+function runClone(blobs: Record<string, string>, edits: Record<string, string> = {}): Run {
+  const git = (cwd: string, args: string[], input?: string) => {
+    const result = spawnSync("git", args, { cwd, input, encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout.trim();
+  };
+  const [source, clone] = [mkdtempSync(join(tmpdir(), "pharn-pins-")), mkdtempSync(join(tmpdir(), "pharn-pins-"))];
+  temps.push(source, clone);
+  git(source, ["init", "-q"]);
+  for (const [path, text] of Object.entries(blobs)) {
+    const oid = git(source, ["hash-object", "-w", "--no-filters", "--stdin"], text);
+    git(source, ["update-index", "--add", "--cacheinfo", `100644,${oid},${path}`]);
+  }
+  git(source, [
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@example.com",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-qm",
+    "x",
+  ]);
+  git(clone, ["clone", "-q", source, "."]);
+  for (const [path, text] of Object.entries(edits)) {
+    mkdirSync(join(clone, dirname(path)), { recursive: true });
+    writeFileSync(join(clone, path), text);
+  }
+  const result = spawnSync(process.execPath, [SCRIPT], { cwd: clone, encoding: "utf8" });
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
 describe("CORE-425 follow-up: Action pins fails closed on the spellings a second review found", () => {
@@ -236,7 +275,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     const honest = runFiles({ ".github/workflows/x.yml": bom(steps(`- uses: actions/checkout@${SHA}`)) });
     expect(honest.stderr).toBe("");
     expect(honest.status).toBe(0);
-    // A tracked action file deleted from the work tree is still skipped, not read as text that is not UTF-8.
+    // A tracked action file deleted from the work tree is read from its blob (empty here), not from the work tree.
     const empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
     const gone = runFiles({ "e.txt": "" }, [
       ["init", "-q"],
@@ -273,16 +312,21 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     expect(job.stderr).toContain(`${X}:2  ${TAG}`);
   });
 
-  it("AC-20: names a workflow or action file that cannot be read, as a broken link, with or without git", () => {
+  it("AC-20: names a workflow or action file that cannot be read, or that git tracks as a link", () => {
     const READ = "file cannot be read (ENOENT): fix the link or rename the file";
+    const LINK = "tracked as a symbolic link: commit the file itself";
     for (const path of [".github/workflows/x.yml", "tools/x/action.yml"]) {
-      for (const git of [
-        [],
+      for (const [git, message] of [
+        [[], READ],
+        [[["init", "-q"]], READ],
         [
-          ["init", "-q"],
-          ["add", "-A"],
+          [
+            ["init", "-q"],
+            ["add", "-A"],
+          ],
+          LINK,
         ],
-      ]) {
+      ] as [string[][], string][]) {
         const dir = mkdtempSync(join(tmpdir(), "pharn-pins-"));
         temps.push(dir);
         mkdirSync(join(dir, dirname(path)), { recursive: true });
@@ -290,7 +334,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
         for (const args of git) expect(spawnSync("git", args, { cwd: dir, encoding: "utf8" }).status).toBe(0);
         const run = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
         expect(run.status).toBe(1);
-        expect(run.stderr).toContain(`${join(...path.split("/"))}:1  ${READ}`);
+        expect(run.stderr).toContain(`${join(...path.split("/"))}:1  ${message}`);
       }
     }
   });
@@ -309,35 +353,55 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     expect(action.stderr).toContain(`tools/\ufffd/action.yml:1  ${NAME}`);
   });
 
-  it("AC-22: names a file a git attribute rewrites in the work tree, and keeps `text` and `eol`", () => {
-    const git = [
-      ["init", "-q"],
-      ["add", "-A"],
-    ];
-    const rewrites = (attribute: string) => `git attribute ${attribute} rewrites the file in the work tree: remove it`;
-    // The committed blob holds `- "uses": actions/checkout@v4`; the work tree holds its UTF-7 spelling.
-    const utf7 = runFiles(
-      {
-        ".gitattributes": ".github/workflows/x.yml working-tree-encoding=UTF-7\n",
-        ".github/workflows/x.yml": steps("- +ACI-uses+ACI-: actions/checkout+AEA-v4"),
-      },
-      git,
-    );
-    expectFails(utf7, [1, rewrites("working-tree-encoding")]);
+  it("AC-22: reads a tracked file from its blob, so no git attribute or edit of the work tree hides a uses", () => {
+    const unpinned = steps('- "uses": actions/checkout@v4');
+    const UTF7 = ".github/workflows/x.yml working-tree-encoding=UTF-7";
+    for (const attributes of [
+      { ".gitattributes": `${UTF7}\n` },
+      // A `.gitattributes` that rewrites itself on checkout, so the work-tree copy no longer names the UTF-7 rule.
+      { ".gitattributes": `.gitattributes ident\n${UTF7} note=$Id$\n` },
+      { ".github/workflows/.gitattributes": ".gitattributes ident\nx.yml working-tree-encoding=UTF-7 n=$Id$\n" },
+      { ".gitattributes": `.gitattributes working-tree-encoding=UTF-16\n${UTF7}\n` },
+      { ".gitattributes": "*.yml filter=hide\n" },
+    ]) {
+      expectFails(runClone({ ...attributes, ".github/workflows/x.yml": unpinned }), [4, "actions/checkout@v4"]);
+    }
     const pinned = steps(`- uses: actions/checkout@${SHA}`);
-    const filter = runFiles({ ".gitattributes": "*.yml filter=hide\n", ".github/workflows/x.yml": pinned }, git);
-    expectFails(filter, [1, rewrites("filter")]);
-    const action = runFiles({ ".gitattributes": "action.yml ident\n", "tools/x/action.yml": pinned }, git);
-    expect(action.status).toBe(1);
-    expect(action.stderr).toContain(`tools/x/action.yml:1  ${rewrites("ident")}`);
-    for (const attributes of ["*.yml text eol=lf\n", "* text=auto\n*.yml -filter -ident\n"]) {
-      const honest = runFiles({ ".gitattributes": attributes, ".github/workflows/x.yml": pinned }, git);
+    // The work tree says pinned, the committed blob does not.
+    expectFails(runClone({ ".github/workflows/x.yml": unpinned }, { ".github/workflows/x.yml": pinned }), [
+      4,
+      "actions/checkout@v4",
+    ]);
+    // A file git does not track yet is read from the work tree.
+    const added = runClone({ ".github/workflows/x.yml": pinned }, { "tools/y/action.yml": unpinned });
+    expect(added.status).toBe(1);
+    expect(added.stderr).toContain("tools/y/action.yml:4  actions/checkout@v4");
+    for (const attributes of ["* text eol=crlf\n", "* text=auto\n", "*.yml filter=hide ident\n"]) {
+      const honest = runClone({ ".gitattributes": attributes, ".github/workflows/x.yml": pinned });
       expect(honest.stderr).toBe("");
       expect(honest.status).toBe(0);
     }
-    // Without git there are no attributes, as before.
-    const plain = runFiles({ ".gitattributes": "*.yml filter=hide\n", ".github/workflows/x.yml": pinned });
-    expect(plain.status).toBe(0);
+  });
+
+  it("AC-23: fails when git cannot list the files of its work tree, and never walks the work tree instead", () => {
+    const pinned = steps(`- uses: actions/checkout@${SHA}`);
+    const dir = mkdtempSync(join(tmpdir(), "pharn-pins-"));
+    temps.push(dir);
+    mkdirSync(join(dir, ".github", "workflows"), { recursive: true });
+    writeFileSync(join(dir, ".github", "workflows", "x.yml"), pinned);
+    for (const args of [
+      ["init", "-q"],
+      ["add", "-A"],
+    ]) {
+      expect(spawnSync("git", args, { cwd: dir, encoding: "utf8" }).status).toBe(0);
+    }
+    writeFileSync(join(dir, ".git", "index"), "not an index");
+    const broken = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
+    expect(broken.status).toBe(1);
+    expect(broken.stderr).toContain("git ls-files -s -z failed inside a git work tree");
+    const stray = runFiles({ ".git": "gitdir: missing\n", ".github/workflows/x.yml": pinned });
+    expect(stray.status).toBe(1);
+    expect(stray.stderr).toContain("git cannot read the work tree here");
   });
 
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {

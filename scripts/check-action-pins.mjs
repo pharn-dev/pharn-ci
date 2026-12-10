@@ -4,11 +4,12 @@
 // (a step can run a local action from any directory, the root action.yml included). A line this script cannot read as
 // written fails too: a double-quoted key with an escape (`"\x75ses":` is `uses`), the explicit-key marker `?`, an alias
 // used as a key, a verbatim tag (`!<...>`), a key whose `:` starts the next line, a quoted value that may not close on
-// its line, a flow collection that may stay open, text right after a ref, a line break other than \n, a file that is
-// not UTF-8 text and a file git rewrites in the work tree. A false positive is preferred over a miss. Run from the repo
-// root: node scripts/check-action-pins.mjs
+// its line, a flow collection that may stay open, text right after a ref, a line break other than \n and a file that is
+// not UTF-8 text. In a git work tree a tracked file is read from its blob, the committed bytes GitHub runs, so no git
+// attribute or edit of the work tree changes what is read; any git failure there fails the script. A false positive is
+// preferred over a miss. Run from the repo root: node scripts/check-action-pins.mjs
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const dirs = [".github/workflows", ".github/actions"];
@@ -162,13 +163,13 @@ function indentOf(line) {
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /**
- * The text of `file`. The runner decodes a file by its byte order mark, so UTF-16 text would hide its keys from a UTF-8
- * read: a file with a NUL byte or a byte sequence that is not UTF-8 fails, and reads as empty. A UTF-8 byte order mark
- * is dropped, as the runner does. A read error other than a decoding one is thrown.
+ * The text of `file` from its `bytes`. The runner decodes a file by its byte order mark, so UTF-16 text would hide
+ * its keys from a UTF-8 read: a file with a NUL byte or a byte sequence that is not UTF-8 fails, and reads as empty.
+ * A UTF-8 byte order mark is dropped, as the runner does.
  */
-function textOf(file) {
+function textOf(file, bytes) {
   try {
-    const text = UTF8.decode(readFileSync(file));
+    const text = UTF8.decode(bytes);
     if (!text.includes("\0")) return text;
   } catch (error) {
     if (!(error instanceof TypeError)) throw error;
@@ -177,14 +178,14 @@ function textOf(file) {
   return "";
 }
 
-function check(file) {
+function check(file, bytes) {
   // While inside a block scalar: the column of its key; a later line indented further (or blank) is scalar text.
   let blockKeyColumn = -1;
   // After a pinned ref: the column its key node starts at (after the indent and any `- `, so before a tag or an anchor
   // too) and its line. A later line indented further continues the value.
   let refKeyColumn = -1;
   let refLine = 0;
-  textOf(file)
+  textOf(file, bytes)
     .split("\n")
     .forEach((rawLine, index) => {
       const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
@@ -259,75 +260,111 @@ function walk(dir, keep, skip = []) {
   });
 }
 
-/**
- * Every action.yml or action.yaml in the repository, tracked or not yet committed (git ls-files, which leaves out
- * ignored files such as node_modules), less those git reports deleted from the work tree, which leave nothing for a
- * step to run; outside a git work tree, every one found under the current directory.
- */
-let inGitWorkTree = false;
+const MAX_BUFFER = 256 * 1024 * 1024;
+const isWanted = (path) =>
+  (dirs.some((dir) => path.startsWith(`${dir}/`)) && /\.ya?ml$/i.test(path)) || ACTION_FILE.test(path.split("/").pop());
 
-function actionFiles() {
-  const git = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (git.status !== 0 || git.error) return walk(".", (name) => ACTION_FILE.test(name), [".git", "node_modules"]);
-  inGitWorkTree = true;
-  const gone = spawnSync("git", ["ls-files", "-z", "--deleted"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-  const deleted = new Set(gone.status === 0 && !gone.error ? gone.stdout.split("\0") : []);
-  return (
-    git.stdout
-      .split("\0")
-      .filter((path) => path !== "" && ACTION_FILE.test(path.split("/").pop()))
-      // A name with U+FFFD could match another deleted name, so it is never left out (it fails below).
-      .filter((path) => path.includes("\ufffd") || !deleted.has(path))
-  );
+/** Runs git with `args` and `input` and returns its output as bytes; inside a git work tree any failure is fatal. */
+function git(args, input = "") {
+  const result = spawnSync("git", args, { input, maxBuffer: MAX_BUFFER });
+  if (result.error || result.status !== 0) {
+    const reason = result.error ? result.error.message : result.stderr.toString().trim();
+    throw new Error(`git ${args.join(" ")} failed inside a git work tree: ${reason}`);
+  }
+  return result.stdout;
 }
 
-// Git attributes that make the work-tree copy differ from the committed blob GitHub reads: `working-tree-encoding`
-// (UTF-7 turns `"uses":` into `+ACI-uses+ACI-:`), `filter` (any clean/smudge command) and `ident` (`$Id$`).
-// `text` and `eol` only change line endings, which check() reads either way.
-const REWRITES = ["working-tree-encoding", "filter", "ident"];
+/** The NUL-separated records of git output read with -z; output that does not end with NUL was cut off. */
+function records(bytes, args) {
+  const text = bytes.toString("utf8");
+  if (text !== "" && !text.endsWith("\0")) throw new Error(`git ${args.join(" ")} output was cut off`);
+  return text === "" ? [] : text.slice(0, -1).split("\0");
+}
 
 /**
- * For each of `paths`, the first attribute in REWRITES that git sets on it, or undefined. One `git check-attr` call;
- * its answer is read by position, so a path git spells differently cannot drop out. Outside a git work tree nothing
- * is rewritten; inside one, a failed call throws, so the script fails.
+ * Whether the current directory is in a git work tree, decided by git itself. When git cannot answer but a `.git` is
+ * here, the script fails rather than read the work tree.
  */
-function rewrittenByGit(paths) {
-  if (!inGitWorkTree || paths.length === 0) return [];
-  const git = spawnSync("git", ["check-attr", "-z", "--stdin", ...REWRITES], {
-    input: paths.map((path) => `${path}\0`).join(""),
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  const fields = git.status === 0 && !git.error ? git.stdout.split("\0") : [];
-  if (fields.length !== paths.length * REWRITES.length * 3 + 1) throw new Error(`git check-attr failed: ${git.stderr}`);
-  return paths.map((_, p) => {
-    for (let a = 0; a < REWRITES.length; a++) {
-      const value = fields[(p * REWRITES.length + a) * 3 + 2];
-      if (value !== "unspecified" && value !== "unset") return REWRITES[a];
+function inGitWorkTree() {
+  const result = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8" });
+  if (!result.error && result.status === 0 && result.stdout.trim() === "true") return true;
+  if (existsSync(".git")) throw new Error(`git cannot read the work tree here: ${result.stderr || result.error}`);
+  return false;
+}
+
+/**
+ * The bytes of each of `oids`, from one `git cat-file --batch` call read by position: each answer must name the object
+ * asked for as a blob, and the output must end with the last one.
+ */
+function readBlobs(oids) {
+  if (oids.length === 0) return [];
+  const out = git(["cat-file", "--batch"], oids.map((oid) => `${oid}\n`).join(""));
+  let at = 0;
+  const blobs = oids.map((oid) => {
+    const end = out.indexOf(10, at);
+    const header = end === -1 ? "" : out.subarray(at, end).toString("latin1");
+    const size = header.startsWith(`${oid} blob `) ? Number(header.slice(oid.length + 6)) : Number.NaN;
+    if (!Number.isSafeInteger(size) || end + 1 + size >= out.length || out[end + 1 + size] !== 10) {
+      throw new Error(`git cat-file --batch gave an unexpected answer for ${oid}`);
     }
-    return undefined;
+    at = end + 2 + size;
+    return out.subarray(end + 1, end + 1 + size);
   });
+  if (at !== out.length) throw new Error("git cat-file --batch gave more output than asked for");
+  return blobs;
 }
 
-const files = [...new Set([...dirs.flatMap((dir) => walk(dir, (name) => /\.ya?ml$/i.test(name))), ...actionFiles()])];
-const rewritten = rewrittenByGit(files);
-for (const [index, file] of files.entries()) {
+/**
+ * In a git work tree: every workflow and action file in the index, with the bytes of its blob, which in a clean
+ * checkout are the committed bytes GitHub runs whatever git attributes do to the work-tree copy; and every one not yet
+ * tracked (git ls-files --others --exclude-standard, which leaves out ignored files such as node_modules), read from
+ * the work tree. A symbolic link, a submodule or an unmerged entry has no blob to read here and fails.
+ */
+function gitSources() {
+  const sources = new Map();
+  const tracked = [];
+  const staged = ["ls-files", "-s", "-z"];
+  for (const record of records(git(staged), staged)) {
+    const tab = record.indexOf("\t");
+    const [mode, oid, stage] = record.slice(0, tab).split(" ");
+    const file = record.slice(tab + 1);
+    if (!isWanted(file) || sources.has(file)) continue;
+    if (stage !== "0") sources.set(file, { file, problem: "unmerged in git: resolve the conflict" });
+    else if (mode === "120000")
+      sources.set(file, { file, problem: "tracked as a symbolic link: commit the file itself" });
+    else if (mode === "160000") sources.set(file, { file, problem: "a submodule, not a file: commit the file itself" });
+    else tracked.push(sources.set(file, { file, oid }).get(file));
+  }
+  readBlobs(tracked.map((source) => source.oid)).forEach((bytes, index) => {
+    tracked[index].bytes = bytes;
+  });
+  const untracked = ["ls-files", "-z", "--others", "--exclude-standard"];
+  for (const file of records(git(untracked), untracked)) {
+    if (isWanted(file) && !sources.has(file)) sources.set(file, { file });
+  }
+  return [...sources.values()];
+}
+
+/** Outside a git work tree: the workflow and action files a walk of the current directory finds, from the work tree. */
+function walkSources() {
+  const workflows = dirs.flatMap((dir) => walk(dir, (name) => /\.ya?ml$/i.test(name)));
+  const actions = walk(".", (name) => ACTION_FILE.test(name), [".git", "node_modules"]);
+  return [...new Set([...workflows, ...actions])].map((file) => ({ file }));
+}
+
+for (const { file, bytes, problem } of inGitWorkTree() ? gitSources() : walkSources()) {
   // Node lists a name that is not UTF-8 with U+FFFD, so two different names can read as one and one file shadow the
   // other: any name with U+FFFD fails.
-  if (file.includes("\ufffd")) {
+  if (file.includes("�")) {
     bad.push(`${file}:1  file name is not UTF-8 or holds U+FFFD: rename the file`);
     continue;
   }
-  if (rewritten[index]) {
-    bad.push(`${file}:1  git attribute ${rewritten[index]} rewrites the file in the work tree: remove it`);
+  if (problem) {
+    bad.push(`${file}:1  ${problem}`);
     continue;
   }
   try {
-    check(file);
+    check(file, bytes ?? readFileSync(file));
   } catch (error) {
     // A file listed but not readable (a broken link, a directory) fails.
     if (!(error && typeof error.code === "string")) throw error;
