@@ -113,7 +113,7 @@ describe("TI17: the nested-opener example lines of docs/LIMITS.md behave as the 
     [PY, `    self.${AE}a, self.${AE}c, c))`],
     [TS, `    ${["assert", ".", "equal", "("].join("")}a, ${["assert", ".", "equal", "("].join("")}c, c))`],
     [PY, `    self.${AI}a, self.${AI}c, c))`],
-  ])("a self-comparison in the second argument of the same opener is not read: %s", async (path, line) => {
+  ])("a self-comparison in the second argument of the same opener is not read: %s, case %$", async (path, line) => {
     expect(await count(path, line)).toBe(0);
   });
 
@@ -123,7 +123,7 @@ describe("TI17: the nested-opener example lines of docs/LIMITS.md behave as the 
     [TS, `    ${E}a).toBe(b.${E}c).toBe(c))`],
     [TS, `    ${NS}${ND}c, c), a)`],
     [PY, `    self.${AI}self.${AI}c, c), a)`],
-  ])("a nested line is read and reported once: %s", async (path, line) => {
+  ])("a nested line is read and reported once: %s, case %$", async (path, line) => {
     expect(await count(path, line)).toBe(1);
   });
 });

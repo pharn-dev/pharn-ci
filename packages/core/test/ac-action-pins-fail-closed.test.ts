@@ -29,6 +29,7 @@ const BREAK = "line break other than \\n inside a line: end lines with \\n";
 const EMPTY = "uses: with no value on its line";
 const UNREADABLE = "uses: with a value this script cannot read: write the ref plainly";
 const MORE = "with more text after it: write the ref alone, then a space and a comment";
+// The tests that run git (init, add, clone, commit) pass a 30 s timeout: under load they outlast vitest's 5 s default.
 
 const temps: string[] = [];
 afterEach(() => {
@@ -168,7 +169,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     expect(pinned.stderr).toBe("");
     expect(pinned.status).toBe(0);
     expect(pinned.stdout).toContain(OK);
-  });
+  }, 30_000);
 
   it("AC-6: names `[uses:` with its value on the next line, as after `{` or `-`", () => {
     expectFails(runPins(`jobs:\n  a:\n    steps: [uses:\n      actions/checkout@${SHA}]\n`), [3, EMPTY]);
@@ -284,7 +285,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     ]);
     expect(gone.stderr).toBe("");
     expect(gone.status).toBe(0);
-  });
+  }, 30_000);
 
   it("AC-18: a `]` or `}` in a block key does not cancel the flow collection after it", () => {
     const hidden = (key: string, gap = "") =>
@@ -337,7 +338,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
         expect(run.stderr).toContain(`${join(...path.split("/"))}:1  ${message}`);
       }
     }
-  });
+  }, 30_000);
 
   it("AC-21: names a file whose name holds U+FFFD, which a name that is not UTF-8 reads as", () => {
     const NAME = "file name is not UTF-8 or holds U+FFFD: rename the file";
@@ -351,7 +352,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     ]);
     expect(action.status).toBe(1);
     expect(action.stderr).toContain(`tools/\ufffd/action.yml:1  ${NAME}`);
-  });
+  }, 30_000);
 
   it("AC-22: reads a tracked file from its blob, so no git attribute or edit of the work tree hides a uses", () => {
     const unpinned = steps('- "uses": actions/checkout@v4');
@@ -381,7 +382,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
       expect(honest.stderr).toBe("");
       expect(honest.status).toBe(0);
     }
-  });
+  }, 30_000);
 
   it("AC-23: fails when git cannot list the files of its work tree, and never walks the work tree instead", () => {
     const pinned = steps(`- uses: actions/checkout@${SHA}`);
@@ -402,7 +403,7 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     const stray = runFiles({ ".git": "gitdir: missing\n", ".github/workflows/x.yml": pinned });
     expect(stray.status).toBe(1);
     expect(stray.stderr).toContain("git cannot read the work tree here");
-  });
+  }, 30_000);
 
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {
     const run = runFiles({ ".github/actions/node_modules/x/action.yml": steps("- uses: actions/checkout@v4") });
