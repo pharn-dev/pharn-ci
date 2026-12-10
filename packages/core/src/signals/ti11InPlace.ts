@@ -2,7 +2,7 @@ import type { DiffFile, DiffHunk, DiffLineText } from "../diff/unified.js";
 import type { TestSources } from "../testSources.js";
 import { readPackageScripts } from "./packageScripts.js";
 import type { InPlaceContext, ScriptTable } from "./ti11SameRun.js";
-import { stripComment } from "./yamlLines.js";
+import { keyValue, stripComment } from "./yamlLines.js";
 
 /**
  * What TI11's in-place rule reads besides the pair of lines: the pairing of removed and added lines, the one-line `run:`
@@ -113,7 +113,7 @@ export function inPlacePairs(hunks: readonly DiffHunk[]): {
 }
 
 /** The number of unchanged lines before each line of one side of a hunk, or null when it is negative or goes down. */
-function blockNumbers(lines: readonly DiffLineText[], start: number): number[] | null {
+export function blockNumbers(lines: readonly DiffLineText[], start: number): number[] | null {
   const numbers: number[] = [];
   let previous = 0;
   for (const [index, entry] of lines.entries()) {
@@ -187,7 +187,9 @@ function touchesPythonGate(diff: readonly DiffFile[]): boolean {
  * `scripts()` is null for every file when the diff touches a root package-manager config file, and null for a file
  * unless `sources.head` is readable and holds `package.json` (read by `readPackageScripts`) and the file's own head copy,
  * and that copy names no `working-directory` and, case-insensitively, no `npm_config_`, `yarn_` or `pnpm_config_`. The
- * script table, with its memos, is shared by every file of the call. All these gates only withdraw an excuse.
+ * script table, with its memos, is shared by every file of the call. `workingDirectoryChanged()` is true for a file whose
+ * diff adds or removes a `working-directory:` line, and then no pair of it is the same run, a direct command included.
+ * All these gates only withdraw an excuse.
  */
 export function inPlaceContexts(
   diff: readonly DiffFile[],
@@ -197,6 +199,16 @@ export function inPlaceContexts(
   let table: ScriptTable | null | undefined;
   let python: boolean | undefined;
   const fileGate = new Map<string, boolean>();
+  const directoryGate = new Map<DiffFile, boolean>();
+  const directoryChanged = (file: DiffFile): boolean => {
+    let held = directoryGate.get(file);
+    if (held === undefined) {
+      const keyed = (entry: DiffLineText) => keyValue(entry.text)?.key === "working-directory";
+      held = (file.hunks ?? []).some((hunk) => hunk.added.some(keyed) || hunk.removed.some(keyed));
+      directoryGate.set(file, held);
+    }
+    return held;
+  };
 
   const headFiles = () => (sources !== undefined && "files" in sources.head ? sources.head.files : null);
   const rootTable = (): ScriptTable | null => {
@@ -231,5 +243,6 @@ export function inPlaceContexts(
       python ??= touchesPythonGate(diff);
       return python;
     },
+    workingDirectoryChanged: () => directoryChanged(file),
   });
 }

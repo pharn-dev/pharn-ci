@@ -1,0 +1,87 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 1,
+  "findings": [
+    {
+      "id": "G1-1",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "blocking",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:137",
+      "problem": "The gains rule reuses ifExpression unchanged on whole-line if: values, but its regex /^\\$\\{\\{\\s*(.*?)\\s*\\}\\}$/ is quadratic on a value like '${{ a' + spaces + 'b' (measured this run: 0.12 s at 10,000 characters, 0.47 s at 20,000, 1.86 s at 40,000), so one job or step if: near the 512 KiB per-file cap costs minutes per copy, which today's 400-character cut bounds; the plan's linearity claim (AC-19 mapping, line 354) does not list ifExpression and nothing replaces it with a linear test (trim, then check the ${{ and }} ends).",
+      "evidence": "- `if` whose `ifExpression` matches `DISABLING_IF`;"
+    },
+    {
+      "id": "G1-2",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "important",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:282",
+      "problem": "Whole-line mode feeds uncut text to every helper the reader and the parsed rules call (if:, continue-on-error, timeout-minutes, a step's name and id, matrix flow lists, the on: flow list), but the only growth tests (AC-18, AC-19) pad run text, and the planned reader test file lists no growth case for those keys, so a non-linear helper on them (G1-1 is one) ships untested.",
+      "evidence": "`packages/core/test/ti11-workflow-layout-detail.test.ts` — new: the reader's new records (events in every `on:` spelling, job and step keys, matrix flow and block lists, run lines of one-line and block runs); a line over 400 characters refused by default and read with `wholeLines`; default layouts unchanged"
+    },
+    {
+      "id": "G1-3",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:97",
+      "problem": "The pool takes the added keys of head steps that do have a counterpart (a key their counterpart lacks), while the SPEC Assumptions keep a removed step only by a head step that has no counterpart at the merge base, so a test command appended to another step's run (Lint's run gaining '&& npm test' while the Test step is removed) is kept by the plan and is a removed step by the SPEC's wording; which is intended is a question for the human.",
+      "evidence": "A head run line's *added keys* are its keys that its counterpart's keys lack (all of them when there is none)."
+    },
+    {
+      "id": "G1-4",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:82",
+      "problem": "Place pairing ignores what a step is, so after a removed uses: step with no name the next uses: step of another action pairs with it, and a continue-on-error: true, disabling if: or short timeout that step already had at the merge base is reported as gained (a new false warn where today's line reader gives nothing); the plan names place-pairing effects on test steps but not this one on gains, and does not say whether pairing by uses: value before place was considered.",
+      "evidence": "4. Place: the k-th base step still unpaired pairs with the k-th head step still unpaired. A step moved elsewhere"
+    },
+    {
+      "id": "G1-5",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:99",
+      "problem": "The one pool mixes whole keys from parsed files (testKeysOfWhole) with keys cut at 400 characters from line-path files (testKeysOf), so a test command longer than 400 characters moved between a workflow with known copies and one with an unknown copy no longer matches itself and becomes a removed-step block, a case the plan's risk list and the LIMITS text do not name.",
+      "evidence": "The global added-key set is every line-path file's added-line keys plus every parsed file's added step keys"
+    },
+    {
+      "id": "G1-6",
+      "type": "FINDING",
+      "rule_id": "P3",
+      "severity": "minor",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:39",
+      "problem": "layout.events becomes a third reader of a workflow's on: events beside eventsOf in ti11Callers.ts (which decides whether a workflow is an uncalled reusable one and so whether its added steps excuse a removal) and the trigger frames of readWorkflowFilters, and the plan does not name where eventsOf (line-based, cut at 400) and layout.events can disagree on the same head copy.",
+      "evidence": "- `layout.events`: `{ name, line }` for each event the top-level `on:` names. Scalar and flow-list items sit on"
+    },
+    {
+      "id": "G1-7",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:146",
+      "problem": "Only readWorkflowLayout is wrapped so that it never throws; the plan does not say what happens when the new pairing or parsed-rule code (ti11Steps.ts, ti11Parsed.ts) throws on an input it did not foresee, where sending that file to the line path would keep the never-fail-open constraint instead of failing the whole check() call.",
+      "evidence": "`detectTI11` keeps its signature and its binary pass. It splits the files into parsed and line-path files, builds"
+    },
+    {
+      "id": "G1-8",
+      "type": "FINDING",
+      "rule_id": "P0",
+      "severity": "minor",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:67",
+      "problem": "The parsed path decides from the copies without checking that they agree with the diff entry (the level rule checks this with copiesMatchDiff), so that the copies are the diff's two ends rests on how node-io reads them (the same resolved merge base and HEAD), which the plan should label advisory, since a check() caller with copies that do not match its diff gets the copies' verdict.",
+      "evidence": "- **Each needed copy** is `known` (a side that is available holds the path in `files`, and"
+    },
+    {
+      "id": "G1-9",
+      "type": "FINDING",
+      "rule_id": "P7",
+      "severity": "minor",
+      "file": "pharn/features/ti11-parsed-workflow-2/PLAN.md:398",
+      "problem": "The plan knowingly leaves the node-io log line saying TI11 judged only path filters from the diff when the workflow read fails, although after this change that failure also sends every step and trigger rule to the line reading, so a user reading the log gets an incomplete account; a one-string edit in node-io would keep it honest.",
+      "evidence": "- **node-io log sentence.** \"TI11 judged their path filters from the diff alone\" (a stderr log, not a report message)"
+    }
+  ]
+}

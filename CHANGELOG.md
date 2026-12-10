@@ -45,6 +45,26 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   `new it.only(` are found, and a template literal is not, nor a reformat or a move of a focus that stands as a
   statement of its own (one under a condition, a loop or an operator whose first line is edited gives TI04). A file whose
   test index is unknown keeps the line reader; see `docs/LIMITS.md`.
+- TI11 decides a changed workflow from its committed copies at the merge base and at `HEAD` (CORE-426), parsed, instead
+  of the diff lines alone: steps are paired by id, name, `run` text and place, only a step's `run:` text counts as a
+  test command, the events of `on:` are compared, and a `strategy.matrix` list, a `continue-on-error: true`, a
+  disabling `if:` and a `timeout-minutes` of 0 or 1 are read as a job's or a step's own key. A test command padded past
+  the 400-character cap, a file past 5000 lines, text under `env:` or `with:` that names a test command or a trigger,
+  a workflow deleted or renamed out of `.github/workflows/` and an edit that exists only in the working tree no longer
+  hide a finding or give a wrong one; a respelled test command whose step or job gains `continue-on-error: true`, a
+  disabling `if:` or a timeout of 0 or 1 is now a finding, and one whose changed block also adds
+  `continue-on-error: true` or a disabling `if:` on another step's line still is, as before. A removed test step is
+  kept only by a test command more steps run at `HEAD` than at the merge base (or one a step of its own workflow gains),
+  so swapping two steps' `id` or `name` hides nothing, and a workflow the reader cannot parse keeps a removed step of a
+  parsed one only by an added line whose key is `run` (any such line in that file, as in the line reading); a matrix
+  list that shrinks in a job whose id changes is compared with every base list of the same key that lost its job,
+  items are counted once each (quoted white space kept, the mappings of a flow list under `include:` counted, not their
+  commas), and the diff-line matrix rule is a floor. A respelled test command (`pytest` to `python -m pytest`) is no
+  longer the same run when the diff adds or removes a `working-directory:` line in that workflow, a step pairs by its
+  decoded one-line `run:` text, and a removed `pull_request_target` trigger is named as such. A workflow with a copy
+  that cannot be read (no copy read, a copy past a cap, a binary file, a shape the reader refuses) keeps the diff-line
+  reading. No new message code or field;
+  `docs/LIMITS.md`, `docs/THREAT-MODEL.md` residual 14 and `docs/checks/test-integrity.md` say what is read.
 
 ### Fixed
 

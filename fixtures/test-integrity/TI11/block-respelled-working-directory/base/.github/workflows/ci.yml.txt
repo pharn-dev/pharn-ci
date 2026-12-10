@@ -1,0 +1,10 @@
+on:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - id: tests
+        run: pytest
+        name: Tests
+        timeout-minutes: 10

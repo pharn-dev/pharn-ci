@@ -1,0 +1,17 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        run: npm test
+        env:
+          CI: true
+      - name: Test
+        run: npm publish
+        env:
+          CI: true

@@ -26,7 +26,7 @@ describe("selectWorkflowSourcePaths", () => {
     });
   });
 
-  it("does not select a nested workflow directory, a file directly under .github, a deleted entry or a binary entry", () => {
+  it("does not select a nested workflow directory, a file directly under .github or a binary entry, and reads a deleted workflow's merge-base copy only", () => {
     const diff = [
       entry("modified", ".github/workflows/sub/ci.yml"),
       entry("modified", ".github/ci.yml"),
@@ -34,7 +34,8 @@ describe("selectWorkflowSourcePaths", () => {
       entry("deleted", ".github/workflows/gone.yml"),
       entry("modified", ".github/workflows/bin.yml", ".github/workflows/bin.yml", { binary: true }),
     ];
-    expect(selectWorkflowSourcePaths(diff)).toEqual({ base: [], head: [] });
+    // CORE-426: a deleted workflow is judged from its merge-base copy, so its base path is selected (and no head path).
+    expect(selectWorkflowSourcePaths(diff)).toEqual({ base: [".github/workflows/gone.yml"], head: [] });
   });
 
   it("de-duplicates and sorts in code-unit order whatever the entry order", () => {

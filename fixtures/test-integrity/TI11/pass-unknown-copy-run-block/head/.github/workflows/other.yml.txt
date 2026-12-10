@@ -1,0 +1,10 @@
+on:
+  push:
+x-anchor: &a 1
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
+      - run: |
+          npm test

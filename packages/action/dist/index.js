@@ -27584,10 +27584,10 @@ function readOperand(text, from, language) {
       parts.push(c === "." ? "." : "?.", text.slice(m, e));
       j = e;
     } else if (c === "[") {
-      const link = readIndex(text, k, language);
-      if ("fail" in link) return { end: Math.max(link.fail, j), key: null };
-      parts.push(link.key);
-      j = link.next;
+      const link2 = readIndex(text, k, language);
+      if ("fail" in link2) return { end: Math.max(link2.fail, j), key: null };
+      parts.push(link2.key);
+      j = link2.next;
     } else break;
   }
   if (refused(text.slice(start, j))) return { end: j, key: null };
@@ -31307,10 +31307,12 @@ function findComment(line) {
   }
   return { start: -1, lookalike };
 }
+function stripCommentWhole(line) {
+  const { start } = findComment(line);
+  return (start === -1 ? line : line.slice(0, start)).trim();
+}
 function stripComment(line) {
-  const text = line.slice(0, MAX_LINE4);
-  const { start } = findComment(text);
-  return (start === -1 ? text : text.slice(0, start)).trim();
+  return stripCommentWhole(line.slice(0, MAX_LINE4));
 }
 function unquote3(value) {
   const text = value.trim();
@@ -31340,7 +31342,12 @@ function indentOf2(line) {
   return n;
 }
 function keyValue(line) {
-  const text = stripComment(line);
+  return keyValueOf(stripComment(line), line);
+}
+function keyValueWhole(line) {
+  return keyValueOf(stripCommentWhole(line), line);
+}
+function keyValueOf(text, line) {
   const match = /^(-\s+)?([A-Za-z0-9_.-]+|"[^"]*"|'[^']*')\s*:(?:\s+(.*))?$/.exec(text);
   if (match === null) return null;
   const rawKey = match[2];
@@ -31351,7 +31358,12 @@ function keyValue(line) {
   };
 }
 function listItem(line, decode = unquote3) {
-  const text = stripComment(line);
+  return listItemOf(stripComment(line), decode);
+}
+function listItemWhole(line, decode = unquote3) {
+  return listItemOf(stripCommentWhole(line), decode);
+}
+function listItemOf(text, decode) {
   if (!/^-\s+\S/.test(text)) return null;
   return decode(text.slice(1));
 }
@@ -32066,6 +32078,16 @@ function inPlaceContexts(diff, sources) {
   let table;
   let python;
   const fileGate = /* @__PURE__ */ new Map();
+  const directoryGate = /* @__PURE__ */ new Map();
+  const directoryChanged = (file) => {
+    let held = directoryGate.get(file);
+    if (held === void 0) {
+      const keyed = (entry) => keyValue(entry.text)?.key === "working-directory";
+      held = (file.hunks ?? []).some((hunk) => hunk.added.some(keyed) || hunk.removed.some(keyed));
+      directoryGate.set(file, held);
+    }
+    return held;
+  };
   const headFiles = () => sources !== void 0 && "files" in sources.head ? sources.head.files : null;
   const rootTable = () => {
     if (table !== void 0) return table;
@@ -32093,7 +32115,8 @@ function inPlaceContexts(diff, sources) {
     pythonTouched: () => {
       python ??= touchesPythonGate(diff);
       return python;
-    }
+    },
+    workingDirectoryChanged: () => directoryChanged(file)
   });
 }
 
@@ -32258,6 +32281,7 @@ function carriesReportFlags(added, removed) {
   return true;
 }
 function sameTestRun(removed, added, context3) {
+  if (context3.workingDirectoryChanged()) return false;
   const from = canonicalOf(removed, context3);
   if (from === null) return false;
   const to = canonicalOf(added, context3);
@@ -32267,184 +32291,6 @@ function sameTestRun(removed, added, context3) {
   if (!carriesReportFlags(to.flags, from.flags)) return false;
   if ((from.python || to.python) && context3.pythonTouched()) return false;
   return true;
-}
-
-// ../core/src/signals/ti11Callers.ts
-var OWN_EVENTS = ["pull_request", "pull_request_target", "push"];
-var BLOCK_SCALAR2 = /^[|>][+-]?[0-9]?[+-]?$/;
-function flowMapping(value) {
-  const text = value.trim();
-  if (!text.startsWith("{")) return null;
-  const entries = /* @__PURE__ */ new Map();
-  let start = 1;
-  const take = (end) => {
-    const part = text.slice(start, end);
-    const colon = part.indexOf(":");
-    const key = unquote3(colon === -1 ? part : part.slice(0, colon));
-    if (key !== "") entries.set(key, colon === -1 ? "" : part.slice(colon + 1).trim());
-  };
-  let depth = 0;
-  let quote = "";
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i);
-    if (quote !== "") {
-      if (c === quote) quote = "";
-    } else if (c === '"' || c === "'") {
-      quote = c;
-    } else if (c === "{" || c === "[") {
-      depth += 1;
-    } else if (c === "}" || c === "]") {
-      depth -= 1;
-      if (depth === 0) {
-        take(i);
-        return entries;
-      }
-    } else if (c === "," && depth === 1) {
-      take(i);
-      start = i + 1;
-    }
-  }
-  take(text.length);
-  return entries;
-}
-function eventsOf(lines) {
-  const events = /* @__PURE__ */ new Set();
-  let inOn = false;
-  let childIndent = -1;
-  for (const line of lines) {
-    if (stripComment(line) === "") continue;
-    const indent = indentOf2(line);
-    const kv = keyValue(line);
-    if (indent === 0) {
-      inOn = kv !== null && kv.key === "on";
-      childIndent = -1;
-      if (inOn && kv !== null && kv.value !== "") {
-        const mapping = flowMapping(kv.value);
-        const names = mapping !== null ? [...mapping.keys()] : flowItems(kv.value) ?? [unquote3(kv.value)];
-        for (const name2 of names) events.add(name2);
-      }
-      continue;
-    }
-    if (!inOn) continue;
-    if (childIndent === -1) childIndent = indent;
-    if (indent !== childIndent) continue;
-    const name = kv?.key ?? listItem(line);
-    if (name !== null) events.add(name);
-  }
-  return events;
-}
-function localWorkflow(value) {
-  const text = unquote3(value);
-  if (!text.startsWith("./")) return null;
-  const path = text.slice(2);
-  return isWorkflowFile(path) ? path : null;
-}
-function usesValue(value, next) {
-  return BLOCK_SCALAR2.test(value) ? stripComment(next ?? "") : value;
-}
-function jobCalls(lines) {
-  const calls = [];
-  let inJobs = false;
-  let jobIndent = -1;
-  let keyIndent = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const text = stripComment(line);
-    if (text === "") continue;
-    const indent = indentOf2(line);
-    const kv = keyValue(line);
-    if (indent === 0) {
-      inJobs = kv !== null && kv.key === "jobs";
-      jobIndent = -1;
-      keyIndent = -1;
-      continue;
-    }
-    if (!inJobs) continue;
-    if (jobIndent === -1) jobIndent = indent;
-    if (indent <= jobIndent) {
-      keyIndent = -1;
-      const uses = kv === null || indent < jobIndent ? void 0 : flowMapping(kv.value)?.get("uses");
-      const called2 = uses === void 0 ? null : localWorkflow(uses);
-      if (called2 !== null) calls.push(called2);
-      continue;
-    }
-    if (keyIndent === -1) keyIndent = indent;
-    if (indent !== keyIndent || kv === null || kv.key !== "uses" || text.startsWith("-")) continue;
-    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
-    if (called !== null) calls.push(called);
-  }
-  return calls;
-}
-function addedCalls(lines) {
-  const calls = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const kv = keyValue(line);
-    if (kv === null || kv.key !== "uses" || indentOf2(line) !== 4 || stripComment(line).startsWith("-")) continue;
-    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
-    if (called !== null) calls.push(called);
-  }
-  return calls;
-}
-var addedTexts = (file) => (file.hunks ?? []).flatMap((hunk) => hunk.added.map((entry) => entry.text));
-function excusingWorkflows(files, sources) {
-  const heads = /* @__PURE__ */ new Map();
-  const head = sources?.head;
-  if (head !== void 0 && !("unavailable" in head)) {
-    for (const file of head.files) if (isWorkflowFile(file.path)) heads.set(file.path, file.text.split("\n"));
-  }
-  const called = /* @__PURE__ */ new Set();
-  const record2 = (caller, callees) => {
-    for (const callee of callees) if (callee !== caller) called.add(callee);
-  };
-  for (const [path, lines] of heads) record2(path, jobCalls(lines));
-  for (const file of files) {
-    if (heads.has(file.path)) continue;
-    const lines = addedTexts(file);
-    record2(file.path, file.status === "added" ? jobCalls(lines) : addedCalls(lines));
-  }
-  const excusing = /* @__PURE__ */ new Set();
-  for (const file of files) {
-    const events = eventsOf(heads.get(file.path) ?? addedTexts(file));
-    const reusable = events.has("workflow_call") && !OWN_EVENTS.some((event) => events.has(event));
-    if (!reusable || called.has(file.path)) excusing.add(file.path);
-  }
-  return excusing;
-}
-
-// ../core/src/signals/ti11Coverage.ts
-function workflowCoverage(key) {
-  const words = key.split(" ");
-  if (words.includes("--")) return null;
-  const scope = emptyScope();
-  const kept = [];
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i];
-    const next = words[i + 1];
-    const free = next === void 0 || next.startsWith("-");
-    const cw = coverageWordOf(word);
-    if (cw === null) {
-      kept.push(word);
-    } else if (cw.role === "switch") {
-      kept.push(word);
-      addCoverageWord(scope, cw, null, true);
-    } else if (cw.role === "all-off") {
-      if (!free) return null;
-      addCoverageWord(scope, cw, null, true);
-    } else if (cw.value === null) {
-      if (cw.role !== "cov" || !free) return null;
-      addCoverageWord(scope, cw, null, true);
-    } else {
-      if (cw.value === "" || !isPlainValue(cw.value, true)) return null;
-      if (cw.role !== "cov" && !free) return null;
-      addCoverageWord(scope, cw, cw.value, true);
-    }
-  }
-  const jsScope = scope.include.size > 0 || scope.exclude.size > 0 || scope.allOff.size > 0;
-  if (!scope.jsOn && !scope.pyOn) return null;
-  if (jsScope && !scope.jsOn) return null;
-  if (scope.config.length > 0 && !scope.pyOn) return null;
-  return { stripped: kept.join(" "), scope };
 }
 
 // ../core/src/signals/ti11Keys.ts
@@ -32462,8 +32308,8 @@ var TEST_COMMAND_PARTS = [
   String.raw`${JS_LAUNCHER}playwright\s+test(?:\s|$)`
 ];
 var TEST_COMMAND = new RegExp(`^(?:${TEST_COMMAND_PARTS.map((part) => `(?:${part})`).join("|")})`);
-function commandText(line) {
-  const text = stripComment(line).replace(/^-\s+/, "").replace(/^run\s*:\s*/, "");
+function commandText(line, strip2) {
+  const text = strip2(line).replace(/^-\s+/, "").replace(/^run\s*:\s*/, "");
   return text.replace(/\s+/g, " ").trim();
 }
 var PACKAGE_MANAGERS3 = /* @__PURE__ */ new Set(["npm", "pnpm", "yarn", "bun"]);
@@ -32520,303 +32366,14 @@ function keyOf(part) {
   return ["run", ...flags, script, ...tokens2.slice(i)].join(" ");
 }
 function testKeysOf(line) {
-  const text = commandText(line);
+  return keysOfText(commandText(line, stripComment));
+}
+function testKeysOfWhole(line) {
+  return keysOfText(commandText(line, stripCommentWhole));
+}
+function keysOfText(text) {
   if (text === "") return [];
   return text.split(/\s*(?:&&|;)\s*/).filter((part) => TEST_COMMAND.test(part)).map(keyOf);
-}
-
-// ../core/src/signals/ti11.ts
-var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
-  "on",
-  "branches",
-  "branches-ignore",
-  "tags",
-  "tags-ignore",
-  "paths",
-  "paths-ignore",
-  "types",
-  "runs-on",
-  "needs",
-  "labels"
-]);
-var PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
-var REPORT_FLAGS = /* @__PURE__ */ new Set([...JS_COVERAGE_SWITCHES, COV_FLAG, "--cov-branch", "--ci"]);
-var REPORT_VALUE_NAMES = [
-  "--coverage.reporter",
-  "--coverage.provider",
-  "--coverage.reportsDirectory",
-  "--coverageReporters",
-  "--coverageProvider",
-  "--coverageDirectory",
-  "--cov-report",
-  "--reporter",
-  "--reporters",
-  "--junitxml"
-];
-function isReportFlag2(token) {
-  if (REPORT_FLAGS.has(token)) return true;
-  if (token.startsWith(`${COV_FLAG}=`) && token.length > COV_FLAG.length + 1) return true;
-  return REPORT_VALUE_NAMES.some(
-    (name) => token === name || token.startsWith(`${name}=`) && token.length > name.length + 1
-  );
-}
-var REPORT_VALUE_FLAGS = /* @__PURE__ */ new Set(["--cov-report", "--junitxml", "--reporter", "--reporters"]);
-var VERBOSITY_RUNNER = new RegExp(
-  `^${PY_WRAPPER}(?:(?:python3?\\s+-m\\s+)?pytest|python3?\\s+-m\\s+unittest|tox|go\\s+test)(?:\\s|$)`
-);
-var MAX_FLAG_CANDIDATES = 16;
-var PLAIN_TOKEN2 = /^[\w.,:=/@+-]+$/;
-function splitFlags(key) {
-  const tokens2 = key.split(" ");
-  const verbosity = VERBOSITY_RUNNER.test(key);
-  const base = [];
-  const flags = [];
-  for (let i = 0; i < tokens2.length; i++) {
-    const token = tokens2[i];
-    if (verbosity && (token === "-v" || token === "-q")) {
-      flags.push(token);
-    } else if (PLAIN_TOKEN2.test(token) && isReportFlag2(token)) {
-      const value = tokens2[i + 1];
-      if (REPORT_VALUE_FLAGS.has(token) && value !== void 0 && !value.startsWith("-") && PLAIN_TOKEN2.test(value)) {
-        flags.push(`${token} ${value}`);
-        i += 1;
-      } else {
-        flags.push(token);
-      }
-    } else {
-      base.push(token);
-    }
-  }
-  return { base: base.join(" "), flags };
-}
-function byBaseOf(keys) {
-  const grouped = /* @__PURE__ */ new Map();
-  for (const key of keys) {
-    const { base, flags } = splitFlags(key);
-    const list = grouped.get(base);
-    if (list === void 0) grouped.set(base, [flags]);
-    else list.push(flags);
-  }
-  return grouped;
-}
-function carriesFlags(added, removed) {
-  const left = /* @__PURE__ */ new Map();
-  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
-  for (const flag of removed) {
-    const count2 = left.get(flag) ?? 0;
-    if (count2 === 0) return false;
-    left.set(flag, count2 - 1);
-  }
-  return true;
-}
-function keptBy(key, addedKeys, addedByBase) {
-  if (addedKeys.has(key)) return true;
-  const { base, flags } = splitFlags(key);
-  const candidates = addedByBase.get(base) ?? [];
-  return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
-}
-function classifyKey(key, kept, coverageMaps) {
-  if (kept(key)) return "kept";
-  const removed = workflowCoverage(key);
-  if (removed === null) return "lost";
-  const { base, flags: removedFlags } = splitFlags(removed.stripped);
-  let ofKind = false;
-  let compared2 = 0;
-  for (const coverageByBase of coverageMaps) {
-    for (const added of coverageByBase.get(base) ?? []) {
-      if (compared2++ >= MAX_FLAG_CANDIDATES) return ofKind ? "narrowed" : "lost";
-      if (!sameFamilies(removed.scope, added.scope) || !carriesFlags(added.flags, removedFlags)) continue;
-      if (!narrowsScope(removed.scope, added.scope)) return "kept";
-      ofKind = true;
-    }
-  }
-  return ofKind ? "narrowed" : "lost";
-}
-function coverageByBaseOf(keys) {
-  const grouped = /* @__PURE__ */ new Map();
-  for (const key of keys) {
-    const added = workflowCoverage(key);
-    if (added === null) continue;
-    const { base, flags } = splitFlags(added.stripped);
-    const list = grouped.get(base);
-    if (list === void 0) grouped.set(base, [{ flags, scope: added.scope }]);
-    else list.push({ flags, scope: added.scope });
-  }
-  return grouped;
-}
-var NAMED_TEST_FILES = "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
-function withoutNamedTestFiles(key) {
-  const [first, ...rest] = key.split(" ");
-  const kept = rest.filter((token) => !namesTestFile(token));
-  return kept.length === rest.length ? null : [first, ...kept].join(" ");
-}
-function carriesPullRequestTrigger(line) {
-  const text = stripComment(line);
-  if (/^['"]?pull_request(?:_target)?['"]?\s*:/.test(text)) return true;
-  if (/^-\s+['"]?pull_request(?:_target)?['"]?$/.test(text)) return true;
-  const on = /^(?:on|"on"|'on')\s*:\s*(.+)$/.exec(text);
-  return on !== null && PULL_REQUEST_TOKEN.test(on[1]);
-}
-function ifExpression(value) {
-  const inner = /^\$\{\{\s*(.*?)\s*\}\}$/.exec(unquote3(value));
-  return unquote3(inner === null ? value : inner[1]);
-}
-var DISABLING_IF = /^(?:false|github\.event_name\s*(?:!=\s*['"]pull_request['"]|==\s*['"](?:push|schedule|workflow_dispatch)['"]))$/i;
-var SENTENCES = {
-  testStep: "A step that runs tests was removed from a workflow.",
-  changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
-  trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
-  matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
-  continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
-  condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",
-  timeout: "A timeout of 0 or 1 minutes was added in a workflow, so a test run may be cut off.",
-  coverage: "A test command in a workflow now narrows what coverage measures, so changed code can be missing from the coverage report."
-};
-function pairOf(line) {
-  const kv = keyValue(line);
-  return kv === null ? null : `${kv.key}:${kv.value}`;
-}
-function flowOf(line) {
-  const kv = keyValue(line);
-  if (kv === null || NOT_A_MATRIX_KEY.has(kv.key)) return null;
-  const items = flowItems(kv.value);
-  return items === null ? null : { key: kv.key, items: new Set(items) };
-}
-function detectTI11(diff, mode, sources) {
-  const signals = [];
-  for (const file of diff) {
-    if (file.binary === true && (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath))) {
-      signals.push({ id: "TI11", severity: mode, path: file.path, line: null, detail: BINARY_CHANGES_DETAIL });
-    }
-  }
-  const files = diff.filter(
-    (file) => (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath)) && file.hunks !== void 0 && file.binary !== true
-  );
-  const keyed = files.map((file) => {
-    const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
-    const removed = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
-    return {
-      file,
-      added,
-      removed,
-      addedLineKeys: added.map((entry) => testKeysOf(entry.text)),
-      removedLineKeys: removed.map((entry) => testKeysOf(entry.text))
-    };
-  });
-  const addedKeys = /* @__PURE__ */ new Set();
-  const removedKeys = /* @__PURE__ */ new Set();
-  for (const { addedLineKeys, removedLineKeys } of keyed) {
-    for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
-    for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
-  }
-  const excusing = excusingWorkflows(files, sources);
-  const keptKeys = /* @__PURE__ */ new Set();
-  for (const { file, addedLineKeys } of keyed) {
-    if (!excusing.has(file.path)) continue;
-    for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
-  }
-  const keptByBase = byBaseOf(keptKeys);
-  const keptCoverage = coverageByBaseOf(keptKeys);
-  const contextOf = inPlaceContexts(diff, sources);
-  for (const { file, added, removed, addedLineKeys, removedLineKeys } of keyed) {
-    const path = file.path;
-    const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
-    const removedPairs = new Set(removed.map((entry) => pairOf(entry.text)));
-    const newPair = (entry, key) => {
-      const kv = keyValue(entry.text);
-      if (kv === null || kv.key !== key || removedPairs.has(pairOf(entry.text))) return null;
-      return { value: kv.value };
-    };
-    const isLenient = (entry) => newPair(entry, "continue-on-error")?.value === "true";
-    const isDisabling = (entry) => {
-      const pair = newPair(entry, "if");
-      return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
-    };
-    const own = excusing.has(path) ? null : new Set(addedLineKeys.flat());
-    const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
-    const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
-    const kept = (key) => keptBy(key, keptKeys, keptByBase) || own !== null && keptBy(key, own, ownByBase);
-    const pairs = inPlacePairs(file.hunks ?? []);
-    const context3 = contextOf(file);
-    const cut2 = file.textTruncated === true || file.textLineCut === true;
-    const neutered = [];
-    const neuteredBlock = (block) => {
-      let flag = neutered[block];
-      if (flag === void 0) {
-        flag = pairs.blocks[block].some((entry) => isLenient(entry) || isDisabling(entry));
-        neutered[block] = flag;
-      }
-      return flag;
-    };
-    const excusedPartners = /* @__PURE__ */ new Set();
-    const respelledSameRun = (line, partner, block) => {
-      const from = oneLineRunCommand(line.text);
-      const to = oneLineRunCommand(partner.text);
-      if (from === null || to === null || cut2 || neuteredBlock(block)) return false;
-      if (!sameTestRun(from, to, context3)) return false;
-      excusedPartners.add(partner);
-      return true;
-    };
-    let removedCommand;
-    let changedCommand;
-    let narrowedCommand;
-    for (let index = 0; index < removed.length && (removedCommand === void 0 || changedCommand === void 0 || narrowedCommand === void 0); index++) {
-      const line = removed[index];
-      let lostHere = false;
-      for (const key of removedLineKeys[index]) {
-        const verdict = classifyKey(key, kept, [keptCoverage, ownCoverage]);
-        if (verdict === "lost") lostHere = true;
-        else if (verdict === "narrowed") narrowedCommand ??= line;
-      }
-      if (!lostHere) continue;
-      const pair = pairs.partners.get(line);
-      if (pair === void 0) removedCommand ??= line;
-      else if (changedCommand === void 0 && !respelledSameRun(line, pair.partner, pair.block)) changedCommand = line;
-    }
-    if (removedCommand !== void 0) emit(mode, removedCommand.line, SENTENCES.testStep);
-    if (changedCommand !== void 0) emit(mode, changedCommand.line, SENTENCES.changed);
-    if (narrowedCommand !== void 0) emit(mode, narrowedCommand.line, SENTENCES.coverage);
-    if (removedCommand === void 0 && changedCommand === void 0 && narrowedCommand === void 0) {
-      const named = added.find(
-        (entry, index) => !excusedPartners.has(entry) && addedLineKeys[index].some((key) => {
-          const full = withoutNamedTestFiles(key);
-          if (full === null || addedKeys.has(full)) return false;
-          return !removedKeys.has(key);
-        })
-      );
-      if (named !== void 0) emit("warn", named.line, NAMED_TEST_FILES);
-    }
-    const lostTrigger = removed.find((entry) => carriesPullRequestTrigger(entry.text));
-    if (lostTrigger !== void 0 && !added.some((entry) => carriesPullRequestTrigger(entry.text))) {
-      emit(mode, lostTrigger.line, SENTENCES.trigger);
-    }
-    const removedFlows = /* @__PURE__ */ new Map();
-    for (const entry of removed) {
-      const flow = flowOf(entry.text);
-      if (flow !== null) removedFlows.set(flow.key, flow.items);
-    }
-    const shrunk = added.find((entry) => {
-      const flow = flowOf(entry.text);
-      const before = flow === null ? void 0 : removedFlows.get(flow.key);
-      return flow !== null && before !== void 0 && flow.items.size < before.size;
-    });
-    if (shrunk !== void 0) emit("warn", shrunk.line, SENTENCES.matrix);
-    const lenient = added.find(isLenient);
-    if (lenient !== void 0) emit("warn", lenient.line, SENTENCES.continueOnError);
-    const disabled = added.find(isDisabling);
-    if (disabled !== void 0) emit("warn", disabled.line, SENTENCES.condition);
-    const rushed = added.find((entry) => {
-      const pair = newPair(entry, "timeout-minutes");
-      return pair !== null && /^\d+$/.test(pair.value) && Number(pair.value) <= 1;
-    });
-    if (rushed !== void 0) emit("warn", rushed.line, SENTENCES.timeout);
-  }
-  return signals.sort(
-    (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
-  );
-}
-function runsTestCommand(line) {
-  return testKeysOf(line).length > 0;
 }
 
 // ../core/src/signals/workflowFilters.ts
@@ -33239,9 +32796,9 @@ function isBlank6(line) {
   for (let i = 0; i < line.length; i++) if (line[i] !== " " && line[i] !== "	") return false;
   return true;
 }
-function readWorkflowLayout(text) {
+function readWorkflowLayout(text, options = {}) {
   try {
-    return read(text);
+    return read(text, options.wholeLines === true);
   } catch {
     return null;
   }
@@ -33250,19 +32807,111 @@ function blockFor(kv, loc, runStep) {
   if (kv === null || !isBlockScalarHeader(kv.value)) return null;
   return { keyCol: kv.indent, contentCol: null, loc, runStep };
 }
-function read(text) {
+function eventNames(value) {
+  return flowItems(value) ?? [unquote3(value)];
+}
+function freshMatrix(active) {
+  return { active, strategyCol: null, inMatrix: false, matrixCol: null, list: null };
+}
+function matrixItem(raw) {
+  const text = raw.trim();
+  const first = text[0];
+  if (text.length >= 2 && (first === '"' || first === "'") && text[text.length - 1] === first) return text.slice(1, -1);
+  return text;
+}
+function matrixFlowItems(value) {
+  const text = value.trim();
+  if (!text.startsWith("[") || !text.endsWith("]")) return null;
+  const items = [];
+  let current = "";
+  let quote = null;
+  let depth = 0;
+  for (const ch of text.slice(1, -1)) {
+    if (quote !== null) {
+      current += ch;
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "{" || ch === "[") depth += 1;
+    else if (ch === "}" || ch === "]") {
+      depth -= 1;
+      if (depth < 0) return null;
+    } else if (ch === "," && depth === 0) {
+      items.push(matrixItem(current));
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (quote !== null || depth !== 0) return null;
+  items.push(matrixItem(current));
+  return items.filter((item) => item !== "");
+}
+function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo, body) {
+  if (indent <= jobKeyCol) return;
+  if (state.strategyCol === null) state.strategyCol = indent;
+  if (indent < state.strategyCol) {
+    state.inMatrix = false;
+    state.list = null;
+    return;
+  }
+  if (!isDash && kv !== null && indent === state.strategyCol) {
+    state.inMatrix = kv.key === "matrix" && kv.value === "";
+    state.matrixCol = null;
+    state.list = null;
+    return;
+  }
+  if (!state.inMatrix || indent <= state.strategyCol) return;
+  if (state.matrixCol === null) {
+    if (isDash) {
+      state.inMatrix = false;
+      return;
+    }
+    state.matrixCol = indent;
+  }
+  if (indent < state.matrixCol) {
+    state.list = null;
+    return;
+  }
+  if (!isDash && kv !== null && indent === state.matrixCol) {
+    state.list = null;
+    if (kv.value !== "") {
+      const items = matrixFlowItems(kv.value);
+      if (items !== null) job.matrix.set(kv.key, { line: lineNo, items: new Set(items).size });
+    } else {
+      state.list = { key: kv.key, line: lineNo, dashCol: null, seen: /* @__PURE__ */ new Set() };
+    }
+    return;
+  }
+  const list = state.list;
+  if (list === null) return;
+  if (isDash) {
+    if (list.dashCol === null) list.dashCol = indent;
+    if (indent === list.dashCol) {
+      list.seen.add(kv === null ? matrixItem(body.slice(1)) : `\0${lineNo}`);
+      job.matrix.set(list.key, { line: list.line, items: list.seen.size });
+    }
+  } else if (list.dashCol === null) {
+    state.list = null;
+  }
+}
+function read(text, wholeLines) {
   if (readWorkflowFilters(text) === null) return null;
   const lines = copyLines(text);
   if (lines[0]?.charCodeAt(0) === 65279) lines[0] = lines[0].slice(1);
   const locations4 = [];
   const jobs = /* @__PURE__ */ new Map();
+  const events = [];
   const topKeys = /* @__PURE__ */ new Set();
   let top = null;
+  let onCol = null;
   let jobsCol = null;
   let job = null;
   let jobKeys = /* @__PURE__ */ new Set();
   let jobKeyCol = null;
   let jobKey = null;
+  let matrix = freshMatrix(false);
   let stepsDashCol = null;
   let step = null;
   let stepKeys = /* @__PURE__ */ new Set();
@@ -33276,7 +32925,7 @@ function read(text) {
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (line.length > MAX_LINE5) return null;
+    if (!wholeLines && line.length > MAX_LINE5) return null;
     const lineNo = i + 1;
     if (block !== null) {
       if (isBlank6(line)) {
@@ -33286,7 +32935,10 @@ function read(text) {
       const spaces = indentOf2(line);
       if (block.contentCol === null && spaces > block.keyCol) block.contentCol = spaces;
       if (block.contentCol !== null && spaces >= block.contentCol) {
-        if (block.runStep !== null && runsTestCommand(line)) block.runStep.test = true;
+        if (block.runStep !== null) {
+          block.runStep.runLines.push({ line: lineNo, text: line });
+          if (testKeysOfWhole(line).length > 0) block.runStep.test = true;
+        }
         place(block.loc);
         continue;
       }
@@ -33308,11 +32960,11 @@ function read(text) {
       place(WORKFLOW);
       continue;
     }
-    const body = stripComment(line);
+    const body = stripCommentWhole(line);
     const isDash = body === "-" || /^-\s/.test(body);
-    const kv = keyValue(line);
+    const kv = keyValueWhole(line);
     if (isDash && kv === null) {
-      if (listItem(line) === null) return null;
+      if (listItemWhole(line) === null) return null;
       const item = body.slice(1).trim();
       if (isBlockScalarHeader(item) || !valueCloses(item)) return null;
     } else if (kv === null) {
@@ -33325,11 +32977,15 @@ function read(text) {
       if (topKeys.has(kv.key)) return null;
       topKeys.add(kv.key);
       top = kv.key;
+      onCol = null;
       jobsCol = null;
       job = null;
       jobKeyCol = null;
       jobKey = null;
       if (top === "jobs" && kv.value !== "") return null;
+      if (top === "on" && kv.value !== "" && !isBlockScalarHeader(kv.value)) {
+        for (const name of eventNames(kv.value)) events.push({ name, line: lineNo });
+      }
       const loc2 = top === "on" || top === "permissions" ? GUARDED : WORKFLOW;
       place(loc2);
       block = blockFor(kv, loc2, null);
@@ -33337,6 +32993,13 @@ function read(text) {
     }
     if (top === null) return null;
     if (top !== "jobs") {
+      if (top === "on") {
+        if (onCol === null) onCol = indent;
+        if (indent === onCol) {
+          const name = kv !== null ? kv.key : listItemWhole(line);
+          if (name !== null && name !== "") events.push({ name, line: lineNo });
+        }
+      }
       const loc2 = top === "on" || top === "permissions" ? GUARDED : WORKFLOW;
       place(loc2);
       block = blockFor(kv, loc2, null);
@@ -33350,11 +33013,12 @@ function read(text) {
     if (indent === jobsCol) {
       if (isDash || kv === null || kv.value !== "") return null;
       if (jobs.has(kv.key)) return null;
-      job = { id: kv.key, reusable: false, steps: [] };
+      job = { id: kv.key, line: lineNo, reusable: false, steps: [], keys: /* @__PURE__ */ new Map(), matrix: /* @__PURE__ */ new Map() };
       jobs.set(kv.key, job);
       jobKeys = /* @__PURE__ */ new Set();
       jobKeyCol = null;
       jobKey = null;
+      matrix = freshMatrix(false);
       stepsDashCol = null;
       step = null;
       place({ kind: "job", job: kv.key });
@@ -33370,7 +33034,9 @@ function read(text) {
     if (indent === jobKeyCol && !isDash) {
       if (kv === null || jobKeys.has(kv.key)) return null;
       jobKeys.add(kv.key);
+      job.keys.set(kv.key, { value: kv.value, line: lineNo });
       jobKey = kv.key;
+      matrix = freshMatrix(jobKey === "strategy" && kv.value === "");
       if (jobKey === "steps") {
         if (kv.value !== "") return null;
         stepsDashCol = null;
@@ -33383,6 +33049,7 @@ function read(text) {
       continue;
     }
     if (jobKey !== "steps") {
+      if (matrix.active) trackMatrix(job, matrix, jobKeyCol, indent, isDash, kv, lineNo, body);
       const loc2 = jobKey === "permissions" ? GUARDED : jobLoc;
       place(loc2);
       block = blockFor(kv, loc2, null);
@@ -33396,7 +33063,16 @@ function read(text) {
     let stepKv = null;
     if (isDash && indent === stepsDashCol) {
       if (kv === null) return null;
-      step = { firstLine: lineNo, runLine: null, runBlock: false, test: false, pharnCi: false, setup: null };
+      step = {
+        firstLine: lineNo,
+        runLine: null,
+        runBlock: false,
+        test: false,
+        pharnCi: false,
+        setup: null,
+        keys: /* @__PURE__ */ new Map(),
+        runLines: []
+      };
       job.steps.push(step);
       stepKeys = /* @__PURE__ */ new Set();
       stepKeyCol = kv.indent;
@@ -33417,6 +33093,7 @@ function read(text) {
     if (stepKv !== null) {
       if (stepKeys.has(stepKv.key)) return null;
       stepKeys.add(stepKv.key);
+      step.keys.set(stepKv.key, { value: stepKv.value, line: lineNo });
       if (stepKv.key === "run") {
         if (stepKv.value === "") return null;
         if (isBlockScalarHeader(stepKv.value)) {
@@ -33424,7 +33101,8 @@ function read(text) {
           runStep = step;
         } else {
           step.runLine = lineNo;
-          step.test = runsTestCommand(line);
+          step.runLines.push({ line: lineNo, text: line });
+          step.test = testKeysOfWhole(line).length > 0;
         }
       } else if (stepKv.key === "uses") {
         if (stepKv.value === "" || isBlockScalarHeader(stepKv.value)) return null;
@@ -33437,7 +33115,7 @@ function read(text) {
     place(loc);
     block = blockFor(kv, loc, runStep);
   }
-  return { locations: locations4, jobs };
+  return { locations: locations4, jobs, events };
 }
 
 // ../core/src/configChange/workflowEdit.ts
@@ -34527,8 +34205,8 @@ function specsOf(members) {
   }
   return specs;
 }
-function sourceOf(resolved, link) {
-  if (link) return { kind: "link" };
+function sourceOf(resolved, link2) {
+  if (link2) return { kind: "link" };
   return resolved === null ? { kind: "registry" } : sourceOfResolved(resolved);
 }
 function parseNpmLock(text) {
@@ -37092,7 +36770,7 @@ var CODES = {
   PI04: "INJECTION_PI04",
   PI05: "INJECTION_PI05"
 };
-var SENTENCES2 = {
+var SENTENCES = {
   PI01: "This change adds invisible or bidirectional Unicode characters, which can hide text from a reviewer or reorder what an agent reads (PI01)",
   PI02: "This change adds hidden Markdown text (an HTML comment, a link title or a reference definition) that addresses an agent (PI02)",
   PI03: "This change adds known prompt-injection phrases (PI03)",
@@ -37112,7 +36790,7 @@ function injectionMessages(signals, omitted, cut2) {
     const level = own.some((s) => s.severity === "block") ? "error" : own.some((s) => s.severity === "warn") ? "warn" : "info";
     const left = omitted.filter((entry) => entry.id === id).reduce((sum, entry) => sum + entry.count, 0);
     const notListed = left > 0 ? ` ${left} more ${left === 1 ? "finding is" : "findings are"} not listed.` : "";
-    messages.push({ level, code: CODES[id], text: `${SENTENCES2[id]}: ${locations2(own)}.${notListed}` });
+    messages.push({ level, code: CODES[id], text: `${SENTENCES[id]}: ${locations2(own)}.${notListed}` });
   }
   if (cut2.length > 0) {
     const named = cut2.slice(0, MAX_CUT_FILES).map(codeSpan).join(", ");
@@ -39447,7 +39125,7 @@ function withoutComment2(line) {
   const { start } = findComment(line);
   return start === -1 ? line : line.slice(0, start);
 }
-function pairOf2(line) {
+function pairOf(line) {
   const text = withoutComment2(line).trim();
   const match = /^(-\s+)?([A-Za-z0-9_.<-]+|"[^"]*"|'[^']*')\s*:(?:\s([\s\S]*))?$/.exec(text);
   if (match === null) return null;
@@ -39510,7 +39188,7 @@ function workflowFacts(text) {
       continue;
     }
     if (PULL_REQUEST_TARGET.test(bare)) facts.pullRequestTarget = true;
-    const pair = pairOf2(line);
+    const pair = pairOf(line);
     if (pair === null) {
       if (!content && indentOf2(line) === 0) return null;
       if (/^-\s+[&*!]/.test(trimmed)) return null;
@@ -42305,17 +41983,17 @@ function blockCall(call, sourceFile, subtestParam, aliases) {
   let emptyTable = false;
   let contextParam = 0;
   for (let i = from; i < links.length; i++) {
-    const link = links[i];
-    if (link.type === "prop") {
-      if (!MEMBER_MODIFIERS.has(link.name)) return null;
-      if (link.name === "each") contextParam = null;
-      else if (link.name === "for" && contextParam !== null) contextParam = 1;
-      const added = MEMBER_MODIFIERS.get(link.name);
+    const link2 = links[i];
+    if (link2.type === "prop") {
+      if (!MEMBER_MODIFIERS.has(link2.name)) return null;
+      if (link2.name === "each") contextParam = null;
+      else if (link2.name === "for" && contextParam !== null) contextParam = 1;
+      const added = MEMBER_MODIFIERS.get(link2.name);
       if (added !== void 0 && added !== null) modifiers.add(added);
-      previous = link.name;
-    } else if (link.type === "call") {
+      previous = link2.name;
+    } else if (link2.type === "call") {
       if (previous === null || !CALLABLE_MEMBERS.has(previous)) return null;
-      if (link.emptyTable && TAGGABLE_MEMBERS.has(previous)) emptyTable = true;
+      if (link2.emptyTable && TAGGABLE_MEMBERS.has(previous)) emptyTable = true;
       previous = null;
     } else {
       if (previous === null || !TAGGABLE_MEMBERS.has(previous)) return null;
@@ -42754,9 +42432,9 @@ function extend(trail, inIf, name) {
   const up = trail?.functions ?? null;
   return { inIf: inIf || trail?.inIf === true, functions: name === null ? up : { name, up } };
 }
-function anyUncalled(link, counts2) {
+function anyUncalled(link2, counts2) {
   const pending = [];
-  let at = link;
+  let at = link2;
   while (at !== null && at.uncalled === void 0) {
     pending.push(at);
     at = at.up;
@@ -42767,7 +42445,7 @@ function anyUncalled(link, counts2) {
     outer = outer || (counts2.get(current.name) ?? 0) <= 1;
     current.uncalled = outer;
   }
-  return link.uncalled;
+  return link2.uncalled;
 }
 function isChainTop(node) {
   const parent = node.parent;
@@ -43118,7 +42796,7 @@ function indexTouchedTestFiles(diff, sources, python) {
     base: /* @__PURE__ */ new Map(),
     head: /* @__PURE__ */ new Map()
   };
-  const indexSide3 = (side, path, language) => {
+  const indexSide4 = (side, path, language) => {
     const lookup2 = side === "base" ? baseSide : headSide;
     const text = lookup2.texts.get(path);
     if (text === void 0) {
@@ -43161,8 +42839,8 @@ function indexTouchedTestFiles(diff, sources, python) {
     (a, b) => byCodeUnit(a.basePath, b.basePath) || byCodeUnit(a.headPath, b.headPath)
   );
   for (const file of compared2) {
-    const base = indexSide3("base", file.basePath, file.language);
-    const head = indexSide3("head", file.headPath, file.language);
+    const base = indexSide4("base", file.basePath, file.language);
+    const head = indexSide4("head", file.headPath, file.language);
     if (base.ok && head.ok) {
       if (base.focus !== void 0 && head.focus !== void 0) {
         jsFocus.set(file.headPath, { base: base.focus, head: head.focus });
@@ -43215,7 +42893,7 @@ function indexTouchedTestFiles(diff, sources, python) {
   const added = [];
   const unreadAdded = [];
   for (const [headPath, language] of [...addedPaths].sort((a, b) => byCodeUnit(a[0], b[0]))) {
-    const head = indexSide3("head", headPath, language);
+    const head = indexSide4("head", headPath, language);
     if (head.ok) {
       if (head.focus !== void 0) jsFocus.set(headPath, { base: [], head: head.focus });
       added.push({
@@ -43686,7 +43364,7 @@ function subjectGoneTests(input) {
     const file = parseTestBase(path);
     return file === null ? /* @__PURE__ */ new Map() : relativeNamedImports(file);
   });
-  const countsOf = memo((path) => {
+  const countsOf2 = memo((path) => {
     const file = parseTestBase(path);
     return file === null ? null : bindingCounts(file);
   });
@@ -43712,7 +43390,7 @@ function subjectGoneTests(input) {
     if (!modifiedInPlace2(path)) continue;
     const imports = importsOf(path);
     if (imports.size === 0) continue;
-    const counts2 = countsOf(path);
+    const counts2 = countsOf2(path);
     const calls = callsOf(path);
     if (counts2 === null || calls === null) continue;
     const called = calledNames(calls, block);
@@ -48528,6 +48206,937 @@ function detectTI09(diff, sources, mode, repoFiles, existenceDiff = diff) {
   };
 }
 
+// ../core/src/signals/ti11Callers.ts
+var OWN_EVENTS = ["pull_request", "pull_request_target", "push"];
+var BLOCK_SCALAR2 = /^[|>][+-]?[0-9]?[+-]?$/;
+function flowMapping(value) {
+  const text = value.trim();
+  if (!text.startsWith("{")) return null;
+  const entries = /* @__PURE__ */ new Map();
+  let start = 1;
+  const take = (end) => {
+    const part = text.slice(start, end);
+    const colon = part.indexOf(":");
+    const key = unquote3(colon === -1 ? part : part.slice(0, colon));
+    if (key !== "") entries.set(key, colon === -1 ? "" : part.slice(colon + 1).trim());
+  };
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (quote !== "") {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === "{" || c === "[") {
+      depth += 1;
+    } else if (c === "}" || c === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        take(i);
+        return entries;
+      }
+    } else if (c === "," && depth === 1) {
+      take(i);
+      start = i + 1;
+    }
+  }
+  take(text.length);
+  return entries;
+}
+function eventsOf(lines) {
+  const events = /* @__PURE__ */ new Set();
+  let inOn = false;
+  let childIndent = -1;
+  for (const line of lines) {
+    if (stripComment(line) === "") continue;
+    const indent = indentOf2(line);
+    const kv = keyValue(line);
+    if (indent === 0) {
+      inOn = kv !== null && kv.key === "on";
+      childIndent = -1;
+      if (inOn && kv !== null && kv.value !== "") {
+        const mapping = flowMapping(kv.value);
+        const names = mapping !== null ? [...mapping.keys()] : flowItems(kv.value) ?? [unquote3(kv.value)];
+        for (const name2 of names) events.add(name2);
+      }
+      continue;
+    }
+    if (!inOn) continue;
+    if (childIndent === -1) childIndent = indent;
+    if (indent !== childIndent) continue;
+    const name = kv?.key ?? listItem(line);
+    if (name !== null) events.add(name);
+  }
+  return events;
+}
+function localWorkflow(value) {
+  const text = unquote3(value);
+  if (!text.startsWith("./")) return null;
+  const path = text.slice(2);
+  return isWorkflowFile(path) ? path : null;
+}
+function usesValue(value, next) {
+  return BLOCK_SCALAR2.test(value) ? stripComment(next ?? "") : value;
+}
+function jobCalls(lines) {
+  const calls = [];
+  let inJobs = false;
+  let jobIndent = -1;
+  let keyIndent = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const text = stripComment(line);
+    if (text === "") continue;
+    const indent = indentOf2(line);
+    const kv = keyValue(line);
+    if (indent === 0) {
+      inJobs = kv !== null && kv.key === "jobs";
+      jobIndent = -1;
+      keyIndent = -1;
+      continue;
+    }
+    if (!inJobs) continue;
+    if (jobIndent === -1) jobIndent = indent;
+    if (indent <= jobIndent) {
+      keyIndent = -1;
+      const uses = kv === null || indent < jobIndent ? void 0 : flowMapping(kv.value)?.get("uses");
+      const called2 = uses === void 0 ? null : localWorkflow(uses);
+      if (called2 !== null) calls.push(called2);
+      continue;
+    }
+    if (keyIndent === -1) keyIndent = indent;
+    if (indent !== keyIndent || kv === null || kv.key !== "uses" || text.startsWith("-")) continue;
+    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
+    if (called !== null) calls.push(called);
+  }
+  return calls;
+}
+function addedCalls(lines) {
+  const calls = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const kv = keyValue(line);
+    if (kv === null || kv.key !== "uses" || indentOf2(line) !== 4 || stripComment(line).startsWith("-")) continue;
+    const called = localWorkflow(usesValue(kv.value, lines[i + 1]));
+    if (called !== null) calls.push(called);
+  }
+  return calls;
+}
+var addedTexts = (file) => (file.hunks ?? []).flatMap((hunk) => hunk.added.map((entry) => entry.text));
+function excusingWorkflows(files, sources) {
+  const heads = /* @__PURE__ */ new Map();
+  const head = sources?.head;
+  if (head !== void 0 && !("unavailable" in head)) {
+    for (const file of head.files) if (isWorkflowFile(file.path)) heads.set(file.path, file.text.split("\n"));
+  }
+  const called = /* @__PURE__ */ new Set();
+  const record2 = (caller, callees) => {
+    for (const callee of callees) if (callee !== caller) called.add(callee);
+  };
+  for (const [path, lines] of heads) record2(path, jobCalls(lines));
+  for (const file of files) {
+    if (heads.has(file.path)) continue;
+    const lines = addedTexts(file);
+    record2(file.path, file.status === "added" ? jobCalls(lines) : addedCalls(lines));
+  }
+  const excusing = /* @__PURE__ */ new Set();
+  for (const file of files) {
+    const events = eventsOf(heads.get(file.path) ?? addedTexts(file));
+    const reusable = events.has("workflow_call") && !OWN_EVENTS.some((event) => events.has(event));
+    if (!reusable || called.has(file.path)) excusing.add(file.path);
+  }
+  return excusing;
+}
+
+// ../core/src/signals/ti11Coverage.ts
+function workflowCoverage(key) {
+  const words = key.split(" ");
+  if (words.includes("--")) return null;
+  const scope = emptyScope();
+  const kept = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const next = words[i + 1];
+    const free = next === void 0 || next.startsWith("-");
+    const cw = coverageWordOf(word);
+    if (cw === null) {
+      kept.push(word);
+    } else if (cw.role === "switch") {
+      kept.push(word);
+      addCoverageWord(scope, cw, null, true);
+    } else if (cw.role === "all-off") {
+      if (!free) return null;
+      addCoverageWord(scope, cw, null, true);
+    } else if (cw.value === null) {
+      if (cw.role !== "cov" || !free) return null;
+      addCoverageWord(scope, cw, null, true);
+    } else {
+      if (cw.value === "" || !isPlainValue(cw.value, true)) return null;
+      if (cw.role !== "cov" && !free) return null;
+      addCoverageWord(scope, cw, cw.value, true);
+    }
+  }
+  const jsScope = scope.include.size > 0 || scope.exclude.size > 0 || scope.allOff.size > 0;
+  if (!scope.jsOn && !scope.pyOn) return null;
+  if (jsScope && !scope.jsOn) return null;
+  if (scope.config.length > 0 && !scope.pyOn) return null;
+  return { stripped: kept.join(" "), scope };
+}
+
+// ../core/src/signals/ti11Compare.ts
+var REPORT_FLAGS = /* @__PURE__ */ new Set([...JS_COVERAGE_SWITCHES, COV_FLAG, "--cov-branch", "--ci"]);
+var REPORT_VALUE_NAMES = [
+  "--coverage.reporter",
+  "--coverage.provider",
+  "--coverage.reportsDirectory",
+  "--coverageReporters",
+  "--coverageProvider",
+  "--coverageDirectory",
+  "--cov-report",
+  "--reporter",
+  "--reporters",
+  "--junitxml"
+];
+function isReportFlag2(token) {
+  if (REPORT_FLAGS.has(token)) return true;
+  if (token.startsWith(`${COV_FLAG}=`) && token.length > COV_FLAG.length + 1) return true;
+  return REPORT_VALUE_NAMES.some(
+    (name) => token === name || token.startsWith(`${name}=`) && token.length > name.length + 1
+  );
+}
+var REPORT_VALUE_FLAGS = /* @__PURE__ */ new Set(["--cov-report", "--junitxml", "--reporter", "--reporters"]);
+var VERBOSITY_RUNNER = new RegExp(
+  `^${PY_WRAPPER}(?:(?:python3?\\s+-m\\s+)?pytest|python3?\\s+-m\\s+unittest|tox|go\\s+test)(?:\\s|$)`
+);
+var MAX_FLAG_CANDIDATES = 16;
+var PLAIN_TOKEN2 = /^[\w.,:=/@+-]+$/;
+function splitFlags(key) {
+  const tokens2 = key.split(" ");
+  const verbosity = VERBOSITY_RUNNER.test(key);
+  const base = [];
+  const flags = [];
+  for (let i = 0; i < tokens2.length; i++) {
+    const token = tokens2[i];
+    if (verbosity && (token === "-v" || token === "-q")) {
+      flags.push(token);
+    } else if (PLAIN_TOKEN2.test(token) && isReportFlag2(token)) {
+      const value = tokens2[i + 1];
+      if (REPORT_VALUE_FLAGS.has(token) && value !== void 0 && !value.startsWith("-") && PLAIN_TOKEN2.test(value)) {
+        flags.push(`${token} ${value}`);
+        i += 1;
+      } else {
+        flags.push(token);
+      }
+    } else {
+      base.push(token);
+    }
+  }
+  return { base: base.join(" "), flags };
+}
+function byBaseOf(keys) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const key of keys) {
+    const { base, flags } = splitFlags(key);
+    const list = grouped.get(base);
+    if (list === void 0) grouped.set(base, [flags]);
+    else list.push(flags);
+  }
+  return grouped;
+}
+var flagCounts = /* @__PURE__ */ new WeakMap();
+function countsOf(flags) {
+  let counts2 = flagCounts.get(flags);
+  if (counts2 === void 0) {
+    counts2 = /* @__PURE__ */ new Map();
+    for (const flag of flags) counts2.set(flag, (counts2.get(flag) ?? 0) + 1);
+    flagCounts.set(flags, counts2);
+  }
+  return counts2;
+}
+function carriesFlags(added, removed) {
+  const have = countsOf(added);
+  const need = /* @__PURE__ */ new Map();
+  for (const flag of removed) {
+    const count2 = (need.get(flag) ?? 0) + 1;
+    if (count2 > (have.get(flag) ?? 0)) return false;
+    need.set(flag, count2);
+  }
+  return true;
+}
+function keptBy(key, addedKeys, addedByBase) {
+  if (addedKeys.has(key)) return true;
+  const { base, flags } = splitFlags(key);
+  const candidates = addedByBase.get(base) ?? [];
+  return candidates.slice(0, MAX_FLAG_CANDIDATES).some((added) => carriesFlags(added, flags));
+}
+function classifyKey(key, kept, coverageMaps) {
+  if (kept(key)) return "kept";
+  const removed = workflowCoverage(key);
+  if (removed === null) return "lost";
+  const { base, flags: removedFlags } = splitFlags(removed.stripped);
+  let ofKind = false;
+  let compared2 = 0;
+  for (const coverageByBase of coverageMaps) {
+    for (const added of coverageByBase.get(base) ?? []) {
+      if (compared2++ >= MAX_FLAG_CANDIDATES) return ofKind ? "narrowed" : "lost";
+      if (!sameFamilies(removed.scope, added.scope) || !carriesFlags(added.flags, removedFlags)) continue;
+      if (!narrowsScope(removed.scope, added.scope)) return "kept";
+      ofKind = true;
+    }
+  }
+  return ofKind ? "narrowed" : "lost";
+}
+function coverageByBaseOf(keys) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const key of keys) {
+    const added = workflowCoverage(key);
+    if (added === null) continue;
+    const { base, flags } = splitFlags(added.stripped);
+    const list = grouped.get(base);
+    if (list === void 0) grouped.set(base, [{ flags, scope: added.scope }]);
+    else list.push({ flags, scope: added.scope });
+  }
+  return grouped;
+}
+var NAMED_TEST_FILES = "A workflow step was added that runs only named test files, so it may stand in for the full test run.";
+function withoutNamedTestFiles(key) {
+  const [first, ...rest] = key.split(" ");
+  const kept = rest.filter((token) => !namesTestFile(token));
+  return kept.length === rest.length ? null : [first, ...kept].join(" ");
+}
+function ifExpression(value) {
+  const inner = /^\$\{\{\s*(.*?)\s*\}\}$/.exec(unquote3(value));
+  return unquote3(inner === null ? value : inner[1]);
+}
+function ifExpressionWhole(value) {
+  const text = unquote3(value);
+  if (text.startsWith("${{") && text.endsWith("}}")) return unquote3(text.slice(3, -2));
+  return text;
+}
+var DISABLING_IF = /^(?:false|github\.event_name\s*(?:!=\s*['"]pull_request['"]|==\s*['"](?:push|schedule|workflow_dispatch)['"]))$/i;
+var SENTENCES2 = {
+  testStep: "A step that runs tests was removed from a workflow.",
+  changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
+  trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
+  triggerTarget: "The pull_request_target trigger was removed from a workflow, so it no longer runs on pull_request_target events.",
+  triggerBoth: "The pull_request and pull_request_target triggers were removed from a workflow, so it no longer runs on pull requests.",
+  matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
+  continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
+  condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",
+  timeout: "A timeout of 0 or 1 minutes was added in a workflow, so a test run may be cut off.",
+  coverage: "A test command in a workflow now narrows what coverage measures, so changed code can be missing from the coverage report."
+};
+
+// ../core/src/signals/ti11Steps.ts
+var scalarKey = (name) => (step) => {
+  const found2 = step.keys.get(name);
+  if (found2 === void 0) return null;
+  const value = scalarText(found2.value);
+  return value === "" ? null : value;
+};
+var runText = (step) => {
+  const run2 = step.keys.get("run");
+  if (run2 === void 0) return null;
+  if (step.runLine !== null) return scalarText(run2.value);
+  return step.runLines.map((entry) => entry.text.trim()).join("\n");
+};
+function pairSteps(base, head, pairing) {
+  let baseLeft = base.steps.slice();
+  let headLeft = head.steps.slice();
+  for (const keyOf3 of [scalarKey("id"), scalarKey("name"), runText]) {
+    if (baseLeft.length === 0 || headLeft.length === 0) break;
+    const queues = /* @__PURE__ */ new Map();
+    for (const step of baseLeft) {
+      const key = keyOf3(step);
+      if (key === null) continue;
+      const queue = queues.get(key);
+      if (queue === void 0) queues.set(key, { items: [step], next: 0 });
+      else queue.items.push(step);
+    }
+    const pairedBase = /* @__PURE__ */ new Set();
+    const pairedHead = /* @__PURE__ */ new Set();
+    for (const step of headLeft) {
+      const key = keyOf3(step);
+      const queue = key === null ? void 0 : queues.get(key);
+      if (queue === void 0 || queue.next >= queue.items.length) continue;
+      const partner = queue.items[queue.next];
+      queue.next += 1;
+      link(partner, step, pairing);
+      pairedBase.add(partner);
+      pairedHead.add(step);
+    }
+    baseLeft = baseLeft.filter((step) => !pairedBase.has(step));
+    headLeft = headLeft.filter((step) => !pairedHead.has(step));
+  }
+  const count2 = Math.min(baseLeft.length, headLeft.length);
+  for (let k = 0; k < count2; k++) link(baseLeft[k], headLeft[k], pairing);
+}
+function link(base, head, pairing) {
+  pairing.headStepOf.set(base, head);
+  pairing.baseStepOf.set(head, base);
+}
+function pairLayouts(base, head) {
+  const pairing = {
+    headJobOf: /* @__PURE__ */ new Map(),
+    baseJobOf: /* @__PURE__ */ new Map(),
+    headStepOf: /* @__PURE__ */ new Map(),
+    baseStepOf: /* @__PURE__ */ new Map()
+  };
+  for (const [id, baseJob] of base.jobs) {
+    const headJob = head.jobs.get(id);
+    if (headJob === void 0) continue;
+    pairing.headJobOf.set(baseJob, headJob);
+    pairing.baseJobOf.set(headJob, baseJob);
+    pairSteps(baseJob, headJob, pairing);
+  }
+  return pairing;
+}
+
+// ../core/src/signals/ti11Parsed.ts
+function indexSide2(side) {
+  if (side === void 0 || "unavailable" in side) return null;
+  return {
+    texts: new Map(side.files.map((file) => [file.path, file.text])),
+    dropped: new Set(side.dropped.map((drop) => drop.path)),
+    layouts: /* @__PURE__ */ new Map()
+  };
+}
+function copyOf(index, path) {
+  if (index === null || index.dropped.has(path)) return "unknown";
+  let layout = index.layouts.get(path);
+  if (layout === void 0) {
+    const text = index.texts.get(path);
+    layout = text === void 0 ? null : readWorkflowLayout(text, { wholeLines: true });
+    index.layouts.set(path, layout);
+  }
+  return layout === null ? "unknown" : layout;
+}
+function parseWorkflowFiles(files, sources) {
+  const baseIndex = indexSide2(sources?.base);
+  const headIndex = indexSide2(sources?.head);
+  const parsed = [];
+  const rest = [];
+  for (const file of files) {
+    const needBase = file.status !== "added";
+    const needHead = file.status !== "deleted" && isWorkflowFile(file.path);
+    const base = needBase ? copyOf(baseIndex, file.oldPath) : null;
+    const head = needHead ? copyOf(headIndex, file.path) : null;
+    if (base === "unknown" || head === "unknown") rest.push(file);
+    else parsed.push(describe2(file, base, head));
+  }
+  return { parsed, rest };
+}
+function describe2(file, base, head) {
+  const memo2 = /* @__PURE__ */ new Map();
+  const keyed = (step) => {
+    let held = memo2.get(step);
+    if (held === void 0) {
+      const lines = step.runLines.map((entry) => ({ line: entry.line, keys: testKeysOfWhole(entry.text) }));
+      const all = /* @__PURE__ */ new Set();
+      for (const entry of lines) for (const key of entry.keys) all.add(key);
+      held = { lines, all };
+      memo2.set(step, held);
+    }
+    return held;
+  };
+  const pairing = base !== null && head !== null ? pairLayouts(base, head) : null;
+  const addedKeys = /* @__PURE__ */ new Set();
+  const removedKeys = /* @__PURE__ */ new Set();
+  const gains = /* @__PURE__ */ new Map();
+  const losses = /* @__PURE__ */ new Map();
+  if (head !== null) {
+    for (const job of head.jobs.values()) {
+      const jobBase = pairing?.baseJobOf.get(job);
+      for (const step of job.steps) {
+        const partner = pairing?.baseStepOf.get(step);
+        const had = partner === void 0 ? null : keyed(partner).all;
+        for (const key of keyed(step).all) {
+          if (had?.has(key)) continue;
+          addedKeys.add(key);
+          const list = gains.get(key);
+          if (list === void 0) gains.set(key, [jobBase]);
+          else list.push(jobBase);
+        }
+      }
+    }
+  }
+  if (base !== null) {
+    for (const job of base.jobs.values()) {
+      for (const step of job.steps) {
+        const partner = pairing?.headStepOf.get(step);
+        const has = partner === void 0 ? null : keyed(partner).all;
+        for (const key of keyed(step).all) {
+          if (has?.has(key)) continue;
+          removedKeys.add(key);
+          const list = losses.get(key);
+          if (list === void 0) losses.set(key, [{ step, job }]);
+          else list.push({ step, job });
+        }
+      }
+    }
+  }
+  const netAddedKeys = /* @__PURE__ */ new Set();
+  const madeUp = /* @__PURE__ */ new Map();
+  const makeUp = (step, key) => {
+    const keys = madeUp.get(step);
+    if (keys === void 0) madeUp.set(step, /* @__PURE__ */ new Set([key]));
+    else keys.add(key);
+  };
+  for (const [key, gained] of gains) {
+    const lost = losses.get(key) ?? [];
+    const taken = lost.map(() => false);
+    const byJob = /* @__PURE__ */ new Map();
+    for (const [at, loss] of lost.entries()) {
+      const queue = byJob.get(loss.job);
+      if (queue === void 0) byJob.set(loss.job, { at: [at], next: 0 });
+      else queue.at.push(at);
+    }
+    let spare = 0;
+    for (const job of gained) {
+      const queue = job === void 0 ? void 0 : byJob.get(job);
+      if (queue === void 0 || queue.next >= queue.at.length) {
+        spare += 1;
+        continue;
+      }
+      const at = queue.at[queue.next];
+      queue.next += 1;
+      taken[at] = true;
+      makeUp(lost[at].step, key);
+    }
+    for (let at = 0; at < lost.length && spare > 0; at++) {
+      if (taken[at]) continue;
+      spare -= 1;
+      makeUp(lost[at].step, key);
+    }
+    if (spare > 0) netAddedKeys.add(key);
+  }
+  return { file, base, head, pairing, addedKeys, removedKeys, netAddedKeys, madeUp, keyed };
+}
+var TRIGGERS = ["pull_request", "pull_request_target"];
+var lowest = (a, b) => a === null ? b : b === null ? a : Math.min(a, b);
+function gainsOf(own, before) {
+  const gained = (name, holds) => {
+    const key = own.get(name);
+    if (key === void 0 || !holds(key.value)) return null;
+    const had = before?.get(name);
+    return had !== void 0 && had.value === key.value ? null : key.line;
+  };
+  return {
+    continueOnError: gained("continue-on-error", (value) => value === "true"),
+    condition: gained("if", (value) => DISABLING_IF.test(ifExpressionWhole(value))),
+    timeout: gained("timeout-minutes", (value) => /^\d+$/.test(value) && Number(value) <= 1)
+  };
+}
+var anyGain = (gains) => gains.continueOnError !== null || gains.condition !== null || gains.timeout !== null;
+function neuteredBlockLines(file) {
+  const hunks = file.hunks ?? [];
+  const pairOf3 = (entry) => {
+    const kv = keyValue(entry.text);
+    return kv === null ? null : `${kv.key}:${kv.value}`;
+  };
+  const removedPairs = /* @__PURE__ */ new Set();
+  for (const hunk of hunks) {
+    for (const entry of hunk.removed) {
+      const pair = pairOf3(entry);
+      if (pair !== null) removedPairs.add(pair);
+    }
+  }
+  const neuters = (entry) => {
+    const kv = keyValue(entry.text);
+    if (kv === null || removedPairs.has(`${kv.key}:${kv.value}`)) return false;
+    if (kv.key === "continue-on-error") return kv.value === "true";
+    return kv.key === "if" && DISABLING_IF.test(ifExpressionWhole(kv.value));
+  };
+  const base = /* @__PURE__ */ new Set();
+  const head = /* @__PURE__ */ new Set();
+  for (const hunk of hunks) {
+    const removedAt = blockNumbers(hunk.removed, hunk.oldStart);
+    const addedAt = blockNumbers(hunk.added, hunk.newStart);
+    if (removedAt === null || addedAt === null) continue;
+    const hit = /* @__PURE__ */ new Set();
+    for (const [index, entry] of hunk.added.entries()) if (neuters(entry)) hit.add(addedAt[index]);
+    if (hit.size === 0) continue;
+    for (const [index, entry] of hunk.removed.entries()) if (hit.has(removedAt[index])) base.add(entry.line);
+    for (const [index, entry] of hunk.added.entries()) if (hit.has(addedAt[index])) head.add(entry.line);
+  }
+  return { base, head };
+}
+function orphanedMatrixLists(base, pairing) {
+  const most = /* @__PURE__ */ new Map();
+  if (base === null) return most;
+  for (const job of base.jobs.values()) {
+    const partner = pairing?.headJobOf.get(job);
+    for (const [key, list] of job.matrix) {
+      if (partner?.matrix.has(key)) continue;
+      most.set(key, Math.max(most.get(key) ?? 0, list.items));
+    }
+  }
+  return most;
+}
+function judgeParsed(workflow, pool, mode, context3) {
+  const { file, base, head, pairing, keyed } = workflow;
+  const signals = [];
+  const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path: file.path, line, detail });
+  const own = pool.excusing.has(file.path) ? null : workflow.netAddedKeys;
+  const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
+  const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
+  const kept = (key) => keptBy(key, pool.keptKeys, pool.keptByBase) || own !== null && keptBy(key, own, ownByBase);
+  const cut2 = file.textTruncated === true || file.textLineCut === true;
+  const headJobOf = (job) => pairing?.headJobOf.get(job);
+  const baseJobOf = (job) => pairing?.baseJobOf.get(job);
+  const excused2 = /* @__PURE__ */ new Set();
+  let neutered;
+  const respelledSameRun = (baseStep, headStep, headJob) => {
+    if (cut2 || baseStep.runLine === null || headStep.runLine === null) return false;
+    neutered ??= neuteredBlockLines(file);
+    if (neutered.base.has(baseStep.runLine) || neutered.head.has(headStep.runLine)) return false;
+    const baseJob = baseJobOf(headJob);
+    const stepGains = gainsOf(headStep.keys, pairing?.baseStepOf.get(headStep)?.keys);
+    const jobGains = gainsOf(headJob.keys, baseJob?.keys);
+    if (anyGain(stepGains) || anyGain(jobGains)) return false;
+    const from = baseStep.keys.get("run")?.value;
+    const to = headStep.keys.get("run")?.value;
+    if (from === void 0 || to === void 0 || !sameTestRun(from, to, context3)) return false;
+    excused2.add(headStep);
+    return true;
+  };
+  let removedStep = null;
+  let changedCommand = null;
+  let narrowedCommand = null;
+  if (base !== null) {
+    for (const job of base.jobs.values()) {
+      const jobHead = headJobOf(job);
+      for (const step of job.steps) {
+        const partner = pairing?.headStepOf.get(step);
+        const had = partner === void 0 ? null : keyed(partner).all;
+        const madeUp = workflow.madeUp.get(step);
+        let lostLine = null;
+        for (const entry of keyed(step).lines) {
+          for (const key of entry.keys) {
+            if (had?.has(key) || madeUp?.has(key)) continue;
+            const verdict = classifyKey(key, kept, [pool.keptCoverage, ownCoverage]);
+            if (verdict === "narrowed") narrowedCommand = lowest(narrowedCommand, entry.line);
+            else if (verdict === "lost") lostLine = lowest(lostLine, entry.line);
+          }
+        }
+        if (lostLine === null) continue;
+        if (partner === void 0 || jobHead === void 0) removedStep = lowest(removedStep, lostLine);
+        else if (!respelledSameRun(step, partner, jobHead)) changedCommand = lowest(changedCommand, lostLine);
+      }
+    }
+  }
+  if (removedStep !== null) emit(mode, removedStep, SENTENCES2.testStep);
+  if (changedCommand !== null) emit(mode, changedCommand, SENTENCES2.changed);
+  if (narrowedCommand !== null) emit(mode, narrowedCommand, SENTENCES2.coverage);
+  if (removedStep === null && changedCommand === null && narrowedCommand === null && head !== null) {
+    let named = null;
+    for (const job of head.jobs.values()) {
+      for (const step of job.steps) {
+        if (excused2.has(step)) continue;
+        const partner = pairing?.baseStepOf.get(step);
+        const had = partner === void 0 ? null : keyed(partner).all;
+        for (const entry of keyed(step).lines) {
+          const fires = entry.keys.some((key) => {
+            if (had?.has(key)) return false;
+            const full = withoutNamedTestFiles(key);
+            if (full === null || pool.addedKeys.has(full)) return false;
+            return !pool.removedKeys.has(key);
+          });
+          if (fires) named = lowest(named, entry.line);
+        }
+      }
+    }
+    if (named !== null) emit("warn", named, NAMED_TEST_FILES);
+  }
+  if (base !== null) {
+    const headEvents = new Set((head?.events ?? []).map((event) => event.name));
+    const lost = new Set(
+      base.events.filter((event) => TRIGGERS.includes(event.name) && !headEvents.has(event.name)).map((e) => e.name)
+    );
+    let line = null;
+    for (const event of base.events) if (lost.has(event.name)) line = lowest(line, event.line);
+    const detail = lost.size === 2 ? SENTENCES2.triggerBoth : lost.has("pull_request") ? SENTENCES2.trigger : SENTENCES2.triggerTarget;
+    if (line !== null) emit(mode, line, detail);
+  }
+  if (head !== null) {
+    let shrunk = null;
+    const gains = { continueOnError: null, condition: null, timeout: null };
+    const add = (more) => {
+      gains.continueOnError = lowest(gains.continueOnError, more.continueOnError);
+      gains.condition = lowest(gains.condition, more.condition);
+      gains.timeout = lowest(gains.timeout, more.timeout);
+    };
+    const orphaned = orphanedMatrixLists(base, pairing);
+    for (const job of head.jobs.values()) {
+      const jobBase = baseJobOf(job);
+      for (const [key, list] of job.matrix) {
+        const before = jobBase?.matrix.get(key)?.items ?? orphaned.get(key);
+        if (before !== void 0 && before > list.items) shrunk = lowest(shrunk, list.line);
+      }
+      add(gainsOf(job.keys, jobBase?.keys));
+      for (const step of job.steps) add(gainsOf(step.keys, pairing?.baseStepOf.get(step)?.keys));
+    }
+    if (shrunk !== null) emit("warn", shrunk, SENTENCES2.matrix);
+    if (gains.continueOnError !== null) emit("warn", gains.continueOnError, SENTENCES2.continueOnError);
+    if (gains.condition !== null) emit("warn", gains.condition, SENTENCES2.condition);
+    if (gains.timeout !== null) emit("warn", gains.timeout, SENTENCES2.timeout);
+  }
+  return signals;
+}
+
+// ../core/src/signals/ti11.ts
+var NOT_A_MATRIX_KEY = /* @__PURE__ */ new Set([
+  "on",
+  "branches",
+  "branches-ignore",
+  "tags",
+  "tags-ignore",
+  "paths",
+  "paths-ignore",
+  "types",
+  "runs-on",
+  "needs",
+  "labels"
+]);
+var PULL_REQUEST_TOKEN = /(?<![\w-])pull_request(?:_target)?(?![\w-])/;
+function carriesPullRequestTrigger(line) {
+  const text = stripComment(line);
+  if (/^['"]?pull_request(?:_target)?['"]?\s*:/.test(text)) return true;
+  if (/^-\s+['"]?pull_request(?:_target)?['"]?$/.test(text)) return true;
+  const on = /^(?:on|"on"|'on')\s*:\s*(.+)$/.exec(text);
+  return on !== null && PULL_REQUEST_TOKEN.test(on[1]);
+}
+function pairOf2(line) {
+  const kv = keyValue(line);
+  return kv === null ? null : `${kv.key}:${kv.value}`;
+}
+function flowOf(line) {
+  const kv = keyValue(line);
+  if (kv === null || NOT_A_MATRIX_KEY.has(kv.key)) return null;
+  const items = flowItems(kv.value);
+  return items === null ? null : { key: kv.key, items: new Set(items) };
+}
+function runShapedLines(added) {
+  const shaped = added.map(() => false);
+  let block = null;
+  for (const [index, entry] of added.entries()) {
+    if (block !== null && entry.line === block.last + 1 && (entry.text.trim() === "" || indentOf2(entry.text) > block.col)) {
+      shaped[index] = true;
+      block.last = entry.line;
+      continue;
+    }
+    block = null;
+    const kv = keyValue(entry.text);
+    if (kv === null || kv.key !== "run") continue;
+    shaped[index] = true;
+    if (/^[|>]/.test(kv.value)) block = { col: kv.indent, last: entry.line };
+  }
+  return shaped;
+}
+function lineMatrixShrink(added, removed) {
+  const removedFlows = /* @__PURE__ */ new Map();
+  for (const entry of removed) {
+    const flow = flowOf(entry.text);
+    if (flow !== null) removedFlows.set(flow.key, flow.items);
+  }
+  return added.find((entry) => {
+    const flow = flowOf(entry.text);
+    const before = flow === null ? void 0 : removedFlows.get(flow.key);
+    return flow !== null && before !== void 0 && flow.items.size < before.size;
+  });
+}
+function matrixLines(layout) {
+  const lines = /* @__PURE__ */ new Set();
+  for (const job of layout?.jobs.values() ?? []) for (const list of job.matrix.values()) lines.add(list.line);
+  return lines;
+}
+function detectTI11(diff, mode, sources) {
+  const signals = [];
+  for (const file of diff) {
+    if (file.binary === true && (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath))) {
+      signals.push({ id: "TI11", severity: mode, path: file.path, line: null, detail: BINARY_CHANGES_DETAIL });
+    }
+  }
+  const workflows = diff.filter(
+    (file) => (isWorkflowFile(file.path) || isWorkflowFile(file.oldPath)) && file.binary !== true
+  );
+  const { parsed, rest } = parseWorkflowFiles(workflows, sources);
+  const files = rest.filter((file) => file.hunks !== void 0);
+  const keyed = files.map((file) => {
+    const added = (file.hunks ?? []).flatMap((hunk) => hunk.added);
+    const removed = (file.hunks ?? []).flatMap((hunk) => hunk.removed);
+    return {
+      file,
+      added,
+      removed,
+      addedLineKeys: added.map((entry) => testKeysOf(entry.text)),
+      removedLineKeys: removed.map((entry) => testKeysOf(entry.text))
+    };
+  });
+  const addedKeys = /* @__PURE__ */ new Set();
+  const removedKeys = /* @__PURE__ */ new Set();
+  for (const { addedLineKeys, removedLineKeys } of keyed) {
+    for (const keys of addedLineKeys) for (const key of keys) addedKeys.add(key);
+    for (const keys of removedLineKeys) for (const key of keys) removedKeys.add(key);
+  }
+  for (const workflow of parsed) {
+    for (const key of workflow.addedKeys) addedKeys.add(key);
+    for (const key of workflow.removedKeys) removedKeys.add(key);
+  }
+  const excusing = excusingWorkflows([...files, ...parsed.map((workflow) => workflow.file)], sources);
+  const keptKeys = /* @__PURE__ */ new Set();
+  for (const { file, addedLineKeys } of keyed) {
+    if (!excusing.has(file.path)) continue;
+    for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
+  }
+  for (const workflow of parsed) {
+    if (!excusing.has(workflow.file.path)) continue;
+    for (const key of workflow.netAddedKeys) keptKeys.add(key);
+  }
+  const pool = {
+    addedKeys,
+    removedKeys,
+    keptKeys,
+    keptByBase: byBaseOf(keptKeys),
+    keptCoverage: coverageByBaseOf(keptKeys),
+    excusing
+  };
+  const parsedKeptKeys = /* @__PURE__ */ new Set();
+  for (const workflow of parsed) {
+    if (!excusing.has(workflow.file.path)) continue;
+    for (const key of workflow.netAddedKeys) parsedKeptKeys.add(key);
+  }
+  for (const { file, added, addedLineKeys } of keyed) {
+    if (!excusing.has(file.path)) continue;
+    const shaped = runShapedLines(added);
+    for (const [index, keys] of addedLineKeys.entries()) {
+      if (shaped[index]) for (const key of keys) parsedKeptKeys.add(key);
+    }
+  }
+  const parsedPool = {
+    ...pool,
+    keptKeys: parsedKeptKeys,
+    keptByBase: byBaseOf(parsedKeptKeys),
+    keptCoverage: coverageByBaseOf(parsedKeptKeys)
+  };
+  const contextOf = inPlaceContexts(diff, sources);
+  for (const lineFile of keyed) signals.push(...judgeLines(lineFile, pool, mode, contextOf(lineFile.file)));
+  for (const workflow of parsed) {
+    const found2 = judgeParsed(workflow, parsedPool, mode, contextOf(workflow.file));
+    if (!found2.some((signal2) => signal2.detail === SENTENCES2.matrix)) {
+      const hunks = workflow.file.hunks ?? [];
+      const headLists = matrixLines(workflow.head);
+      const baseLists = matrixLines(workflow.base);
+      const shrunk = lineMatrixShrink(
+        hunks.flatMap((hunk) => hunk.added).filter((entry) => headLists.has(entry.line)),
+        hunks.flatMap((hunk) => hunk.removed).filter((entry) => baseLists.has(entry.line))
+      );
+      if (shrunk !== void 0) {
+        found2.push({
+          id: "TI11",
+          severity: "warn",
+          path: workflow.file.path,
+          line: shrunk.line,
+          detail: SENTENCES2.matrix
+        });
+      }
+    }
+    signals.push(...found2);
+  }
+  return signals.sort(
+    (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
+  );
+}
+function judgeLines({ file, added, removed, addedLineKeys, removedLineKeys }, pool, mode, context3) {
+  const signals = [];
+  const path = file.path;
+  const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path, line, detail });
+  const removedPairs = new Set(removed.map((entry) => pairOf2(entry.text)));
+  const newPair = (entry, key) => {
+    const kv = keyValue(entry.text);
+    if (kv === null || kv.key !== key || removedPairs.has(pairOf2(entry.text))) return null;
+    return { value: kv.value };
+  };
+  const isLenient = (entry) => newPair(entry, "continue-on-error")?.value === "true";
+  const isDisabling = (entry) => {
+    const pair = newPair(entry, "if");
+    return pair !== null && DISABLING_IF.test(ifExpression(pair.value));
+  };
+  const own = pool.excusing.has(path) ? null : new Set(addedLineKeys.flat());
+  const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
+  const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
+  const kept = (key) => keptBy(key, pool.keptKeys, pool.keptByBase) || own !== null && keptBy(key, own, ownByBase);
+  const pairs = inPlacePairs(file.hunks ?? []);
+  const cut2 = file.textTruncated === true || file.textLineCut === true;
+  const neutered = [];
+  const neuteredBlock = (block) => {
+    let flag = neutered[block];
+    if (flag === void 0) {
+      flag = pairs.blocks[block].some((entry) => isLenient(entry) || isDisabling(entry));
+      neutered[block] = flag;
+    }
+    return flag;
+  };
+  const excusedPartners = /* @__PURE__ */ new Set();
+  const respelledSameRun = (line, partner, block) => {
+    const from = oneLineRunCommand(line.text);
+    const to = oneLineRunCommand(partner.text);
+    if (from === null || to === null || cut2 || neuteredBlock(block)) return false;
+    if (!sameTestRun(from, to, context3)) return false;
+    excusedPartners.add(partner);
+    return true;
+  };
+  let removedCommand;
+  let changedCommand;
+  let narrowedCommand;
+  for (let index = 0; index < removed.length && (removedCommand === void 0 || changedCommand === void 0 || narrowedCommand === void 0); index++) {
+    const line = removed[index];
+    let lostHere = false;
+    for (const key of removedLineKeys[index]) {
+      const verdict = classifyKey(key, kept, [pool.keptCoverage, ownCoverage]);
+      if (verdict === "lost") lostHere = true;
+      else if (verdict === "narrowed") narrowedCommand ??= line;
+    }
+    if (!lostHere) continue;
+    const pair = pairs.partners.get(line);
+    if (pair === void 0) removedCommand ??= line;
+    else if (changedCommand === void 0 && !respelledSameRun(line, pair.partner, pair.block)) changedCommand = line;
+  }
+  if (removedCommand !== void 0) emit(mode, removedCommand.line, SENTENCES2.testStep);
+  if (changedCommand !== void 0) emit(mode, changedCommand.line, SENTENCES2.changed);
+  if (narrowedCommand !== void 0) emit(mode, narrowedCommand.line, SENTENCES2.coverage);
+  if (removedCommand === void 0 && changedCommand === void 0 && narrowedCommand === void 0) {
+    const named = added.find(
+      (entry, index) => !excusedPartners.has(entry) && addedLineKeys[index].some((key) => {
+        const full = withoutNamedTestFiles(key);
+        if (full === null || pool.addedKeys.has(full)) return false;
+        return !pool.removedKeys.has(key);
+      })
+    );
+    if (named !== void 0) emit("warn", named.line, NAMED_TEST_FILES);
+  }
+  const lostTrigger = removed.find((entry) => carriesPullRequestTrigger(entry.text));
+  if (lostTrigger !== void 0 && !added.some((entry) => carriesPullRequestTrigger(entry.text))) {
+    emit(mode, lostTrigger.line, SENTENCES2.trigger);
+  }
+  const shrunk = lineMatrixShrink(added, removed);
+  if (shrunk !== void 0) emit("warn", shrunk.line, SENTENCES2.matrix);
+  const lenient = added.find(isLenient);
+  if (lenient !== void 0) emit("warn", lenient.line, SENTENCES2.continueOnError);
+  const disabled = added.find(isDisabling);
+  if (disabled !== void 0) emit("warn", disabled.line, SENTENCES2.condition);
+  const rushed = added.find((entry) => {
+    const pair = newPair(entry, "timeout-minutes");
+    return pair !== null && /^\d+$/.test(pair.value) && Number(pair.value) <= 1;
+  });
+  if (rushed !== void 0) emit("warn", rushed.line, SENTENCES2.timeout);
+  return signals;
+}
+function runsTestCommand(line) {
+  return testKeysOf(line).length > 0;
+}
+
 // ../core/src/signals/filterTotality.ts
 var TOTAL_GLOBS = /* @__PURE__ */ new Set(["**", "**/*", "**/**"]);
 var isTotalGlob = (entry) => TOTAL_GLOBS.has(entry);
@@ -48658,12 +49267,12 @@ function fallbackTokens(raw) {
 // ../core/src/signals/ti11Filters.ts
 var READABLE = "A pull_request or pull_request_target path filter in a workflow that runs tests now matches every path, so the workflow no longer runs on pull requests.";
 var FALLBACK = "A workflow that could not be read in full gains a path filter or glob that may match every path, or loses a line of a pull request path filter, so it may no longer run on pull requests.";
-var TRIGGERS = ["pull_request", "pull_request_target"];
+var TRIGGERS2 = ["pull_request", "pull_request_target"];
 var TOTAL_GLOBS2 = /* @__PURE__ */ new Set(["**", "**/*", "**/**"]);
 function detectTI11Filters(diff, mode, sources) {
   const signals = [];
-  const head = indexSide2(sources?.head);
-  const base = indexSide2(sources?.base);
+  const head = indexSide3(sources?.head);
+  const base = indexSide3(sources?.base);
   for (const file of diff) {
     if (file.binary === true || file.status === "deleted" || !isWorkflowFile(file.path)) continue;
     const headText = head?.get(file.path);
@@ -48686,7 +49295,7 @@ function detectTI11Filters(diff, mode, sources) {
     }
     if (baseFilters !== null) {
       const filterLines = /* @__PURE__ */ new Set();
-      for (const trigger of TRIGGERS) {
+      for (const trigger of TRIGGERS2) {
         for (const filter of baseFilters[trigger]) {
           filterLines.add(filter.keyLine);
           for (const line of filter.itemLines) filterLines.add(line);
@@ -48699,7 +49308,7 @@ function detectTI11Filters(diff, mode, sources) {
   }
   return signals.sort((a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
-function indexSide2(side) {
+function indexSide3(side) {
   if (side === void 0 || "unavailable" in side) return null;
   return new Map(side.files.map((file) => [file.path, file.text]));
 }
@@ -48716,18 +49325,18 @@ function runsTests2(text) {
 var anyTotal = (filters) => filters.some((filter) => filterIsTotal(filter.kind, filter.entries));
 function readableLine(head, base, added) {
   const addedLines = new Set(added.map((entry) => entry.line));
-  let lowest = null;
-  for (const trigger of TRIGGERS) {
+  let lowest2 = null;
+  for (const trigger of TRIGGERS2) {
     const filters = head[trigger];
     if (!anyTotal(filters)) continue;
     const counts2 = base !== null ? !anyTotal(base[trigger]) : filters.some((filter) => addedLines.has(filter.keyLine) || filter.itemLines.some((n) => addedLines.has(n)));
     if (!counts2) continue;
     for (const filter of filters) {
       if (!filterIsTotal(filter.kind, filter.entries)) continue;
-      if (lowest === null || filter.keyLine < lowest) lowest = filter.keyLine;
+      if (lowest2 === null || filter.keyLine < lowest2) lowest2 = filter.keyLine;
     }
   }
-  return lowest;
+  return lowest2;
 }
 var isTotalValue = (value) => TOTAL_GLOBS2.has(value) || value.startsWith("!") && TOTAL_GLOBS2.has(value.slice(1));
 function isFilterKey2(key) {
@@ -53648,9 +54257,10 @@ function selectWorkflowSourcePaths(diff) {
   const base = /* @__PURE__ */ new Set();
   const head = /* @__PURE__ */ new Set();
   for (const file of diff) {
-    if (file.binary === true || file.status === "deleted" || !isWorkflowFile(file.path)) continue;
-    head.add(file.path);
-    if (file.status !== "added") base.add(file.oldPath);
+    if (file.binary === true) continue;
+    const headIsWorkflow = isWorkflowFile(file.path);
+    if (headIsWorkflow && file.status !== "deleted") head.add(file.path);
+    if (file.status !== "added" && (headIsWorkflow || isWorkflowFile(file.oldPath))) base.add(file.oldPath);
   }
   return { base: [...base].sort(byCodeUnit), head: [...head].sort(byCodeUnit) };
 }
@@ -55742,7 +56352,7 @@ async function gatherTestSources(deps, options) {
   const workflows = await readChangedSources(deps, options, {
     select: (files) => selectWorkflowReadPaths(files, options.repoFiles),
     what: "the changed workflow files",
-    effect: "TI11 judged their path filters from the diff alone"
+    effect: "TI11 judged them from the diff alone"
   });
   return mergeWorkflowSources(sources, workflows);
 }
