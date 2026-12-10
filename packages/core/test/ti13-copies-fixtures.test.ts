@@ -38,6 +38,10 @@ const CASES: Record<string, Case> = {
   "next-to-file": load("next-to-file", "src/next-to-file.ts"),
   "next-widened": load("next-widened", "src/next-widened.ts"),
   "next-narrowed": load("next-narrowed", "src/next-narrowed.ts"),
+  "moved-respelled": load("moved-respelled", "src/moved-respelled.ts"),
+  "moved-far": load("moved-far", "src/moved-far.ts"),
+  "moved-same": load("moved-same", "src/moved-same.ts"),
+  "same-line-file": load("same-line-file", "src/same-line-file.ts"),
 };
 
 type Found = { line: number | null; severity: string };
@@ -113,6 +117,54 @@ describe("CORE-426: TI13 from the source copies, fixture cases", () => {
     const c = CASES["next-narrowed"] as Case;
     expect(run(c, undefined)).toEqual([]);
     expect(run(c, both(c))).toEqual([]);
+  });
+
+  it("moved-respelled: a line hint removed at line 2 and added under another comment start at line 9 gives one finding, as the diff-line reader does", () => {
+    const c = CASES["moved-respelled"] as Case;
+    expect(run(c, undefined)).toEqual([{ line: 9, severity: "block" }]);
+    expect(run(c, both(c))).toEqual([{ line: 9, severity: "block" }]);
+  });
+
+  it("moved-respelled with context lines: the hunk headers are not exact change blocks, so any removed hint of the same family and reach excuses the added one", () => {
+    const c = CASES["moved-respelled"] as Case;
+    const withContext = {
+      ...c,
+      diff: [
+        "diff --git a/src/moved-respelled.ts b/src/moved-respelled.ts",
+        "index 1111111..2222222 100644",
+        "--- a/src/moved-respelled.ts",
+        "+++ b/src/moved-respelled.ts",
+        "@@ -1,2 +1 @@",
+        " export function a() {",
+        "-  // c8 ignore next",
+        "@@ -8,2 +7,4 @@ export function b() {",
+        "   return 2;",
+        " }",
+        "+/* c8 ignore if */",
+        "+if (process.env.X) setup();",
+        "",
+      ].join("\n"),
+    };
+    expect(run(withContext, undefined)).toEqual([{ line: 9, severity: "block" }]);
+    expect(run(withContext, both(withContext))).toEqual([]);
+  });
+
+  it("moved-far: a line hint removed at line 2 and added respelled at line 195 gives one finding", () => {
+    const c = CASES["moved-far"] as Case;
+    expect(run(c, undefined)).toEqual([{ line: 195, severity: "block" }]);
+    expect(run(c, both(c))).toEqual([{ line: 195, severity: "block" }]);
+  });
+
+  it("moved-same: a line hint moved from line 2 to line 195 with the same spelling gives none", () => {
+    const c = CASES["moved-same"] as Case;
+    expect(run(c, undefined)).toEqual([]);
+    expect(run(c, both(c))).toEqual([]);
+  });
+
+  it("same-line-file: a file hint appended to a line that already holds a next hint gives one finding, where the diff-line reader gives none", () => {
+    const c = CASES["same-line-file"] as Case;
+    expect(run(c, undefined)).toEqual([]);
+    expect(run(c, both(c))).toEqual([{ line: 2, severity: "block" }]);
   });
 
   it("added-py: an added .py file with a pragma line gives one warn", () => {

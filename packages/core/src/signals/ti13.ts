@@ -1,4 +1,4 @@
-import type { DiffFile } from "../diff/unified.js";
+import type { DiffFile, DiffHunkHeader } from "../diff/unified.js";
 import type { TestIntegritySignal } from "../report.js";
 import { isTestFile } from "../testFiles.js";
 import type { TestSourceSide, TestSources } from "../testSources.js";
@@ -104,23 +104,33 @@ function reachJs(text: string, end: number): Reach {
   return { kind: "other" };
 }
 
+/** A marker's family, normalized text and reach. */
+interface Marker {
+  family: Family;
+  marker: string;
+  lineLevel: boolean;
+  reach: Reach;
+}
+
 /**
- * The marker a line carries for the file's language, as its family, its normalized text and its reach (every Python
+ * The first marker a line carries for the file's language, as its family, its normalized text and its reach (every Python
  * pragma marks one line: coverage.py has no whole-file form), else null.
  */
-function markerOf(
-  text: string,
-  language: "jsts" | "python",
-): { family: Family; marker: string; lineLevel: boolean; reach: Reach } | null {
+function markerOf(text: string, language: "jsts" | "python"): Marker | null {
   const match = (language === "jsts" ? JS_MARKER : PY_MARKER).exec(text);
-  if (match === null) return null;
+  return match === null ? null : toMarker(match, text, language);
+}
+
+/** A marker match as its family, its normalized text and its reach. */
+function toMarker(match: RegExpExecArray | RegExpMatchArray, text: string, language: "jsts" | "python"): Marker {
+  const index = match.index ?? 0;
   // Python spellings that coverage.py reads alike (`no cover`, `nocover`, with or without the colon) are one marker.
   const marker =
     language === "python"
       ? match[0].toLowerCase().replace(/[ \t:]+/g, "")
       : match[0].toLowerCase().replace(/[ \t]+/g, " ");
   const family = language === "python" ? "pragma" : ((match[1] as string).toLowerCase() as Family);
-  const reach: Reach = language === "python" ? { kind: "line" } : reachJs(text, match.index + match[0].length);
+  const reach: Reach = language === "python" ? { kind: "line" } : reachJs(text, index + match[0].length);
   return { family, marker, lineLevel: reach.kind === "line", reach };
 }
 
@@ -166,60 +176,157 @@ function fromDiffLines(file: DiffFile, language: "jsts" | "python", mode: "block
   }));
 }
 
-/** One hint of a copy: its 1-based line, family and reach (`lines` is the count of a `next` hint, else 0). */
+/**
+ * One hint of a copy: its 1-based line, family, reach, `next` count (`lines`, else 0), normalized marker text and the
+ * index of the hunk header that changed its line (-1 for a line the change kept, or when the headers are not exact).
+ */
 interface Hint {
   line: number;
   family: Family;
   kind: Reach["kind"];
   lines: number;
+  marker: string;
+  hunk: number;
 }
 
-/** The hints of one text, line by line: each line's first hint, with the 1-based line number. */
+/** A JavaScript or TypeScript marker anywhere on a line, for reading every hint of a line in turn. */
+const JS_MARKER_ALL = new RegExp(JS_MARKER.source, "gi");
+
+/**
+ * The hints of one text, line by line, with the 1-based line number: every Istanbul, V8 or C8 hint of a JavaScript or
+ * TypeScript line, and the first pragma of a Python line (coverage.py excludes a line once, however many it holds).
+ */
 function scanCopy(text: string, language: "jsts" | "python"): Hint[] {
   const found: Hint[] = [];
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    const marker = markerOf(lines[i] as string, language);
-    if (marker === null) continue;
-    const count = marker.reach.kind === "next" ? marker.reach.lines : 0;
-    found.push({ line: i + 1, family: marker.family, kind: marker.reach.kind, lines: count });
+    const line = lines[i] as string;
+    const markers =
+      language === "python"
+        ? [markerOf(line, language)]
+        : [...line.matchAll(JS_MARKER_ALL)].map((m) => toMarker(m, line, language));
+    for (const m of markers) {
+      if (m === null) continue;
+      const lines = m.reach.kind === "next" ? m.reach.lines : 0;
+      found.push({ line: i + 1, family: m.family, kind: m.reach.kind, lines, marker: m.marker, hunk: -1 });
+    }
   }
   return found;
 }
 
 /**
- * The head hints of one key that no base hint of that key accounts for. A base hint accounts for one head hint whose
- * `lines` is at most its own (for every reach but `next`, `lines` is 0, so this is a count). The hints the change did not
- * add are matched first, then the added ones; each group in ascending `lines` and line order, each against the smallest
- * base count left that covers it. So a widened `next` count is left over, and the findings sit on added lines unless the
- * copies disagree with the diff.
+ * The hunk headers of a file when they are its exact change blocks: present and not cut, in ascending order without
+ * overlap on both sides, and adding up to the file's added and removed line counts (so each block holds changed lines
+ * only, as `--unified=0` writes them). Else undefined.
  */
-function unaccounted(base: readonly number[], head: readonly Hint[], addedLines: ReadonlySet<number>): Hint[] {
-  const byReach = (a: Hint, b: Hint) => a.lines - b.lines || a.line - b.line;
-  let left = [...base].sort((a, b) => a - b);
-  const rest: Hint[] = [];
-  for (const group of [head.filter((h) => !addedLines.has(h.line)), head.filter((h) => addedLines.has(h.line))]) {
-    // One pass over the ascending group and the ascending base counts: a base count below the hint's stays for the
-    // next group; the first one at or above it accounts for the hint.
-    const kept: number[] = [];
-    let at = 0;
-    for (const hint of group.sort(byReach)) {
-      while (at < left.length && (left[at] as number) < hint.lines) kept.push(left[at++] as number);
-      if (at < left.length) at++;
-      else rest.push(hint);
-    }
-    while (at < left.length) kept.push(left[at++] as number);
-    left = kept;
+function exactHunks(file: DiffFile): readonly DiffHunkHeader[] | undefined {
+  const headers = file.hunkHeaders;
+  if (headers === undefined || file.hunkHeadersCut === true) return undefined;
+  let added = 0;
+  let removed = 0;
+  let oldEnd = 0;
+  let newEnd = 0;
+  for (const h of headers) {
+    if (h.oldStart < oldEnd || h.newStart < newEnd) return undefined;
+    oldEnd = h.oldStart + h.oldLines;
+    newEnd = h.newStart + h.newLines;
+    added += h.newLines;
+    removed += h.oldLines;
   }
-  return rest;
+  return added === file.addedLines.length && removed === (file.removedCount ?? 0) ? headers : undefined;
+}
+
+/** The index of the header whose `[start, start + count)` holds `line` (headers ascending on that side), else -1. */
+function hunkOf(headers: readonly DiffHunkHeader[], line: number, side: "old" | "new"): number {
+  let low = 0;
+  let high = headers.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const h = headers[mid] as DiffHunkHeader;
+    const start = side === "old" ? h.oldStart : h.newStart;
+    const count = side === "old" ? h.oldLines : h.newLines;
+    if (line < start) high = mid - 1;
+    else if (line >= start + count) low = mid + 1;
+    else return mid;
+  }
+  return -1;
+}
+
+const byReach = (a: Hint, b: Hint) => a.lines - b.lines || a.line - b.line;
+
+/**
+ * Matches head hints to base hints, a base hint covering one head hint whose `next` count is at most its own (for every
+ * other reach both counts are 0): each head hint, in ascending count and line order, takes the smallest base count left
+ * that covers it. One pass over both sorted lists. Returns the head hints left over and the base hints not taken.
+ */
+function cover(head: readonly Hint[], base: readonly Hint[]): { rest: Hint[]; left: Hint[] } {
+  const bases = [...base].sort(byReach);
+  const rest: Hint[] = [];
+  const left: Hint[] = [];
+  let at = 0;
+  for (const hint of [...head].sort(byReach)) {
+    while (at < bases.length && (bases[at] as Hint).lines < hint.lines) left.push(bases[at++] as Hint);
+    if (at < bases.length) at++;
+    else rest.push(hint);
+  }
+  while (at < bases.length) left.push(bases[at++] as Hint);
+  return { rest, left };
+}
+
+/** `cover` run separately within each group that `groupOf` names; the left-overs of every group, together. */
+function coverWithin(head: readonly Hint[], base: readonly Hint[], groupOf: (hint: Hint) => string | number) {
+  const groups = new Map<string | number, { head: Hint[]; base: Hint[] }>();
+  const at = (hint: Hint) => {
+    const key = groupOf(hint);
+    const group = groups.get(key) ?? { head: [], base: [] };
+    groups.set(key, group);
+    return group;
+  };
+  for (const hint of head) at(hint).head.push(hint);
+  for (const hint of base) at(hint).base.push(hint);
+  const rest: Hint[] = [];
+  const left: Hint[] = [];
+  for (const group of groups.values()) {
+    const out = cover(group.head, group.base);
+    rest.push(...out.rest);
+    left.push(...out.left);
+  }
+  return { rest, left };
+}
+
+/**
+ * The head hints of one family and reach that no base hint of the same key accounts for. With exact hunk headers
+ * (`exactHunks`): hints on lines the change kept match first, those on kept base lines before those on removed ones;
+ * then a hint on an added line takes a removed base hint of the same hunk, whatever its spelling (a rewrite in place);
+ * then one elsewhere only with the same normalized marker (a move, as the diff-line reader rules). Without exact headers
+ * the kept head hints match first and the added ones take any base hint left. So a widened `next` count is left over,
+ * and the findings sit on added lines unless the copies disagree with the diff.
+ */
+function unaccounted(base: readonly Hint[], head: readonly Hint[], added: ReadonlySet<number>, exact: boolean): Hint[] {
+  const kept = head.filter((h) => !added.has(h.line));
+  const fresh = head.filter((h) => added.has(h.line));
+  if (!exact) {
+    const first = cover(kept, base);
+    return [...first.rest, ...cover(fresh, first.left).rest];
+  }
+  const unchanged = cover(
+    kept,
+    base.filter((b) => b.hunk === -1),
+  );
+  const keptRest = cover(unchanged.rest, [...unchanged.left, ...base.filter((b) => b.hunk !== -1)]);
+  // Base hints left on kept lines carry -1 and a fresh head hint carries its hunk, so they meet here only when the
+  // copies disagree with the diff (an added line outside every hunk).
+  const inPlace = coverWithin(fresh, keptRest.left, (h) => h.hunk);
+  const moved = coverWithin(inPlace.rest, inPlace.left, (h) => h.marker);
+  return [...keptRest.rest, ...moved.rest];
 }
 
 /**
  * The signals of one file from its two copies. Hints are keyed by family and reach (one line or branch, `next` with a
  * count, a range, the whole file, or another word) in the base copy and in the head copy; a head hint no base hint of
  * its key accounts for is a finding (`unaccounted`): so a hint added, or widened to another reach or to a larger `next`
- * count, is found, and one respelled, re-indented or moved inside the file is not. In a file the change adds, a `line`
- * hint is `warn`.
+ * count, is found, and one respelled or re-indented in place, or moved inside the file with the same marker, is not. In
+ * a file the change adds, a `line` hint is `warn`.
  */
 function fromCopies(
   file: DiffFile,
@@ -228,24 +335,26 @@ function fromCopies(
   baseText: string,
   headText: string,
 ): TestIntegritySignal[] {
+  const headers = exactHunks(file);
+  const added = new Set(file.addedLines);
   const keyOf = (hint: Hint) => `${hint.family}:${hint.kind}`;
-  const base = new Map<string, number[]>();
-  for (const hint of scanCopy(baseText, language)) {
-    const counts = base.get(keyOf(hint));
-    if (counts === undefined) base.set(keyOf(hint), [hint.lines]);
-    else counts.push(hint.lines);
-  }
-  const head = new Map<string, Hint[]>();
-  for (const hint of scanCopy(headText, language)) {
-    const hints = head.get(keyOf(hint));
-    if (hints === undefined) head.set(keyOf(hint), [hint]);
-    else hints.push(hint);
-  }
-  const addedLines = new Set(file.addedLines);
+  const byKey = (hints: Hint[], side: "old" | "new") => {
+    const map = new Map<string, Hint[]>();
+    for (const hint of hints) {
+      if (headers !== undefined && (side === "old" || added.has(hint.line)))
+        hint.hunk = hunkOf(headers, hint.line, side);
+      const list = map.get(keyOf(hint));
+      if (list === undefined) map.set(keyOf(hint), [hint]);
+      else list.push(hint);
+    }
+    return map;
+  };
+  const base = byKey(scanCopy(baseText, language), "old");
+  const head = byKey(scanCopy(headText, language), "new");
   const newFile = file.status === "added";
   const signals: TestIntegritySignal[] = [];
   for (const [key, hints] of head) {
-    for (const hint of unaccounted(base.get(key) ?? [], hints, addedLines)) {
+    for (const hint of unaccounted(base.get(key) ?? [], hints, added, headers !== undefined)) {
       const severity = newFile && hint.kind === "line" ? "warn" : mode;
       signals.push({ id: "TI13", severity, path: file.path, line: hint.line, detail: DETAILS[hint.family] });
     }

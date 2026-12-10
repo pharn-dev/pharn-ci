@@ -21,9 +21,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 - TI13 counts the coverage-ignore hints in the text of the changed JS/TS and Python source files at the merge base and at
   HEAD (CORE-426), read from git in a read of its own with the test files' caps, instead of reading the diff lines
   alone. A hint padded past character 400 or added after 5000 changed lines is now found, a hint the merge base already
-  had is no longer reported again when the change re-indents or respells it, and a hint widened in place is reported:
-  from one line to a range or the whole file, from a range to the whole file, or to a larger `ignore next` count. A file whose copy is unknown (past a cap, or not read) and a diff from the
-  GitHub compare API keep the diff-line reader. No new message code or field; `docs/LIMITS.md` and
+  had is no longer reported again when the change re-indents or respells it in place, and a hint widened in place is
+  reported: from one line to a range or the whole file, from a range to the whole file, or to a larger `ignore next`
+  count. A file whose copy is unknown (past a cap, or not read) and a diff from the GitHub compare API keep the
+  diff-line reader. No new message code or field; `docs/LIMITS.md` and
   `docs/THREAT-MODEL.md` row C12 say what is read.
 - TI14 compares the config's committed copies at the merge base and at HEAD (CORE-426), parsed as the config is parsed,
   instead of reading the diff lines alone. A threshold line padded past the 400-character cap, a value written `080`, an

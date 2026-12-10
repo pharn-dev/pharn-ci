@@ -29252,10 +29252,13 @@ function reachJs(text, end) {
 }
 function markerOf(text, language) {
   const match = (language === "jsts" ? JS_MARKER : PY_MARKER).exec(text);
-  if (match === null) return null;
+  return match === null ? null : toMarker(match, text, language);
+}
+function toMarker(match, text, language) {
+  const index = match.index ?? 0;
   const marker = language === "python" ? match[0].toLowerCase().replace(/[ \t:]+/g, "") : match[0].toLowerCase().replace(/[ \t]+/g, " ");
   const family = language === "python" ? "pragma" : match[1].toLowerCase();
-  const reach = language === "python" ? { kind: "line" } : reachJs(text, match.index + match[0].length);
+  const reach = language === "python" ? { kind: "line" } : reachJs(text, index + match[0].length);
   return { family, marker, lineLevel: reach.kind === "line", reach };
 }
 function fromDiffLines(file, language, mode) {
@@ -29290,53 +29293,121 @@ function fromDiffLines(file, language, mode) {
     detail: DETAILS2[family]
   }));
 }
+var JS_MARKER_ALL = new RegExp(JS_MARKER.source, "gi");
 function scanCopy(text, language) {
   const found2 = [];
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    const marker = markerOf(lines[i], language);
-    if (marker === null) continue;
-    const count2 = marker.reach.kind === "next" ? marker.reach.lines : 0;
-    found2.push({ line: i + 1, family: marker.family, kind: marker.reach.kind, lines: count2 });
+    const line = lines[i];
+    const markers = language === "python" ? [markerOf(line, language)] : [...line.matchAll(JS_MARKER_ALL)].map((m) => toMarker(m, line, language));
+    for (const m of markers) {
+      if (m === null) continue;
+      const lines2 = m.reach.kind === "next" ? m.reach.lines : 0;
+      found2.push({ line: i + 1, family: m.family, kind: m.reach.kind, lines: lines2, marker: m.marker, hunk: -1 });
+    }
   }
   return found2;
 }
-function unaccounted(base, head, addedLines) {
-  const byReach = (a, b) => a.lines - b.lines || a.line - b.line;
-  let left = [...base].sort((a, b) => a - b);
-  const rest = [];
-  for (const group of [head.filter((h) => !addedLines.has(h.line)), head.filter((h) => addedLines.has(h.line))]) {
-    const kept = [];
-    let at = 0;
-    for (const hint of group.sort(byReach)) {
-      while (at < left.length && left[at] < hint.lines) kept.push(left[at++]);
-      if (at < left.length) at++;
-      else rest.push(hint);
-    }
-    while (at < left.length) kept.push(left[at++]);
-    left = kept;
+function exactHunks(file) {
+  const headers = file.hunkHeaders;
+  if (headers === void 0 || file.hunkHeadersCut === true) return void 0;
+  let added = 0;
+  let removed = 0;
+  let oldEnd = 0;
+  let newEnd = 0;
+  for (const h of headers) {
+    if (h.oldStart < oldEnd || h.newStart < newEnd) return void 0;
+    oldEnd = h.oldStart + h.oldLines;
+    newEnd = h.newStart + h.newLines;
+    added += h.newLines;
+    removed += h.oldLines;
   }
-  return rest;
+  return added === file.addedLines.length && removed === (file.removedCount ?? 0) ? headers : void 0;
+}
+function hunkOf(headers, line, side) {
+  let low = 0;
+  let high = headers.length - 1;
+  while (low <= high) {
+    const mid = low + high >> 1;
+    const h = headers[mid];
+    const start = side === "old" ? h.oldStart : h.newStart;
+    const count2 = side === "old" ? h.oldLines : h.newLines;
+    if (line < start) high = mid - 1;
+    else if (line >= start + count2) low = mid + 1;
+    else return mid;
+  }
+  return -1;
+}
+var byReach = (a, b) => a.lines - b.lines || a.line - b.line;
+function cover(head, base) {
+  const bases = [...base].sort(byReach);
+  const rest = [];
+  const left = [];
+  let at = 0;
+  for (const hint of [...head].sort(byReach)) {
+    while (at < bases.length && bases[at].lines < hint.lines) left.push(bases[at++]);
+    if (at < bases.length) at++;
+    else rest.push(hint);
+  }
+  while (at < bases.length) left.push(bases[at++]);
+  return { rest, left };
+}
+function coverWithin(head, base, groupOf) {
+  const groups = /* @__PURE__ */ new Map();
+  const at = (hint) => {
+    const key = groupOf(hint);
+    const group = groups.get(key) ?? { head: [], base: [] };
+    groups.set(key, group);
+    return group;
+  };
+  for (const hint of head) at(hint).head.push(hint);
+  for (const hint of base) at(hint).base.push(hint);
+  const rest = [];
+  const left = [];
+  for (const group of groups.values()) {
+    const out = cover(group.head, group.base);
+    rest.push(...out.rest);
+    left.push(...out.left);
+  }
+  return { rest, left };
+}
+function unaccounted(base, head, added, exact) {
+  const kept = head.filter((h) => !added.has(h.line));
+  const fresh = head.filter((h) => added.has(h.line));
+  if (!exact) {
+    const first = cover(kept, base);
+    return [...first.rest, ...cover(fresh, first.left).rest];
+  }
+  const unchanged = cover(
+    kept,
+    base.filter((b) => b.hunk === -1)
+  );
+  const keptRest = cover(unchanged.rest, [...unchanged.left, ...base.filter((b) => b.hunk !== -1)]);
+  const inPlace = coverWithin(fresh, keptRest.left, (h) => h.hunk);
+  const moved = coverWithin(inPlace.rest, inPlace.left, (h) => h.marker);
+  return [...keptRest.rest, ...moved.rest];
 }
 function fromCopies(file, language, mode, baseText, headText) {
+  const headers = exactHunks(file);
+  const added = new Set(file.addedLines);
   const keyOf3 = (hint) => `${hint.family}:${hint.kind}`;
-  const base = /* @__PURE__ */ new Map();
-  for (const hint of scanCopy(baseText, language)) {
-    const counts2 = base.get(keyOf3(hint));
-    if (counts2 === void 0) base.set(keyOf3(hint), [hint.lines]);
-    else counts2.push(hint.lines);
-  }
-  const head = /* @__PURE__ */ new Map();
-  for (const hint of scanCopy(headText, language)) {
-    const hints = head.get(keyOf3(hint));
-    if (hints === void 0) head.set(keyOf3(hint), [hint]);
-    else hints.push(hint);
-  }
-  const addedLines = new Set(file.addedLines);
+  const byKey = (hints, side) => {
+    const map = /* @__PURE__ */ new Map();
+    for (const hint of hints) {
+      if (headers !== void 0 && (side === "old" || added.has(hint.line)))
+        hint.hunk = hunkOf(headers, hint.line, side);
+      const list = map.get(keyOf3(hint));
+      if (list === void 0) map.set(keyOf3(hint), [hint]);
+      else list.push(hint);
+    }
+    return map;
+  };
+  const base = byKey(scanCopy(baseText, language), "old");
+  const head = byKey(scanCopy(headText, language), "new");
   const newFile = file.status === "added";
   const signals = [];
   for (const [key, hints] of head) {
-    for (const hint of unaccounted(base.get(key) ?? [], hints, addedLines)) {
+    for (const hint of unaccounted(base.get(key) ?? [], hints, added, headers !== void 0)) {
       const severity2 = newFile && hint.kind === "line" ? "warn" : mode;
       signals.push({ id: "TI13", severity: severity2, path: file.path, line: hint.line, detail: DETAILS2[hint.family] });
     }
