@@ -715,8 +715,10 @@ or an added file whose head is unreadable), by the line reader that follows.
   tree, and nor is one in V8's HTML-like comments. A focus that never ran but stood as a statement of its own, in a
   function that never runs, or after a return, removed while a live focus of the same kind and name is written, reads
   as a move and gives none: whether a call stands alone is judged up to the nearest function only. So a skipped suite,
-  a helper nobody calls, `if (false) { describe("s", () => { it.only(...) }) }`, an IIFE behind `false &&`, a loop
-  over `[]`, `[].forEach(() => { it.only(...) })` and a focus after `return;` all hide the new one. A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
+  a helper nobody calls, `if (false) { describe("s", () => { it.only(...) }) }`, an IIFE behind `false &&`,
+  `for (const x of []) { describe("s", () => { it.only(...) }) }`, `[].forEach(() => { it.only(...) })` and a focus
+  after `return;` all hide the new one (a focus directly in the loop's body, with no function between, does not stand
+  alone and hides nothing). A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
   recovery, so whether a focus call exists there is TypeScript's reading (an unterminated template literal before the
   call, which no runner can load either, a `module { }` block, a one-line `#{ }` record). The callee shapes the index
   does not read, though each can run as a focus: a word written with an escape, a comma callee (`(0, it.only)(`), an

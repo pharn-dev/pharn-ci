@@ -32,8 +32,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   lines, one past the 400-character cap, one a changed alias declaration adds, a second focus of the same kind and name,
   one written on an added line in place of a removed focus that could not run (under a condition, an operator or a
   helper's flag), and the callee shapes `it["only"](`, `it?.only(`, `(it.only)(`, `it.only!(`, `globalThis.it.only(` and
-  `new it.only(` are found, and a template literal, a reformat or a moved focus is not. A file whose test index is
-  unknown keeps the line reader; see `docs/LIMITS.md`.
+  `new it.only(` are found, and a template literal is not, nor a reformat or a move of a focus that stands as a
+  statement of its own (one under a condition, a loop or an operator whose first line is edited gives TI04). A file whose
+  test index is unknown keeps the line reader; see `docs/LIMITS.md`.
 
 ### Fixed
 
