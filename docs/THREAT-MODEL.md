@@ -269,8 +269,10 @@ and the tests cite them.
     changed source file at the merge base and at `HEAD` (row C12) and reads the kept diff lines only for a file whose
     copy is unknown. **Residual:** a PR can weaken a
     test script or exclude code from coverage in a form the scans do not read, or keep a matching line on the removed
-    side to excuse an added one; TI13's copies count hints per family and reach, so a removed hint elsewhere in the same
-    file excuses an added one of the same family and reach; the findings are recorded prompts for a reviewer, and
+    side to excuse an added one; TI13's copies count hints per family and reach, so a removed hint of the same family
+    and reach excuses an added one when it sits at the same place of the same hunk (a line rewritten in place, in any
+    spelling) or, elsewhere in the file, when its marker reads the same (a hint moved in its own spelling); the
+    findings are recorded prompts for a reviewer, and
     `docs/LIMITS.md` lists what TI10 and TI13 miss.
 17. **The accept label is only as honest as the workflow file that names it.** The `accept-label` input lives in the
     workflow file, and a `pull_request` run takes that file from the PR, so a PR can choose a label name its author

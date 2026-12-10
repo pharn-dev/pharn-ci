@@ -1460,7 +1460,8 @@ unknown it reads the added and removed lines of the diff instead.
 - **Line endings.** A copy is split into lines at line feeds only. A file whose lines end in a carriage return alone, or
   in U+2028 or U+2029 (which JavaScript also reads as line ends), reads as fewer, longer lines. The JS/TS hints on such a
   line are still read, but their line numbers, and so whether the change added them, are wrong; a Python line gives only
-  its first pragma.
+  its first pragma. git also reads a file with carriage-return-only line ends as one line, so the whole file is one line
+  of one hunk, and a hint moved and respelled inside it reads as rewritten in place and is not found.
 - **Counting per family and per reach.** With both copies read, the hints are counted per family (Istanbul, V8, C8 or
   the Python pragma) and per reach: one line or branch, `next` with a count, a range (`start` or `stop`), the whole file,
   or another word. A head hint that no base hint of the same family and reach accounts for is a finding, and a base
@@ -1468,12 +1469,18 @@ unknown it reads the added and removed lines of the diff instead.
   in place is not found again. A hint the base already held and the change widened in place is found: from one line to a
   range or the whole file, from a range to the whole file, or to a larger `next` count (`next 2` to `next 500`). One
   narrowed from a whole file or a range to one line is found too, because the count of its new reach rose; a smaller
-  `next` count is not. A hint removed in the same change block (hunk) as an added one of the same family and reach
-  excuses it whatever the text, as a rewrite in place. A hint removed elsewhere in the same file excuses an added one
-  only when their markers read the same after lower-casing and collapsing white space, as the diff-line reader rules,
-  so a hint moved within a file in the same spelling is not found, and one moved and respelled (`//` for `/*`) is. When
-  the diff's hunk headers are not exact change blocks (a diff with context lines, or past 1000 hunks), any removed hint
-  of the same family and reach excuses an added one. A hint moved to another file reads as added.
+  `next` count is not. A hint removed at the same place of the same change block (hunk) as an added one of the same
+  family and reach (the same offset from the hunk's first line on each side) excuses it whatever the text, as a line
+  rewritten in place; a hunk can span the whole file (a reformat, a line-ending change), and the offset keeps a far move
+  inside it from counting as a rewrite. A hint removed elsewhere in the same file excuses an added one only when their
+  markers read the same after lower-casing and collapsing white space, as the diff-line reader rules, so a hint moved
+  within a file in the same spelling is not found, and one moved and respelled (`//` for `/*`) is. The first hint of a
+  line is excused only by the first hint of a removed line, so a removed line holding two hints excuses one moved hint,
+  as in the diff-line reader. When the diff's hunk headers are not exact change blocks, only the marker rule applies,
+  and a hint respelled in place is found again, as the diff-line reader finds it: through the CLI and the Action that
+  happens only past 1000 hunks in one file, because they read the copies only with their own `--unified=0` diff; a diff
+  with context lines matters only to a caller that passes `check()` its own diff and copies. A hint moved to another
+  file reads as added.
 - **A range widened without a new hint.** Removing an `ignore stop` and keeping its `ignore start` makes the range run to
   the end of the file, and nothing is reported: the count of a reach cannot rise by a removal. Rewriting an
   `ignore stop` as `ignore start` (the range then has no end), or moving an `ignore stop` further down so the range covers

@@ -29300,11 +29300,21 @@ function scanCopy(text, language) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const markers = language === "python" ? [markerOf(line, language)] : [...line.matchAll(JS_MARKER_ALL)].map((m) => toMarker(m, line, language));
-    for (const m of markers) {
-      if (m === null) continue;
+    markers.forEach((m, at) => {
+      if (m === null) return;
       const lines2 = m.reach.kind === "next" ? m.reach.lines : 0;
-      found2.push({ line: i + 1, family: m.family, kind: m.reach.kind, lines: lines2, marker: m.marker, hunk: -1 });
-    }
+      const first = at === 0;
+      found2.push({
+        line: i + 1,
+        family: m.family,
+        kind: m.reach.kind,
+        lines: lines2,
+        marker: m.marker,
+        first,
+        hunk: -1,
+        offset: -1
+      });
+    });
   }
   return found2;
 }
@@ -29371,20 +29381,21 @@ function coverWithin(head, base, groupOf) {
   }
   return { rest, left };
 }
+var moveGroup = (hint) => `${hint.first ? "1" : "2"}${hint.marker}`;
 function unaccounted(base, head, added, exact) {
   const kept = head.filter((h) => !added.has(h.line));
   const fresh = head.filter((h) => added.has(h.line));
   if (!exact) {
-    const first = cover(kept, base);
-    return [...first.rest, ...cover(fresh, first.left).rest];
+    const same = coverWithin(kept, base, (h) => `${moveGroup(h)}:${h.lines}`);
+    return [...same.rest, ...coverWithin(fresh, same.left, moveGroup).rest];
   }
   const unchanged = cover(
     kept,
     base.filter((b) => b.hunk === -1)
   );
   const keptRest = cover(unchanged.rest, [...unchanged.left, ...base.filter((b) => b.hunk !== -1)]);
-  const inPlace = coverWithin(fresh, keptRest.left, (h) => h.hunk);
-  const moved = coverWithin(inPlace.rest, inPlace.left, (h) => h.marker);
+  const inPlace = coverWithin(fresh, keptRest.left, (h) => `${h.hunk}:${h.offset}`);
+  const moved = coverWithin(inPlace.rest, inPlace.left, moveGroup);
   return [...keptRest.rest, ...moved.rest];
 }
 function fromCopies(file, language, mode, baseText, headText) {
@@ -29394,8 +29405,12 @@ function fromCopies(file, language, mode, baseText, headText) {
   const byKey = (hints, side) => {
     const map = /* @__PURE__ */ new Map();
     for (const hint of hints) {
-      if (headers !== void 0 && (side === "old" || added.has(hint.line)))
-        hint.hunk = hunkOf(headers, hint.line, side);
+      const at = headers !== void 0 && (side === "old" || added.has(hint.line)) ? hunkOf(headers, hint.line, side) : -1;
+      const hunk = headers?.[at];
+      if (hunk !== void 0) {
+        hint.hunk = at;
+        hint.offset = hint.line - (side === "old" ? hunk.oldStart : hunk.newStart);
+      }
       const list = map.get(keyOf3(hint));
       if (list === void 0) map.set(keyOf3(hint), [hint]);
       else list.push(hint);

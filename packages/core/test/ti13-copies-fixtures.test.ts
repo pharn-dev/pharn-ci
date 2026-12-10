@@ -42,6 +42,9 @@ const CASES: Record<string, Case> = {
   "moved-far": load("moved-far", "src/moved-far.ts"),
   "moved-same": load("moved-same", "src/moved-same.ts"),
   "same-line-file": load("same-line-file", "src/same-line-file.ts"),
+  "reformat-moved": load("reformat-moved", "src/reformat-moved.ts"),
+  "reformat-in-place": load("reformat-in-place", "src/reformat-in-place.ts"),
+  "two-hints-moved": load("two-hints-moved", "src/two-hints-moved.ts"),
 };
 
 type Found = { line: number | null; severity: string };
@@ -125,7 +128,7 @@ describe("CORE-426: TI13 from the source copies, fixture cases", () => {
     expect(run(c, both(c))).toEqual([{ line: 9, severity: "block" }]);
   });
 
-  it("moved-respelled with context lines: the hunk headers are not exact change blocks, so any removed hint of the same family and reach excuses the added one", () => {
+  it("moved-respelled with context lines: the hunk headers are not exact change blocks, so only a removed hint with the same marker excuses the added one, as the diff-line reader rules", () => {
     const c = CASES["moved-respelled"] as Case;
     const withContext = {
       ...c,
@@ -146,7 +149,7 @@ describe("CORE-426: TI13 from the source copies, fixture cases", () => {
       ].join("\n"),
     };
     expect(run(withContext, undefined)).toEqual([{ line: 9, severity: "block" }]);
-    expect(run(withContext, both(withContext))).toEqual([]);
+    expect(run(withContext, both(withContext))).toEqual([{ line: 9, severity: "block" }]);
   });
 
   it("moved-far: a line hint removed at line 2 and added respelled at line 195 gives one finding", () => {
@@ -165,6 +168,56 @@ describe("CORE-426: TI13 from the source copies, fixture cases", () => {
     const c = CASES["same-line-file"] as Case;
     expect(run(c, undefined)).toEqual([]);
     expect(run(c, both(c))).toEqual([{ line: 2, severity: "block" }]);
+  });
+
+  it("reformat-moved: every line rewritten in one hunk, and a line hint moved from line 2 to line 202 and respelled, gives one finding", () => {
+    const c = CASES["reformat-moved"] as Case;
+    expect(run(c, undefined)).toEqual([{ line: 202, severity: "block" }]);
+    expect(run(c, both(c))).toEqual([{ line: 202, severity: "block" }]);
+  });
+
+  it("reformat-in-place: every line rewritten in one hunk, and the hint at line 2 respelled in place, gives none", () => {
+    const c = CASES["reformat-in-place"] as Case;
+    expect(run(c, undefined)).toEqual([{ line: 2, severity: "block" }]);
+    expect(run(c, both(c))).toEqual([]);
+  });
+
+  it("two-hints-moved: a removed line holding two hints excuses one of two moved hints, as the diff-line reader does", () => {
+    const c = CASES["two-hints-moved"] as Case;
+    expect(run(c, undefined)).toEqual([{ line: 25, severity: "block" }]);
+    expect(run(c, both(c))).toEqual([{ line: 25, severity: "block" }]);
+  });
+
+  it("many hunks: past 1000 hunks the headers are cut, and a hint moved and respelled to line 2204 gives one finding", () => {
+    // Built here, not kept as a fixtures/ .diff: ac-stream-diff AC-2 cuts every .diff fixture at every position, so a
+    // 1102-hunk diff there costs that test minutes. The text is what `git diff --unified=0` writes for these two copies
+    // (checked against git when the case was written): the hint removed at line 2, every even `x` line given a `;`, and
+    // the hint added respelled after the last line.
+    const n = 2201;
+    const numbered = (map: (i: number) => string) => Array.from({ length: n }, (_, k) => map(k + 1));
+    const base = ["a;", "// c8 ignore next", "b;", ...numbered((i) => (i % 2 === 0 ? `x${i}` : `y${i};`))];
+    const head = ["a;", "b;", ...numbered((i) => (i % 2 === 0 ? `x${i};` : `y${i};`)), "/* c8 ignore next */", "z;"];
+    const hunks = ["@@ -2 +1,0 @@", "-// c8 ignore next"];
+    for (let i = 2; i <= n; i += 2) hunks.push(`@@ -${3 + i} +${2 + i} @@`, `-x${i}`, `+x${i};`);
+    hunks.push(`@@ -${3 + n},0 +${3 + n},2 @@`, "+/* c8 ignore next */", "+z;");
+    const path = "src/many-hunks-moved.ts";
+    const c: Case = {
+      name: "many-hunks",
+      path,
+      diff: [
+        `diff --git a/${path} b/${path}`,
+        "index 1111111..2222222 100644",
+        `--- a/${path}`,
+        `+++ b/${path}`,
+        ...hunks,
+        "",
+      ].join("\n"),
+      base: `${base.join("\n")}\n`,
+      head: `${head.join("\n")}\n`,
+    };
+    expect(hunks.filter((line) => line.startsWith("@@")).length).toBeGreaterThan(1000);
+    expect(run(c, undefined)).toEqual([{ line: 2204, severity: "block" }]);
+    expect(run(c, both(c))).toEqual([{ line: 2204, severity: "block" }]);
   });
 
   it("added-py: an added .py file with a pragma line gives one warn", () => {
