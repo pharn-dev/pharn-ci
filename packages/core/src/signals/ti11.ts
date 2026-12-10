@@ -22,7 +22,7 @@ import { testKeysOf } from "./ti11Keys.js";
 import { judgeParsed, parseWorkflowFiles, type TI11Pool } from "./ti11Parsed.js";
 import type { InPlaceContext } from "./ti11SameRun.js";
 import { sameTestRun } from "./ti11SameRun.js";
-import { flowItems, keyValue, stripComment } from "./yamlLines.js";
+import { flowItems, indentOf, keyValue, stripComment } from "./yamlLines.js";
 
 /** A key that filters when a workflow runs, not a list of combinations to test. */
 const NOT_A_MATRIX_KEY: ReadonlySet<string> = new Set([
@@ -61,6 +61,34 @@ function flowOf(line: string): { key: string; items: Set<string> } | null {
   if (kv === null || NOT_A_MATRIX_KEY.has(kv.key)) return null;
   const items = flowItems(kv.value);
   return items === null ? null : { key: kv.key, items: new Set(items) };
+}
+
+/**
+ * Which added lines of a file read by its diff lines are a step's `run:` text: a line whose key is `run`, and the
+ * consecutive added lines after an added `run: |` or `run: >` line that are blank or indented past its key (its block).
+ * Only these may keep a test step removed from a parsed workflow: a PR decides which of its workflows cannot be parsed
+ * (one YAML anchor is enough), so a text block under `env:` or a `with:` input there must not excuse it.
+ */
+function runShapedLines(added: readonly DiffLineText[]): boolean[] {
+  const shaped = added.map(() => false);
+  let block: { col: number; last: number } | null = null;
+  for (const [index, entry] of added.entries()) {
+    if (
+      block !== null &&
+      entry.line === block.last + 1 &&
+      (entry.text.trim() === "" || indentOf(entry.text) > block.col)
+    ) {
+      shaped[index] = true;
+      block.last = entry.line;
+      continue;
+    }
+    block = null;
+    const kv = keyValue(entry.text);
+    if (kv === null || kv.key !== "run") continue;
+    shaped[index] = true;
+    if (/^[|>]/.test(kv.value)) block = { col: kv.indent, last: entry.line };
+  }
+  return shaped;
 }
 
 /** One workflow file read by its diff lines, with the test keys of each of its lines. */
@@ -200,10 +228,30 @@ export function detectTI11(
     keptCoverage: coverageByBaseOf(keptKeys),
     excusing,
   };
+  // A parsed workflow's removed step is kept only by the net additions of parsed files and by the `run:` lines of the
+  // files read by their diff lines, never by their other added lines (fail closed: the PR picks which files are unknown).
+  const parsedKeptKeys = new Set<string>();
+  for (const workflow of parsed) {
+    if (!excusing.has(workflow.file.path)) continue;
+    for (const key of workflow.netAddedKeys) parsedKeptKeys.add(key);
+  }
+  for (const { file, added, addedLineKeys } of keyed) {
+    if (!excusing.has(file.path)) continue;
+    const shaped = runShapedLines(added);
+    for (const [index, keys] of addedLineKeys.entries()) {
+      if (shaped[index]) for (const key of keys) parsedKeptKeys.add(key);
+    }
+  }
+  const parsedPool: TI11Pool = {
+    ...pool,
+    keptKeys: parsedKeptKeys,
+    keptByBase: byBaseOf(parsedKeptKeys),
+    keptCoverage: coverageByBaseOf(parsedKeptKeys),
+  };
   const contextOf = inPlaceContexts(diff, sources);
 
   for (const lineFile of keyed) signals.push(...judgeLines(lineFile, pool, mode, contextOf(lineFile.file)));
-  for (const workflow of parsed) signals.push(...judgeParsed(workflow, pool, mode, contextOf(workflow.file)));
+  for (const workflow of parsed) signals.push(...judgeParsed(workflow, parsedPool, mode, contextOf(workflow.file)));
   return signals.sort(
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail),
   );

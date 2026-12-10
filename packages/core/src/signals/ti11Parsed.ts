@@ -26,7 +26,7 @@ import { testKeysOfWhole } from "./ti11Keys.js";
 import type { InPlaceContext } from "./ti11SameRun.js";
 import { sameTestRun } from "./ti11SameRun.js";
 import { type Pairing, pairLayouts } from "./ti11Steps.js";
-import { keyValue, scalarText } from "./yamlLines.js";
+import { keyValue } from "./yamlLines.js";
 
 /**
  * TI11 decided from the parsed copies of a changed workflow (CORE-426), at the merge base and at HEAD, read by
@@ -298,55 +298,23 @@ function neuteredBlockLines(file: DiffFile): { base: Set<number>; head: Set<numb
 }
 
 /**
- * The base job each head job's matrix lists are compared with: its counterpart; for a job whose id changed, the one
- * unpaired base job with the same `name:` (a name held by one unpaired job on each side), else the other unpaired job when
- * exactly one is left on each side. Only the matrix rule reads this; every other rule pairs jobs by id alone.
+ * The most items of each key's matrix list among the base lists that lost their job: a list whose job has no counterpart
+ * (its id changed, or it was deleted), or whose counterpart has no list under that key (job ids swapped, a matrix moved
+ * to another job). A head list with no counterpart list is compared with these, so renaming jobs, adding or deleting
+ * others, or giving a job another's `name:` never hides a list that lost values. Only the matrix rule reads this; every
+ * other rule pairs jobs by id alone.
  */
-function matrixPartners(
-  base: WorkflowLayout | null,
-  head: WorkflowLayout,
-  pairing: Pairing | null,
-): Map<WorkflowJob, WorkflowJob> {
-  const partners = new Map<WorkflowJob, WorkflowJob>();
-  if (base === null) return partners;
-  let headLeft: WorkflowJob[] = [];
-  for (const job of head.jobs.values()) {
-    const partner = pairing?.baseJobOf.get(job);
-    if (partner === undefined) headLeft.push(job);
-    else partners.set(job, partner);
-  }
-  let baseLeft = [...base.jobs.values()].filter((job) => pairing?.headJobOf.get(job) === undefined);
-  if (headLeft.length === 0 || baseLeft.length === 0) return partners;
-  const nameOf = (job: WorkflowJob): string | null => {
-    const name = job.keys.get("name");
-    const text = name === undefined ? "" : scalarText(name.value);
-    return text === "" ? null : text;
-  };
-  const byName = (jobs: readonly WorkflowJob[]) => {
-    const named = new Map<string, WorkflowJob[]>();
-    for (const job of jobs) {
-      const name = nameOf(job);
-      if (name === null) continue;
-      const list = named.get(name);
-      if (list === undefined) named.set(name, [job]);
-      else list.push(job);
+function orphanedMatrixLists(base: WorkflowLayout | null, pairing: Pairing | null): Map<string, number> {
+  const most = new Map<string, number>();
+  if (base === null) return most;
+  for (const job of base.jobs.values()) {
+    const partner = pairing?.headJobOf.get(job);
+    for (const [key, list] of job.matrix) {
+      if (partner?.matrix.has(key)) continue;
+      most.set(key, Math.max(most.get(key) ?? 0, list.items));
     }
-    return named;
-  };
-  const baseNamed = byName(baseLeft);
-  const paired = new Set<WorkflowJob>();
-  for (const [name, jobs] of byName(headLeft)) {
-    const before = baseNamed.get(name);
-    if (jobs.length !== 1 || before?.length !== 1) continue;
-    partners.set(jobs[0] as WorkflowJob, before[0] as WorkflowJob);
-    paired.add(jobs[0] as WorkflowJob);
-    paired.add(before[0] as WorkflowJob);
   }
-  headLeft = headLeft.filter((job) => !paired.has(job));
-  baseLeft = baseLeft.filter((job) => !paired.has(job));
-  if (headLeft.length === 1 && baseLeft.length === 1)
-    partners.set(headLeft[0] as WorkflowJob, baseLeft[0] as WorkflowJob);
-  return partners;
+  return most;
 }
 
 /** The signals of one parsed workflow, from the copies and the pool of the whole call. */
@@ -457,15 +425,12 @@ export function judgeParsed(
       gains.condition = lowest(gains.condition, more.condition);
       gains.timeout = lowest(gains.timeout, more.timeout);
     };
-    const matrixBase = matrixPartners(base, head, pairing);
+    const orphaned = orphanedMatrixLists(base, pairing);
     for (const job of head.jobs.values()) {
       const jobBase = baseJobOf(job);
-      const listsBefore = matrixBase.get(job)?.matrix;
-      if (listsBefore !== undefined) {
-        for (const [key, list] of job.matrix) {
-          const before = listsBefore.get(key);
-          if (before !== undefined && before.items > list.items) shrunk = lowest(shrunk, list.line);
-        }
+      for (const [key, list] of job.matrix) {
+        const before = jobBase?.matrix.get(key)?.items ?? orphaned.get(key);
+        if (before !== undefined && before > list.items) shrunk = lowest(shrunk, list.line);
       }
       add(gainsOf(job.keys, jobBase?.keys));
       for (const step of job.steps) add(gainsOf(step.keys, pairing?.baseStepOf.get(step)?.keys));

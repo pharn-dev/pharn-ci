@@ -1,0 +1,14 @@
+on:
+  pull_request:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22]
+    steps:
+      - run: npm test
+  noop:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi

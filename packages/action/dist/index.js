@@ -48541,47 +48541,17 @@ function neuteredBlockLines(file) {
   }
   return { base, head };
 }
-function matrixPartners(base, head, pairing) {
-  const partners = /* @__PURE__ */ new Map();
-  if (base === null) return partners;
-  let headLeft = [];
-  for (const job of head.jobs.values()) {
-    const partner = pairing?.baseJobOf.get(job);
-    if (partner === void 0) headLeft.push(job);
-    else partners.set(job, partner);
-  }
-  let baseLeft = [...base.jobs.values()].filter((job) => pairing?.headJobOf.get(job) === void 0);
-  if (headLeft.length === 0 || baseLeft.length === 0) return partners;
-  const nameOf2 = (job) => {
-    const name = job.keys.get("name");
-    const text = name === void 0 ? "" : scalarText(name.value);
-    return text === "" ? null : text;
-  };
-  const byName = (jobs) => {
-    const named = /* @__PURE__ */ new Map();
-    for (const job of jobs) {
-      const name = nameOf2(job);
-      if (name === null) continue;
-      const list = named.get(name);
-      if (list === void 0) named.set(name, [job]);
-      else list.push(job);
+function orphanedMatrixLists(base, pairing) {
+  const most = /* @__PURE__ */ new Map();
+  if (base === null) return most;
+  for (const job of base.jobs.values()) {
+    const partner = pairing?.headJobOf.get(job);
+    for (const [key, list] of job.matrix) {
+      if (partner?.matrix.has(key)) continue;
+      most.set(key, Math.max(most.get(key) ?? 0, list.items));
     }
-    return named;
-  };
-  const baseNamed = byName(baseLeft);
-  const paired = /* @__PURE__ */ new Set();
-  for (const [name, jobs] of byName(headLeft)) {
-    const before = baseNamed.get(name);
-    if (jobs.length !== 1 || before?.length !== 1) continue;
-    partners.set(jobs[0], before[0]);
-    paired.add(jobs[0]);
-    paired.add(before[0]);
   }
-  headLeft = headLeft.filter((job) => !paired.has(job));
-  baseLeft = baseLeft.filter((job) => !paired.has(job));
-  if (headLeft.length === 1 && baseLeft.length === 1)
-    partners.set(headLeft[0], baseLeft[0]);
-  return partners;
+  return most;
 }
 function judgeParsed(workflow, pool, mode, context3) {
   const { file, base, head, pairing, keyed } = workflow;
@@ -48675,15 +48645,12 @@ function judgeParsed(workflow, pool, mode, context3) {
       gains.condition = lowest(gains.condition, more.condition);
       gains.timeout = lowest(gains.timeout, more.timeout);
     };
-    const matrixBase = matrixPartners(base, head, pairing);
+    const orphaned = orphanedMatrixLists(base, pairing);
     for (const job of head.jobs.values()) {
       const jobBase = baseJobOf(job);
-      const listsBefore = matrixBase.get(job)?.matrix;
-      if (listsBefore !== void 0) {
-        for (const [key, list] of job.matrix) {
-          const before = listsBefore.get(key);
-          if (before !== void 0 && before.items > list.items) shrunk = lowest(shrunk, list.line);
-        }
+      for (const [key, list] of job.matrix) {
+        const before = jobBase?.matrix.get(key)?.items ?? orphaned.get(key);
+        if (before !== void 0 && before > list.items) shrunk = lowest(shrunk, list.line);
       }
       add(gainsOf(job.keys, jobBase?.keys));
       for (const step of job.steps) add(gainsOf(step.keys, pairing?.baseStepOf.get(step)?.keys));
@@ -48727,6 +48694,23 @@ function flowOf(line) {
   if (kv === null || NOT_A_MATRIX_KEY.has(kv.key)) return null;
   const items = flowItems(kv.value);
   return items === null ? null : { key: kv.key, items: new Set(items) };
+}
+function runShapedLines(added) {
+  const shaped = added.map(() => false);
+  let block = null;
+  for (const [index, entry] of added.entries()) {
+    if (block !== null && entry.line === block.last + 1 && (entry.text.trim() === "" || indentOf2(entry.text) > block.col)) {
+      shaped[index] = true;
+      block.last = entry.line;
+      continue;
+    }
+    block = null;
+    const kv = keyValue(entry.text);
+    if (kv === null || kv.key !== "run") continue;
+    shaped[index] = true;
+    if (/^[|>]/.test(kv.value)) block = { col: kv.indent, last: entry.line };
+  }
+  return shaped;
 }
 function detectTI11(diff, mode, sources) {
   const signals = [];
@@ -48779,9 +48763,27 @@ function detectTI11(diff, mode, sources) {
     keptCoverage: coverageByBaseOf(keptKeys),
     excusing
   };
+  const parsedKeptKeys = /* @__PURE__ */ new Set();
+  for (const workflow of parsed) {
+    if (!excusing.has(workflow.file.path)) continue;
+    for (const key of workflow.netAddedKeys) parsedKeptKeys.add(key);
+  }
+  for (const { file, added, addedLineKeys } of keyed) {
+    if (!excusing.has(file.path)) continue;
+    const shaped = runShapedLines(added);
+    for (const [index, keys] of addedLineKeys.entries()) {
+      if (shaped[index]) for (const key of keys) parsedKeptKeys.add(key);
+    }
+  }
+  const parsedPool = {
+    ...pool,
+    keptKeys: parsedKeptKeys,
+    keptByBase: byBaseOf(parsedKeptKeys),
+    keptCoverage: coverageByBaseOf(parsedKeptKeys)
+  };
   const contextOf = inPlaceContexts(diff, sources);
   for (const lineFile of keyed) signals.push(...judgeLines(lineFile, pool, mode, contextOf(lineFile.file)));
-  for (const workflow of parsed) signals.push(...judgeParsed(workflow, pool, mode, contextOf(workflow.file)));
+  for (const workflow of parsed) signals.push(...judgeParsed(workflow, parsedPool, mode, contextOf(workflow.file)));
   return signals.sort(
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
   );

@@ -199,8 +199,13 @@ and the tests cite them.
     gate, and the mode rules of residual 12 still apply to the signals. **Residual:** a PR can phrase a weakening
     that none of the line patterns match (a test script run through a wrapper, a condition written another way), or
     add a test command to the `run` text of another step to excuse a removed step; a matching line elsewhere in the
-    diff excuses a removed step only for a workflow with an unknown copy, and a block of text under `env:` or a
-    `with:` input excuses nothing in a parsed copy. The findings are recorded prompts for a
+    diff excuses a removed step only for a workflow with an unknown copy. A removed step of a parsed workflow is kept
+    only by a test command more steps of a parsed workflow run at `HEAD` than at the merge base (a count per file, so
+    swapping two steps' `id` or `name` keeps nothing) or by an added `run:` line of a workflow with an unknown copy,
+    never by that workflow's other added lines: a PR picks which copies are unknown (one YAML anchor is enough), so a
+    block of text under `env:` or a `with:` input excuses nothing in a parsed copy, wherever it stands. A matrix list
+    that shrinks in a renamed job is compared with every base list of the same key that lost its job. The findings are
+    recorded prompts for a
     reviewer, and `docs/LIMITS.md` lists what TI14 and TI11 miss. TI11 now compares test commands by a normalized key
     per test part, so a PR can excuse a removed step with an added line that has the same key (`pnpm test` for
     `npm test`); the key keeps the workspace flags and arguments, so a narrowed run is still a removal. A test job

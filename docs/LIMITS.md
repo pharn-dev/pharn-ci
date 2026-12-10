@@ -253,7 +253,11 @@ close). The rest of this list says what each reading misses, and says which read
   changed workflow of the same diff counts as moved: a step moved into a job that does not run on pull requests still
   counts as moved. For a workflow with an unknown copy the added lines of the diff decide, a matching line elsewhere in
   the diff excuses a removed step there, and a line that is no step (a block of text under `env:`, a `with:` input)
-  can excuse it too. A step added to a local reusable workflow under
+  can excuse it too. A step removed from a workflow whose copies are read is kept only by a command more steps of a
+  read workflow run at `HEAD`, or by an added `run:` line (or a line of the block an added `run: |` or `run: >` opens)
+  of a workflow with an unknown copy: its other added lines keep nothing there, since a pull request decides which
+  copies are unknown (one YAML anchor is enough). A command added inside such a workflow's `run: |` block below an
+  unchanged `run:` line keeps nothing either, a known false block. A step added to a local reusable workflow under
   `.github/workflows/` that the same diff adds or changes (one whose top-level `on:` names `workflow_call` and none of
   `pull_request`, `pull_request_target` or `push`) counts only when a job calls it (`uses: ./.github/workflows/test.yml`)
   in a workflow TI11 can read: an added line of the diff, or the head copy of a changed workflow. Moved into a reusable
@@ -401,9 +405,10 @@ close). The rest of this list says what each reading misses, and says which read
 - **Matrix lists.** A list directly under `strategy.matrix`, a flow list (`[18, 20, 22]`) or a block list, that has
   fewer items than the same key had at the merge base is a `warn`; a `exclude:` list that shrinks warns too, though it
   means more combinations, and a matrix written as a flow mapping or an expression holds no list. A list outside
-  `strategy.matrix` (`branches`, `paths`, `types`, `runs-on`, a `with:` input) is no matrix. A job whose id changes is
-  compared with the base job of the same `name:`, or with the other one when exactly one job on each side has no
-  counterpart. An `exclude:` list that grows, which does narrow the matrix, gives nothing, and neither does a list
+  `strategy.matrix` (`branches`, `paths`, `types`, `runs-on`, a `with:` input) is no matrix. A list whose job has no
+  counterpart, or whose counterpart has no list under that key (a renamed job, swapped job ids), is compared with every
+  base list of the same key that lost its job the same way, and warns when it has fewer items than the largest. So a
+  list of another renamed or deleted job can give a `warn` too. An `exclude:` list that grows, which does narrow the matrix, gives nothing, and neither does a list
   replaced by a scalar (`node: [18, 20]` to `node: 20`). In the line reading of a workflow with an unknown copy only a
   one-line flow list that shrinks on the same key counts, and a block list is not read.
 - **Needs policy.** A required-check job renamed and a `paths-ignore` widened over source need the list of required
