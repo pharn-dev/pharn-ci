@@ -27,11 +27,15 @@ export function findComment(line: string): { start: number; lookalike: number } 
   return { start: -1, lookalike };
 }
 
+/** The whole line without a trailing `# comment` (see `findComment`), trimmed: no cut at `MAX_LINE`. */
+export function stripCommentWhole(line: string): string {
+  const { start } = findComment(line);
+  return (start === -1 ? line : line.slice(0, start)).trim();
+}
+
 /** The line without a trailing `# comment` (see `findComment`), cut at `MAX_LINE` and trimmed. */
 export function stripComment(line: string): string {
-  const text = line.slice(0, MAX_LINE);
-  const { start } = findComment(text);
-  return (start === -1 ? text : text.slice(0, start)).trim();
+  return stripCommentWhole(line.slice(0, MAX_LINE));
 }
 
 /** A scalar without one pair of matching surrounding quotes, trimmed. */
@@ -76,7 +80,15 @@ export function indentOf(line: string): number {
  * The key may be quoted (`"threshold": 30`, `'exclude':`), as the config reader allows; it is returned unquoted.
  */
 export function keyValue(line: string): { key: string; value: string; indent: number } | null {
-  const text = stripComment(line);
+  return keyValueOf(stripComment(line), line);
+}
+
+/** `keyValue` over the whole line, with no cut at `MAX_LINE`. For a line of at most `MAX_LINE` characters it is `keyValue`. */
+export function keyValueWhole(line: string): { key: string; value: string; indent: number } | null {
+  return keyValueOf(stripCommentWhole(line), line);
+}
+
+function keyValueOf(text: string, line: string): { key: string; value: string; indent: number } | null {
   const match = /^(-\s+)?([A-Za-z0-9_.-]+|"[^"]*"|'[^']*')\s*:(?:\s+(.*))?$/.exec(text);
   if (match === null) return null;
   const rawKey = match[2] as string;
@@ -92,7 +104,15 @@ export function keyValue(line: string): { key: string; value: string; indent: nu
  * config reader does), or null when the line is not a list item.
  */
 export function listItem(line: string, decode: (value: string) => string = unquote): string | null {
-  const text = stripComment(line);
+  return listItemOf(stripComment(line), decode);
+}
+
+/** `listItem` over the whole line, with no cut at `MAX_LINE`. */
+export function listItemWhole(line: string, decode: (value: string) => string = unquote): string | null {
+  return listItemOf(stripCommentWhole(line), decode);
+}
+
+function listItemOf(text: string, decode: (value: string) => string): string | null {
   if (!/^-\s+\S/.test(text)) return null;
   return decode(text.slice(1));
 }

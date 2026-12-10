@@ -207,25 +207,51 @@ where one says otherwise.
 
 ### What TI11 misses
 
-TI11 reads the added and removed lines of workflow files (`.github/workflows/*.yml` and `*.yaml`) the same way. Its
-path-filter rule (below) also reads both copies of each changed workflow.
+TI11 compares the triggers, jobs and steps of each changed workflow's committed copies at the merge base and at `HEAD`
+(`.github/workflows/*.yml` and `*.yaml`). The copies are read from git objects and never from the working tree, under
+the caps of the path-filter read (below), and a text the diff reader cuts (a line past 400 characters, a file past 5000
+lines) hides nothing in them. It matches a step inside its job by id, then name, then `run` text, then place. TI11
+reads the diff lines only for a workflow with an unknown copy: no copy read (the compare-API diff, `pr-number` mode, a
+shallow checkout), a copy past a size cap, a binary file, a copy the sources dropped, or a shape the reader refuses
+(anchors, aliases, tags, merge keys, a second document, tab indentation, a flow or a quoted scalar that does not
+close). The rest of this list says what each reading misses, and says which reading it describes.
 
-- **No context lines.** An added `continue-on-error: true`, `if:` or `timeout-minutes` line cannot be tied to a test
-  step or to the job it sits in, which is why those rules are `warn` in every mode but `off`. An `if:` other than a
-  literal false or an event-name test, a job-level condition written another way and a timeout of 2 minutes are not
-  seen.
+- **An unknown copy.** A workflow with an unknown copy keeps every miss of the line reading: the diff-line bullets below
+  (a removed step excused by a matching line elsewhere in the diff, the position of a line in its hunk, a flag line
+  that cannot be tied to a step) describe it, and the other copies of the same diff are still decided from their
+  parsed copies. A workflow renamed out of `.github/workflows/` with no edit whose merge-base copy is unknown gives no
+  finding, because it has no diff line to read; one whose merge-base copy is known is judged from that copy (a removed
+  trigger and a removed step), under the entry's new path, and so is a deleted workflow.
+- **Gains are a job's or a step's own key.** `continue-on-error`, `if` and `timeout-minutes` are read only as a job's or
+  a step's own key, and a gain is a key the node has that its counterpart lacks with the same value. A job whose id
+  changes has no counterpart, so such a key it already had is reported as added; so is the key of a step moved into
+  another job. An `if:` other than a literal false or an event-name test, a job-level condition written another way and
+  a timeout of 2 minutes are not seen. These rules are `warn` in every mode but `off`. In the line reading of an
+  unknown copy an added line cannot be tied to a test step or to the job it sits in.
 - **A binary workflow.** A workflow file that git shows as binary (a `-diff` or `binary` attribute in
-  `.gitattributes`, or non-text content) has no diff line to read, and TI11 reads only diff lines. Whether the PR adds,
+  `.gitattributes`, or non-text content) has no text to read, and TI11 reads only text. Whether the PR adds,
   changes, renames or deletes it, it is one finding with a fixed sentence and no line number, at the mode's level. A
   long-standing attribute on a workflow therefore blocks every PR that touches that file; the accept label clears it.
+- **Steps are paired, not lines.** A step with no counterpart by id, name or `run` text is paired with the step at its
+  place in the job, so a test step replaced by another step gives the changed-command sentence, and a step with no
+  id, name or `run` text that stands where a deleted test step stood is paired with it. Only a step's `run` text is a
+  test command: text under a step's `with:` is not read, so a test command an action runs from an input is not seen,
+  and a package list under `with:` or a block of text under `env:` never keeps or loses a step. Command text inside a
+  step's script (a heredoc) still counts as a test command, a command folded over several lines in a `>` block and one
+  continued with a backslash at the end of a line are read line by line, as the line reading reads them, so a flag on a
+  continuation line is not part of the key. A removed test step is kept by a test command that another step of a
+  changed workflow adds to its `run` text, whether or not that step has a counterpart.
 - **Test commands by name.** A removed command counts only if it is a package-manager test script (`npm test`,
   `npm t`, `pnpm -r test`, `pnpm --filter core test`, `yarn test:unit`, ...), `vitest`, `jest`, `mocha` or
   `playwright test` (directly or through `npx`, `pnpm`, `pnpm exec`, `yarn`, `bunx` or `bun x`), `node --test`,
   `bun test`, `deno test`, `pytest`, `python -m pytest`, `python -m unittest`, `tox` or `nox` (directly or through
   `uv`, `poetry`, `pipenv`, `pdm`, `hatch` or `rye run`) or `go test`, alone or in a `&&`/`;` chain. A script run
   another way (`make check`, a shell script, a task runner such as `turbo run test` or `nx test`) is not seen.
-- **Moved steps.** A test command removed from one place and added anywhere in the workflow files of the same diff
-  counts as moved, even into a job that never runs on pull requests. A step added to a local reusable workflow under
+- **Moved steps.** A test step removed from one place whose command is added on the `run` line of a step in any
+  changed workflow of the same diff counts as moved: a step moved into a job that does not run on pull requests still
+  counts as moved. For a workflow with an unknown copy the added lines of the diff decide, a matching line elsewhere in
+  the diff excuses a removed step there, and a line that is no step (a block of text under `env:`, a `with:` input)
+  can excuse it too. A step added to a local reusable workflow under
   `.github/workflows/` that the same diff adds or changes (one whose top-level `on:` names `workflow_call` and none of
   `pull_request`, `pull_request_target` or `push`) counts only when a job calls it (`uses: ./.github/workflows/test.yml`)
   in a workflow TI11 can read: an added line of the diff, or the head copy of a changed workflow. Moved into a reusable
@@ -283,12 +309,17 @@ path-filter rule (below) also reads both copies of each changed workflow.
   `--cov=<value>` (`pytest` to `pytest --cov=tests`) still passes TI11 when the value leaves the changed source out;
   the changed lines then have no coverage data for the diff coverage gate to grade. One removed command is compared with
   at most 16 added commands that differ from it only in such flags; past that it is a removal.
-- **A test command changed in place.** A removed test command that has an added line at its position in the same
-  changed block (the same number of unchanged lines before it in the hunk, the n-th removed line with the n-th added
-  one) is judged by the pair, not by the keys. When TI11 cannot read the pair as the same test run it gives one finding
+- **A test command changed in place.** A removed test command whose step has a counterpart (matched by id, name, `run`
+  text or place) is judged by the pair, not by the keys. For a workflow with an unknown copy the pair is the added line
+  at its position in the same changed block (the same number of unchanged lines before it in the hunk, the n-th removed
+  line with the n-th added one). When TI11 cannot read the pair as the same test run it gives one finding
   at the mode's level, at the removed command's line, with its own sentence:
   `A step's test command was changed to one pharn-ci cannot read as the same test run.`
-  A command that is removed with nothing at its position keeps the removed-step sentence.
+  A command that is removed with no counterpart keeps the removed-step sentence. A respelled test command is a finding
+  where its step or its job gains `continue-on-error: true`, a disabling `if:` or a timeout of 0 or 1, so the excuse
+  below is withdrawn there. It is one too, for a parsed copy as for an unknown one, where its changed block in the diff
+  (the changed lines at its position in the hunk) also adds `continue-on-error: true` or a disabling `if:` on any line,
+  a neighbouring step's included.
   - **What passes.** Both lines are one-line `run:` steps with plain tokens, and both read as the same run: the same
     runner with the same arguments in the same order, and every report flag of the removed command (exactly
     `--coverage`, `--cov`, and `--coverage.reporter=`, `--cov=`, `--cov-report=`, `--junitxml=` and `--reporter=` with a
@@ -305,8 +336,10 @@ path-filter rule (below) also reads both copies of each changed workflow.
     shell operator (`&&`, `;`, `|`, `||`), a dropped report flag or a changed report flag value, a command that
     narrows coverage (`--coverage.exclude=src`), `vitest watch` against `vitest run`, a multi-line `run:` block, a step with
     a `working-directory` (the step's own key or a `defaults.run` of the job or workflow), a line inserted before the
-    new command (the pair shifts), a file cut at the diff reader's line bounds, and a changed block that also adds
-    `continue-on-error: true` or a disabling `if:`. With the diff from the compare API (the compare-API fallback) no
+    new command (the pair shifts; in the line reading of an unknown copy only, because a parsed copy pairs the steps by
+    id, name, `run` text and place), a file cut at the diff reader's line bounds, and a step or a job that gains
+    `continue-on-error: true`, a disabling `if:` or a `timeout-minutes` of 0 or 1 (and, in both readings, a changed block
+    that also adds `continue-on-error: true` or a disabling `if:`). With the diff from the compare API (the compare-API fallback) no
     workflow or script text is read, so a script respelling blocks there; a respelling that reads no script
     (`pytest` to `python -m pytest`) still passes.
   - **The gates.** A script respelling blocks in a pull request that also touches a root package-manager config file
@@ -352,13 +385,23 @@ path-filter rule (below) also reads both copies of each changed workflow.
   job, removing its script and renaming a test file are exactly what a change that stops CI from running its tests
   would do, and nothing the pull request carries may loosen this block. Use the [accept label](action.md#accept-label)
   for a real move.
-- **Triggers by token.** A removed `pull_request` or `pull_request_target` is excused when any added line of the same
-  file names either. The `on` key may be quoted (`"on":`). On a workflow read in full, other filters are not judged
-  (`branches`, `tags`, a `push` filter, and a pull request `paths` or `paths-ignore` filter that does not match every
-  path; the path-filter bullet says what a workflow that could not be read in full blocks on), and a workflow that
-  drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler workflow).
-- **Matrix by one-line list.** Only a flow list (`[18, 20, 22]`) that shrinks on the same key counts; a block list
-  loses no entry here, and `branches`, `paths`, `types` and `runs-on` lists are not read as matrices.
+- **Triggers by token.** TI11 compares the events of the top-level `on:` of the two copies, in every spelling the
+  reader follows (a scalar, a flow list, block keys, block items; a flow mapping with content on the `on:` line is a
+  shape the reader refuses, so that copy is read by its diff lines): removing one of `pull_request` and
+  `pull_request_target` is a finding even where the other stays or is added, in every spelling of `on:`, and a line
+  elsewhere in the file that names the event (an `env:` key, a `with:` input) excuses nothing. Only in the line reading
+  of a workflow with an unknown copy is a removed `pull_request` or `pull_request_target` excused when any added line of
+  the same file names either, by token. The `on` key may be quoted (`"on":`). On a workflow read in full, other filters
+  are not judged (`branches`, `tags`, a `push` filter, and a pull request `paths` or `paths-ignore` filter that does not
+  match every path; the path-filter bullet says what a workflow that could not be read in full blocks on), and a
+  workflow that drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler
+  workflow). A value of `on:` written as a block scalar names no event, so a copy that writes it loses its events.
+- **Matrix lists.** A list directly under `strategy.matrix`, a flow list (`[18, 20, 22]`) or a block list, that has
+  fewer items than the same key had at the merge base is a `warn`; a `exclude:` list that shrinks warns too, though it
+  means more combinations, and a matrix written as a flow mapping or an expression holds no list. A list outside
+  `strategy.matrix` (`branches`, `paths`, `types`, `runs-on`, a `with:` input) is no matrix. In the line reading of a
+  workflow with an unknown copy only a one-line flow list that shrinks on the same key counts, and a block list is not
+  read.
 - **Needs policy.** A required-check job renamed and a `paths-ignore` widened over source need the list of required
   checks and the source paths from the app policy; they land with the policy work (E5), not here.
 - **Path filters on pull request triggers.** TI11 blocks a `pull_request` or `pull_request_target` filter that the pull
@@ -393,7 +436,9 @@ path-filter rule (below) also reads both copies of each changed workflow.
   `shallow checkout`), with a base copy over a cap (more than 200 modified workflow files, or a copy over 512 KiB),
   or with a base copy the reader refuses (anchors, for instance, which an earlier merge can bring in). With such a
   base and a readable HEAD, only an added filter line counts.
-- **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8).
+- **The diff text is capped, the copies are not.** The line reading of a workflow with an unknown copy reads the kept
+  diff text, at 5000 lines per file and 400 characters per line (section 8). A parsed copy is read whole, so the
+  caps hide nothing in it.
 
 ### What TI02 misses
 
@@ -2976,7 +3021,7 @@ that added it. What those numbers cannot tell:
 
 Which inputs have a size limit, what it is, and what you see when it is passed. Four reads have caps
 set by pharn-ci: the text of the test and test-config files (the last bullet), the text of the changed
-workflow files (read with the same caps, for TI11's path filters and, under a policy, P13), the text of
+workflow files (read with the same caps, for TI11 and, under a policy, P13), the text of
 the JavaScript and TypeScript source modules a change modifies beside a JS/TS test file it removes a line
 of (read with the same caps, for TI02's subject-gone rule), and the manifests and lockfiles dependency
 safety reads (100 files, 32 MiB per file and per side). Every other input is limited by git, Node or
@@ -3056,10 +3101,11 @@ GitHub alone.
   `setup.cfg`, `tox.ini`, `conftest.py`, `package.json` and `.coveragerc`, by basename at any depth) that the change touches: the
   base side at the merge base, the head side at `HEAD`. Three caps apply to each side, with fixed values that no input,
   flag or config key changes: at most 200 files, at most 524288 bytes (512 KiB) per file, and at most 16777216 bytes
-  (16 MiB) in all. TI11's path-filter rule reads both copies of each changed workflow file (the base copy at a
-  rename's old path) in a read of its own with the same three caps. So a change that also touches workflow files can
-  make the job hold up to another 16 MiB per side, and a workflow copy dropped past a cap is judged from the diff
-  alone (`docs/LIMITS.md`, What TI11 misses). TI02's subject-gone rule reads the base and head copies of the
+  (16 MiB) in all. TI11 reads both copies of each changed workflow file (the base copy at a rename's old path, and the
+  base copy of a workflow the change deletes or renames out of the folder) in a read of its own with the same three
+  caps. So a change that also touches workflow files can make the job hold up to another 16 MiB per side, and a
+  workflow copy dropped past a cap is judged from the diff lines alone (`docs/LIMITS.md`, What TI11 misses). The copy
+  is read whole: the 400-character and 5000-line caps of the kept diff text do not apply to it. TI02's subject-gone rule reads the base and head copies of the
   JavaScript and TypeScript source modules the change modifies, when it also modifies a JS/TS test file and removes a
   line of it, in a read of their own with the same three caps, only from a diff read from local git and in every mode
   but `off`. So such a change can make the job hold up to another 16 MiB per side, and a module dropped past a cap

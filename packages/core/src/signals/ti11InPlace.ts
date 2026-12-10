@@ -113,7 +113,7 @@ export function inPlacePairs(hunks: readonly DiffHunk[]): {
 }
 
 /** The number of unchanged lines before each line of one side of a hunk, or null when it is negative or goes down. */
-function blockNumbers(lines: readonly DiffLineText[], start: number): number[] | null {
+export function blockNumbers(lines: readonly DiffLineText[], start: number): number[] | null {
   const numbers: number[] = [];
   let previous = 0;
   for (const [index, entry] of lines.entries()) {
