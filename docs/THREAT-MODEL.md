@@ -247,7 +247,8 @@ and the tests cite them.
     another way, text run through `eval` or `new Function`, V8's HTML-like comments, or a callee shape the index does
     not read (an escaped word, a comma callee, an element access whose key is not a literal, a prefix other than
     `globalThis.`, a tagged-template `each`). It can also remove a focus that never ran but stood as a statement of its
-    own (in a skipped suite or an uncalled helper) while writing a live one of the same kind and name, and, for a file whose index is
+    own, in a function that never runs, or after a return (a skipped suite, an uncalled helper, a callback of a loop
+    over nothing), while writing a live one of the same kind and name, and, for a file whose index is
     unknown, keep a matching line in the removed side of the file to excuse an added one; the
     findings are recorded prompts for a reviewer, and `docs/LIMITS.md` lists what TI03 and TI04 miss.
 16. **TI10 and TI13 make the diff reader keep the text of source files and `package.json`.** The diff parser now

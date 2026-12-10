@@ -712,9 +712,11 @@ or an added file whose head is unreadable), by the line reader that follows.
 
 - **What the index does not read.** The index parses by file extension, so a runner that compiles `.ts` as TSX reads a
   file the index read another way. A focus inside text run through `eval` or `new Function` is not a call in the
-  tree, and nor is one in V8's HTML-like comments. A focus that never ran but stood as a statement of its own (in a
-  skipped suite, in a helper nobody calls), removed while a live focus of the same kind and name is written, reads as a
-  move and gives none. A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
+  tree, and nor is one in V8's HTML-like comments. A focus that never ran but stood as a statement of its own, in a
+  function that never runs, or after a return, removed while a live focus of the same kind and name is written, reads
+  as a move and gives none: whether a call stands alone is judged up to the nearest function only. So a skipped suite,
+  a helper nobody calls, `if (false) { describe("s", () => { it.only(...) }) }`, an IIFE behind `false &&`, a loop
+  over `[]`, `[].forEach(() => { it.only(...) })` and a focus after `return;` all hide the new one. A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
   recovery, so whether a focus call exists there is TypeScript's reading (an unterminated template literal before the
   call, which no runner can load either, a `module { }` block, a one-line `#{ }` record). The callee shapes the index
   does not read, though each can run as a focus: a word written with an escape, a comma callee (`(0, it.only)(`), an
@@ -732,7 +734,11 @@ or an added file whose head is unreadable), by the line reader that follows.
   TI04 fires at the call's line for a focus that was already there. A change that only adds another binding gives no
   finding. A local object named like a test head called through a focus shape, such as `(test as any).only("x")` on a
   `const test = { only }`, gives TI04, as `test.only(` on it does in either reader. A focus written in place of a
-  removed one under an operator or a condition gives TI04 even when the new call is just as dead.
+  removed one under an operator or a condition gives TI04 even when the new call is just as dead. A focus the base
+  already had gives TI04 when a change edits the line where its call starts and the call does not stand as a statement
+  of its own: a comment-only edit on `if (true) it.only(...)`, a re-indent inside a `for`, an edit on the first line of
+  `it.only(...).timeout(5000)`, a focus inside `try`, or `return it.only(...)`, because a removed base call that does
+  not stand alone accounts for nothing.
 - **A file with an unknown index keeps the line reader's misses.** `.only` is recognised only on a test call at the
   start of a line after white space, so a marker after another statement on the same line, or in a call built through
   a helper, is missed; a removed line of the same file with the same name excuses an added one, so an `.only` copied
