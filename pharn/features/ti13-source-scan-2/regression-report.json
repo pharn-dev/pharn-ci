@@ -1,0 +1,135 @@
+{
+  "base": "7bedd15bb43577d38d79fdce818f926da8110633",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/THREAT-MODEL.md",
+    "packages/action/dist/index.js",
+    "packages/cli/test/ac-secrets-cli.test.ts",
+    "packages/core/src/check.ts",
+    "packages/core/src/index.ts",
+    "packages/core/src/signals/ti13.ts",
+    "packages/node-io/src/gatherSources.ts",
+    "packages/node-io/test/gather-subject-sources.test.ts",
+    "packages/node-io/test/ti12-python-sources-gather.test.ts",
+    "fixtures/ti13-copies/added-py/change.diff",
+    "fixtures/ti13-copies/added-py/head.txt",
+    "fixtures/ti13-copies/added-ts/change.diff",
+    "fixtures/ti13-copies/added-ts/head.txt",
+    "fixtures/ti13-copies/narrowed/base.txt",
+    "fixtures/ti13-copies/narrowed/change.diff",
+    "fixtures/ti13-copies/narrowed/head.txt",
+    "fixtures/ti13-copies/respelled/base.txt",
+    "fixtures/ti13-copies/respelled/change.diff",
+    "fixtures/ti13-copies/respelled/head.txt",
+    "fixtures/ti13-copies/widened/base.txt",
+    "fixtures/ti13-copies/widened/change.diff",
+    "fixtures/ti13-copies/widened/head.txt",
+    "packages/action/test/ti13-source-copies-action.test.ts",
+    "packages/cli/test/ac-ti13src-cli.test.ts",
+    "packages/cli/test/ac-ti13src-log.test.ts",
+    "packages/core/src/sourceCopies.ts",
+    "packages/core/test/ac-ti13src-added.test.ts",
+    "packages/core/test/ac-ti13src-count.test.ts",
+    "packages/core/test/ac-ti13src-docs.test.ts",
+    "packages/core/test/ac-ti13src-fallback.test.ts",
+    "packages/core/test/ac-ti13src-growth.test.ts",
+    "packages/core/test/ac-ti13src-padded.test.ts",
+    "packages/core/test/source-copies-select.test.ts",
+    "packages/core/test/ti13-copies-fixtures.test.ts",
+    "packages/node-io/test/gather-source-copies.test.ts",
+    "pharn/features/ti13-source-scan-2/AC-TESTS.lock.json",
+    "pharn/features/ti13-source-scan-2/AC-TESTS.md",
+    "pharn/features/ti13-source-scan-2/BUILD.md",
+    "pharn/features/ti13-source-scan-2/GRILL.md",
+    "pharn/features/ti13-source-scan-2/GRILL.r1.md",
+    "pharn/features/ti13-source-scan-2/GRILL.r2.md",
+    "pharn/features/ti13-source-scan-2/PLAN.md",
+    "pharn/features/ti13-source-scan-2/PLAN.r1.md",
+    "pharn/features/ti13-source-scan-2/PLAN.r2.md",
+    "pharn/features/ti13-source-scan-2/SPEC.md",
+    "pharn/features/ti13-source-scan-2/grill-findings.json",
+    "pharn/features/ti13-source-scan-2/grill-findings.r1.json",
+    "pharn/features/ti13-source-scan-2/grill-findings.r2.json",
+    "pharn/features/ti13-source-scan-2/grill-triage.json",
+    "pharn/features/ti13-source-scan-2/grill-triage.r1.json",
+    "pharn/features/ti13-source-scan-2/grill-triage.r2.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 1,
+      "head": 1
+    }
+  },
+  "regressions": [],
+  "pre_existing": [
+    "test"
+  ],
+  "verdict": "inconclusive",
+  "reason": "the head record of \"test\" holds 3 test(s) in a compared file whose identity or status is ambiguous (first: duplicate-test-id) — a per-test comparison needs every compared test given plainly",
+  "reason_code": "per-test-record-refused",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "50a4c0c47299fceb181db1f098f8490b7339b8ee24aa335f050c2bba07a90e40",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "698ab582ffeba7edb6507d32d52007d3422cc0dd85d618e9febecb7003290a33"
+      }
+    },
+    "head": {
+      "stamp_sha256": "f8f08c717fb59f7a08e513292a9bccb303581c7514ad13fe9d0728019772af55",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "8fd329f5f2aadd7ee9f3b33b5257019b9607ccf08bdfd2f6e5bf84ce8a0fbf83"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "30eee4352a9eeee06db220c72f7bd78b5407d287c78e98010a82889f22eb54a3",
+    "recorded": false,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "gate-missing",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "5bc71b08d87baf570085a87e3779684797a8229dbd29946ddb232c1d2750c972"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "unmeasured-family",
+    "family": "pnpm",
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

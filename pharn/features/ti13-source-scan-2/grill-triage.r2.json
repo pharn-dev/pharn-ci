@@ -1,0 +1,22 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 2,
+  "findings_sha256": "d91af3793635e180a8138f3b64293ab846ec3e5003d646732e8f990bd5fcf503",
+  "dispositions": [
+    {
+      "id": "G2-1",
+      "disposition": "replan",
+      "reason": "Checked live: packages/cli/test/ac-secrets-cli.test.ts:61-73 pushes the args of deps.git and of deps.gitBatch into one calls array, and line 107 asserts that none of them starts with cat-file, so today's check covers both channels. The product calls cat-file only through gitBatch (packages/node-io/src/gitBlobs.ts:33 and :59), and the TI13 read goes through readTestSources, which uses those two helpers, so the deps.git half of the old assertion still holds after the build and nothing forces the plan to drop it. Step 6 as written asserts only on the path lines of the gitBatch inputs, which takes out more than the new read needs, while the SPEC says each narrowed test keeps its expectation (AGENTS.md rule 4). The re-plan should have step 6 record the deps.git args apart from the gitBatch ones and keep an assertion that no deps.git call has cat-file as its first argument, beside the planned assertions on the batch inputs. The reworded title and label, the check that every named path is src/math.ts and both A7 assertions stay as planned."
+    },
+    {
+      "id": "G2-2",
+      "disposition": "replan",
+      "reason": "Checked live at packages/node-io/test/gather-subject-sources.test.ts:148-150: the subject case shows that the subject read is a git call of its own by asking for at least one batch input that names src/math.ts and no test file. readTestSources builds the check input as the merge-base lines and then the HEAD lines (packages/node-io/src/testSources.ts:61-65), so in that repository the TI13 read sends the same bytes as the subject read and meets the assertion alone; a subject read folded into the test files' call would no longer fail it. The other assertions of the case pin what is gathered, not that the call is separate. So an assertion in a file this change already edits stops checking anything without being touched, while the SPEC's Constraints say no test is weakened, and the plan's Risks section accepts that. A plan can fix it inside the SPEC: the Constraints entry for this file allows counting per case (two in subject, one in sourceOnly). The re-plan should add to step 6 that the subject case requires at least two such inputs, with a comment that one is the TI13 read's, list that edit in Files and in the note for the PR body as part of the narrowing of the same named test file, and remove the Risks sentence that accepts the overlap. The grill puts this as a choice for a person. If the re-plan reads the cap of three changed tests as ruling this edit out, it should say so in Risks so that the supervisor decides, not leave the case as it is without saying."
+    },
+    {
+      "id": "G2-3",
+      "disposition": "proceed",
+      "reason": "Checked live: packages/core/test/diff-new-ranges.test.ts:127-141 does walk every .diff under fixtures/, so the plan's Risks list is short by one test, but no step has to change. Its three checks are properties of the reader, not of a fixture: the entries with the range keys removed equal the entries read without the option, an entry that got ranges satisfies keepPythonSourceRanges (the same selector the option passes at packages/core/src/chunkInputs.ts:111), and the default read gives no ranges. They hold for any diff the reader parses, the fixture set already holds diffs of Python source files (fixtures/test-integrity/TI13/block-pragma-no-cover.diff modifies tools/run.py, fixtures/test-integrity/TI11/block-inplace-root-module/change.diff adds json.py), and step 7 already requires the five new files to be valid git diffs for ac-stream-diff.test.ts. Searching the tests for a recursive listing rooted at fixtures/ gave this test, ac-stream-diff, ac-stream-lcov (.info only) and report-v2-compat (report*.json only), so I found no other test the new directory reaches. If the test did fail, the SPEC's stop rule covers it as it covers any test outside the plan."
+    }
+  ]
+}

@@ -73,6 +73,7 @@ export { parseLsTreeSizes, parseLsTreeSymlinks } from "./setup/sizes.js";
 export { type StaleInstructionSources, staleInstructionPaths, staleSettingsPaths } from "./setup/stale.js";
 export { selectPythonSourcePaths } from "./signals/pythonSourceFiles.js";
 export { modifiedTestSourcePaths, pythonNotFoundStopsComparison } from "./signals/testPairs.js";
+export { SOURCE_COPY_LIMITS, selectSourceCopyPaths } from "./sourceCopies.js";
 export { selectSubjectSourcePaths } from "./subjectSources.js";
 export { isRootCoverageFile, rootCoverageFilesBySide, touchesRootCoverage } from "./testConfig/rootCoverage.js";
 export { oneLineDetail, pythonRunOutcome } from "./testIndex/pythonOutcome.js";

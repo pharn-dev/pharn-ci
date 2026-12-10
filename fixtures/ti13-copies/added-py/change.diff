@@ -1,0 +1,8 @@
+diff --git a/src/added.py b/src/added.py
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/src/added.py
+@@ -0,0 +1,2 @@
++def run():
++    return 1  # pragma: no cover

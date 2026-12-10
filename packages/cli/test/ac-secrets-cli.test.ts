@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Report } from "@pharn-ci/core";
+import { agentConfigSecretPaths, type Report, scanAgentSetup } from "@pharn-ci/core";
 import { afterAll, describe, expect, it } from "vitest";
 
 // main() and nodeDeps() are loaded inside the test body: the test is written before the CLI gathers agent config
@@ -58,16 +58,18 @@ async function runCli(dir: string, format: string[]) {
   const { main } = await import("../src/main.js");
   const { nodeDeps } = await import("../src/nodeDeps.js");
   const deps = nodeDeps(dir);
-  const calls: string[][] = [];
+  // The two channels apart: the args of every `deps.git` call, and the args and input of every `deps.gitBatch` call.
+  const gitCalls: string[][] = [];
+  const batchCalls: { args: string[]; input: string }[] = [];
   const realGit = deps.git;
   deps.git = (args) => {
-    calls.push([...args]);
+    gitCalls.push([...args]);
     return realGit(args);
   };
   const realBatch = deps.gitBatch;
   if (realBatch) {
     deps.gitBatch = (args, input) => {
-      calls.push([...args]);
+      batchCalls.push({ args: [...args], input });
       return realBatch(args, input);
     };
   }
@@ -77,13 +79,23 @@ async function runCli(dir: string, format: string[]) {
   };
   deps.stderr = () => {};
   const code = await main(["check", "--base", "main", "--coverage", "coverage/lcov.info", ...format], deps);
-  return { code, out, calls };
+  return { code, out, gitCalls, batchCalls };
 }
 
-const catFile = (calls: string[][]) => calls.filter((args) => args[0] === "cat-file");
+/**
+ * The paths the `<rev>:<path>` lines of the `cat-file` batch inputs name (a line holding a colon; the path is the text
+ * after its first colon). A `--batch` input holds object ids only and names none.
+ */
+function catFilePaths(batchCalls: readonly { args: string[]; input: string }[]): string[] {
+  return batchCalls
+    .filter((call) => call.args[0] === "cat-file")
+    .flatMap((call) => call.input.split("\n"))
+    .filter((line) => line.includes(":"))
+    .map((line) => line.slice(line.indexOf(":") + 1));
+}
 
 describe("pharn-ci check: agent config secrets", () => {
-  it("AC-18: a committed .mcp.json secret fails with AGENT_CONFIG_SECRET_S01 and never prints the secret; a repo with no scannable path makes no cat-file call", async () => {
+  it("AC-18: a committed .mcp.json secret fails with AGENT_CONFIG_SECRET_S01 and never prints the secret; a repo with no scannable path sends no agent config path to cat-file", async () => {
     const secret = "ghp" + "_" + cut(36, 11);
     const withSecret = repo({
       ".mcp.json": `{\n  "mcpServers": {\n    "github": { "env": { "GITHUB_TOKEN": "${secret}" } }\n  }\n}\n`,
@@ -104,7 +116,21 @@ describe("pharn-ci check: agent config secrets", () => {
     for (const format of [["--format", "json"], []]) {
       const run = await runCli(plain, format);
       const label = format.length === 0 ? "markdown" : "json";
-      expect(catFile(run.calls), `${label}: no cat-file call`).toEqual([]);
+      // The `deps.git` half of the old check stays whole: the product calls cat-file only through gitBatch.
+      expect(
+        run.gitCalls.filter((args) => args[0] === "cat-file"),
+        `${label}: no git call runs cat-file`,
+      ).toEqual([]);
+      // The TI13 read of the changed source files (CORE-426) now sends its own cat-file batch input, which names
+      // src/math.ts and no agent config path.
+      const named = catFilePaths(run.batchCalls);
+      expect(
+        agentConfigSecretPaths(scanAgentSetup(named)),
+        `${label}: no cat-file input names an agent config path`,
+      ).toEqual([]);
+      expect([...new Set(named)], `${label}: the only path a cat-file input names is the changed source file`).toEqual([
+        "src/math.ts",
+      ]);
       expect(run.out.includes("AGENT_CONFIG_SECRET_"), `${label}: no A7 message`).toBe(false);
       if (format.length > 0) {
         const plainReport = JSON.parse(run.out) as Report;

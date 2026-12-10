@@ -29251,38 +29251,92 @@ function markerOf(text, language) {
   const lineLevel = language === "python" || lineLevelJs(text, match.index + match[0].length);
   return { family, marker, lineLevel };
 }
-function detectTI13(diff, mode) {
+function fromDiffLines(file, language, mode) {
+  const removed = /* @__PURE__ */ new Map();
+  for (const hunk of file.hunks ?? []) {
+    for (const entry of hunk.removed) {
+      const found2 = markerOf(entry.text, language);
+      if (found2 !== null) removed.set(found2.marker, (removed.get(found2.marker) ?? 0) + 1);
+    }
+  }
+  const added = [];
+  for (const hunk of file.hunks ?? []) {
+    for (const entry of hunk.added) {
+      const found2 = markerOf(entry.text, language);
+      if (found2 !== null) added.push({ line: entry.line, ...found2 });
+    }
+  }
+  added.sort((a, b) => a.line - b.line);
+  const fresh = [];
+  for (const entry of added) {
+    const left = removed.get(entry.marker) ?? 0;
+    if (left > 0) removed.set(entry.marker, left - 1);
+    else fresh.push(entry);
+  }
+  const newFile = file.status === "added";
+  return fresh.map(({ line, family, lineLevel }) => ({
+    id: "TI13",
+    severity: newFile && lineLevel ? "warn" : mode,
+    path: file.path,
+    line,
+    detail: DETAILS2[family]
+  }));
+}
+function scanCopy(text, language) {
+  const found2 = [];
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const marker = markerOf(lines[i], language);
+    if (marker !== null) found2.push({ line: i + 1, family: marker.family, kind: marker.lineLevel ? "line" : "wide" });
+  }
+  return found2;
+}
+function fromCopies(file, language, mode, baseText, headText) {
+  const baseCount = /* @__PURE__ */ new Map();
+  for (const hit of scanCopy(baseText, language)) {
+    const key = `${hit.family}:${hit.kind}`;
+    baseCount.set(key, (baseCount.get(key) ?? 0) + 1);
+  }
+  const headLines = /* @__PURE__ */ new Map();
+  for (const hit of scanCopy(headText, language)) {
+    const key = `${hit.family}:${hit.kind}`;
+    const entry = headLines.get(key);
+    if (entry === void 0) headLines.set(key, { family: hit.family, kind: hit.kind, lines: [hit.line] });
+    else entry.lines.push(hit.line);
+  }
+  const addedLines = new Set(file.addedLines);
+  const newFile = file.status === "added";
   const signals = [];
+  for (const [key, entry] of headLines) {
+    const extra = entry.lines.length - (baseCount.get(key) ?? 0);
+    if (extra <= 0) continue;
+    const order = [
+      ...entry.lines.filter((line) => !addedLines.has(line)),
+      ...entry.lines.filter((l) => addedLines.has(l))
+    ];
+    for (const line of order.slice(order.length - extra)) {
+      const severity2 = newFile && entry.kind === "line" ? "warn" : mode;
+      signals.push({ id: "TI13", severity: severity2, path: file.path, line, detail: DETAILS2[entry.family] });
+    }
+  }
+  return signals;
+}
+function textsOf(side) {
+  return new Map(side === void 0 || "unavailable" in side ? [] : side.files.map((f) => [f.path, f.text]));
+}
+function detectTI13(diff, mode, copies) {
+  const signals = [];
+  const baseTexts = textsOf(copies?.base);
+  const headTexts = textsOf(copies?.head);
   for (const file of diff) {
     if (file.hunks === void 0 || file.binary === true || isTestFile(file.path)) continue;
     const language = coverageSourceLanguage(file.path);
     if (language === null) continue;
-    const removed = /* @__PURE__ */ new Map();
-    for (const hunk of file.hunks) {
-      for (const entry of hunk.removed) {
-        const found2 = markerOf(entry.text, language);
-        if (found2 !== null) removed.set(found2.marker, (removed.get(found2.marker) ?? 0) + 1);
-      }
-    }
-    const added = [];
-    for (const hunk of file.hunks) {
-      for (const entry of hunk.added) {
-        const found2 = markerOf(entry.text, language);
-        if (found2 !== null) added.push({ line: entry.line, ...found2 });
-      }
-    }
-    added.sort((a, b) => a.line - b.line);
-    const fresh = [];
-    for (const entry of added) {
-      const left = removed.get(entry.marker) ?? 0;
-      if (left > 0) removed.set(entry.marker, left - 1);
-      else fresh.push(entry);
-    }
-    const newFile = file.status === "added";
-    for (const { line, family, lineLevel } of fresh) {
-      const severity2 = newFile && lineLevel ? "warn" : mode;
-      signals.push({ id: "TI13", severity: severity2, path: file.path, line, detail: DETAILS2[family] });
-    }
+    const headText = headTexts.get(file.path);
+    const baseText = file.status === "added" ? "" : baseTexts.get(file.oldPath);
+    signals.push(
+      ...headText !== void 0 && baseText !== void 0 ? fromCopies(file, language, mode, baseText, headText) : fromDiffLines(file, language, mode)
+    );
   }
   return capFindings(signals, MAX_FINDINGS_PER_FILE, () => 0).kept.sort(
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
@@ -41468,7 +41522,7 @@ function pathShaped(reference, candidates, dir, index, dependencies2) {
   if (dependencies2.has(first)) return false;
   return index.dirs.has(first) || index.files.has(first) || dir !== "" && index.dirs.has(dir + first);
 }
-function textsOf(sources) {
+function textsOf2(sources) {
   const texts = /* @__PURE__ */ new Map();
   if ("unavailable" in sources) return texts;
   for (const file of sources.files) texts.set(file.path, file.text);
@@ -41540,8 +41594,8 @@ function settleFindings(pending, path, found2, omitted) {
 }
 function detectStaleInstructions(input) {
   const { sources, diff } = input;
-  const texts = textsOf(sources.instructions);
-  const settingsTexts = sources.settings === void 0 ? /* @__PURE__ */ new Map() : textsOf(sources.settings);
+  const texts = textsOf2(sources.instructions);
+  const settingsTexts = sources.settings === void 0 ? /* @__PURE__ */ new Map() : textsOf2(sources.settings);
   if (texts.size === 0 && settingsTexts.size === 0) return { findings: [], omitted: {} };
   const index = indexRepo(input.repoFiles);
   const facts = diffFacts(diff, index);
@@ -43469,7 +43523,7 @@ var isJsTs = (path) => {
   const language = sourceLanguage(path);
   return language === "ts" || language === "js";
 };
-function textsOf2(side) {
+function textsOf3(side) {
   return "unavailable" in side ? null : new Map(side.files.map((file) => [file.path, file.text]));
 }
 function parserOf(texts) {
@@ -43504,10 +43558,10 @@ function subjectGoneTests(input) {
   );
   const candidates = input.unmatched.filter((candidate) => keptFiles.has(candidate.path));
   if (candidates.length === 0) return gone;
-  const testBase = textsOf2(testSources.base);
-  const testHead = textsOf2(testSources.head);
-  const moduleBase = textsOf2(subjectSources.base);
-  const moduleHead = textsOf2(subjectSources.head);
+  const testBase = textsOf3(testSources.base);
+  const testHead = textsOf3(testSources.head);
+  const moduleBase = textsOf3(subjectSources.base);
+  const moduleHead = textsOf3(subjectSources.head);
   if (testBase === null || testHead === null || moduleBase === null || moduleHead === null) return gone;
   const diffByPath = new Map(input.diff.map((file) => [file.path, file]));
   const modifiedInPlace2 = (path) => {
@@ -44714,7 +44768,7 @@ function effective(view, block) {
   const at = innermost(view, block);
   return stronger(ownState(block, view), at === -1 ? NONE : view.groupState[at]);
 }
-function textsOf3(side) {
+function textsOf4(side) {
   const texts = /* @__PURE__ */ new Map();
   if ("files" in side) for (const file of side.files) texts.set(file.path, file.text);
   return texts;
@@ -44740,7 +44794,7 @@ function detectTI03Pairs(input) {
   for (const file of input.touched.added) groups.head.set(file.headPath, file.headGroups ?? []);
   for (const file of input.touched.headOnly ?? []) groups.head.set(file.headPath, file.headGroups ?? []);
   for (const [path, list] of input.movedGroups ?? []) if (!groups.base.has(path)) groups.base.set(path, list);
-  const texts = { base: textsOf3(input.sources.base), head: textsOf3(input.sources.head) };
+  const texts = { base: textsOf4(input.sources.base), head: textsOf4(input.sources.head) };
   const added = /* @__PURE__ */ new Map();
   for (const file of input.diff) if (file.status !== "deleted") added.set(file.path, file.addedLines);
   const views = { base: /* @__PURE__ */ new Map(), head: /* @__PURE__ */ new Map() };
@@ -49634,7 +49688,7 @@ function check(input) {
     }),
     ...detectTI11(signalDiff, testIntegrity2.mode, input.testSources),
     ...detectTI11Filters(signalDiff, testIntegrity2.mode, input.testSources),
-    ...detectTI13(signalDiff, testIntegrity2.mode),
+    ...detectTI13(signalDiff, testIntegrity2.mode, input.sourceCopies),
     ...detectTI14(signalDiff, {
       configPath: input.configPath,
       repoRoot: input.repoRoot,
@@ -52590,6 +52644,24 @@ function parseLsTreeSizes(text) {
   return sizes;
 }
 
+// ../core/src/sourceCopies.ts
+var SOURCE_COPY_LIMITS = {
+  files: 200,
+  fileBytes: 524288,
+  totalBytes: 16777216
+};
+function selectSourceCopyPaths(diff) {
+  const base = /* @__PURE__ */ new Set();
+  const head = /* @__PURE__ */ new Set();
+  for (const file of diff) {
+    if (file.binary === true || file.status === "deleted") continue;
+    if (isTestFile(file.path) || coverageSourceLanguage(file.path) === null) continue;
+    if (file.status !== "added") base.add(file.oldPath);
+    head.add(file.path);
+  }
+  return { base: [...base].sort(byCodeUnit), head: [...head].sort(byCodeUnit) };
+}
+
 // ../core/src/subjectSources.ts
 var DECLARATION_FILE = /\.d\.[cm]?ts$/;
 var isJsTs2 = (path) => {
@@ -55476,6 +55548,8 @@ async function gatherSources(deps, options) {
   }
   const subjectSources = await gatherSubjectSources(deps, options);
   if (subjectSources !== void 0) out.subjectSources = subjectSources;
+  const sourceCopies = await gatherSourceCopies(deps, options);
+  if (sourceCopies !== void 0) out.sourceCopies = sourceCopies;
   const agentConfigSources = await gatherAgentConfigSources(deps, options);
   if (agentConfigSources !== void 0) out.agentConfigSources = agentConfigSources;
   const agentInstructionSources = await gatherAgentInstructionSources(deps, options);
@@ -55575,6 +55649,26 @@ async function gatherSubjectSources(deps, options) {
     what: "the source modules the change edits",
     effect: "TI02 did not soften a removed test whose export the change removes"
   });
+}
+async function gatherSourceCopies(deps, options) {
+  if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return void 0;
+  const { diff, revisions } = options;
+  if (baseAndHeadUnread(options) !== null || revisions === void 0 || !("parsed" in diff)) return void 0;
+  const selected = selectSourceCopyPaths(diff.parsed);
+  if (selected.base.length === 0 && selected.head.length === 0) return void 0;
+  if ("unresolved" in await revisions.resolve()) return void 0;
+  const sources = await readTestSources(deps, {
+    revisions,
+    diff: diff.parsed,
+    select: selectSourceCopyPaths,
+    limits: SOURCE_COPY_LIMITS
+  });
+  if ("unavailable" in sources.base) {
+    options.log(
+      `pharn-ci: could not read the changed source files from git, so TI13 judged them from their diff lines: ${sources.base.unavailable}`
+    );
+  }
+  return sources;
 }
 async function gatherAgentConfigSources(deps, options) {
   const paths = agentConfigSecretPaths(scanAgentSetup(options.repoFiles));

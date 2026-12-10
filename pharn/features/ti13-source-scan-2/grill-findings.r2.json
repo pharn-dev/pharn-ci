@@ -1,0 +1,33 @@
+{
+  "schema": "pharn-grill-findings/1",
+  "round": 2,
+  "findings": [
+    {
+      "id": "G2-1",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti13-source-scan-2/PLAN.md:147",
+      "problem": "The ac-secrets-cli narrowing checks more loosely than it needs to. Today the assertion catFile(run.calls) covers every cat-file call made through deps.git and through deps.gitBatch, because runCli records the args of both. The narrowed assertion looks only at the <rev>:<path> lines of gitBatch inputs, so a cat-file call made through deps.git is no longer checked. The TI13 read uses gitBatch only, so the step could keep an assertion that no deps.git call has cat-file as its first argument. Then the narrowing would take out only what the TI13 read adds (AGENTS.md rule 4).",
+      "evidence": "`runCli` also records each `gitBatch` input whose args start with `cat-file`; for the plain repository the assertion becomes that the paths named by the `<rev>:<path>` lines of those inputs hold no agent config path"
+    },
+    {
+      "id": "G2-2",
+      "type": "FINDING",
+      "rule_id": "P1",
+      "severity": "minor",
+      "file": "pharn/features/ti13-source-scan-2/PLAN.md:368",
+      "problem": "In gather-subject-sources.test.ts, the subject case asserts that some batch input names src/math.ts and no test file, which is meant to show the subject read is a read of its own. In the subject repository the TI13 read sends byte-identical input, so that input alone now meets the assertion. The test's other assertions (the subjectSources files, and testSources lacking src/math.ts) do not show that a separate batch call is made. The plan notes the overlap but leaves the case as weak as the change makes it. The SPEC mentions a count per case (two in subject, one in sourceOnly), but it also allows exactly three test changes. A question for the human: accept the weaker case, or have the subject case count at least two such inputs.",
+      "evidence": "`subject` case's \"a batch read of the source module alone\" (`toBeGreaterThan(0)`) is now also met by the TI13 read's input, and the same case still pins the subject read through the `subjectSources` files and base text it asserts"
+    },
+    {
+      "id": "G2-3",
+      "type": "FINDING",
+      "rule_id": "P6",
+      "severity": "minor",
+      "file": "pharn/features/ti13-source-scan-2/PLAN.md:378",
+      "problem": "The Risks list of tests that walk fixtures/ for .diff files names only ac-stream-diff. packages/core/test/diff-new-ranges.test.ts also reads every .diff under fixtures/: it checks that the reader gives the same result with and without pythonSourceRanges, and that keepPythonSourceRanges holds for every file given ranges. The new added-py/change.diff adds a Python source file, so that file gets ranges in this test. The fixture should still pass, but the plan has not checked the test, and the SPEC treats any failing test outside the plan as a stop.",
+      "evidence": "The tests that list fixture directories recursively filter by suffix (`ac-stream-lcov` on `.info`, `ac-stream-diff` on `.diff`, and the new `.diff` files are valid git diffs)."
+    }
+  ]
+}

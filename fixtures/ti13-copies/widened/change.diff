@@ -1,0 +1,7 @@
+diff --git a/src/widened.ts b/src/widened.ts
+index 1111111..2222222 100644
+--- a/src/widened.ts
++++ b/src/widened.ts
+@@ -4 +4 @@ export function a() {
+-/* istanbul ignore next */
++/* istanbul ignore file */
