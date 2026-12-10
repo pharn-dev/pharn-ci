@@ -46,6 +46,13 @@ const CASES: Record<string, Expected> = {
   "warn-matrix-decoy-keeps-id": [{ severity: "warn", path: CI, line: 15, detail: MATRIX }],
   "warn-matrix-duplicate-items": [{ severity: "warn", path: CI, line: 8, detail: MATRIX }],
   "warn-matrix-duplicate-block-items": [{ severity: "warn", path: CI, line: 8, detail: MATRIX }],
+  // CodeRabbit on PR 368: a respelled command that also changes its working directory is no same run; quoted white
+  // space keeps two matrix items apart; quoting a moved step's run text keeps it paired; a flow list of mappings under
+  // include: counts its mappings, not their commas.
+  "block-respelled-working-directory": [{ severity: "block", path: CI, line: 8, detail: CHANGED }],
+  "warn-matrix-quoted-whitespace": [{ severity: "warn", path: CI, line: 8, detail: MATRIX }],
+  "pass-swapped-quoted-run-steps": [],
+  "pass-matrix-include-flow-to-block": [],
 };
 
 interface Side {

@@ -350,8 +350,11 @@ close). The rest of this list says what each reading misses, and says which read
     that also adds `continue-on-error: true` or a disabling `if:`). With the diff from the compare API (the compare-API fallback) no
     workflow or script text is read, so a script respelling blocks there; a respelling that reads no script
     (`pytest` to `python -m pytest`) still passes.
-  - **The gates.** A script respelling blocks in a pull request that also touches a root package-manager config file
-    (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `pnpm-workspace.yaml`, anything under `.yarn/`) or whose
+  - **The gates.** Any respelling, a direct one (`pytest` to `python -m pytest`) included, blocks when the diff adds or
+    removes a `working-directory:` line anywhere in the same workflow (a step's, a job's or a `defaults.run`), since
+    the command may then run another directory's tests. A script respelling blocks in a pull request that also
+    touches a root package-manager config file (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`,
+    `pnpm-workspace.yaml`, anything under `.yarn/`) or whose
     workflow names an `npm_config_`, `yarn_` or `pnpm_config_` setting, because those change what the script runs. A
     bare `pnpm` or `yarn` before a runner is read only when the root scripts can be read and none is named after the
     runner. A `uv run`, `poetry run` or `python -m` respelling blocks in a pull request that also touches, at any

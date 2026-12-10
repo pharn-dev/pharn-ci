@@ -205,6 +205,52 @@ function freshMatrix(active: boolean): MatrixState {
 }
 
 /**
+ * A matrix scalar as one comparable item: a quoted value without its quotes and with its inner white space kept (so
+ * `' smoke'` and `'smoke'` stay two items), an unquoted one trimmed (so `22`, `'22'` and `"22"` are one).
+ */
+function matrixItem(raw: string): string {
+  const text = raw.trim();
+  const first = text[0];
+  if (text.length >= 2 && (first === '"' || first === "'") && text[text.length - 1] === first) return text.slice(1, -1);
+  return text;
+}
+
+/**
+ * The items of a one-line flow list under `matrix:`, split only at commas outside quotes and outside a nested `{}` or
+ * `[]` (so `[{node: 20, os: linux}, {node: 22, os: linux}]` is two items). A nested item is kept as its trimmed text.
+ * Null when the value is no flow list or its brackets do not close.
+ */
+function matrixFlowItems(value: string): string[] | null {
+  const text = value.trim();
+  if (!text.startsWith("[") || !text.endsWith("]")) return null;
+  const items: string[] = [];
+  let current = "";
+  let quote: string | null = null;
+  let depth = 0;
+  for (const ch of text.slice(1, -1)) {
+    if (quote !== null) {
+      current += ch;
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "{" || ch === "[") depth += 1;
+    else if (ch === "}" || ch === "]") {
+      depth -= 1;
+      if (depth < 0) return null;
+    } else if (ch === "," && depth === 0) {
+      items.push(matrixItem(current));
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (quote !== null || depth !== 0) return null;
+  items.push(matrixItem(current));
+  return items.filter((item) => item !== "");
+}
+
+/**
  * One line under a job-level `strategy:` key (nested deeper than the key, or a dash at its column). Records each list that
  * stands directly under `matrix:` with its number of distinct items: a flow list's items unquoted, a block list's scalar
  * items at its first dash column unquoted, so `[22, '22', "22"]` is one item; an item that is a mapping counts once.
@@ -247,7 +293,7 @@ function trackMatrix(
   if (!isDash && kv !== null && indent === state.matrixCol) {
     state.list = null;
     if (kv.value !== "") {
-      const items = flowItems(kv.value);
+      const items = matrixFlowItems(kv.value);
       if (items !== null) job.matrix.set(kv.key, { line: lineNo, items: new Set(items).size });
     } else {
       state.list = { key: kv.key, line: lineNo, dashCol: null, seen: new Set() };
@@ -260,7 +306,7 @@ function trackMatrix(
     if (list.dashCol === null) list.dashCol = indent;
     if (indent === list.dashCol) {
       // A scalar item by its unquoted text; a mapping item (`- os: linux`) is one item of its own.
-      list.seen.add(kv === null ? unquote(body.slice(1).trim()) : `\u0000${lineNo}`);
+      list.seen.add(kv === null ? matrixItem(body.slice(1)) : `\u0000${lineNo}`);
       job.matrix.set(list.key, { line: list.line, items: list.seen.size });
     }
   } else if (list.dashCol === null) {

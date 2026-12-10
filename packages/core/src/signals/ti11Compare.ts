@@ -103,14 +103,27 @@ export function byBaseOf(keys: Iterable<string>): Map<string, string[][]> {
   return grouped;
 }
 
+/** Each candidate's flag counts, built once per candidate list (a memo by identity: it never changes a result). */
+const flagCounts = new WeakMap<readonly string[], Map<string, number>>();
+
+function countsOf(flags: readonly string[]): Map<string, number> {
+  let counts = flagCounts.get(flags);
+  if (counts === undefined) {
+    counts = new Map();
+    for (const flag of flags) counts.set(flag, (counts.get(flag) ?? 0) + 1);
+    flagCounts.set(flags, counts);
+  }
+  return counts;
+}
+
 /** Whether every flag of `removed` is among `added`, counted (a flag the removed command had twice needs two). */
 function carriesFlags(added: readonly string[], removed: readonly string[]): boolean {
-  const left = new Map<string, number>();
-  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
+  const have = countsOf(added);
+  const need = new Map<string, number>();
   for (const flag of removed) {
-    const count = left.get(flag) ?? 0;
-    if (count === 0) return false;
-    left.set(flag, count - 1);
+    const count = (need.get(flag) ?? 0) + 1;
+    if (count > (have.get(flag) ?? 0)) return false;
+    need.set(flag, count);
   }
   return true;
 }
@@ -217,6 +230,10 @@ export const SENTENCES = {
   testStep: "A step that runs tests was removed from a workflow.",
   changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
   trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
+  triggerTarget:
+    "The pull_request_target trigger was removed from a workflow, so it no longer runs on pull_request_target events.",
+  triggerBoth:
+    "The pull_request and pull_request_target triggers were removed from a workflow, so it no longer runs on pull requests.",
   matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
   continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
   condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",

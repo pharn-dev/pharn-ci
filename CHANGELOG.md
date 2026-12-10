@@ -48,8 +48,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   so swapping two steps' `id` or `name` hides nothing, and a workflow the reader cannot parse keeps a removed step of a
   parsed one only by an added line whose key is `run` (any such line in that file, as in the line reading); a matrix
   list that shrinks in a job whose id changes is compared with every base list of the same key that lost its job,
-  items are counted once each, and the diff-line matrix rule is a floor. A workflow with a copy that cannot be read (no
-  copy read, a copy past a cap, a binary file, a shape the reader refuses) keeps the diff-line reading. No new message code or field;
+  items are counted once each (quoted white space kept, the mappings of a flow list under `include:` counted, not their
+  commas), and the diff-line matrix rule is a floor. A respelled test command (`pytest` to `python -m pytest`) is no
+  longer the same run when the diff adds or removes a `working-directory:` line in that workflow, a step pairs by its
+  decoded one-line `run:` text, and a removed `pull_request_target` trigger is named as such. A workflow with a copy
+  that cannot be read (no copy read, a copy past a cap, a binary file, a shape the reader refuses) keeps the diff-line
+  reading. No new message code or field;
   `docs/LIMITS.md`, `docs/THREAT-MODEL.md` residual 14 and `docs/checks/test-integrity.md` say what is read.
 
 ### Fixed

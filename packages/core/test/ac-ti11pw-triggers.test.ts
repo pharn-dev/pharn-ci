@@ -20,6 +20,9 @@ const CI = ".github/workflows/ci.yml";
 const TI11_FIXTURES = `${FIXTURES}test-integrity/TI11`;
 
 const REMOVED_TRIGGER = "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.";
+// The sentence names the event lost (CodeRabbit on PR 368): a head that keeps pull_request and drops pull_request_target.
+const REMOVED_TARGET =
+  "The pull_request_target trigger was removed from a workflow, so it no longer runs on pull_request_target events.";
 
 /** The five lines after the `on:` part of every AC-9 workflow. */
 const JOBS = ["jobs:", "  test:", "    runs-on: ubuntu-latest", "    steps:", "      - run: npx vitest run"];
@@ -168,13 +171,23 @@ describe("CORE-426 TI11 parsed copies: the pull request triggers of the two copi
   });
 
   it("AC-9: each of pull_request and pull_request_target the base names and the head does not is a removed trigger", async () => {
-    const cases: Array<{ base: string[]; head: string[]; line: number }> = [
+    const cases: Array<{ base: string[]; head: string[]; line: number; detail?: string }> = [
       { base: ["on: [pull_request, pull_request_target]"], head: ["on: [pull_request_target]"], line: 2 },
-      { base: ["on: [pull_request, pull_request_target]"], head: ["on: [pull_request]"], line: 2 },
+      {
+        base: ["on: [pull_request, pull_request_target]"],
+        head: ["on: [pull_request]"],
+        line: 2,
+        detail: REMOVED_TARGET,
+      },
       { base: ["on: pull_request"], head: ["on: pull_request_target"], line: 2 },
       { base: ["on:", "  pull_request:"], head: ["on:", "  pull_request_target:"], line: 3 },
       { base: ["on: [pull_request, pull_request_target]"], head: ["on:", "  pull_request_target:"], line: 2 },
-      { base: ["on:", "  pull_request:", "  pull_request_target:"], head: ["on: [pull_request]"], line: 4 },
+      {
+        base: ["on:", "  pull_request:", "  pull_request_target:"],
+        head: ["on: [pull_request]"],
+        line: 4,
+        detail: REMOVED_TARGET,
+      },
     ];
     for (const [i, c] of cases.entries()) {
       const base = ["name: CI", ...c.base, ...JOBS];
@@ -184,7 +197,12 @@ describe("CORE-426 TI11 parsed copies: the pull request triggers of the two copi
       expect(head, name).toEqual(wanted);
       const signals = ti11(report);
       expect(signals, name).toHaveLength(1);
-      expect(signals[0], name).toMatchObject({ path: CI, line: c.line, severity: "block", detail: REMOVED_TRIGGER });
+      expect(signals[0], name).toMatchObject({
+        path: CI,
+        line: c.line,
+        severity: "block",
+        detail: c.detail ?? REMOVED_TRIGGER,
+      });
     }
   });
 

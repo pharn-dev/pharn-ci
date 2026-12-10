@@ -414,7 +414,10 @@ export function judgeParsed(
     );
     let line: number | null = null;
     for (const event of base.events) if (lost.has(event.name)) line = lowest(line, event.line);
-    if (line !== null) emit(mode, line, SENTENCES.trigger);
+    // The sentence names what was lost: `pull_request`, `pull_request_target`, or both.
+    const detail =
+      lost.size === 2 ? SENTENCES.triggerBoth : lost.has("pull_request") ? SENTENCES.trigger : SENTENCES.triggerTarget;
+    if (line !== null) emit(mode, line, detail);
   }
 
   if (head !== null) {

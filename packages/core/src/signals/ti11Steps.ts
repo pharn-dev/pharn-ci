@@ -35,11 +35,14 @@ const scalarKey =
     return value === "" ? null : value;
   };
 
-/** A one-line `run:` value, or the content lines of a block trimmed and joined with a line feed. */
+/**
+ * A one-line `run:` value decoded as a scalar (so `"echo a"` and `echo a` pair), or the content lines of a block trimmed
+ * and joined with a line feed.
+ */
 const runText: StepKey = (step) => {
   const run = step.keys.get("run");
   if (run === undefined) return null;
-  if (step.runLine !== null) return run.value;
+  if (step.runLine !== null) return scalarText(run.value);
   return step.runLines.map((entry) => entry.text.trim()).join("\n");
 };
 

@@ -1,0 +1,16 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1111111..2222222 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -5,6 +5,10 @@ jobs:
+     runs-on: ubuntu-latest
+     strategy:
+       matrix:
+-        include: [{node: 20, os: ubuntu-latest}, {node: 22, os: ubuntu-latest}]
++        include:
++          - node: 20
++            os: ubuntu-latest
++          - node: 22
++            os: ubuntu-latest
+     steps:
+       - run: npm test

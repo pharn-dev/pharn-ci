@@ -31916,6 +31916,16 @@ function inPlaceContexts(diff, sources) {
   let table;
   let python;
   const fileGate = /* @__PURE__ */ new Map();
+  const directoryGate = /* @__PURE__ */ new Map();
+  const directoryChanged = (file) => {
+    let held = directoryGate.get(file);
+    if (held === void 0) {
+      const keyed = (entry) => keyValue(entry.text)?.key === "working-directory";
+      held = (file.hunks ?? []).some((hunk) => hunk.added.some(keyed) || hunk.removed.some(keyed));
+      directoryGate.set(file, held);
+    }
+    return held;
+  };
   const headFiles = () => sources !== void 0 && "files" in sources.head ? sources.head.files : null;
   const rootTable = () => {
     if (table !== void 0) return table;
@@ -31943,7 +31953,8 @@ function inPlaceContexts(diff, sources) {
     pythonTouched: () => {
       python ??= touchesPythonGate(diff);
       return python;
-    }
+    },
+    workingDirectoryChanged: () => directoryChanged(file)
   });
 }
 
@@ -32108,6 +32119,7 @@ function carriesReportFlags(added, removed) {
   return true;
 }
 function sameTestRun(removed, added, context3) {
+  if (context3.workingDirectoryChanged()) return false;
   const from = canonicalOf(removed, context3);
   if (from === null) return false;
   const to = canonicalOf(added, context3);
@@ -32639,6 +32651,41 @@ function eventNames(value) {
 function freshMatrix(active) {
   return { active, strategyCol: null, inMatrix: false, matrixCol: null, list: null };
 }
+function matrixItem(raw) {
+  const text = raw.trim();
+  const first = text[0];
+  if (text.length >= 2 && (first === '"' || first === "'") && text[text.length - 1] === first) return text.slice(1, -1);
+  return text;
+}
+function matrixFlowItems(value) {
+  const text = value.trim();
+  if (!text.startsWith("[") || !text.endsWith("]")) return null;
+  const items = [];
+  let current = "";
+  let quote = null;
+  let depth = 0;
+  for (const ch of text.slice(1, -1)) {
+    if (quote !== null) {
+      current += ch;
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "{" || ch === "[") depth += 1;
+    else if (ch === "}" || ch === "]") {
+      depth -= 1;
+      if (depth < 0) return null;
+    } else if (ch === "," && depth === 0) {
+      items.push(matrixItem(current));
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (quote !== null || depth !== 0) return null;
+  items.push(matrixItem(current));
+  return items.filter((item) => item !== "");
+}
 function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo, body) {
   if (indent <= jobKeyCol) return;
   if (state.strategyCol === null) state.strategyCol = indent;
@@ -32668,7 +32715,7 @@ function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo, body) {
   if (!isDash && kv !== null && indent === state.matrixCol) {
     state.list = null;
     if (kv.value !== "") {
-      const items = flowItems(kv.value);
+      const items = matrixFlowItems(kv.value);
       if (items !== null) job.matrix.set(kv.key, { line: lineNo, items: new Set(items).size });
     } else {
       state.list = { key: kv.key, line: lineNo, dashCol: null, seen: /* @__PURE__ */ new Set() };
@@ -32680,7 +32727,7 @@ function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo, body) {
   if (isDash) {
     if (list.dashCol === null) list.dashCol = indent;
     if (indent === list.dashCol) {
-      list.seen.add(kv === null ? unquote3(body.slice(1).trim()) : `\0${lineNo}`);
+      list.seen.add(kv === null ? matrixItem(body.slice(1)) : `\0${lineNo}`);
       job.matrix.set(list.key, { line: list.line, items: list.seen.size });
     }
   } else if (list.dashCol === null) {
@@ -43155,7 +43202,7 @@ function subjectGoneTests(input) {
     const file = parseTestBase(path);
     return file === null ? /* @__PURE__ */ new Map() : relativeNamedImports(file);
   });
-  const countsOf = memo((path) => {
+  const countsOf2 = memo((path) => {
     const file = parseTestBase(path);
     return file === null ? null : bindingCounts(file);
   });
@@ -43181,7 +43228,7 @@ function subjectGoneTests(input) {
     if (!modifiedInPlace2(path)) continue;
     const imports = importsOf(path);
     if (imports.size === 0) continue;
-    const counts2 = countsOf(path);
+    const counts2 = countsOf2(path);
     const calls = callsOf(path);
     if (counts2 === null || calls === null) continue;
     const called = calledNames(calls, block);
@@ -48235,13 +48282,23 @@ function byBaseOf(keys) {
   }
   return grouped;
 }
+var flagCounts = /* @__PURE__ */ new WeakMap();
+function countsOf(flags) {
+  let counts2 = flagCounts.get(flags);
+  if (counts2 === void 0) {
+    counts2 = /* @__PURE__ */ new Map();
+    for (const flag of flags) counts2.set(flag, (counts2.get(flag) ?? 0) + 1);
+    flagCounts.set(flags, counts2);
+  }
+  return counts2;
+}
 function carriesFlags(added, removed) {
-  const left = /* @__PURE__ */ new Map();
-  for (const flag of added) left.set(flag, (left.get(flag) ?? 0) + 1);
+  const have = countsOf(added);
+  const need = /* @__PURE__ */ new Map();
   for (const flag of removed) {
-    const count2 = left.get(flag) ?? 0;
-    if (count2 === 0) return false;
-    left.set(flag, count2 - 1);
+    const count2 = (need.get(flag) ?? 0) + 1;
+    if (count2 > (have.get(flag) ?? 0)) return false;
+    need.set(flag, count2);
   }
   return true;
 }
@@ -48300,6 +48357,8 @@ var SENTENCES2 = {
   testStep: "A step that runs tests was removed from a workflow.",
   changed: "A step's test command was changed to one pharn-ci cannot read as the same test run.",
   trigger: "The pull_request trigger was removed from a workflow, so it no longer runs on pull requests.",
+  triggerTarget: "The pull_request_target trigger was removed from a workflow, so it no longer runs on pull_request_target events.",
+  triggerBoth: "The pull_request and pull_request_target triggers were removed from a workflow, so it no longer runs on pull requests.",
   matrix: "A matrix list in a workflow was reduced, so CI covers fewer combinations.",
   continueOnError: "continue-on-error: true was added in a workflow, so a failing step no longer fails the job.",
   condition: "An if: condition was added in a workflow that disables a step or job, or skips pull requests.",
@@ -48317,7 +48376,7 @@ var scalarKey = (name) => (step) => {
 var runText = (step) => {
   const run2 = step.keys.get("run");
   if (run2 === void 0) return null;
-  if (step.runLine !== null) return run2.value;
+  if (step.runLine !== null) return scalarText(run2.value);
   return step.runLines.map((entry) => entry.text.trim()).join("\n");
 };
 function pairSteps(base, head, pairing) {
@@ -48635,7 +48694,8 @@ function judgeParsed(workflow, pool, mode, context3) {
     );
     let line = null;
     for (const event of base.events) if (lost.has(event.name)) line = lowest(line, event.line);
-    if (line !== null) emit(mode, line, SENTENCES2.trigger);
+    const detail = lost.size === 2 ? SENTENCES2.triggerBoth : lost.has("pull_request") ? SENTENCES2.trigger : SENTENCES2.triggerTarget;
+    if (line !== null) emit(mode, line, detail);
   }
   if (head !== null) {
     let shrunk = null;
