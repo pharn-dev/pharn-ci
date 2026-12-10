@@ -80,6 +80,11 @@ export interface InPlaceContext {
   scripts(): ScriptTable | null;
   /** Whether the diff touches a Python project file or a file that can shadow the module `python -m` imports. */
   pythonTouched(): boolean;
+  /**
+   * Whether this file's diff adds or removes a line whose key is `working-directory` (a step's, a job's or a workflow's
+   * `defaults.run`): a respelled command may then run in another directory, so no pair of the file is the same run.
+   */
+  workingDirectoryChanged(): boolean;
 }
 
 /** The result of reading a package-manager command as a script form. */
@@ -282,6 +287,7 @@ function carriesReportFlags(added: readonly string[], removed: readonly string[]
  * has `python` set, so a pair that needs neither reads no source.
  */
 export function sameTestRun(removed: string, added: string, context: InPlaceContext): boolean {
+  if (context.workingDirectoryChanged()) return false;
   const from = canonicalOf(removed, context);
   if (from === null) return false;
   const to = canonicalOf(added, context);

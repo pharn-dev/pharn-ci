@@ -292,12 +292,14 @@ async function gatherTestSources(
     return sources;
   }
   // The changed workflow files are read in a read of their own, with the same caps, so a change that touches many test
-  // files cannot use up the budget of the workflow copies TI11's path-filter rule reads. The root `package.json` at HEAD
-  // rides in this read when a workflow is selected, for TI11's in-place rule (the scripts a respelled command names).
+  // files cannot use up the budget of the workflow copies TI11 reads. TI11's rules (the path filters, the steps, the
+  // triggers, the matrix and the gains) judge a workflow from these copies, at the merge base and at HEAD; one it cannot
+  // read is judged from the diff lines. The root `package.json` at HEAD rides in this read when a workflow is selected,
+  // for TI11's in-place rule (the scripts a respelled command names).
   const workflows = await readChangedSources(deps, options, {
     select: (files) => selectWorkflowReadPaths(files, options.repoFiles),
     what: "the changed workflow files",
-    effect: "TI11 judged their path filters from the diff alone",
+    effect: "TI11 judged them from the diff alone",
   });
   return mergeWorkflowSources(sources, workflows);
 }

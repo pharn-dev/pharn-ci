@@ -1,0 +1,355 @@
+{
+  "feature": "ti11-parsed-workflow-2",
+  "gates": {
+    "build": 0,
+    "instruction-growth": 0,
+    "lint": 0,
+    "reconcile": 0,
+    "test": 1
+  },
+  "verdict": "FAIL",
+  "failing_gates": [
+    "test"
+  ],
+  "gate_run": {
+    "stamp_sha256": "feac3109215a2e5619ca195987a0f1b1265a2843a0e7a94dad9bc1f634cfebed",
+    "source": "discover",
+    "fingerprint": {
+      "algo": "worktree-fingerprint/3+sha256",
+      "final": "9e8b5815f43dbf0c79497a969fb504596be0efa147aa59a42f53e77471448704"
+    }
+  },
+  "ac_gate": {
+    "mode": "test-first",
+    "verdict": "PASS",
+    "reason": null,
+    "evidence": [],
+    "acs": [
+      {
+        "id": "AC-1",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-caps.test.ts::CORE-426 TI11 parsed copies: text the diff reader cuts no longer hides a finding › AC-1: a test step padded past 400 characters and removed gives one removed-step TI11 at line 10 in block and warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-2",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-caps.test.ts::CORE-426 TI11 parsed copies: text the diff reader cuts no longer hides a finding › AC-2: `|| true` padded past character 400 of the head command gives one changed-command TI11 at line 10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-3",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-caps.test.ts::CORE-426 TI11 parsed copies: text the diff reader cuts no longer hides a finding › AC-3: a test step removed past the 5000-line cap gives one removed-step TI11 at base line 5011"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-4",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-steps.test.ts::CORE-426 TI11 parsed copies: steps matched across the two copies › AC-4: a step respelled to the same test run, matched by name, by name with its run key moved, or by id, gives no TI11"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-5",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-steps.test.ts::CORE-426 TI11 parsed copies: steps matched across the two copies › AC-5: a step matched by name whose command becomes `make test` gives one changed-command TI11 at line 10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-6",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-steps.test.ts::CORE-426 TI11 parsed copies: steps matched across the two copies › AC-6: a removed test step is not excused by the command added in a block of text under env:"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-7",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-steps.test.ts::CORE-426 TI11 parsed copies: steps matched across the two copies › AC-7: a removed `pytest` entry of a package list under with: gives no TI11"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-8",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-triggers.test.ts::CORE-426 TI11 parsed copies: the pull request triggers of the two copies › AC-8: a removed pull_request key is not excused by an env: key of that name, and a padded flow list is read whole"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-9",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-triggers.test.ts::CORE-426 TI11 parsed copies: the pull request triggers of the two copies › AC-9: each of pull_request and pull_request_target the base names and the head does not is a removed trigger"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-10",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-triggers.test.ts::CORE-426 TI11 parsed copies: the pull request triggers of the two copies › AC-10: the block-trigger-event-mapping and block-trigger-event-flow fixtures each give one removed trigger"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-11",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-caps.test.ts::CORE-426 TI11 parsed copies: text the diff reader cuts no longer hides a finding › AC-11: a padded continue-on-error, if: false or timeout-minutes 1 added in a step gives one warn TI11 at line 11"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-12",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-matrix-gates.test.ts::CORE-426 TI11 parsed copies: matrix lists and the keys that withdraw the same-run excuse › AC-12: a block list under strategy.matrix that shrinks warns at its key, and a flow list under with: gives no TI11"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-13",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-unknown.test.ts::CORE-426 TI11 parsed copies: an unknown copy keeps the diff-line reading for its file only › AC-13: e2e.yml with a refused, dropped or absent copy and ci.yml with known copies each give a removed step at line 10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-14",
+        "level": "integration",
+        "tests": [
+          "packages/cli/test/ac-ti11pw-repos.test.ts::CORE-426 TI11 parsed copies: committed copies through the CLI and the Action › AC-14: a workflow renamed out of the folder or deleted gives a removed trigger at line 3 and a removed step at line 10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-15",
+        "level": "integration",
+        "tests": [
+          "packages/cli/test/ac-ti11pw-repos.test.ts::CORE-426 TI11 parsed copies: committed copies through the CLI and the Action › AC-15: a committed removal of a padded test step is found whatever the working tree holds, and the CLI exits 1"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-16",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-matrix-gates.test.ts::CORE-426 TI11 parsed copies: matrix lists and the keys that withdraw the same-run excuse › AC-16: a respelled test command whose job or step gains continue-on-error, if: false or a timeout of 1 blocks beside the warn"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-17",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-steps.test.ts::CORE-426 TI11 parsed copies: steps matched across the two copies › AC-17: a moved Setup step leaves the unnamed test step paired by place, and its respelling gives no TI11"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-18",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-growth.test.ts::CORE-426 TI11 parsed copies: linear in the number of steps and the length of a command › AC-18: N identical unnamed steps, N = 1,500 and 6,000, with the padded last test step removed, grows linearly",
+          "packages/core/test/ac-ti11pw-growth.test.ts::CORE-426 TI11 parsed copies: linear in the number of steps and the length of a command › AC-18: N named steps, N = 1,500 and 6,000, with the padded last test step removed, grows linearly",
+          "packages/core/test/ac-ti11pw-growth.test.ts::CORE-426 TI11 parsed copies: linear in the number of steps and the length of a command › AC-18: N test steps in a job whose id changes, N = 1,500 and 6,000, with the padded last test step removed, grows linearly"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-19",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-growth.test.ts::CORE-426 TI11 parsed copies: linear in the number of steps and the length of a command › AC-19: a removed step running echo a && ... npx vitest run, at two lengths four times apart, grows linearly",
+          "packages/core/test/ac-ti11pw-growth.test.ts::CORE-426 TI11 parsed copies: linear in the number of steps and the length of a command › AC-19: a removed step running node a a ... --test, at two lengths four times apart, grows linearly",
+          "packages/core/test/ac-ti11pw-growth.test.ts::CORE-426 TI11 parsed copies: linear in the number of steps and the length of a command › AC-19: a removed step running pnpm --filter=p ... test, at two lengths four times apart, grows linearly"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-20",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti11pw-docs.test.ts::CORE-426 TI11 parsed copies: the docs › AC-20: docs/LIMITS.md 'What TI11 misses' describes the parsed copies and scopes the line reading to an unknown copy"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-21",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti11pw-docs.test.ts::CORE-426 TI11 parsed copies: the docs › AC-21: residual 14 of docs/THREAT-MODEL.md describes the parsed copies, and CHANGELOG.md names TI11 and CORE-426"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-22",
+        "level": "unit",
+        "tests": [
+          "packages/core/test/ac-ti11pw-select.test.ts::CORE-426 TI11: the merge-base copies of workflows that left the folder are selected › AC-22: a deleted workflow and two renamed out of the folder give three base paths and no head path"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      },
+      {
+        "id": "AC-23",
+        "level": "integration",
+        "tests": [
+          "packages/core/test/ac-ti11pw-unknown.test.ts::CORE-426 TI11 parsed copies: an unknown copy keeps the diff-line reading for its file only › AC-23: a padded workflow renamed inside the folder with its test step removed gives one TI11 on the new path at line 10"
+        ],
+        "status": "passed",
+        "reason": null,
+        "detail": ""
+      }
+    ],
+    "unmapped_anomalies": [
+      {
+        "gate": "test",
+        "reason": "duplicate-test-id",
+        "count": 3,
+        "examples": [
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: src/cart.test.ts",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a nested line is read and reported once: tests/test_cart.py",
+          "packages/core/test/ti17-assert-forms-growth.test.ts::TI17: the nested-opener example lines of docs/LIMITS.md behave as the docs say › a self-comparison in the second argument of the same opener is not read: tests/test_cart.py"
+        ]
+      }
+    ],
+    "note": "an AC is delivered = a locked, once-red test titled AC-<n>:, in a file mapped to AC-<n>, passed on this head run. PHARN does not judge whether that test fully captures the AC's intent."
+  },
+  "completeness": {
+    "plan": "pharn/features/ti11-parsed-workflow-2/PLAN.md",
+    "repoDir": ".",
+    "declared": [
+      "packages/core/src/signals/yamlLines.ts",
+      "packages/core/src/signals/ti11Keys.ts",
+      "packages/core/src/configChange/workflowLayout.ts",
+      "packages/core/src/signals/ti11Compare.ts",
+      "packages/core/src/signals/ti11Steps.ts",
+      "packages/core/src/signals/ti11Parsed.ts",
+      "packages/core/src/signals/ti11.ts",
+      "packages/core/src/workflowSources.ts",
+      "packages/node-io/src/gatherSources.ts",
+      "packages/core/test/ti11-workflow-source-select.test.ts",
+      "packages/core/test/ti11-parsed-outcomes.test.ts",
+      "packages/core/test/ti11-workflow-layout-detail.test.ts",
+      "packages/core/test/ti11-step-pairing.test.ts",
+      "packages/core/test/ti11-parsed-growth.test.ts",
+      "packages/core/test/ti11-if-expression.test.ts",
+      "fixtures/test-integrity/TI11/block-trigger-event-mapping/change.diff",
+      "fixtures/test-integrity/TI11/block-trigger-event-mapping/base/.github/workflows/ci.yml.txt",
+      "fixtures/test-integrity/TI11/block-trigger-event-mapping/head/.github/workflows/ci.yml.txt",
+      "fixtures/test-integrity/TI11/block-trigger-event-flow/change.diff",
+      "fixtures/test-integrity/TI11/block-trigger-event-flow/base/.github/workflows/ci.yml.txt",
+      "fixtures/test-integrity/TI11/block-trigger-event-flow/head/.github/workflows/ci.yml.txt",
+      "docs/LIMITS.md",
+      "docs/THREAT-MODEL.md",
+      "docs/checks/test-integrity.md",
+      "CHANGELOG.md",
+      "packages/action/dist/index.js"
+    ],
+    "skipped": [],
+    "missing": [],
+    "deletions": [],
+    "undeleted": [],
+    "complete": true,
+    "verdict": "complete"
+  },
+  "verifiers": {
+    "registered": 0,
+    "findings": []
+  },
+  "gate_reuse": {
+    "reused": [
+      {
+        "id": "test",
+        "stage": "regress",
+        "side": "head",
+        "seq": 0
+      },
+      {
+        "id": "build",
+        "stage": "regress",
+        "side": "head",
+        "seq": 1
+      }
+    ]
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "unmeasured-family",
+    "family": "pnpm",
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "reconcile_detail": {
+    "state": "parsed",
+    "exit": 0,
+    "verdict": "CLEAN",
+    "escapes": [],
+    "escapes_total": 0,
+    "merged_count": 0
+  }
+}
