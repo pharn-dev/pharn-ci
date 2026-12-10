@@ -1,0 +1,4 @@
+/* c8 ignore start */
+a();
+/* c8 ignore file */
+b();

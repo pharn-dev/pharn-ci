@@ -20,11 +20,13 @@ import {
   type ResolvedPolicy,
   resolveDependencySettings,
   resolveTestIntegrityMode,
+  SOURCE_COPY_LIMITS,
   type StaleInstructionSources,
   scanAgentSetup,
   selectDependencyPaths,
   selectPythonSourcePaths,
   selectSelfModificationPaths,
+  selectSourceCopyPaths,
   selectSubjectSourcePaths,
   selectWorkflowReadPaths,
   type TestIntegrityModeSettings,
@@ -84,6 +86,7 @@ export interface GatheredSources {
   repoFileBytes?: Map<string, number>;
   testSources?: TestSources;
   subjectSources?: TestSources;
+  sourceCopies?: TestSources;
   pythonTestIndex?: PythonTestIndex;
   agentConfigSources?: AgentConfigSources;
   agentInstructionSources?: AgentConfigSources;
@@ -110,6 +113,9 @@ export interface GatheredSources {
  * - `subjectSources` (TI02's subject-gone rule): unless the mode is off, the JS/TS source modules the change modifies
  *   beside a JS/TS test file it removes a line of (`selectSubjectSourcePaths`), read at the base and at HEAD from a local
  *   diff only, in a read of their own with a budget of their own; absent otherwise, which softens nothing.
+ * - `sourceCopies` (TI13, CORE-426): unless the mode is off, the JS/TS and Python source files the change adds, modifies or
+ *   renames (`selectSourceCopyPaths`), read at the base and at HEAD from a local diff only, in a read of their own with
+ *   the test files' caps; absent otherwise, and TI13 then reads the kept diff lines.
  * - `agentConfigSources` (secret scan A7), `agentInstructionSources` (P07, under a policy with P07 in effect) and
  *   `policySettingsSources` (P02 to P06, under an app or file policy): read at HEAD when the checkout is the head,
  *   whether or not there is a diff; otherwise an unavailable marker.
@@ -156,6 +162,8 @@ export async function gatherSources(deps: GatherSourcesDeps, options: GatherSour
   }
   const subjectSources = await gatherSubjectSources(deps, options);
   if (subjectSources !== undefined) out.subjectSources = subjectSources;
+  const sourceCopies = await gatherSourceCopies(deps, options);
+  if (sourceCopies !== undefined) out.sourceCopies = sourceCopies;
   const agentConfigSources = await gatherAgentConfigSources(deps, options);
   if (agentConfigSources !== undefined) out.agentConfigSources = agentConfigSources;
   const agentInstructionSources = await gatherAgentInstructionSources(deps, options);
@@ -325,6 +333,38 @@ async function gatherSubjectSources(
     what: "the source modules the change edits",
     effect: "TI02 did not soften a removed test whose export the change removes",
   });
+}
+
+/**
+ * The base and head text of the JS/TS and Python source files the change adds, modifies or renames, for TI13 (CORE-426),
+ * in a read of its own with its own caps, so a change that edits many source files never costs a test file its place.
+ * Undefined (no git call, no log) when the effective test-integrity mode is off, when the diff did not come from local
+ * git, when nothing is selected, or when the revisions do not resolve (the test sources' read has said so). When a git
+ * step fails after they resolved it logs one line, which names TI13 and the git step and never file text; TI13 then
+ * judges the files from their diff lines.
+ */
+async function gatherSourceCopies(
+  deps: GatherSourcesDeps,
+  options: GatherSourcesOptions,
+): Promise<TestSources | undefined> {
+  if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return undefined;
+  const { diff, revisions } = options;
+  if (baseAndHeadUnread(options) !== null || revisions === undefined || !("parsed" in diff)) return undefined;
+  const selected = selectSourceCopyPaths(diff.parsed);
+  if (selected.base.length === 0 && selected.head.length === 0) return undefined;
+  if ("unresolved" in (await revisions.resolve())) return undefined;
+  const sources = await readTestSources(deps, {
+    revisions,
+    diff: diff.parsed,
+    select: selectSourceCopyPaths,
+    limits: SOURCE_COPY_LIMITS,
+  });
+  if ("unavailable" in sources.base) {
+    options.log(
+      `pharn-ci: could not read the changed source files from git, so TI13 judged them from their diff lines: ${sources.base.unavailable}`,
+    );
+  }
+  return sources;
 }
 
 /**

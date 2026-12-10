@@ -240,6 +240,15 @@ export interface CheckInput {
    */
   subjectSources?: TestSources | undefined;
   /**
+   * The text of the JavaScript, TypeScript and Python source files the change adds, modifies or renames, at the merge
+   * base and at HEAD (`selectSourceCopyPaths`), for TI13 (CORE-426): it counts the coverage-ignore hints in the two
+   * copies instead of reading the kept diff lines, so a hint padded past the kept-text cap is found. node-io's
+   * `gatherSources` reads it from committed objects, from a local diff only, in a read of its own with the test files'
+   * caps. A side that is unavailable, a file dropped or not listed, or the field's absence leaves that file to the
+   * diff-line reader.
+   */
+  sourceCopies?: TestSources | undefined;
+  /**
    * The Python test index of the `.py` test files in `testSources` (see `pythonTestSourceFiles` and
    * `pythonTestIndexFromRun`), built by the CLI and the Action. Absent means no `.py` text was read or the caller gave
    * none: the modified `.py` test files are then named per file, as a warning. An index that says `python-not-found`
@@ -469,7 +478,7 @@ export function check(input: CheckInput): Report {
           }),
           ...detectTI11(signalDiff, testIntegrity.mode, input.testSources),
           ...detectTI11Filters(signalDiff, testIntegrity.mode, input.testSources),
-          ...detectTI13(signalDiff, testIntegrity.mode),
+          ...detectTI13(signalDiff, testIntegrity.mode, input.sourceCopies),
           ...detectTI14(signalDiff, {
             configPath: input.configPath,
             repoRoot: input.repoRoot,

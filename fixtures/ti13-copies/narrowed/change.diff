@@ -1,0 +1,7 @@
+diff --git a/src/narrowed.ts b/src/narrowed.ts
+index 1111111..2222222 100644
+--- a/src/narrowed.ts
++++ b/src/narrowed.ts
+@@ -4 +4 @@ export function a() {
+-/* istanbul ignore file */
++/* istanbul ignore next */

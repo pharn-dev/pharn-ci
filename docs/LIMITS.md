@@ -1505,7 +1505,9 @@ and no JSON parser.
 
 ### What TI13 misses
 
-TI13 reads the added and removed lines of JS/TS and Python source files that are not test files.
+TI13 reads the text of the JS/TS and Python source files the change adds, modifies or renames, that are not test files,
+at the merge base and at `HEAD`, and counts the coverage-ignore hints in each copy. For a file whose base or head copy is
+unknown it reads the added and removed lines of the diff instead.
 
 - **Other tools' markers.** Only the Istanbul, V8 and C8 ignore hints in a comment and the coverage.py no-cover pragma
   (`# pragma: no cover`, `#pragma nocover` and the other spellings its default pattern reads) are read. `node:coverage` hints, `# pragma: no branch`, a custom `exclude_lines` pattern, `.coveragerc` and `.nycrc`
@@ -1513,10 +1515,51 @@ TI13 reads the added and removed lines of JS/TS and Python source files that are
 - **Markers in test files.** A file that is a test file by name (section 1) gives nothing, and so does any file that is
   not JS/TS or Python.
 - **A marker inside a string fires,** because the scan sees a comment start in the text of the line, not the syntax. A
-  marker on a later line of a block comment (without its own comment start) is missed.
-- **Moves and one-to-one matching.** A removed marker of the same text accounts for one added marker of the same file; a
-  marker moved to another file reads as added. The text is compared after lower-casing and collapsing white space
-  (for the Python pragma, after removing white space and the colon, so `no cover` and `nocover` are one marker).
+  marker on a later line of a block comment (without its own comment start) is missed. With both copies read, every
+  Istanbul, V8 and C8 hint of a line is read, so a whole-file hint written after a one-line hint on the same line is
+  found. In the diff-line reader (a file whose copy is unknown), two hints on one line count as one: only the first hint
+  of a line is read, so a second hint on the same line can hide a wider one. A Python line is read once, however many
+  pragmas it holds, as coverage.py reads it.
+- **Line endings.** A copy is split into lines at line feeds only. A file whose lines end in a carriage return alone, or
+  in U+2028 or U+2029 (which JavaScript also reads as line ends), reads as fewer, longer lines. The JS/TS hints on such a
+  line are still read, but their line numbers, and so whether the change added them, are wrong; a Python line gives only
+  its first pragma. git also reads a file with carriage-return-only line ends as one line, so the whole file is one line
+  of one hunk, and a hint moved and respelled inside it reads as rewritten in place and is not found.
+- **Counting per family and per reach.** With both copies read, the hints are counted per family (Istanbul, V8, C8 or
+  the Python pragma) and per reach: one line or branch, `next` with a count, a range (`start` or `stop`), the whole file,
+  or another word. A head hint that no base hint of the same family and reach accounts for is a finding, and a base
+  `next` hint accounts for a head one only when its count is at least as large. A hint that is respelled or re-indented
+  in place is not found again. A hint the base already held and the change widened in place is found: from one line to a
+  range or the whole file, from a range to the whole file, or to a larger `next` count (`next 2` to `next 500`). One
+  narrowed from a whole file or a range to one line is found too, because the count of its new reach rose; a smaller
+  `next` count is not. A hint removed at the same place of the same change block (hunk) as an added one of the same
+  family and reach (the same offset from the hunk's first line on each side) excuses it whatever the text, as a line
+  rewritten in place; a hunk can span the whole file (a reformat, a line-ending change), and the offset keeps a far move
+  inside it from counting as a rewrite. A hint removed elsewhere in the same file excuses an added one only when their
+  markers read the same after lower-casing and collapsing white space, as the diff-line reader rules, so a hint moved
+  within a file in the same spelling is not found, and one moved and respelled (`//` for `/*`) is. The first hint of a
+  line is excused only by the first hint of a removed line, so a removed line holding two hints excuses one moved hint,
+  as in the diff-line reader. When the diff's hunk headers are not exact change blocks, only the marker rule applies,
+  and a hint respelled in place is found again, as the diff-line reader finds it: through the CLI and the Action that
+  happens only past 1000 hunks in one file, because they read the copies only with their own `--unified=0` diff; a diff
+  with context lines matters only to a caller that passes `check()` its own diff and copies. A hint moved to another
+  file reads as added.
+- **A range widened without a new hint.** Removing an `ignore stop` and keeping its `ignore start` makes the range run to
+  the end of the file, and nothing is reported: the count of a reach cannot rise by a removal. Rewriting an
+  `ignore stop` as `ignore start` (the range then has no end), or moving an `ignore stop` further down so the range covers
+  more lines, is not reported either: the hints of a range are counted, not paired, and the lines between them are not
+  compared.
+- **A source file git shows as binary.** A JS/TS or Python source file that git shows as binary gives no TI13, although
+  the copies are read from the blobs, which ignore how git classes a file (section 6). git shows a file as binary when
+  `.gitattributes` gives it a `-diff` or `binary` attribute, and also when a NUL byte sits in its first 8000 bytes with
+  no attribute at all: a NUL inside a comment is valid JavaScript, so a `.ts` file holding one and an
+  `/* istanbul ignore file */` gives no TI13 with no `.gitattributes` change.
+- **A file whose copy is unknown.** A file whose base or head copy is unknown (it passed a cap of the read, was not a
+  blob or was not read, or git could not be read) is decided from the kept lines of the diff, as before: a removed marker
+  of the same text accounts for one added marker of the same file, the text compared after lower-casing and collapsing
+  white space (for the Python pragma, after removing white space and the colon, so `no cover` and `nocover` are one
+  marker). The same holds for every file when the diff did not come from local git (the GitHub compare API, the
+  Action's PR-number mode): the copies are read from local git only.
 - **A line-level hint in a new file is `warn`.** In a file the change adds (the diff shows it as new, not as a rename), a
   marker that reaches one line or one branch is `warn` in every mode: the Python pragma (coverage.py has no whole-file
   form), and an Istanbul, V8 or C8 hint whose word after `ignore` is `next` without a count, `if` or `else`. The code
@@ -1525,8 +1568,10 @@ TI13 reads the added and removed lines of JS/TS and Python source files that are
   added to an existing file keeps the mode's level. A pragma on a line that opens a block (`def`, `class`, `if`)
   leaves the whole block out of coverage, and `ignore next` before a function leaves the function out; in a new file
   that is still `warn`.
-- **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8); at most 20 signals are
-  given per file. A diff that reaches `check()` already parsed without kept text yields no TI13.
+- **Caps.** The fallback for a file whose copy is unknown reads kept text, capped at 5000 lines per file and 400
+  characters per line (section 8), so a hint past those caps in such a file is not seen, and the report names the file
+  with `TEST_INTEGRITY_TEXT_TRUNCATED`. At most 20 signals are given per file. A diff that reaches `check()` already
+  parsed without kept text yields no TI13.
 
 ### What TI08 misses
 
@@ -1680,13 +1725,15 @@ file and runs no test. It is a warning in every mode and never fails the check.
 
 The test-integrity signals that ship today (TI01, TI02, TI03, TI04, TI05, TI06, TI07, TI08, TI09, TI10, TI11, TI12,
 TI13, TI14, TI16 and TI17; TI15 is not emitted) read the added and removed lines of the diff, in files they recognise by name; TI02, TI05,
-TI06, TI07 and TI12 also read the text of the JavaScript, TypeScript and Python test files the change modifies, and TI09
-the text of the test-runner config files it touches, at the merge base and at `HEAD`. They do not run tests or read a file that the diff does not touch, and they judge the strength of an
+TI06, TI07 and TI12 also read the text of the JavaScript, TypeScript and Python test files the change modifies, TI09
+the text of the test-runner config files it touches, and TI13 the text of the JavaScript, TypeScript and Python source
+files the change adds, modifies or renames, at the merge base and at `HEAD`. They do not run tests or read a file that the diff does not touch, and they judge the strength of an
 assertion only from a fixed table of matchers (TI06). The accept label records that a reviewer who is not the author
 signed off a block finding. It cannot show that the reviewer read the tests, and it never adds a check. What each signal
 misses is listed under its own "What TIxx misses" heading above, and the accept label's limits under "What the accept
-label misses". A file whose changed lines run past 5000 is read only up to that point; the
-report names it with `TEST_INTEGRITY_TEXT_TRUNCATED` (section 8).
+label misses". A file whose changed lines run past 5000 is read only up to that point by the signals that read its diff
+lines; TI13 reads the whole text of a source file whose two copies are read; and the report still names the file with
+`TEST_INTEGRITY_TEXT_TRUNCATED` (section 8).
 
 The benchmark for what is not seen is Skylos's list of nine ways to hide a failing test. The nine cases are reproduced
 in vitest under `fixtures/skylos-nine/` and pinned by tests. The signals of v0.11.0 catch **8 of 9**.
@@ -3037,13 +3084,15 @@ that added it. What those numbers cannot tell:
 
 ## 8. Size limits
 
-Which inputs have a size limit, what it is, and what you see when it is passed. Four reads have caps
+Which inputs have a size limit, what it is, and what you see when it is passed. These reads have caps
 set by pharn-ci: the text of the test and test-config files (the last bullet), the text of the changed
 workflow files (read with the same caps, for TI11 and, under a policy, P13), the text of
 the JavaScript and TypeScript source modules a change modifies beside a JS/TS test file it removes a line
-of (read with the same caps, for TI02's subject-gone rule), and the manifests and lockfiles dependency
-safety reads (100 files, 32 MiB per file and per side). Every other input is limited by git, Node or
-GitHub alone.
+of (read with the same caps, for TI02's subject-gone rule), the text of the changed Python source files at
+`HEAD` (read with the same caps, for TI12, when a Python test file is indexed), the text of the changed
+JS/TS and Python source files at the merge base and at `HEAD` (read with the same caps, in a read of its
+own, for TI13), and the manifests and lockfiles dependency safety reads (100 files, 32 MiB per file and
+per side). Every other input is limited by git, Node or GitHub alone.
 
 - **The diff.** From local git (the CLI, and the Action when the checkout has the base) it is read
   line by line as git writes it, with no fixed limit. Memory holds the changed paths and their added
@@ -3051,7 +3100,9 @@ GitHub alone.
   per file and 400 characters per line (`textTruncated` marks a file cut at 5000 lines, `textLineCut` one with a cut
   line, below). The pytest config files
   (`pytest.ini`, `pyproject.toml`, `setup.cfg` and `tox.ini`) keep their text too, for TI08. A finding past the cut is not
-  seen. When a signal reads the cut file (a test file in JS/TS, Python or Go, a workflow, a modified `package.json`, a
+  seen. TI13 is the exception for a JavaScript, TypeScript or Python source file whose text at the merge base and at
+  `HEAD` is read (the opening paragraph): it counts the hints in that text, so a hint past the cut is still seen, and
+  `TEST_INTEGRITY_TEXT_TRUNCATED` still names the cut file. When a signal reads the cut file (a test file in JS/TS, Python or Go, a workflow, a modified `package.json`, a
   pytest config file, a source file or the pharn-ci config) and the file is not deleted, the report adds `TEST_INTEGRITY_TEXT_TRUNCATED`
   naming it (`warn`, or an error in mode `block` for every file it names, not only a modified test file), so a change
   cannot pass in silence by padding a file past the cut. A cut generated file that a signal reads (a generated source

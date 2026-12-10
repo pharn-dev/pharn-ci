@@ -1,0 +1,42 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "536d02e4cbcef9bf2146249eaaf9ec8daea28bcd7028c2d1e096e7da66426b09",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Checked live: the plan's reason for leaving the opening of 'What test integrity does not catch' alone is wrong. packages/core/test/ac-ti0717blk-docs.test.ts takes only the list items of that section that start with a backticked name (lines 162-172) and never reads the opening paragraph (docs/LIMITS.md:1618-1626), and no other test names that section. After the build that paragraph (signals that also read file text, with TI13 left out; a file past 5000 changed lines 'is read only up to that point') and the sentence 'A finding past the cut is not seen' in section 8's 'The diff.' bullet (LIMITS.md:2985-2990) would be false for a TI13 file whose copies are read, while the SPEC's scope says LIMITS.md states what TI13 now reads. The re-plan should add both edits to step 10 (docs/LIMITS.md is already a declared file) and drop the 'Docs not in scope' sentence about that section. For the 'The diff.' bullet, add a sentence and keep the existing wording: seven docs tests read section 8 (ac-cut-blocks-all-files-docs, ac-long-line-cut-docs, ac-tail-cap-docs, ac-simpler-pairing-limits-docs, ac-ti09cov-docs, ac-ti09eff-docs, ac-ti11pf-size-limits-docs), and the plan should say for each that its phrases stay, because a failing test outside the plan stops the run."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "Step 6 as written can weaken the narrowed test: packages/node-io/test/gather-subject-sources.test.ts:164-167 judges the subject read by the absence of any input naming src/math.ts, and an unguarded splice at index -1 would take out the last recorded input, which could be the very subject-read input the test exists to catch (AGENTS.md rule 4). The re-plan should have the step assert that the TI13 input was found (index at least 0) before it removes it, or use the per-case count the SPEC's Constraints allow; it must still not assert exactly one occurrence."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "Checked live at packages/cli/test/ac-secrets-cli.test.ts:86 and :107: the test title ends 'a repo with no scannable path makes no cat-file call' and the assertion message is 'no cat-file call'. With the TI13 read the plain repository run may call cat-file, so both would state something the test no longer checks. Step 6 names only the assertion change, and a build that follows it would leave the title as it is. The re-plan should have the step reword the title clause and the message to what is asserted (no cat-file input names an agent config path); the expectation and both A7 assertions stay, which the SPEC requires."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "replan",
+      "reason": "The SPEC's scope says the Action passes what gatherSources() returns, and the planned THREAT-MODEL row C12 says 'CLI and Action' with status enforced, but every planned test of the real read runs the CLI or gatherSources() alone. Checked live: packages/action/src/run.ts:486 does spread the gathered result, the parity test in packages/node-io/test filters on a fixed key list without the new key, and no test under packages/action/test names a gathered source input. The re-plan should add one new Action-side test file to Files and Steps (not an AC, like steps 8 and 9): run() over a real temporary repository with a local diff, as packages/action/test/ac-long-line-cut-action.test.ts already does, asserting a TI13 signal for a hint padded past character 400, with the hint built from parts."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "The sentence is the one the SPEC's Constraints tell the plan to state (SPEC.md:292-294, an owner decision, with no LIMITS entry), so the plan cannot soften it without going against the SPEC, and it sits in the plan's Risks section, not in a product document. The alignment it rests on is pinned in two halves by tests the plan already has: step 9's gather test reads both sides through gatherSources() on real git (the base side at the merge base, a rename at its old path), and AC-3 and AC-5 show at core level that a base copy holding the hint gives no finding. The reader that resolves the revisions (readTestSources) is reused unchanged. An end-to-end case where the base copy changes the result would be a further improvement, but the build does not need it."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "replan",
+      "reason": "The SPEC's scope and its never-fail-open constraint name two inputs that no planned core test gives to check(): an added file whose head copy is dropped or absent while copies are present (AC-7 has modified files only; step 7's run without copies takes a different branch), and a copies side that is the unavailable marker (AC-14 reaches it only through the CLI, with both sides unavailable). Each is a separate branch of the known-or-unknown decision in step 3. The re-plan should add both cases to a test file the plan already declares (packages/core/test/ti13-copies-fixtures.test.ts or a new case list beside it): an added file with its head copy dropped gives the diff-line reader's result with the new-file severities, and one side unavailable with the other side read gives today's findings for a modified file."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "proceed",
+      "reason": "A design preference, and the plan states its reason at PLAN.md:44. Checked live at packages/node-io/src/gatherSources.ts:431-459: readChangedSources logs whenever the base side is unavailable, which includes revisions that did not resolve, and the SPEC forbids a new log line in that case (fake-deps.ts, main.test.ts and exclude.test.ts must pass unchanged). Reusing it would mean adding an option to a helper that five other reads call; the plan instead repeats three early returns and one log line and leaves the shared helper untouched, which keeps those reads out of a change whose first run stopped on tests it had not listed. The build can carry the step out as written, and merging the two helpers later is possible without a behaviour change."
+    }
+  ]
+}

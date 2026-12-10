@@ -1,0 +1,12 @@
+diff --git a/src/two-hints-moved.ts b/src/two-hints-moved.ts
+index 1111111..2222222 100644
+--- a/src/two-hints-moved.ts
++++ b/src/two-hints-moved.ts
+@@ -2 +1,0 @@ export const a = 1;
+-/* c8 ignore next */ /* c8 ignore next */
+@@ -13,0 +13,2 @@ export const w10 = 10;
++/* c8 ignore next */
++f();
+@@ -23,0 +25,2 @@ export const w20 = 20;
++/* c8 ignore next */
++g();

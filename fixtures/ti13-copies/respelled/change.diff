@@ -1,0 +1,7 @@
+diff --git a/src/respelled.ts b/src/respelled.ts
+index 1111111..2222222 100644
+--- a/src/respelled.ts
++++ b/src/respelled.ts
+@@ -4 +4 @@ export function a() {
+-/* istanbul ignore next */
++// istanbul ignore next
