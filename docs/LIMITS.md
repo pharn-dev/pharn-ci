@@ -254,11 +254,13 @@ close). The rest of this list says what each reading misses, and says which read
   counts as moved. For a workflow with an unknown copy the added lines of the diff decide, a matching line elsewhere in
   the diff excuses a removed step there, and a line that is no step (a block of text under `env:`, a `with:` input)
   can excuse it too. A step removed from a workflow whose copies are read is kept only by a command more steps of a
-  read workflow run at `HEAD`, or by an added `run:` line (or a line of the block an added `run: |` or `run: >` opens)
-  of a workflow with an unknown copy: its other added lines keep nothing there, since a pull request decides which
-  copies are unknown (one YAML anchor is enough). A command added inside such a workflow's `run: |` block below an
-  unchanged `run:` line keeps nothing either, a known false block. A step added to a local reusable workflow under
-  `.github/workflows/` that the same diff adds or changes (one whose top-level `on:` names `workflow_call` and none of
+  read workflow run at `HEAD`, or by an added line whose key is `run` (or a line of the block an added `run: |` or
+  `run: >` opens) in a workflow with an unknown copy: its other added lines keep nothing there, since a pull request
+  decides which copies are unknown (one YAML anchor is enough). The line is keyed on the word `run` anywhere in that
+  file, not on a step's `run:`, so an `env:` variable or a `with:` input named `run`, or a `run:` line inside an `env:`
+  or `with:` block scalar, still keeps the step, as in the line reading. A command added inside such a workflow's
+  `run: |` block below an unchanged `run:` line keeps nothing, a known false block. A step added to a local reusable
+  workflow under `.github/workflows/` that the same diff adds or changes (one whose top-level `on:` names `workflow_call` and none of
   `pull_request`, `pull_request_target` or `push`) counts only when a job calls it (`uses: ./.github/workflows/test.yml`)
   in a workflow TI11 can read: an added line of the diff, or the head copy of a changed workflow. Moved into a reusable
   workflow that no readable job calls, the step is a removal and blocks; when the only caller is a workflow the diff
@@ -403,14 +405,18 @@ close). The rest of this list says what each reading misses, and says which read
   workflow that drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler
   workflow). A value of `on:` written as a block scalar names no event, so a copy that writes it loses its events.
 - **Matrix lists.** A list directly under `strategy.matrix`, a flow list (`[18, 20, 22]`) or a block list, that has
-  fewer items than the same key had at the merge base is a `warn`; a `exclude:` list that shrinks warns too, though it
-  means more combinations, and a matrix written as a flow mapping or an expression holds no list. A list outside
-  `strategy.matrix` (`branches`, `paths`, `types`, `runs-on`, a `with:` input) is no matrix. A list whose job has no
-  counterpart, or whose counterpart has no list under that key (a renamed job, swapped job ids), is compared with every
-  base list of the same key that lost its job the same way, and warns when it has fewer items than the largest. So a
-  list of another renamed or deleted job can give a `warn` too. An `exclude:` list that grows, which does narrow the matrix, gives nothing, and neither does a list
-  replaced by a scalar (`node: [18, 20]` to `node: 20`). In the line reading of a workflow with an unknown copy only a
-  one-line flow list that shrinks on the same key counts, and a block list is not read.
+  fewer distinct items than the same key had at the merge base is a `warn` (items are compared unquoted, so
+  `[22, '22', "22"]` is one); a `exclude:` list that shrinks warns too, though it means more combinations, and a matrix
+  written as a flow mapping or an expression holds no list. A list outside `strategy.matrix` (`branches`, `paths`,
+  `types`, `runs-on`, a `with:` input) is no matrix. A list whose job has no counterpart, or whose counterpart has no
+  list under that key (a renamed job, swapped job ids), is compared with every base list of the same key that lost its
+  job the same way, and warns when it has fewer items than the largest. So a list of another renamed or deleted job can
+  give a `warn` too. The line reading's rule is a floor: a one-line flow list under `strategy.matrix` that the diff
+  removes and one of the same key it adds with fewer distinct items warn even where the copies pair them otherwise (a
+  job keeping its id with a longer list while the tests move to a new job). An `exclude:` list that grows, which does
+  narrow the matrix, gives nothing, and neither does a list replaced by a scalar (`node: [18, 20]` to `node: 20`). In
+  the line reading of a workflow with an unknown copy only a one-line flow list that shrinks on the same key counts,
+  and a block list is not read.
 - **Needs policy.** A required-check job renamed and a `paths-ignore` widened over source need the list of required
   checks and the source paths from the app policy; they land with the policy work (E5), not here.
 - **Path filters on pull request triggers.** TI11 blocks a `pull_request` or `pull_request_target` filter that the pull

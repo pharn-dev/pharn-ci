@@ -32639,7 +32639,7 @@ function eventNames(value) {
 function freshMatrix(active) {
   return { active, strategyCol: null, inMatrix: false, matrixCol: null, list: null };
 }
-function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo) {
+function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo, body) {
   if (indent <= jobKeyCol) return;
   if (state.strategyCol === null) state.strategyCol = indent;
   if (indent < state.strategyCol) {
@@ -32669,9 +32669,9 @@ function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo) {
     state.list = null;
     if (kv.value !== "") {
       const items = flowItems(kv.value);
-      if (items !== null) job.matrix.set(kv.key, { line: lineNo, items: items.length });
+      if (items !== null) job.matrix.set(kv.key, { line: lineNo, items: new Set(items).size });
     } else {
-      state.list = { key: kv.key, line: lineNo, dashCol: null, items: 0 };
+      state.list = { key: kv.key, line: lineNo, dashCol: null, seen: /* @__PURE__ */ new Set() };
     }
     return;
   }
@@ -32680,8 +32680,8 @@ function trackMatrix(job, state, jobKeyCol, indent, isDash, kv, lineNo) {
   if (isDash) {
     if (list.dashCol === null) list.dashCol = indent;
     if (indent === list.dashCol) {
-      list.items += 1;
-      job.matrix.set(list.key, { line: list.line, items: list.items });
+      list.seen.add(kv === null ? unquote3(body.slice(1).trim()) : `\0${lineNo}`);
+      job.matrix.set(list.key, { line: list.line, items: list.seen.size });
     }
   } else if (list.dashCol === null) {
     state.list = null;
@@ -32840,7 +32840,7 @@ function read(text, wholeLines) {
       continue;
     }
     if (jobKey !== "steps") {
-      if (matrix.active) trackMatrix(job, matrix, jobKeyCol, indent, isDash, kv, lineNo);
+      if (matrix.active) trackMatrix(job, matrix, jobKeyCol, indent, isDash, kv, lineNo, body);
       const loc2 = jobKey === "permissions" ? GUARDED : jobLoc;
       place(loc2);
       block = blockFor(kv, loc2, null);
@@ -48712,6 +48712,23 @@ function runShapedLines(added) {
   }
   return shaped;
 }
+function lineMatrixShrink(added, removed) {
+  const removedFlows = /* @__PURE__ */ new Map();
+  for (const entry of removed) {
+    const flow = flowOf(entry.text);
+    if (flow !== null) removedFlows.set(flow.key, flow.items);
+  }
+  return added.find((entry) => {
+    const flow = flowOf(entry.text);
+    const before = flow === null ? void 0 : removedFlows.get(flow.key);
+    return flow !== null && before !== void 0 && flow.items.size < before.size;
+  });
+}
+function matrixLines(layout) {
+  const lines = /* @__PURE__ */ new Set();
+  for (const job of layout?.jobs.values() ?? []) for (const list of job.matrix.values()) lines.add(list.line);
+  return lines;
+}
 function detectTI11(diff, mode, sources) {
   const signals = [];
   for (const file of diff) {
@@ -48783,7 +48800,28 @@ function detectTI11(diff, mode, sources) {
   };
   const contextOf = inPlaceContexts(diff, sources);
   for (const lineFile of keyed) signals.push(...judgeLines(lineFile, pool, mode, contextOf(lineFile.file)));
-  for (const workflow of parsed) signals.push(...judgeParsed(workflow, parsedPool, mode, contextOf(workflow.file)));
+  for (const workflow of parsed) {
+    const found2 = judgeParsed(workflow, parsedPool, mode, contextOf(workflow.file));
+    if (!found2.some((signal2) => signal2.detail === SENTENCES2.matrix)) {
+      const hunks = workflow.file.hunks ?? [];
+      const headLists = matrixLines(workflow.head);
+      const baseLists = matrixLines(workflow.base);
+      const shrunk = lineMatrixShrink(
+        hunks.flatMap((hunk) => hunk.added).filter((entry) => headLists.has(entry.line)),
+        hunks.flatMap((hunk) => hunk.removed).filter((entry) => baseLists.has(entry.line))
+      );
+      if (shrunk !== void 0) {
+        found2.push({
+          id: "TI11",
+          severity: "warn",
+          path: workflow.file.path,
+          line: shrunk.line,
+          detail: SENTENCES2.matrix
+        });
+      }
+    }
+    signals.push(...found2);
+  }
   return signals.sort(
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail)
   );
@@ -48860,16 +48898,7 @@ function judgeLines({ file, added, removed, addedLineKeys, removedLineKeys }, po
   if (lostTrigger !== void 0 && !added.some((entry) => carriesPullRequestTrigger(entry.text))) {
     emit(mode, lostTrigger.line, SENTENCES2.trigger);
   }
-  const removedFlows = /* @__PURE__ */ new Map();
-  for (const entry of removed) {
-    const flow = flowOf(entry.text);
-    if (flow !== null) removedFlows.set(flow.key, flow.items);
-  }
-  const shrunk = added.find((entry) => {
-    const flow = flowOf(entry.text);
-    const before = flow === null ? void 0 : removedFlows.get(flow.key);
-    return flow !== null && before !== void 0 && flow.items.size < before.size;
-  });
+  const shrunk = lineMatrixShrink(added, removed);
   if (shrunk !== void 0) emit("warn", shrunk.line, SENTENCES2.matrix);
   const lenient = added.find(isLenient);
   if (lenient !== void 0) emit("warn", lenient.line, SENTENCES2.continueOnError);

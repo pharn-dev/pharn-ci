@@ -197,7 +197,7 @@ interface MatrixState {
   strategyCol: number | null;
   inMatrix: boolean;
   matrixCol: number | null;
-  list: { key: string; line: number; dashCol: number | null; items: number } | null;
+  list: { key: string; line: number; dashCol: number | null; seen: Set<string> } | null;
 }
 
 function freshMatrix(active: boolean): MatrixState {
@@ -206,8 +206,8 @@ function freshMatrix(active: boolean): MatrixState {
 
 /**
  * One line under a job-level `strategy:` key (nested deeper than the key, or a dash at its column). Records each list that
- * stands directly under `matrix:`: a flow list counts its items, a block list counts the `- ` lines at its first dash
- * column, so an item that is a mapping counts once.
+ * stands directly under `matrix:` with its number of distinct items: a flow list's items unquoted, a block list's scalar
+ * items at its first dash column unquoted, so `[22, '22', "22"]` is one item; an item that is a mapping counts once.
  */
 function trackMatrix(
   job: WorkflowJob,
@@ -217,6 +217,7 @@ function trackMatrix(
   isDash: boolean,
   kv: { key: string; value: string } | null,
   lineNo: number,
+  body: string,
 ): void {
   if (indent <= jobKeyCol) return;
   if (state.strategyCol === null) state.strategyCol = indent;
@@ -247,9 +248,9 @@ function trackMatrix(
     state.list = null;
     if (kv.value !== "") {
       const items = flowItems(kv.value);
-      if (items !== null) job.matrix.set(kv.key, { line: lineNo, items: items.length });
+      if (items !== null) job.matrix.set(kv.key, { line: lineNo, items: new Set(items).size });
     } else {
-      state.list = { key: kv.key, line: lineNo, dashCol: null, items: 0 };
+      state.list = { key: kv.key, line: lineNo, dashCol: null, seen: new Set() };
     }
     return;
   }
@@ -258,8 +259,9 @@ function trackMatrix(
   if (isDash) {
     if (list.dashCol === null) list.dashCol = indent;
     if (indent === list.dashCol) {
-      list.items += 1;
-      job.matrix.set(list.key, { line: list.line, items: list.items });
+      // A scalar item by its unquoted text; a mapping item (`- os: linux`) is one item of its own.
+      list.seen.add(kv === null ? unquote(body.slice(1).trim()) : `\u0000${lineNo}`);
+      job.matrix.set(list.key, { line: list.line, items: list.seen.size });
     }
   } else if (list.dashCol === null) {
     state.list = null;
@@ -437,7 +439,7 @@ function read(text: string, wholeLines: boolean): WorkflowLayout | null {
 
     if (jobKey !== "steps") {
       // A list item at the key's column, or a line nested under the job-level key.
-      if (matrix.active) trackMatrix(job, matrix, jobKeyCol, indent, isDash, kv, lineNo);
+      if (matrix.active) trackMatrix(job, matrix, jobKeyCol, indent, isDash, kv, lineNo, body);
       const loc = jobKey === "permissions" ? GUARDED : jobLoc;
       place(loc);
       block = blockFor(kv, loc, null);

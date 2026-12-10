@@ -46,9 +46,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   `continue-on-error: true` or a disabling `if:` on another step's line still is, as before. A removed test step is
   kept only by a test command more steps run at `HEAD` than at the merge base (or one a step of its own workflow gains),
   so swapping two steps' `id` or `name` hides nothing, and a workflow the reader cannot parse keeps a removed step of a
-  parsed one only by an added `run:` line; a matrix list that shrinks in a job whose id changes is compared with every
-  base list of the same key that lost its job. A workflow with a copy that cannot be read (no copy read, a copy past a cap, a
-  binary file, a shape the reader refuses) keeps the diff-line reading. No new message code or field;
+  parsed one only by an added line whose key is `run` (any such line in that file, as in the line reading); a matrix
+  list that shrinks in a job whose id changes is compared with every base list of the same key that lost its job,
+  items are counted once each, and the diff-line matrix rule is a floor. A workflow with a copy that cannot be read (no
+  copy read, a copy past a cap, a binary file, a shape the reader refuses) keeps the diff-line reading. No new message code or field;
   `docs/LIMITS.md`, `docs/THREAT-MODEL.md` residual 14 and `docs/checks/test-integrity.md` say what is read.
 
 ### Fixed

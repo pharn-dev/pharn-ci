@@ -41,6 +41,11 @@ const CASES: Record<string, Expected> = {
   // Fail closed: other.yml cannot be parsed (a YAML anchor), so only its added `run:` lines may keep ci.yml's step.
   "block-unknown-copy-env-text": [{ severity: "block", path: CI, line: 10, detail: TEST_STEP }],
   "pass-unknown-copy-run-block": [],
+  // Third gate review: the diff-line matrix rule is the parsed reading's floor (a job keeping its id with a longer list
+  // adopts the base list, so only the diff lines show the new job's shorter one), and items are counted once each.
+  "warn-matrix-decoy-keeps-id": [{ severity: "warn", path: CI, line: 15, detail: MATRIX }],
+  "warn-matrix-duplicate-items": [{ severity: "warn", path: CI, line: 8, detail: MATRIX }],
+  "warn-matrix-duplicate-block-items": [{ severity: "warn", path: CI, line: 8, detail: MATRIX }],
 };
 
 interface Side {

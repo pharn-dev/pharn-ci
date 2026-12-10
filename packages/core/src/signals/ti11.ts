@@ -1,4 +1,5 @@
 import { BINARY_CHANGES_DETAIL } from "../binaryDetails.js";
+import type { WorkflowLayout } from "../configChange/workflowLayout.js";
 import type { DiffFile, DiffLineText } from "../diff/unified.js";
 import type { TestIntegritySignal } from "../report.js";
 import type { TestSources } from "../testSources.js";
@@ -89,6 +90,31 @@ function runShapedLines(added: readonly DiffLineText[]): boolean[] {
     if (/^[|>]/.test(kv.value)) block = { col: kv.indent, last: entry.line };
   }
   return shaped;
+}
+
+/**
+ * The diff-line matrix rule: the first added one-line flow list whose key a removed flow list of the file also has, with
+ * fewer distinct items than that removed list (the last removed one of the key). The line reading's only matrix rule, and
+ * the floor of the parsed reading's, so that reading never misses a list this rule sees.
+ */
+function lineMatrixShrink(added: readonly DiffLineText[], removed: readonly DiffLineText[]): DiffLineText | undefined {
+  const removedFlows = new Map<string, Set<string>>();
+  for (const entry of removed) {
+    const flow = flowOf(entry.text);
+    if (flow !== null) removedFlows.set(flow.key, flow.items);
+  }
+  return added.find((entry) => {
+    const flow = flowOf(entry.text);
+    const before = flow === null ? undefined : removedFlows.get(flow.key);
+    return flow !== null && before !== undefined && flow.items.size < before.size;
+  });
+}
+
+/** The lines of the lists directly under a job's `strategy.matrix` in a parsed copy (none for an absent copy). */
+function matrixLines(layout: WorkflowLayout | null): Set<number> {
+  const lines = new Set<number>();
+  for (const job of layout?.jobs.values() ?? []) for (const list of job.matrix.values()) lines.add(list.line);
+  return lines;
 }
 
 /** One workflow file read by its diff lines, with the test keys of each of its lines. */
@@ -251,7 +277,31 @@ export function detectTI11(
   const contextOf = inPlaceContexts(diff, sources);
 
   for (const lineFile of keyed) signals.push(...judgeLines(lineFile, pool, mode, contextOf(lineFile.file)));
-  for (const workflow of parsed) signals.push(...judgeParsed(workflow, parsedPool, mode, contextOf(workflow.file)));
+  for (const workflow of parsed) {
+    const found = judgeParsed(workflow, parsedPool, mode, contextOf(workflow.file));
+    // The diff-line matrix rule is the parsed reading's floor: when the copies show no reduced list but the diff lines
+    // do (a job that keeps its id adopting the base list, say), the file still gets its one matrix warn. The floor reads
+    // only lines the copies place directly under a job's `strategy.matrix`, so a flow list under `with:` stays no matrix.
+    if (!found.some((signal) => signal.detail === SENTENCES.matrix)) {
+      const hunks = workflow.file.hunks ?? [];
+      const headLists = matrixLines(workflow.head);
+      const baseLists = matrixLines(workflow.base);
+      const shrunk = lineMatrixShrink(
+        hunks.flatMap((hunk) => hunk.added).filter((entry) => headLists.has(entry.line)),
+        hunks.flatMap((hunk) => hunk.removed).filter((entry) => baseLists.has(entry.line)),
+      );
+      if (shrunk !== undefined) {
+        found.push({
+          id: "TI11",
+          severity: "warn",
+          path: workflow.file.path,
+          line: shrunk.line,
+          detail: SENTENCES.matrix,
+        });
+      }
+    }
+    signals.push(...found);
+  }
   return signals.sort(
     (a, b) => byCodeUnit(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || byCodeUnit(a.detail, b.detail),
   );
@@ -354,16 +404,7 @@ function judgeLines(
     emit(mode, lostTrigger.line, SENTENCES.trigger);
   }
 
-  const removedFlows = new Map<string, Set<string>>();
-  for (const entry of removed) {
-    const flow = flowOf(entry.text);
-    if (flow !== null) removedFlows.set(flow.key, flow.items);
-  }
-  const shrunk = added.find((entry) => {
-    const flow = flowOf(entry.text);
-    const before = flow === null ? undefined : removedFlows.get(flow.key);
-    return flow !== null && before !== undefined && flow.items.size < before.size;
-  });
+  const shrunk = lineMatrixShrink(added, removed);
   if (shrunk !== undefined) emit("warn", shrunk.line, SENTENCES.matrix);
 
   const lenient = added.find(isLenient);

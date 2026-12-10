@@ -1,0 +1,13 @@
+on:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node:
+          - 22
+          - '22'
+          - "22"
+    steps:
+      - run: npm test
