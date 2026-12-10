@@ -27859,6 +27859,21 @@ function newFocus(base, head, added) {
   }
   return fresh;
 }
+function writtenFocus(base, head, added, removed) {
+  const moved = /* @__PURE__ */ new Map();
+  for (const record2 of base) {
+    if (!record2.statement || !removed.has(record2.line)) continue;
+    moved.set(focusKey(record2), (moved.get(focusKey(record2)) ?? 0) + 1);
+  }
+  const written = [];
+  for (const record2 of [...head].sort((a, b) => a.line - b.line)) {
+    if (!added.has(record2.line)) continue;
+    const left = moved.get(focusKey(record2)) ?? 0;
+    if (left > 0) moved.set(focusKey(record2), left - 1);
+    else written.push(record2);
+  }
+  return written;
+}
 function detectTI04(diff, mode, aliases, focus) {
   const signals = [];
   for (const file of diff) {
@@ -27867,8 +27882,13 @@ function detectTI04(diff, mode, aliases, focus) {
     const indexed = focus?.get(file.path);
     if (indexed !== void 0) {
       const added = /* @__PURE__ */ new Set();
-      for (const hunk of file.hunks) for (const entry of hunk.added) added.add(entry.line);
+      const removed2 = /* @__PURE__ */ new Set();
+      for (const hunk of file.hunks) {
+        for (const entry of hunk.added) added.add(entry.line);
+        for (const entry of hunk.removed) removed2.add(entry.line);
+      }
       const lines = new Set(newFocus(indexed.base, indexed.head, added).map((record2) => record2.line));
+      for (const record2 of writtenFocus(indexed.base, indexed.head, added, removed2)) lines.add(record2.line);
       for (const line of [...lines].sort((a, b) => a - b)) {
         signals.push({ id: "TI04", severity: mode, path: file.path, line, detail: DETAIL });
       }
@@ -42445,6 +42465,14 @@ function calleeChain(callee, sourceFile) {
   }
   return { root: current.text, members, prefixed: false };
 }
+function standsAlone(call) {
+  const parent = call.parent;
+  if (ts.isArrowFunction(parent)) return parent.body === call;
+  if (!ts.isExpressionStatement(parent)) return false;
+  const list = parent.parent;
+  if (ts.isSourceFile(list) || ts.isModuleBlock(list)) return true;
+  return ts.isBlock(list) && ts.isFunctionLike(list.parent);
+}
 function focusName(argument, each, sourceFile) {
   if (argument === void 0) return "";
   if ((ts.isStringLiteral(argument) || ts.isNoSubstitutionTemplateLiteral(argument)) && !each) {
@@ -42485,7 +42513,11 @@ function focusCall(call, sourceFile, aliases) {
   for (let parent = outer.parent; ts.isCallExpression(parent) && parent.expression === outer; parent = outer.parent) {
     outer = parent;
   }
-  return { kind, name: focusName(outer.arguments?.[0], each, sourceFile) };
+  return {
+    kind,
+    name: focusName(outer.arguments?.[0], each, sourceFile),
+    statement: standsAlone(outer)
+  };
 }
 
 // ../core/src/testIndex/mocks.ts
@@ -42588,6 +42620,7 @@ function walkTestFile(sourceFile, aliases) {
   const ranges = [];
   const imports = /* @__PURE__ */ new Set();
   const focus = [];
+  const focusMoves = [];
   const lineOf3 = (position) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
   const stack = [
     {
@@ -42650,7 +42683,10 @@ function walkTestFile(sourceFile, aliases) {
     }
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       const focused = focusCall(node, sourceFile, aliases);
-      if (focused !== null) focus.push({ ...focused, line: lineOf3(node.getStart(sourceFile)) });
+      if (focused !== null) {
+        focus.push({ kind: focused.kind, name: focused.name, line: lineOf3(node.getStart(sourceFile)) });
+        focusMoves.push({ statement: focused.statement });
+      }
     }
     if (ts.isCallExpression(node)) {
       const parent = node.parent;
@@ -42744,7 +42780,7 @@ function walkTestFile(sourceFile, aliases) {
       draft.guarded = "uncalled-function";
     }
   }
-  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result(), focus };
+  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result(), focus, focusMoves };
 }
 
 // ../core/src/testIndex/indexTestFile.ts
@@ -42795,6 +42831,7 @@ function indexTestFileWithImports(path, text) {
     imports: walked.imports,
     runner: walked.runner,
     focus: walked.focus,
+    focusMoves: walked.focusMoves,
     ...named.length === 0 ? {} : { aliases: named }
   };
 }
@@ -42945,7 +42982,8 @@ function indexTouchedTestFiles(diff, sources, python) {
       result = indexed2.result;
       imports = indexed2.imports;
       runner = indexed2.runner;
-      focus = indexed2.focus;
+      const moves = indexed2.focusMoves ?? [];
+      focus = indexed2.focus?.map((record2, i) => ({ ...record2, statement: moves[i]?.statement ?? false }));
       if (indexed2.aliases !== void 0 && indexed2.aliases.length > 0) aliases = new Map(indexed2.aliases);
     }
     const indexed = testsOf(result, imports, runner, aliases, focus);

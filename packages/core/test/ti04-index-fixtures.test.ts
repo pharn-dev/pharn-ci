@@ -25,6 +25,8 @@ interface Case {
 // removes another binding of an alias name reads a focus the base already had through it as added), so a later fix
 // changes this expectation on purpose. "block-index-copy-same-name" is PR 363's review case: a focus the base has only in
 // a helper called with its flag off does not hide a new focus of the same kind and name, because the counts are compared.
+// The "block-index-dead-*" cases are the re-review's: a base focus that never ran is dropped and a live one of the same
+// kind and name is written on an added line, so the counts match and the added-line rule decides.
 const CASES: Case[] = [
   { name: "block-index-after-statement", lines: [1] },
   { name: "block-index-wrapped-call", lines: [1] },
@@ -32,9 +34,17 @@ const CASES: Case[] = [
   { name: "block-index-alias-other-binding-removed", lines: [2] },
   { name: "block-index-copy-same-name", lines: [7] },
   { name: "block-index-callee-shapes", lines: [2, 3, 4, 5, 6, 7, 8, 10] },
+  { name: "block-index-dead-helper-rewritten", lines: [8] },
+  { name: "block-index-dead-helper-deleted", lines: [4] },
+  { name: "block-index-dead-and-removed", lines: [3] },
+  { name: "block-index-dead-commented-out", lines: [8] },
+  { name: "block-index-dead-alias-unfocused", lines: [7] },
+  { name: "block-index-dead-renamed-file", lines: [2] },
+  { name: "block-index-dead-long-name", lines: [2] },
   { name: "pass-index-template-literal", lines: [] },
   { name: "pass-index-focus-reformatted", lines: [] },
   { name: "pass-index-focus-moved", lines: [] },
+  { name: "pass-index-focus-line-moved", lines: [] },
 ];
 
 const byPath = (a: TestSourceFile, b: TestSourceFile) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);

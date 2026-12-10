@@ -2,7 +2,7 @@ import type { DiffFile } from "../diff/unified.js";
 import type { TestIndexUnavailable } from "../report.js";
 import { type SourceLanguage, sourceLanguage } from "../sourceLanguage.js";
 import { isTestFile } from "../testFiles.js";
-import type { TestFocus } from "../testIndex/focus.js";
+import type { FocusRecord } from "../testIndex/focus.js";
 import { indexTestFileWithImports } from "../testIndex/indexTestFile.js";
 import type { PythonTestIndex } from "../testIndex/pythonSides.js";
 import type { PythonIndexFile } from "../testIndex/pythonTypes.js";
@@ -126,7 +126,7 @@ export interface TouchedTests {
    * with no comparison (`notRun`) have no entry. Only TI04 reads it, and a file without an entry keeps TI04's line reader.
    * Absent when empty, and never in the report.
    */
-  jsFocus?: ReadonlyMap<string, { base: readonly TestFocus[]; head: readonly TestFocus[] }>;
+  jsFocus?: ReadonlyMap<string, { base: readonly FocusRecord[]; head: readonly FocusRecord[] }>;
 }
 
 type SideIndex =
@@ -141,7 +141,7 @@ type SideIndex =
       /** The alias map of a parsed JS/TS file that has one; undefined for Python, a refused side and no alias. */
       aliases: ReadonlyMap<string, string> | undefined;
       /** The focusing calls of a parsed JS/TS file; undefined for Python and for a refused side. */
-      focus: readonly TestFocus[] | undefined;
+      focus: readonly FocusRecord[] | undefined;
     }
   | { ok: false; reason: string; hadText: boolean; fromPythonIndex: boolean };
 
@@ -165,7 +165,7 @@ function testsOf(
   imports: string[] | undefined,
   runner: RunnerNames | undefined,
   aliases: ReadonlyMap<string, string> | undefined,
-  focus: readonly TestFocus[] | undefined,
+  focus: readonly FocusRecord[] | undefined,
 ): SideIndex {
   return result.parsed
     ? {
@@ -386,7 +386,7 @@ export function indexTouchedTestFiles(
     let imports: string[] | undefined;
     let runner: RunnerNames | undefined;
     let aliases: ReadonlyMap<string, string> | undefined;
-    let focus: readonly TestFocus[] | undefined;
+    let focus: readonly FocusRecord[] | undefined;
     let fromPython = false;
     if (language === "py") {
       if (pythonSide.unavailable !== null) {
@@ -402,7 +402,8 @@ export function indexTouchedTestFiles(
       result = indexed.result;
       imports = indexed.imports;
       runner = indexed.runner;
-      focus = indexed.focus;
+      const moves = indexed.focusMoves ?? [];
+      focus = indexed.focus?.map((record, i): FocusRecord => ({ ...record, statement: moves[i]?.statement ?? false }));
       if (indexed.aliases !== undefined && indexed.aliases.length > 0) aliases = new Map(indexed.aliases);
     }
     const indexed = testsOf(result, imports, runner, aliases, focus);
@@ -411,7 +412,7 @@ export function indexTouchedTestFiles(
     return indexed.ok ? indexed : { ...indexed, fromPythonIndex: fromPython };
   };
 
-  const jsFocus = new Map<string, { base: readonly TestFocus[]; head: readonly TestFocus[] }>();
+  const jsFocus = new Map<string, { base: readonly FocusRecord[]; head: readonly FocusRecord[] }>();
   const pairs: ComparedTestFile[] = [];
   const unavailable: UncomparedTestFile[] = [];
   const headOnly: AddedTestFile[] = [];

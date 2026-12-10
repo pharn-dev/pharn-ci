@@ -32,6 +32,19 @@ export interface TestFocus {
   line: number;
 }
 
+/**
+ * What TI04 reads to tell a moved or edited focus from a new one, kept beside each `TestFocus` (`walkTestFile`'s
+ * `focusMoves`): `statement` is whether the outermost call of the callee chain stands as a statement of its own at the
+ * top level, in a namespace or directly in a function body (or is a concise arrow body), never under a condition, a
+ * loop, an operator or inside another expression. Only TI04 reads it.
+ */
+export interface FocusMove {
+  statement: boolean;
+}
+
+/** A focusing call with what TI04 reads to tell a move: the records of `TouchedTests.jsFocus`. */
+export interface FocusRecord extends TestFocus, FocusMove {}
+
 /** The roots whose focus is a suite. */
 const DESCRIBE_ROOTS: ReadonlySet<string> = new Set(["describe", "context", "fdescribe"]);
 
@@ -99,6 +112,19 @@ function calleeChain(
 }
 
 /**
+ * Whether a call stands as a statement of its own where it always runs when its scope does (`FocusMove.statement`): an
+ * expression statement at the top level, in a namespace body or directly in a function body, or a concise arrow body.
+ */
+function standsAlone(call: ts.Expression): boolean {
+  const parent = call.parent;
+  if (ts.isArrowFunction(parent)) return parent.body === call;
+  if (!ts.isExpressionStatement(parent)) return false;
+  const list = parent.parent;
+  if (ts.isSourceFile(list) || ts.isModuleBlock(list)) return true;
+  return ts.isBlock(list) && ts.isFunctionLike(list.parent);
+}
+
+/**
  * The name of a focusing call: the block index's name of its first argument (`nameFromArgument`), except that the
  * argument's source is read only up to `MAX_FOCUS_NAME_SOURCE_CHARS`.
  */
@@ -136,7 +162,8 @@ function focusName(argument: ts.Expression | undefined, each: boolean, sourceFil
  * only when that token is `only` (an `x` head never is).
  *
  * The name is that of the outermost call of the callee chain (`it.only.each(t)("n", fn)` is named after `"n"`), read
- * from at most `MAX_FOCUS_NAME_SOURCE_CHARS` characters of the argument. An alias is read under the binding count of
+ * from at most `MAX_FOCUS_NAME_SOURCE_CHARS` characters of the argument. `statement` is the call's `FocusMove`, read
+ * from the same outermost call. An alias is read under the binding count of
  * `readConstAliases`, made on each side's own text, which `docs/LIMITS.md` names as a source of false signals for TI04.
  * Every `ts.` value is read inside a function, never at module level: the Action loads TypeScript lazily.
  */
@@ -144,7 +171,7 @@ export function focusCall(
   call: ts.CallExpression | ts.NewExpression,
   sourceFile: ts.SourceFile,
   aliases?: ReadonlyMap<string, ConstAlias>,
-): { kind: TestFocus["kind"]; name: string } | null {
+): ({ kind: TestFocus["kind"]; name: string } & FocusMove) | null {
   const chain = calleeChain(call.expression, sourceFile);
   if (chain === null) return null;
   let root = chain.root;
@@ -174,5 +201,9 @@ export function focusCall(
   for (let parent = outer.parent; ts.isCallExpression(parent) && parent.expression === outer; parent = outer.parent) {
     outer = parent;
   }
-  return { kind, name: focusName(outer.arguments?.[0], each, sourceFile) };
+  return {
+    kind,
+    name: focusName(outer.arguments?.[0], each, sourceFile),
+    statement: standsAlone(outer),
+  };
 }
