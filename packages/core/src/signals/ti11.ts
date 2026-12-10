@@ -186,9 +186,11 @@ export function detectTI11(
     if (!excusing.has(file.path)) continue;
     for (const keys of addedLineKeys) for (const key of keys) keptKeys.add(key);
   }
+  // A parsed file adds only the keys more of its head steps run than its base steps: swapping two steps' `id` or `name`
+  // re-pairs them but adds none, so it keeps no removed step elsewhere.
   for (const workflow of parsed) {
     if (!excusing.has(workflow.file.path)) continue;
-    for (const key of workflow.addedKeys) keptKeys.add(key);
+    for (const key of workflow.netAddedKeys) keptKeys.add(key);
   }
   const pool: TI11Pool = {
     addedKeys,

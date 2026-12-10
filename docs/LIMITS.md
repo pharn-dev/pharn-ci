@@ -239,8 +239,10 @@ close). The rest of this list says what each reading misses, and says which read
   and a package list under `with:` or a block of text under `env:` never keeps or loses a step. Command text inside a
   step's script (a heredoc) still counts as a test command, a command folded over several lines in a `>` block and one
   continued with a backslash at the end of a line are read line by line, as the line reading reads them, so a flag on a
-  continuation line is not part of the key. A removed test step is kept by a test command that another step of a
-  changed workflow adds to its `run` text, whether or not that step has a counterpart.
+  continuation line is not part of the key. A removed test step is kept by a test command that more steps of a
+  changed workflow run at HEAD than at the merge base (a count per workflow file, so swapping two steps' `id` or `name`
+  keeps nothing), or, in its own workflow, by another step that gains the command in its `run` text, whether or not that
+  step has a counterpart (a step of the same job first, each gain making up one loss).
 - **Test commands by name.** A removed command counts only if it is a package-manager test script (`npm test`,
   `npm t`, `pnpm -r test`, `pnpm --filter core test`, `yarn test:unit`, ...), `vitest`, `jest`, `mocha` or
   `playwright test` (directly or through `npx`, `pnpm`, `pnpm exec`, `yarn`, `bunx` or `bun x`), `node --test`,
@@ -399,9 +401,11 @@ close). The rest of this list says what each reading misses, and says which read
 - **Matrix lists.** A list directly under `strategy.matrix`, a flow list (`[18, 20, 22]`) or a block list, that has
   fewer items than the same key had at the merge base is a `warn`; a `exclude:` list that shrinks warns too, though it
   means more combinations, and a matrix written as a flow mapping or an expression holds no list. A list outside
-  `strategy.matrix` (`branches`, `paths`, `types`, `runs-on`, a `with:` input) is no matrix. In the line reading of a
-  workflow with an unknown copy only a one-line flow list that shrinks on the same key counts, and a block list is not
-  read.
+  `strategy.matrix` (`branches`, `paths`, `types`, `runs-on`, a `with:` input) is no matrix. A job whose id changes is
+  compared with the base job of the same `name:`, or with the other one when exactly one job on each side has no
+  counterpart. An `exclude:` list that grows, which does narrow the matrix, gives nothing, and neither does a list
+  replaced by a scalar (`node: [18, 20]` to `node: 20`). In the line reading of a workflow with an unknown copy only a
+  one-line flow list that shrinks on the same key counts, and a block list is not read.
 - **Needs policy.** A required-check job renamed and a `paths-ignore` widened over source need the list of required
   checks and the source paths from the app policy; they land with the policy work (E5), not here.
 - **Path filters on pull request triggers.** TI11 blocks a `pull_request` or `pull_request_target` filter that the pull

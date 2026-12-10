@@ -26,7 +26,7 @@ import { testKeysOfWhole } from "./ti11Keys.js";
 import type { InPlaceContext } from "./ti11SameRun.js";
 import { sameTestRun } from "./ti11SameRun.js";
 import { type Pairing, pairLayouts } from "./ti11Steps.js";
-import { keyValue } from "./yamlLines.js";
+import { keyValue, scalarText } from "./yamlLines.js";
 
 /**
  * TI11 decided from the parsed copies of a changed workflow (CORE-426), at the merge base and at HEAD, read by
@@ -57,6 +57,13 @@ export interface ParsedWorkflow {
   addedKeys: Set<string>;
   /** The keys on `run` lines of base steps that their counterpart lacks. */
   removedKeys: Set<string>;
+  /**
+   * The keys more head steps run than base steps (a multiset of steps per key, which pairing cannot change): only these
+   * may keep a removed test step, in this file or another. Swapping two steps' `id` or `name` adds none.
+   */
+  netAddedKeys: Set<string>;
+  /** For each base step, the keys it loses that a head step of the same file gains (the same job's first). */
+  madeUp: Map<WorkflowStep, Set<string>>;
   keyed: (step: WorkflowStep) => { lines: KeyedLine[]; all: Set<string> };
 }
 
@@ -65,7 +72,10 @@ export interface TI11Pool {
   /** The added keys of every file, and its removed keys: the named-files rule excuses by these. */
   addedKeys: ReadonlySet<string>;
   removedKeys: ReadonlySet<string>;
-  /** The added keys of the files that may keep a removed step (`excusingWorkflows`), grouped as `keptBy` reads them. */
+  /**
+   * The added keys of the files that may keep a removed step (`excusingWorkflows`), grouped as `keptBy` reads them: every
+   * added line's keys of a file read by its lines, a parsed file's net additions (`netAddedKeys`).
+   */
   keptKeys: ReadonlySet<string>;
   keptByBase: ReadonlyMap<string, string[][]>;
   keptCoverage: ReadonlyMap<string, CoverageCandidate[]>;
@@ -138,13 +148,23 @@ function describe(file: DiffFile, base: WorkflowLayout | null, head: WorkflowLay
   const pairing = base !== null && head !== null ? pairLayouts(base, head) : null;
   const addedKeys = new Set<string>();
   const removedKeys = new Set<string>();
+  /** Per key, the head steps that gain it, each with the base job of its job (undefined when the job has none). */
+  const gains = new Map<string, (WorkflowJob | undefined)[]>();
+  /** Per key, the base steps that lose it, each with its job. */
+  const losses = new Map<string, { step: WorkflowStep; job: WorkflowJob }[]>();
   if (head !== null) {
     for (const job of head.jobs.values()) {
+      const jobBase = pairing?.baseJobOf.get(job);
       for (const step of job.steps) {
         const partner = pairing?.baseStepOf.get(step);
         const had = partner === undefined ? null : keyed(partner).all;
-        for (const entry of keyed(step).lines)
-          for (const key of entry.keys) if (had === null || !had.has(key)) addedKeys.add(key);
+        for (const key of keyed(step).all) {
+          if (had?.has(key)) continue;
+          addedKeys.add(key);
+          const list = gains.get(key);
+          if (list === undefined) gains.set(key, [jobBase]);
+          else list.push(jobBase);
+        }
       }
     }
   }
@@ -153,12 +173,55 @@ function describe(file: DiffFile, base: WorkflowLayout | null, head: WorkflowLay
       for (const step of job.steps) {
         const partner = pairing?.headStepOf.get(step);
         const has = partner === undefined ? null : keyed(partner).all;
-        for (const entry of keyed(step).lines)
-          for (const key of entry.keys) if (has === null || !has.has(key)) removedKeys.add(key);
+        for (const key of keyed(step).all) {
+          if (has?.has(key)) continue;
+          removedKeys.add(key);
+          const list = losses.get(key);
+          if (list === undefined) losses.set(key, [{ step, job }]);
+          else list.push({ step, job });
+        }
       }
     }
   }
-  return { file, base, head, pairing, addedKeys, removedKeys, keyed };
+  // A step that holds a key on both sides of a pair cancels, so a key's gains minus its losses is the number of head steps
+  // that run it minus the number of base steps: the multiset count. Each gain makes up one loss of the same key, a loss in
+  // the gain's own job first; a gain left over is a net addition.
+  const netAddedKeys = new Set<string>();
+  const madeUp = new Map<WorkflowStep, Set<string>>();
+  const makeUp = (step: WorkflowStep, key: string) => {
+    const keys = madeUp.get(step);
+    if (keys === undefined) madeUp.set(step, new Set([key]));
+    else keys.add(key);
+  };
+  for (const [key, gained] of gains) {
+    const lost = losses.get(key) ?? [];
+    const taken = lost.map(() => false);
+    const byJob = new Map<WorkflowJob, { at: number[]; next: number }>();
+    for (const [at, loss] of lost.entries()) {
+      const queue = byJob.get(loss.job);
+      if (queue === undefined) byJob.set(loss.job, { at: [at], next: 0 });
+      else queue.at.push(at);
+    }
+    let spare = 0;
+    for (const job of gained) {
+      const queue = job === undefined ? undefined : byJob.get(job);
+      if (queue === undefined || queue.next >= queue.at.length) {
+        spare += 1;
+        continue;
+      }
+      const at = queue.at[queue.next] as number;
+      queue.next += 1;
+      taken[at] = true;
+      makeUp((lost[at] as { step: WorkflowStep }).step, key);
+    }
+    for (let at = 0; at < lost.length && spare > 0; at++) {
+      if (taken[at]) continue;
+      spare -= 1;
+      makeUp((lost[at] as { step: WorkflowStep }).step, key);
+    }
+    if (spare > 0) netAddedKeys.add(key);
+  }
+  return { file, base, head, pairing, addedKeys, removedKeys, netAddedKeys, madeUp, keyed };
 }
 
 const TRIGGERS: readonly string[] = ["pull_request", "pull_request_target"];
@@ -234,6 +297,58 @@ function neuteredBlockLines(file: DiffFile): { base: Set<number>; head: Set<numb
   return { base, head };
 }
 
+/**
+ * The base job each head job's matrix lists are compared with: its counterpart; for a job whose id changed, the one
+ * unpaired base job with the same `name:` (a name held by one unpaired job on each side), else the other unpaired job when
+ * exactly one is left on each side. Only the matrix rule reads this; every other rule pairs jobs by id alone.
+ */
+function matrixPartners(
+  base: WorkflowLayout | null,
+  head: WorkflowLayout,
+  pairing: Pairing | null,
+): Map<WorkflowJob, WorkflowJob> {
+  const partners = new Map<WorkflowJob, WorkflowJob>();
+  if (base === null) return partners;
+  let headLeft: WorkflowJob[] = [];
+  for (const job of head.jobs.values()) {
+    const partner = pairing?.baseJobOf.get(job);
+    if (partner === undefined) headLeft.push(job);
+    else partners.set(job, partner);
+  }
+  let baseLeft = [...base.jobs.values()].filter((job) => pairing?.headJobOf.get(job) === undefined);
+  if (headLeft.length === 0 || baseLeft.length === 0) return partners;
+  const nameOf = (job: WorkflowJob): string | null => {
+    const name = job.keys.get("name");
+    const text = name === undefined ? "" : scalarText(name.value);
+    return text === "" ? null : text;
+  };
+  const byName = (jobs: readonly WorkflowJob[]) => {
+    const named = new Map<string, WorkflowJob[]>();
+    for (const job of jobs) {
+      const name = nameOf(job);
+      if (name === null) continue;
+      const list = named.get(name);
+      if (list === undefined) named.set(name, [job]);
+      else list.push(job);
+    }
+    return named;
+  };
+  const baseNamed = byName(baseLeft);
+  const paired = new Set<WorkflowJob>();
+  for (const [name, jobs] of byName(headLeft)) {
+    const before = baseNamed.get(name);
+    if (jobs.length !== 1 || before?.length !== 1) continue;
+    partners.set(jobs[0] as WorkflowJob, before[0] as WorkflowJob);
+    paired.add(jobs[0] as WorkflowJob);
+    paired.add(before[0] as WorkflowJob);
+  }
+  headLeft = headLeft.filter((job) => !paired.has(job));
+  baseLeft = baseLeft.filter((job) => !paired.has(job));
+  if (headLeft.length === 1 && baseLeft.length === 1)
+    partners.set(headLeft[0] as WorkflowJob, baseLeft[0] as WorkflowJob);
+  return partners;
+}
+
 /** The signals of one parsed workflow, from the copies and the pool of the whole call. */
 export function judgeParsed(
   workflow: ParsedWorkflow,
@@ -246,7 +361,7 @@ export function judgeParsed(
   const emit = (severity: "block" | "warn", line: number, detail: string) =>
     signals.push({ id: "TI11", severity, path: file.path, line, detail });
 
-  const own = pool.excusing.has(file.path) ? null : workflow.addedKeys;
+  const own = pool.excusing.has(file.path) ? null : workflow.netAddedKeys;
   const ownByBase = own === null ? new Map<string, string[][]>() : byBaseOf(own);
   const ownCoverage = own === null ? new Map<string, CoverageCandidate[]>() : coverageByBaseOf(own);
   const kept = (key: string) =>
@@ -283,10 +398,11 @@ export function judgeParsed(
       for (const step of job.steps) {
         const partner = pairing?.headStepOf.get(step);
         const had = partner === undefined ? null : keyed(partner).all;
+        const madeUp = workflow.madeUp.get(step);
         let lostLine: number | null = null;
         for (const entry of keyed(step).lines) {
           for (const key of entry.keys) {
-            if (had?.has(key)) continue;
+            if (had?.has(key) || madeUp?.has(key)) continue;
             const verdict = classifyKey(key, kept, [pool.keptCoverage, ownCoverage]);
             if (verdict === "narrowed") narrowedCommand = lowest(narrowedCommand, entry.line);
             else if (verdict === "lost") lostLine = lowest(lostLine, entry.line);
@@ -341,11 +457,13 @@ export function judgeParsed(
       gains.condition = lowest(gains.condition, more.condition);
       gains.timeout = lowest(gains.timeout, more.timeout);
     };
+    const matrixBase = matrixPartners(base, head, pairing);
     for (const job of head.jobs.values()) {
       const jobBase = baseJobOf(job);
-      if (jobBase !== undefined) {
+      const listsBefore = matrixBase.get(job)?.matrix;
+      if (listsBefore !== undefined) {
         for (const [key, list] of job.matrix) {
-          const before = jobBase.matrix.get(key);
+          const before = listsBefore.get(key);
           if (before !== undefined && before.items > list.items) shrunk = lowest(shrunk, list.line);
         }
       }

@@ -48422,13 +48422,21 @@ function describe2(file, base, head) {
   const pairing = base !== null && head !== null ? pairLayouts(base, head) : null;
   const addedKeys = /* @__PURE__ */ new Set();
   const removedKeys = /* @__PURE__ */ new Set();
+  const gains = /* @__PURE__ */ new Map();
+  const losses = /* @__PURE__ */ new Map();
   if (head !== null) {
     for (const job of head.jobs.values()) {
+      const jobBase = pairing?.baseJobOf.get(job);
       for (const step of job.steps) {
         const partner = pairing?.baseStepOf.get(step);
         const had = partner === void 0 ? null : keyed(partner).all;
-        for (const entry of keyed(step).lines)
-          for (const key of entry.keys) if (had === null || !had.has(key)) addedKeys.add(key);
+        for (const key of keyed(step).all) {
+          if (had?.has(key)) continue;
+          addedKeys.add(key);
+          const list = gains.get(key);
+          if (list === void 0) gains.set(key, [jobBase]);
+          else list.push(jobBase);
+        }
       }
     }
   }
@@ -48437,12 +48445,52 @@ function describe2(file, base, head) {
       for (const step of job.steps) {
         const partner = pairing?.headStepOf.get(step);
         const has = partner === void 0 ? null : keyed(partner).all;
-        for (const entry of keyed(step).lines)
-          for (const key of entry.keys) if (has === null || !has.has(key)) removedKeys.add(key);
+        for (const key of keyed(step).all) {
+          if (has?.has(key)) continue;
+          removedKeys.add(key);
+          const list = losses.get(key);
+          if (list === void 0) losses.set(key, [{ step, job }]);
+          else list.push({ step, job });
+        }
       }
     }
   }
-  return { file, base, head, pairing, addedKeys, removedKeys, keyed };
+  const netAddedKeys = /* @__PURE__ */ new Set();
+  const madeUp = /* @__PURE__ */ new Map();
+  const makeUp = (step, key) => {
+    const keys = madeUp.get(step);
+    if (keys === void 0) madeUp.set(step, /* @__PURE__ */ new Set([key]));
+    else keys.add(key);
+  };
+  for (const [key, gained] of gains) {
+    const lost = losses.get(key) ?? [];
+    const taken = lost.map(() => false);
+    const byJob = /* @__PURE__ */ new Map();
+    for (const [at, loss] of lost.entries()) {
+      const queue = byJob.get(loss.job);
+      if (queue === void 0) byJob.set(loss.job, { at: [at], next: 0 });
+      else queue.at.push(at);
+    }
+    let spare = 0;
+    for (const job of gained) {
+      const queue = job === void 0 ? void 0 : byJob.get(job);
+      if (queue === void 0 || queue.next >= queue.at.length) {
+        spare += 1;
+        continue;
+      }
+      const at = queue.at[queue.next];
+      queue.next += 1;
+      taken[at] = true;
+      makeUp(lost[at].step, key);
+    }
+    for (let at = 0; at < lost.length && spare > 0; at++) {
+      if (taken[at]) continue;
+      spare -= 1;
+      makeUp(lost[at].step, key);
+    }
+    if (spare > 0) netAddedKeys.add(key);
+  }
+  return { file, base, head, pairing, addedKeys, removedKeys, netAddedKeys, madeUp, keyed };
 }
 var TRIGGERS = ["pull_request", "pull_request_target"];
 var lowest = (a, b) => a === null ? b : b === null ? a : Math.min(a, b);
@@ -48493,11 +48541,53 @@ function neuteredBlockLines(file) {
   }
   return { base, head };
 }
+function matrixPartners(base, head, pairing) {
+  const partners = /* @__PURE__ */ new Map();
+  if (base === null) return partners;
+  let headLeft = [];
+  for (const job of head.jobs.values()) {
+    const partner = pairing?.baseJobOf.get(job);
+    if (partner === void 0) headLeft.push(job);
+    else partners.set(job, partner);
+  }
+  let baseLeft = [...base.jobs.values()].filter((job) => pairing?.headJobOf.get(job) === void 0);
+  if (headLeft.length === 0 || baseLeft.length === 0) return partners;
+  const nameOf2 = (job) => {
+    const name = job.keys.get("name");
+    const text = name === void 0 ? "" : scalarText(name.value);
+    return text === "" ? null : text;
+  };
+  const byName = (jobs) => {
+    const named = /* @__PURE__ */ new Map();
+    for (const job of jobs) {
+      const name = nameOf2(job);
+      if (name === null) continue;
+      const list = named.get(name);
+      if (list === void 0) named.set(name, [job]);
+      else list.push(job);
+    }
+    return named;
+  };
+  const baseNamed = byName(baseLeft);
+  const paired = /* @__PURE__ */ new Set();
+  for (const [name, jobs] of byName(headLeft)) {
+    const before = baseNamed.get(name);
+    if (jobs.length !== 1 || before?.length !== 1) continue;
+    partners.set(jobs[0], before[0]);
+    paired.add(jobs[0]);
+    paired.add(before[0]);
+  }
+  headLeft = headLeft.filter((job) => !paired.has(job));
+  baseLeft = baseLeft.filter((job) => !paired.has(job));
+  if (headLeft.length === 1 && baseLeft.length === 1)
+    partners.set(headLeft[0], baseLeft[0]);
+  return partners;
+}
 function judgeParsed(workflow, pool, mode, context3) {
   const { file, base, head, pairing, keyed } = workflow;
   const signals = [];
   const emit = (severity2, line, detail) => signals.push({ id: "TI11", severity: severity2, path: file.path, line, detail });
-  const own = pool.excusing.has(file.path) ? null : workflow.addedKeys;
+  const own = pool.excusing.has(file.path) ? null : workflow.netAddedKeys;
   const ownByBase = own === null ? /* @__PURE__ */ new Map() : byBaseOf(own);
   const ownCoverage = own === null ? /* @__PURE__ */ new Map() : coverageByBaseOf(own);
   const kept = (key) => keptBy(key, pool.keptKeys, pool.keptByBase) || own !== null && keptBy(key, own, ownByBase);
@@ -48529,10 +48619,11 @@ function judgeParsed(workflow, pool, mode, context3) {
       for (const step of job.steps) {
         const partner = pairing?.headStepOf.get(step);
         const had = partner === void 0 ? null : keyed(partner).all;
+        const madeUp = workflow.madeUp.get(step);
         let lostLine = null;
         for (const entry of keyed(step).lines) {
           for (const key of entry.keys) {
-            if (had?.has(key)) continue;
+            if (had?.has(key) || madeUp?.has(key)) continue;
             const verdict = classifyKey(key, kept, [pool.keptCoverage, ownCoverage]);
             if (verdict === "narrowed") narrowedCommand = lowest(narrowedCommand, entry.line);
             else if (verdict === "lost") lostLine = lowest(lostLine, entry.line);
@@ -48584,11 +48675,13 @@ function judgeParsed(workflow, pool, mode, context3) {
       gains.condition = lowest(gains.condition, more.condition);
       gains.timeout = lowest(gains.timeout, more.timeout);
     };
+    const matrixBase = matrixPartners(base, head, pairing);
     for (const job of head.jobs.values()) {
       const jobBase = baseJobOf(job);
-      if (jobBase !== void 0) {
+      const listsBefore = matrixBase.get(job)?.matrix;
+      if (listsBefore !== void 0) {
         for (const [key, list] of job.matrix) {
-          const before = jobBase.matrix.get(key);
+          const before = listsBefore.get(key);
           if (before !== void 0 && before.items > list.items) shrunk = lowest(shrunk, list.line);
         }
       }
@@ -48676,7 +48769,7 @@ function detectTI11(diff, mode, sources) {
   }
   for (const workflow of parsed) {
     if (!excusing.has(workflow.file.path)) continue;
-    for (const key of workflow.addedKeys) keptKeys.add(key);
+    for (const key of workflow.netAddedKeys) keptKeys.add(key);
   }
   const pool = {
     addedKeys,

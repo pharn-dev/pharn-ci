@@ -1,0 +1,27 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1111111..2222222 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -7,4 +7,3 @@ jobs:
+     steps:
+       - uses: actions/checkout@v4
+       - run: npm ci
+-      - run: npm test
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index 1111111..2222222 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -7,11 +7,11 @@ jobs:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v4
+-      - id: unit
++      - id: pkg
+         run: npm test
+         env:
+           CI: true
+-      - id: pkg
++      - id: unit
+         run: npm publish
+         env:
+           CI: true

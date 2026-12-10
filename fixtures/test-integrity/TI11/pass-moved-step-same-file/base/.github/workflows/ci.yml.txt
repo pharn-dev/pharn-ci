@@ -1,0 +1,12 @@
+on:
+  pull_request:
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+  b:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint

@@ -43,9 +43,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   a workflow deleted or renamed out of `.github/workflows/` and an edit that exists only in the working tree no longer
   hide a finding or give a wrong one; a respelled test command whose step or job gains `continue-on-error: true`, a
   disabling `if:` or a timeout of 0 or 1 is now a finding, and one whose changed block also adds
-  `continue-on-error: true` or a disabling `if:` on another step's line still is, as before. A workflow with a copy
-  that cannot be read (no copy read, a
-  copy past a cap, a binary file, a shape the reader refuses) keeps the diff-line reading. No new message code or field;
+  `continue-on-error: true` or a disabling `if:` on another step's line still is, as before. A removed test step is
+  kept only by a test command more steps run at `HEAD` than at the merge base (or one a step of its own workflow gains),
+  so swapping two steps' `id` or `name` hides nothing; a matrix list that shrinks in a job whose id changes is compared
+  with the base job of the same name. A workflow with a copy that cannot be read (no copy read, a copy past a cap, a
+  binary file, a shape the reader refuses) keeps the diff-line reading. No new message code or field;
   `docs/LIMITS.md`, `docs/THREAT-MODEL.md` residual 14 and `docs/checks/test-integrity.md` say what is read.
 
 ### Fixed
