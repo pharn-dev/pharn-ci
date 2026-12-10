@@ -278,17 +278,23 @@ function actionFiles() {
     git.stdout
       .split("\0")
       .filter((path) => path !== "" && ACTION_FILE.test(path.split("/").pop()))
-      // A name that is not UTF-8 reads with U+FFFD and could match another deleted name, so it is never left out.
+      // A name with U+FFFD could match another deleted name, so it is never left out (it fails below).
       .filter((path) => path.includes("\ufffd") || !deleted.has(path))
   );
 }
 
 const files = new Set([...dirs.flatMap((dir) => walk(dir, (name) => /\.ya?ml$/i.test(name))), ...actionFiles()]);
 for (const file of files) {
+  // Node lists a name that is not UTF-8 with U+FFFD, so two different names can read as one and one file shadow the
+  // other: any name with U+FFFD fails.
+  if (file.includes("\ufffd")) {
+    bad.push(`${file}:1  file name is not UTF-8 or holds U+FFFD: rename the file`);
+    continue;
+  }
   try {
     check(file);
   } catch (error) {
-    // A file listed but not readable (a broken link, a name that is not UTF-8, which Node lists with U+FFFD) fails.
+    // A file listed but not readable (a broken link, a directory) fails.
     if (!(error && typeof error.code === "string")) throw error;
     bad.push(`${file}:1  file cannot be read (${error.code}): fix the link or rename the file`);
   }

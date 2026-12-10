@@ -294,6 +294,20 @@ describe("CORE-425 follow-up: Action pins fails closed on the spellings a second
     }
   });
 
+  it("AC-21: names a file whose name holds U+FFFD, which a name that is not UTF-8 reads as", () => {
+    const NAME = "file name is not UTF-8 or holds U+FFFD: rename the file";
+    const pinned = steps(`- uses: actions/checkout@${SHA}`);
+    const flow = runFiles({ ".github/workflows/x\ufffd.yml": pinned });
+    expect(flow.status).toBe(1);
+    expect(flow.stderr).toContain(`${join(".github", "workflows", "x\ufffd.yml")}:1  ${NAME}`);
+    const action = runFiles({ "tools/\ufffd/action.yml": pinned }, [
+      ["init", "-q"],
+      ["add", "-A"],
+    ]);
+    expect(action.status).toBe(1);
+    expect(action.stderr).toContain(`tools/\ufffd/action.yml:1  ${NAME}`);
+  });
+
   it("AC-13: without git, still reads a workflow or action file under node_modules inside .github", () => {
     const run = runFiles({ ".github/actions/node_modules/x/action.yml": steps("- uses: actions/checkout@v4") });
     expect(run.status).toBe(1);

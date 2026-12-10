@@ -651,10 +651,10 @@ and the tests cite them.
     A pull request controls that text. The scanner fails on any spelling it cannot read for certain: a quote or a flow
     collection that may stay open, an escaped, explicit or alias key, a verbatim tag, a ref with a `\` or with text
     after it, a line break other than `\n`, a file that is not UTF-8 text, a listed file it cannot read (a broken link,
-    a name that is not UTF-8). So its known errors are false positives, and every regex in it is linear. It never sees
-    an action file inside a submodule, which `git ls-files` does not list, or one a job writes at run time, and it may
-    miss a spelling no test or fuzz run has found; the repository's SHA-pinning requirement stops an unpinned action at
-    run time whatever the script says.
+    a name that is not UTF-8 or holds U+FFFD). So its known errors are false positives, and every regex in it is linear.
+    It never sees an action file inside a submodule, which `git ls-files` does not list, or one a job writes at run
+    time, and it may miss a spelling no test or fuzz run has found; the repository's SHA-pinning requirement stops an
+    unpinned action at run time whatever the script says.
 
 ## 4. Keeping this document honest
 
