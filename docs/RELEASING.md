@@ -67,7 +67,6 @@ that worked on the previous release. Before 1.0 the rules are:
    | `CHANGELOG.md` | the new `## [X.Y.Z] - YYYY-MM-DD` heading (below). |
    | `README.md` | the `uses: pharn-dev/pharn-ci@vX.Y.Z` line of the workflow under Quick start, and the **Status** line under the quick start. |
    | `docs/action.md` | the two `uses: pharn-dev/pharn-ci@vX.Y.Z` lines (the workflows under "Fork PRs: comment from workflow_run"). |
-   | `docs/MARKETPLACE.md` | the `uses: pharn-dev/pharn-ci@vX.Y.Z` line of the quick start. |
    | `packages/action/dist/index.js` | derived: rebuilt by `pnpm build`. |
 
    The docs-contract test (`packages/core/test/docs-contract.test.ts`) fails when a release pin under `README.md`,
@@ -83,7 +82,7 @@ that worked on the previous release. Before 1.0 the rules are:
      not carry it, before running the release workflow. `Release verify` refuses the release unless
      the heading is exactly `## [X.Y.Z] - <date>` with a real date and its notes contain neither
      `YYYY-MM-DD` nor the date note (`scripts/check-release-notes.mjs`).
-   - **Update the pins and the Status note** in `README.md`, `docs/action.md` and `docs/MARKETPLACE.md` as the
+   - **Update the pins and the Status note** in `README.md` and `docs/action.md` as the
      table says, and rewrite the README's **Status** note so it names the new release.
    - **Append the new message codes.** Add every Report v2 message code this release adds to
      `fixtures/release/codes.txt`, under a `# vX.Y.Z` line, and never remove or reorder an earlier line.
@@ -132,7 +131,7 @@ that worked on the previous release. Before 1.0 the rules are:
      first run apart from the `meta` only the second run has. A third run is a `push` to the default branch whose
      `before` is the base commit, with comments on: it must make no GitHub API call, record the event `push`, a null
      `prNumber` and both commits in `meta`, and otherwise match the first run. If `Release smoke` is red, do not publish
-     the draft or list it on the Marketplace; fix it with a new patch release (tags never move).
+     the draft; fix it with a new patch release (tags never move).
    - **The npm package.** Two more jobs publish the CLI to npm as `pharn-ci` (CORE-418). `Release npm pack` has no
      `id-token` permission: it installs, builds, stages the package with `node scripts/npm-package.mjs <dir>` (the
      bundle, `LICENSE`, the npm README and a `package.json` with no scripts and no dependencies), runs `npm pack`,
@@ -144,19 +143,19 @@ that worked on the previous release. Before 1.0 the rules are:
      jobs cannot publish: the package does not exist on npm yet and no Trusted Publisher is set up, so reject that
      `Release npm publish` deployment or let it fail, then follow the npm block of
      [One-time setup](#one-time-setup).
-4. **The Marketplace.** Publish the draft and list it in one step. Open the draft release on the Releases page, choose
-   **Edit**, tick **Publish this Action to the GitHub Marketplace** (the first time, accept the
-   agreement), pick the categories from [`docs/MARKETPLACE.md`](./MARKETPLACE.md) (Continuous
-   integration, then Testing), leave the title, notes and the **Latest** label as they are, and choose
-   **Publish release**. This has to happen on the draft: immutable releases lock a release once it is
-   published, and GitHub offers the Marketplace box only on the form that publishes it, so a release
-   published without it can never be listed (v0.9.0 could not be). Check that the Marketplace page shows the new
-   version.
+4. **Publish the draft.** Only after `Release smoke` is green: immutable releases lock a release once it is
+   published.
+
+   ```bash
+   gh release edit vX.Y.Z --draft=false --latest
+   ```
+
+   Publish with this command, not from the draft's form on the Releases page. pharn-ci is not listed on the GitHub
+   Marketplace, and that form offers to list it.
    - **An earlier draft.** Before cutting the next release, run `gh release list` and look for an earlier version
      still marked **Draft** (v0.10.0 stayed one after v0.11.0 and v0.12.0 were out). If that version's
-     `Release smoke` was green, publish it the same way, with the Marketplace box ticked, but untick **Set as the
-     latest release** so the newest release keeps the **Latest** label. A draft whose `Release smoke` was red stays
-     unpublished (step 3).
+     `Release smoke` was green, publish it with `--latest=false` in place of `--latest`, so the newest release keeps
+     the **Latest** label. A draft whose `Release smoke` was red stays unpublished (step 3).
 5. **The example workflows.** The five files in `examples/workflows/` pin `pharn-dev/pharn-ci` to the release
    commit's full SHA with a `# vX.Y.Z` comment. The release PR cannot set that SHA, since the commit does not exist
    before it merges, so the release PR leaves them on the previous release and a PR after the tag sets the SHA

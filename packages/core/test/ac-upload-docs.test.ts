@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // action.yml is read inside the test body: the build edits it after this test. (CORE-133: the README, THREAT-MODEL,
-// LIMITS, SECURITY, MARKETPLACE and CHANGELOG wording checks and the action.yml description wording moved out;
+// LIMITS, SECURITY and CHANGELOG wording checks and the action.yml description wording moved out;
 // docs-contract.test.ts checks the README input rows and their defaults.)
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));

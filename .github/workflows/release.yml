@@ -17,7 +17,7 @@ name: release
 #   - `publish` is the ONLY job with `contents: write`, and runs in the `release` environment (give
 #     it a required reviewer). It checks out nothing and installs nothing, so no dependency code runs
 #     while a write token exists. It creates the tag at exactly the commit `verify` checked, and the
-#     GitHub Release as a draft that the maintainer publishes with the Marketplace box ticked.
+#     GitHub Release as a draft that the maintainer publishes once `smoke` is green.
 #   - `smoke` runs after `publish` with read-only permission. It checks out the released commit, confirms the
 #     tag points at it, and runs scripts/smoke-release.mjs against that checkout's bundle. Red means: do not
 #     publish the draft (docs/RELEASING.md). `verify` runs the same script on the committed bundle, so
@@ -179,9 +179,9 @@ jobs:
 
       # `gh` ships with the runner image; nothing is installed here. The tag is created at $GITHUB_SHA, the exact
       # commit `verify` checked out and tested, not the branch, so a push to main in between changes nothing.
-      # The release is a DRAFT on purpose: immutable releases lock a published release, and the Marketplace
-      # checkbox exists only on the form that publishes it, so the maintainer publishes the draft by hand with
-      # the box ticked (docs/RELEASING.md, step 4). A draft creates no tag, hence the explicit tag first.
+      # The release is a DRAFT on purpose: immutable releases lock a published release, so the maintainer
+      # publishes it by hand only after `smoke` is green (docs/RELEASING.md, step 4). A draft creates no tag,
+      # hence the explicit tag first.
       - name: Create tag and draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

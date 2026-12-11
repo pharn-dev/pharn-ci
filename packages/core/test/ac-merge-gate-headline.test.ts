@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// readme-merge-gate-no-id-token-2 (CORE-416), AC-2. README.md and docs/MARKETPLACE.md are read as text inside the test
+// readme-merge-gate-no-id-token-2 (CORE-416), AC-2. README.md is read as text inside the test
 // body, CRLF folded to LF; nothing the build adds is loaded while this file loads.
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -42,7 +42,7 @@ function sectionOf(lines: readonly string[], heading: (line: string) => boolean,
 }
 
 describe("the README leads with the merge gate", () => {
-  it("AC-2: the README headline and paragraph name what fails the pull request, the accept-label sign-off and that nothing leaves CI, MARKETPLACE carries the headline, the status is one line under the quick start, and the checks are Diff coverage, Test integrity and More checks", () => {
+  it("AC-2: the README headline and paragraph name what fails the pull request, the accept-label sign-off and that nothing leaves CI, the status is one line under the quick start, and the checks are Diff coverage, Test integrity and More checks", () => {
     const readmeText = read("README.md");
     const readme = readmeText.split("\n");
 
@@ -72,10 +72,7 @@ describe("the README leads with the merge gate", () => {
       expect(sentence, "the accept-label sentence is scoped to test integrity").toContain("test-integrity");
     }
 
-    // (3) docs/MARKETPLACE.md carries the same headline.
-    expect(read("docs/MARKETPLACE.md")).toContain("A merge gate for agent-written pull requests");
-
-    // (4) No status blockquote; one status line below the quick start fence.
+    // (3) No status blockquote; one status line below the quick start fence.
     expect(
       readme.filter((line) => line.startsWith("> **Status:**")),
       "README.md: status blockquote lines",
@@ -91,7 +88,7 @@ describe("the README leads with the merge gate", () => {
     expect(status).toMatch(/latest release is `v\d+\.\d+\.\d+`/);
     expect(status).toContain("](docs/RELEASING.md#inputs-outputs-and-message-codes)");
 
-    // (5) What it checks: Diff coverage and Test integrity; then More checks, one line with a link per other check.
+    // (4) What it checks: Diff coverage and Test integrity; then More checks, one line with a link per other check.
     const checks = sectionOf(readme, (line) => line === "## What it checks", "README.md ## What it checks");
     const subheadings = checks.filter((line) => line.startsWith("### "));
     expect(subheadings, "README.md: the ### headings of ## What it checks").toEqual([
