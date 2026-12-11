@@ -6,25 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/dist",
-      "!fixtures",
-      "!pharn",
-      "!.pharn",
-      "!.claude/commands/pharn-*.md",
-      "!.claude/hooks",
-      "!.codex",
-      "!.agents",
-      "!.claude/skills",
-      "!.phargus",
-      "!.claude/settings.json",
-      "!CLAUDE.md",
-      "!LIMITS.md",
-      "!THREAT-MODEL.md",
-      "!pharn.config.json",
-      "!pharn.records.json"
-    ]
+    "includes": ["**", "!**/dist", "!fixtures", "!.pharn", "!.agents", "!.claude/skills", "!.phargus", "!CLAUDE.md"]
   },
   "formatter": {
     "enabled": true,

@@ -20,6 +20,10 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 - pharn-ci is no longer listed on the GitHub Marketplace (CORE-787). Nothing in the Action changed because of this:
   workflows keep using `uses: pharn-dev/pharn-ci@<version>`, and no tag or release was moved or deleted.
+- The repository no longer tracks the maintainer's PHARN workflow install again (`pharn/`, `pharn.config.json`,
+  `pharn.records.json` and the PHARN Claude Code commands, agents, hooks and settings), so
+  `uses: pharn-dev/pharn-ci@...` downloads about 6.8 MB less (a 12.7 MB archive becomes 5.9 MB). No Action, CLI or
+  report behavior changed; `.pharn/ci.yml` stays as this repository's own check config.
 - TI13 counts the coverage-ignore hints in the text of the changed JS/TS and Python source files at the merge base and at
   HEAD (CORE-426), read from git in a read of its own with the test files' caps, instead of reading the diff lines
   alone. A hint padded past character 400 or added after 5000 changed lines is now found, a hint the merge base already

@@ -24,9 +24,3 @@ packages/cli/dist/
 # Private product context (not part of the open-source Action)
 product/
 CLAUDE.local.md
-# PHARN run state and update backups (added by pharn)
-pharn/.run/
-pharn/.backup/
-
-# Codex's import copies of the PHARN commands, not installed skills (skills-lock.json lists what belongs)
-.agents/skills/source-command-*/
