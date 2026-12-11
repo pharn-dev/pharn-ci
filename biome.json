@@ -6,18 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/dist",
-      "!fixtures",
-      "!.pharn",
-      "!.agents",
-      "!.claude/skills",
-      "!.phargus",
-      "!CLAUDE.md",
-      "!LIMITS.md",
-      "!THREAT-MODEL.md"
-    ]
+    "includes": ["**", "!**/dist", "!fixtures", "!.pharn", "!.agents", "!.claude/skills", "!.phargus", "!CLAUDE.md"]
   },
   "formatter": {
     "enabled": true,
