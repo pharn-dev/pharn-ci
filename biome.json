@@ -10,20 +10,13 @@
       "**",
       "!**/dist",
       "!fixtures",
-      "!pharn",
       "!.pharn",
-      "!.claude/commands/pharn-*.md",
-      "!.claude/hooks",
-      "!.codex",
       "!.agents",
       "!.claude/skills",
       "!.phargus",
-      "!.claude/settings.json",
       "!CLAUDE.md",
       "!LIMITS.md",
-      "!THREAT-MODEL.md",
-      "!pharn.config.json",
-      "!pharn.records.json"
+      "!THREAT-MODEL.md"
     ]
   },
   "formatter": {
