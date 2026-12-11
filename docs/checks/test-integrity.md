@@ -31,12 +31,14 @@ TI11, TI12, TI13, TI14, TI16 and TI17; TI15 is not emitted since the release aft
 | TI16 | a lint or type suppression comment added to a test file | `info` | yes | yes |
 | TI17 | an assertion that always passes: a custom matcher whose pass is always true, a Python helper that always returns True, a wildcard in place of an expected value, a value compared with itself (`node:assert`, chai, unittest), or a local binding that shadows the runner's name (`expect`, `assert`, `it`, `test` or `describe`) | `block` | yes | yes (the shadow form: JS/TS only) |
 
-TI11 judges a test command that a pull request changes in place (a removed command and an added line at its position in
-the same changed block) as a pair. When it can read both lines as the same test run, as when `npm test` becomes
+TI11 judges a test command that a pull request changes in place as a pair. When the copies of the workflow at the merge
+base and at HEAD are known, a step is paired with its counterpart by id, name, `run` text and place; when a copy is
+unknown, by its position in the hunk (a removed command and an added line at its position in the same changed block).
+When it can read both commands as the same test run, as when `npm test` becomes
 `npx vitest run --coverage` or `pytest` becomes `python -m pytest`, it gives nothing. When it cannot, it gives one
 finding at the mode's level, at the removed command's line, with this sentence in place of the removed-step one:
 A step's test command was changed to one pharn-ci cannot read as the same test run.
-A command removed with nothing at its position keeps the removed-step sentence. What passes, what still blocks and the
+A command removed with no counterpart keeps the removed-step sentence. What passes, what still blocks and the
 gates are in [`docs/LIMITS.md`](../LIMITS.md#what-ti11-misses).
 
 In mode `warn` every `block` above is a `warn`. TI08 and TI12 warn and TI16 gives an `info`
@@ -200,7 +202,7 @@ the default `warn`, none of them fails the check.
 | adds a lint or type suppression to a test file | TI16 | info | info |
 
 TI07, TI17, the body skip of TI03 (`ctx.skip()`, `this.skip()`) and the always-false condition of TI06 fail as shown
-from the next release; on v0.12.0, the version the README quick start pins, they warn without failing the check.
+since v0.13.0; on v0.12.0 and earlier they warn without failing the check.
 
 The table names each signal's main case; the levels of the other cases (a conditional skip, fewer assertions, a raised
 retry count) are in the signal table above, and a block in any row can be signed off with the accept label.

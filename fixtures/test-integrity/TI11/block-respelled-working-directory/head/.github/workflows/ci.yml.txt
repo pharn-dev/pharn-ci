@@ -1,0 +1,11 @@
+on:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - id: tests
+        name: Tests
+        timeout-minutes: 10
+        working-directory: tools
+        run: python -m pytest

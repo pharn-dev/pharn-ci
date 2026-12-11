@@ -1,0 +1,9 @@
+diff --git a/src/moved-respelled.ts b/src/moved-respelled.ts
+index 1111111..2222222 100644
+--- a/src/moved-respelled.ts
++++ b/src/moved-respelled.ts
+@@ -2 +1,0 @@ export function a() {
+-  // c8 ignore next
+@@ -9,0 +9,2 @@ export function b() {
++/* c8 ignore if */
++if (process.env.X) setup();

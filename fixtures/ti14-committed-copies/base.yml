@@ -1,0 +1,7 @@
+coverage:
+  file: coverage/lcov.info
+  format: lcov
+  threshold: 90
+  exclude:
+    - dist/**
+    - src/gen/**

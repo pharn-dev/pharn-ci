@@ -147,7 +147,10 @@ describe("CORE-413: gatherSources() reads the subject source modules apart", () 
     expect(filesOf(gathered.testSources?.head)).not.toContain("src/math.ts");
     // A read of its own: some batch input names the source module and no test file.
     const own = inputs.filter((input) => input.includes("src/math.ts") && !input.includes("src/math.test.ts"));
-    expect(own.length, "a batch read of the source module alone").toBeGreaterThan(0);
+    // In this repository the TI13 read of the changed source files (CORE-426) sends the same batch-check input as the
+    // subject read (the merge-base line, then the HEAD line, for src/math.ts), so one of the two inputs is TI13's and
+    // the other shows the subject read is a git call of its own. The --batch inputs hold object ids only.
+    expect(own.length, "a batch read of the source module alone").toBeGreaterThanOrEqual(2);
   }, 60_000);
 
   it("leaves subjectSources absent when the test-integrity mode is off", async () => {
@@ -164,6 +167,12 @@ describe("CORE-413: gatherSources() reads the subject source modules apart", () 
   it("leaves subjectSources absent when nothing is selected (no JS/TS test file loses a line)", async () => {
     const { gathered, inputs } = await gather(sourceOnly);
     expect(gathered).not.toHaveProperty("subjectSources");
+    // The TI13 read of the changed source files (CORE-426) sends its own batch-check input for src/math.ts: the
+    // merge-base line, then the HEAD line. Take that one out; no other input may name the module.
+    const ti13Input = `${sourceOnly.baseSha}:src/math.ts\n${sourceOnly.headSha}:src/math.ts\n`;
+    const at = inputs.indexOf(ti13Input);
+    expect(at, "the TI13 read's batch-check input").toBeGreaterThanOrEqual(0);
+    inputs.splice(at, 1);
     expect(inputs.some((input) => input.includes("src/math.ts"))).toBe(false);
   }, 60_000);
 

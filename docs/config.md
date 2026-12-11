@@ -57,7 +57,8 @@ after merge**, as with CODEOWNERS (since 0.12.0). This holds for `.pharn/ci.yml`
   the merge base that does not parse fails the step.
 
 `CONFIG_CHANGED_IN_DIFF` says which copy the check used, and TI14 still reports a lowered threshold or an added
-exclusion, because it applies to every later pull request once merged. To change the config and rely on the change,
+exclusion, because it applies to every later pull request once merged. TI14 compares the config's committed copies at
+the merge base and at HEAD, so an edit that exists only in the working tree does not change what it reports. To change the config and rely on the change,
 merge the config change first. The Action applies this rule on every run with a local diff; the CLI applies it when you
 pass `--base`, and without `--base` it reads the config from the working tree.
 

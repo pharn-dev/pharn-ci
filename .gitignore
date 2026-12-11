@@ -1,5 +1,10 @@
 node_modules/
 /coverage/
+# pnpm is the only package manager; pnpm-lock.yaml is the lockfile
+/package-lock.json
+/packages/*/package-lock.json
+/npm-shrinkwrap.json
+/yarn.lock
 # Local caches (scripts/agent-pr-baserate.mjs keeps its sample and diffs here)
 /.cache/
 /.cache-*.log
@@ -22,3 +27,6 @@ CLAUDE.local.md
 # PHARN run state and update backups (added by pharn)
 pharn/.run/
 pharn/.backup/
+
+# Codex's import copies of the PHARN commands, not installed skills (skills-lock.json lists what belongs)
+.agents/skills/source-command-*/

@@ -12,8 +12,11 @@ admin applies a change after it merges, from an up-to-date `main` checkout. The
   - changes only through a PR, squash-merged, with one approval including a code owner
     (`.github/CODEOWNERS`), stale approvals dismissed on push, review threads resolved;
   - the branch up to date with `main` and six checks green: `ci`, `Action pins`, `gitleaks` and
-    `Analyze (javascript-typescript)` from GitHub Actions, and `Socket Security: Project Report` and
-    `Socket Security: Pull Request Alerts` from the Socket Security app (integration ID `156372`);
+    `Analyze (javascript-typescript)` from GitHub Actions (integration ID `15368`), and
+    `Socket Security: Project Report` and `Socket Security: Pull Request Alerts` from the Socket
+    Security app (integration ID `156372`). Every required check is bound to the app that posts it
+    (`integration_id`), so a check run or commit status with the same name from any other source
+    does not satisfy it;
   - the only bypass actor is the repository admin role (ID `5`), in `pull_request` mode: an admin
     can merge a PR without the approval, but cannot push to `main` directly. With one maintainer
     (the only code owner, who cannot approve their own PR), every merge uses this bypass today; the

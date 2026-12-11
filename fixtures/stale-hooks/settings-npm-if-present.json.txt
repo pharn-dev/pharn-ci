@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "npm run tsc --if-present" },
+          { "type": "command", "command": "npm run --if-present tsc" },
+          { "type": "command", "command": "npm run-script tsc --if-present=true" },
+          { "type": "command", "command": "npm", "args": ["run", "tsc", "--if-present"] },
+          { "type": "command", "command": "npm run tsc -- --if-present" },
+          { "type": "command", "command": "npm run tsc --if-present=false" },
+          { "type": "command", "command": "pnpm run typecheck --if-present" }
+        ]
+      }
+    ]
+  }
+}

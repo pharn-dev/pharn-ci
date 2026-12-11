@@ -20,11 +20,13 @@ import {
   type ResolvedPolicy,
   resolveDependencySettings,
   resolveTestIntegrityMode,
+  SOURCE_COPY_LIMITS,
   type StaleInstructionSources,
   scanAgentSetup,
   selectDependencyPaths,
   selectPythonSourcePaths,
   selectSelfModificationPaths,
+  selectSourceCopyPaths,
   selectSubjectSourcePaths,
   selectWorkflowReadPaths,
   type TestIntegrityModeSettings,
@@ -84,6 +86,7 @@ export interface GatheredSources {
   repoFileBytes?: Map<string, number>;
   testSources?: TestSources;
   subjectSources?: TestSources;
+  sourceCopies?: TestSources;
   pythonTestIndex?: PythonTestIndex;
   agentConfigSources?: AgentConfigSources;
   agentInstructionSources?: AgentConfigSources;
@@ -110,12 +113,16 @@ export interface GatheredSources {
  * - `subjectSources` (TI02's subject-gone rule): unless the mode is off, the JS/TS source modules the change modifies
  *   beside a JS/TS test file it removes a line of (`selectSubjectSourcePaths`), read at the base and at HEAD from a local
  *   diff only, in a read of their own with a budget of their own; absent otherwise, which softens nothing.
+ * - `sourceCopies` (TI13, CORE-426): unless the mode is off, the JS/TS and Python source files the change adds, modifies or
+ *   renames (`selectSourceCopyPaths`), read at the base and at HEAD from a local diff only, in a read of their own with
+ *   the test files' caps; absent otherwise, and TI13 then reads the kept diff lines.
  * - `agentConfigSources` (secret scan A7), `agentInstructionSources` (P07, under a policy with P07 in effect) and
  *   `policySettingsSources` (P02 to P06, under an app or file policy): read at HEAD when the checkout is the head,
  *   whether or not there is a diff; otherwise an unavailable marker.
  * - `selfModificationSources` (P13, under an app or file policy) and `dependencySources` (A13, unless the mode is
  *   `never`): read at the base and at HEAD from a local diff only; empty when the diff touches none of their files.
- * - `staleInstructionSources` (SI01 to SI03): only with a local diff.
+ * - `staleInstructionSources` (SI01 to SI03; the instruction files and, for their command hooks, the agent settings
+ *   files): only with a local diff.
  * - `baseGitattributes` (the `linguist-vendored` exemption of the test-integrity signals): the root `.gitattributes` at
  *   the merge base, read from committed objects (never HEAD or the working tree) unless the mode is off or the diff did
  *   not come from local git, and not when the tracked files hold no root `.gitattributes` and the diff does not touch
@@ -155,6 +162,8 @@ export async function gatherSources(deps: GatherSourcesDeps, options: GatherSour
   }
   const subjectSources = await gatherSubjectSources(deps, options);
   if (subjectSources !== undefined) out.subjectSources = subjectSources;
+  const sourceCopies = await gatherSourceCopies(deps, options);
+  if (sourceCopies !== undefined) out.sourceCopies = sourceCopies;
   const agentConfigSources = await gatherAgentConfigSources(deps, options);
   if (agentConfigSources !== undefined) out.agentConfigSources = agentConfigSources;
   const agentInstructionSources = await gatherAgentInstructionSources(deps, options);
@@ -291,12 +300,14 @@ async function gatherTestSources(
     return sources;
   }
   // The changed workflow files are read in a read of their own, with the same caps, so a change that touches many test
-  // files cannot use up the budget of the workflow copies TI11's path-filter rule reads. The root `package.json` at HEAD
-  // rides in this read when a workflow is selected, for TI11's in-place rule (the scripts a respelled command names).
+  // files cannot use up the budget of the workflow copies TI11 reads. TI11's rules (the path filters, the steps, the
+  // triggers, the matrix and the gains) judge a workflow from these copies, at the merge base and at HEAD; one it cannot
+  // read is judged from the diff lines. The root `package.json` at HEAD rides in this read when a workflow is selected,
+  // for TI11's in-place rule (the scripts a respelled command names).
   const workflows = await readChangedSources(deps, options, {
     select: (files) => selectWorkflowReadPaths(files, options.repoFiles),
     what: "the changed workflow files",
-    effect: "TI11 judged their path filters from the diff alone",
+    effect: "TI11 judged them from the diff alone",
   });
   return mergeWorkflowSources(sources, workflows);
 }
@@ -322,6 +333,38 @@ async function gatherSubjectSources(
     what: "the source modules the change edits",
     effect: "TI02 did not soften a removed test whose export the change removes",
   });
+}
+
+/**
+ * The base and head text of the JS/TS and Python source files the change adds, modifies or renames, for TI13 (CORE-426),
+ * in a read of its own with its own caps, so a change that edits many source files never costs a test file its place.
+ * Undefined (no git call, no log) when the effective test-integrity mode is off, when the diff did not come from local
+ * git, when nothing is selected, or when the revisions do not resolve (the test sources' read has said so). When a git
+ * step fails after they resolved it logs one line, which names TI13 and the git step and never file text; TI13 then
+ * judges the files from their diff lines.
+ */
+async function gatherSourceCopies(
+  deps: GatherSourcesDeps,
+  options: GatherSourcesOptions,
+): Promise<TestSources | undefined> {
+  if (resolveTestIntegrityMode(options.testIntegrityMode).mode === "off") return undefined;
+  const { diff, revisions } = options;
+  if (baseAndHeadUnread(options) !== null || revisions === undefined || !("parsed" in diff)) return undefined;
+  const selected = selectSourceCopyPaths(diff.parsed);
+  if (selected.base.length === 0 && selected.head.length === 0) return undefined;
+  if ("unresolved" in (await revisions.resolve())) return undefined;
+  const sources = await readTestSources(deps, {
+    revisions,
+    diff: diff.parsed,
+    select: selectSourceCopyPaths,
+    limits: SOURCE_COPY_LIMITS,
+  });
+  if ("unavailable" in sources.base) {
+    options.log(
+      `pharn-ci: could not read the changed source files from git, so TI13 judged them from their diff lines: ${sources.base.unavailable}`,
+    );
+  }
+  return sources;
 }
 
 /**
@@ -476,8 +519,8 @@ export async function gatherPolicyFileBase(
 }
 
 /**
- * What the stale-instruction signals (SI01 to SI03) read; undefined without a local diff. The reads are of committed
- * objects in calls of their own.
+ * What the stale-instruction signals (SI01 to SI03) read, the hook commands of the agent settings files included;
+ * undefined without a local diff. The reads are of committed objects in calls of their own.
  */
 async function gatherStaleInstructionSources(
   deps: GatherSourcesDeps,
@@ -493,6 +536,11 @@ async function gatherStaleInstructionSources(
   if (sources !== undefined && "unavailable" in sources.instructions) {
     options.log(
       `pharn-ci: could not read the agent instruction files from git, so stale instructions are not checked: ${sources.instructions.unavailable}`,
+    );
+  }
+  if (sources?.settings !== undefined && "unavailable" in sources.settings) {
+    options.log(
+      `pharn-ci: could not read the agent settings files from git, so their hook commands are not checked: ${sources.settings.unavailable}`,
     );
   }
   return sources;

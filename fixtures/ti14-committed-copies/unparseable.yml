@@ -1,0 +1,5 @@
+coverage:
+  file: coverage/lcov.info
+  format: lcov
+  threshold: 50
+  exclude: dist/**

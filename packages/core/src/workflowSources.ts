@@ -4,18 +4,22 @@ import type { TestSourceDrop, TestSourceFile, TestSourceSide, TestSources } from
 import { byCodeUnit } from "./text.js";
 
 /**
- * The paths whose text is read for TI11's path-filter rule: each added, modified or renamed workflow file
- * (`.yml` or `.yaml` directly under `.github/workflows/`) that git does not show as binary. The head side gets the entry's
- * `path`. The base side gets its `oldPath`, so a rename reads the merge-base copy at the old path, and none for an added
- * entry. Deleted and binary entries are not selected. Each side is de-duplicated and in code-unit order.
+ * The paths whose text is read for TI11 (its path-filter rule and its comparison of the two copies of a workflow): each
+ * workflow file (`.yml` or `.yaml` directly under `.github/workflows/`) that git does not show as binary. The head side
+ * gets the entry's `path` when it is a workflow file and the entry is not deleted. The base side gets the entry's
+ * `oldPath` unless the entry is added, when `path` or `oldPath` is a workflow file: a rename reads the merge-base copy at
+ * the old path (a workflow renamed out of the folder, to another directory or into a subdirectory, included, and one
+ * renamed into it), and a deleted workflow reads its merge-base copy. Binary entries are not selected. Each side is
+ * de-duplicated and in code-unit order.
  */
 export function selectWorkflowSourcePaths(diff: readonly DiffFile[]): { base: string[]; head: string[] } {
   const base = new Set<string>();
   const head = new Set<string>();
   for (const file of diff) {
-    if (file.binary === true || file.status === "deleted" || !isWorkflowFile(file.path)) continue;
-    head.add(file.path);
-    if (file.status !== "added") base.add(file.oldPath);
+    if (file.binary === true) continue;
+    const headIsWorkflow = isWorkflowFile(file.path);
+    if (headIsWorkflow && file.status !== "deleted") head.add(file.path);
+    if (file.status !== "added" && (headIsWorkflow || isWorkflowFile(file.oldPath))) base.add(file.oldPath);
   }
   return { base: [...base].sort(byCodeUnit), head: [...head].sort(byCodeUnit) };
 }

@@ -31,36 +31,36 @@
       "sourceType": "github"
     },
     "pharn-ci-cover": {
-      "commit": "00835f7b4f5eda650224952b598ed6ba5d5ebdd5",
-      "computedHash": "395568e1042a539bce6f4ccbdeda9b5088cbc11607b5b10d76492bbcb68d755a",
+      "commit": "f202fd67d548a7dc66db63dd61b3713730b3a2ab",
+      "computedHash": "97d0dfdcd64f7bc477e86df634792f76a4eac169404a8bf364dad1e60ebeb0b1",
       "skillPath": "plugins/pharn-ci/skills/pharn-ci-cover/SKILL.md",
       "source": "pharn-dev/skills",
       "sourceType": "github"
     },
     "pharn-ci-explain": {
-      "commit": "00835f7b4f5eda650224952b598ed6ba5d5ebdd5",
-      "computedHash": "1c611196ac6b3b55fa817f3cd2d1f6501f4a8f91d2e7464763ca4148875f765c",
+      "commit": "f202fd67d548a7dc66db63dd61b3713730b3a2ab",
+      "computedHash": "80f59ac45e37dcd5cd92c64a5d2c85a53cdb559ca74e1c6b6bb96582b8c49fbe",
       "skillPath": "plugins/pharn-ci/skills/pharn-ci-explain/SKILL.md",
       "source": "pharn-dev/skills",
       "sourceType": "github"
     },
     "pharn-ci-fix": {
-      "commit": "00835f7b4f5eda650224952b598ed6ba5d5ebdd5",
-      "computedHash": "12e0ba9e0355c52d26c9c0513bca6bf9eb2c82e559ac7e43f08ae6bce217fb21",
+      "commit": "f202fd67d548a7dc66db63dd61b3713730b3a2ab",
+      "computedHash": "0858964c82826c39c969081057325ab4cca9a7b9492f6f6d39f58d84708e86da",
       "skillPath": "plugins/pharn-ci/skills/pharn-ci-fix/SKILL.md",
       "source": "pharn-dev/skills",
       "sourceType": "github"
     },
     "pharn-ci-install": {
-      "commit": "00835f7b4f5eda650224952b598ed6ba5d5ebdd5",
-      "computedHash": "18c7bf1005dbd2b4c985f3c2ed5babb345b7f11db03a3c0a7632af26aa477387",
+      "commit": "f202fd67d548a7dc66db63dd61b3713730b3a2ab",
+      "computedHash": "d8dd1945e434dcb2b61fb2be85dcb47c97fa0519a672dc1d0dbb17a23fd5667e",
       "skillPath": "plugins/pharn-ci/skills/pharn-ci-install/SKILL.md",
       "source": "pharn-dev/skills",
       "sourceType": "github"
     },
     "pharn-ci-policy": {
-      "commit": "00835f7b4f5eda650224952b598ed6ba5d5ebdd5",
-      "computedHash": "3c3377630f3ebf4f471341dbe4a5556d3a132693f2eb40670008bcf062ba272b",
+      "commit": "f202fd67d548a7dc66db63dd61b3713730b3a2ab",
+      "computedHash": "6afaa02e373f8a2c4a4aa86eee67be3bc0e2231ed382fcba2352dbcef347a076",
       "skillPath": "plugins/pharn-ci/skills/pharn-ci-policy/SKILL.md",
       "source": "pharn-dev/skills",
       "sourceType": "github"

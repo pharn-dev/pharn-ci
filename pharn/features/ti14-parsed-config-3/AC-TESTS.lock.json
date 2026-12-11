@@ -1,0 +1,138 @@
+{
+  "schema": "ac-tests-lock/7",
+  "feature": "ti14-parsed-config-3",
+  "mode": "test-first",
+  "spec": {
+    "spec_id": "ti14-parsed-config-3",
+    "spec_content_hash": "2176b9bc608d62fd176abcb8d89e8537ba51a41e1d93bd0314e00d43801b1e8a"
+  },
+  "mapping": {
+    "path": "pharn/features/ti14-parsed-config-3/AC-TESTS.md",
+    "sha256": "87c6780ba6a3edee2f72beebbff5557ca587581e6200c3ac2717e0d9b753556d"
+  },
+  "files": [
+    {
+      "path": "packages/cli/test/ac-ti14-copies-exclusion.test.ts",
+      "sha256": "421fbc8ae69af07b756eaecb5c06e83a10adfdcd07a9d1a2d46b844d02fb7f86"
+    },
+    {
+      "path": "packages/cli/test/ac-ti14-copies-threshold.test.ts",
+      "sha256": "30b0640bed8f1a743a5dab6d85a02bb73283aa125f92273b061082579d38bf24"
+    },
+    {
+      "path": "packages/cli/test/ac-ti14-copies-worktree.test.ts",
+      "sha256": "7e3c8cb9f72130698059d3ea845c4c9999485c5a6ec574c0822fff935ace2320"
+    },
+    {
+      "path": "packages/core/test/ac-ti14-copies-docs.test.ts",
+      "sha256": "f714bd0b0737323476990f894b1649dd77c23c72c75c6528cbad3d2aa881e5bc"
+    }
+  ],
+  "bootstrap": null,
+  "red_run": {
+    "stamp_sha256": "fb814667dec8939e3c5d38c44f76f50f94f188f0809b01f5baa2cd0f433dc8da",
+    "files_sha256": "edf8eff96e1a947ea038cf11a0d94c9e0770dd34043b3520fabca1fa146e3dc2",
+    "gates": [
+      {
+        "gate": "test",
+        "results_sha256": "65ea5bba3e62a143ac0ef4ca45c454e5ddd3ca225e8aab0cfa20f84606cf4574"
+      }
+    ],
+    "acs": [
+      {
+        "id": "AC-1",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-threshold.test.ts::CORE-426: TI14 compares the committed copies of a padded threshold, through the CLI and the Action › AC-1: a padded base threshold 90 lowered to 50 gives one TI14 at line 2 in block and in warn"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-threshold.test.ts::CORE-426: TI14 compares the committed copies of a padded threshold, through the CLI and the Action › AC-2: a padded base threshold 90 removed, or its config deleted, gives one TI14 removed at line 2"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-threshold.test.ts::CORE-426: TI14 compares the committed copies of a padded threshold, through the CLI and the Action › AC-3: base 80 to a padded head 50 is lowered at line 2, and to a padded head 90 gives no TI14"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-exclusion.test.ts::CORE-426: TI14 compares the committed exclusion lists, through the CLI and the Action › AC-4: an item appended to coverage.file that equals an exclusion pattern gives no TI14"
+        ]
+      },
+      {
+        "id": "AC-5",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-exclusion.test.ts::CORE-426: TI14 compares the committed exclusion lists, through the CLI and the Action › AC-5: ./dist/** appended beside dist/** gives no TI14"
+        ]
+      },
+      {
+        "id": "AC-6",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-worktree.test.ts::CORE-426: an uncommitted config edit does not change TI14, through the CLI and the Action › AC-6: a committed lowering 90 to 50 restored only in the working tree still gives one TI14 at line 2"
+        ]
+      },
+      {
+        "id": "AC-7",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-worktree.test.ts::CORE-426: an uncommitted config edit does not change TI14, through the CLI and the Action › AC-7: a committed exclusion dropped only in the working tree still gives one TI14 at line 4"
+        ]
+      },
+      {
+        "id": "AC-8",
+        "tests": [
+          "packages/cli/test/ac-ti14-copies-worktree.test.ts::CORE-426: an uncommitted config edit does not change TI14, through the CLI and the Action › AC-8: an exclusion added only in the working tree beside a comment-only commit gives no TI14"
+        ]
+      },
+      {
+        "id": "AC-9",
+        "tests": [
+          "packages/core/test/ac-ti14-copies-docs.test.ts::CORE-426: the docs say TI14 compares the config's committed copies › AC-9: LIMITS, THREAT-MODEL row C10 and the Unreleased CHANGELOG say what TI14 reads and when it falls back"
+        ]
+      }
+    ]
+  },
+  "test_infra": {
+    "levels": [
+      "integration",
+      "unit"
+    ],
+    "gates": [
+      {
+        "id": "test",
+        "script": "vitest run",
+        "pre": null,
+        "post": null,
+        "results": "vitest-json"
+      }
+    ],
+    "chained": [],
+    "configs": [
+      {
+        "path": "vitest.config.ts",
+        "sha256": "dd0db991016ea8c8fdb7b0689e4776255312252c18d9cf1ce23c84d8d320b0d2"
+      }
+    ],
+    "script_files": [],
+    "jest": null,
+    "exclude": [],
+    "other_gates": [
+      {
+        "id": "build",
+        "script": "pnpm -r build",
+        "pre": null,
+        "post": null
+      },
+      {
+        "id": "lint",
+        "script": "biome check . && pnpm -r typecheck",
+        "pre": null,
+        "post": null
+      }
+    ],
+    "other_chained": []
+  }
+}

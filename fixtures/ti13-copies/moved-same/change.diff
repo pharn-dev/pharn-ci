@@ -1,0 +1,9 @@
+diff --git a/src/moved-same.ts b/src/moved-same.ts
+index 1111111..2222222 100644
+--- a/src/moved-same.ts
++++ b/src/moved-same.ts
+@@ -2 +1,0 @@ export function a() {
+-  // c8 ignore next
+@@ -195,0 +195,2 @@ export const v190 = 190;
++// c8 ignore next
++bigFn();

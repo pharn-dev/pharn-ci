@@ -179,6 +179,13 @@ export interface CheckInput {
    * other gate.
    */
   baseConfigExclude?: readonly string[] | undefined;
+  /**
+   * The config's committed copies at the merge base and at HEAD (CORE-426), `null` for a revision that has no entry at
+   * the config's path; passed only when both are known. TI14 alone reads them, to decide its threshold and exclusion
+   * findings from the parsed copies instead of the diff lines. The head side is HEAD's committed copy, not the working
+   * tree's: `configCopies` holds that one. They never reach diff coverage, a gate, another signal or a report field.
+   */
+  committedConfigCopies?: { base: string | null; head: string | null } | undefined;
   /** Run metadata from the caller (the Action), copied into the report as given. Absent adds no `meta`. */
   meta?: ReportMeta | undefined;
   /**
@@ -232,6 +239,15 @@ export interface CheckInput {
    * side, mode off), or a module missing from a side, softens nothing: TI02 is the finding it was.
    */
   subjectSources?: TestSources | undefined;
+  /**
+   * The text of the JavaScript, TypeScript and Python source files the change adds, modifies or renames, at the merge
+   * base and at HEAD (`selectSourceCopyPaths`), for TI13 (CORE-426): it counts the coverage-ignore hints in the two
+   * copies instead of reading the kept diff lines, so a hint padded past the kept-text cap is found. node-io's
+   * `gatherSources` reads it from committed objects, from a local diff only, in a read of its own with the test files'
+   * caps. A side that is unavailable, a file dropped or not listed, or the field's absence leaves that file to the
+   * diff-line reader.
+   */
+  sourceCopies?: TestSources | undefined;
   /**
    * The Python test index of the `.py` test files in `testSources` (see `pythonTestSourceFiles` and
    * `pythonTestIndexFromRun`), built by the CLI and the Action. Absent means no `.py` text was read or the caller gave
@@ -319,9 +335,10 @@ export interface CheckInput {
   selfModificationSources?: TestSources | undefined;
   /**
    * What the stale-instruction signals (SI01 to SI03; SI04 is not emitted) read, gathered by the CLI and the Action
-   * when the diff is available: the instruction files at HEAD and the root package.json and Makefile (see
-   * `StaleInstructionSources`). Only a diff starts them, and a finding is kept only when the change touches the
-   * instruction file or removes what it names. Absent means the signals add nothing and the report is the one it was.
+   * when the diff is available: the instruction files and the agent settings files (for their command hooks) at HEAD
+   * and the root package.json and Makefile (see `StaleInstructionSources`). Only a diff starts them, and a finding is
+   * kept only when the change touches the instruction or settings file or removes what it names. Absent means the
+   * signals add nothing and the report is the one it was.
    */
   staleInstructionSources?: StaleInstructionSources | undefined;
   /**
@@ -425,7 +442,8 @@ export function check(input: CheckInput): Report {
   const match = touched === null || touched.notRun !== null ? undefined : matchTests(touched, deletedFiles);
   // TI03's and TI04's alias maps, built once: the Python index's import bindings per side, and the JS/TS test index's
   // same-file top-level `const` aliases per side (the deleted files' base maps serve the base side of a moved file). Never
-  // read from the test text here.
+  // read from the test text here. TI04 reads the maps only on its line-reader fallback, for a JS/TS test file whose index
+  // is unknown; a file whose index is known is decided by the index's focus records (`touched.jsFocus`).
   const ti03AliasMaps =
     testIntegrity.mode === "off"
       ? undefined
@@ -451,7 +469,7 @@ export function check(input: CheckInput): Report {
             deletedFiles?.unparsed,
             input.repoFiles,
           ),
-          ...detectTI04(signalDiff, testIntegrity.mode, ti03AliasMaps),
+          ...detectTI04(signalDiff, testIntegrity.mode, ti03AliasMaps, touched?.jsFocus),
           ...detectTI08(signalDiff),
           ...detectTI10(signalDiff, {
             repoFiles: input.repoFiles,
@@ -460,7 +478,7 @@ export function check(input: CheckInput): Report {
           }),
           ...detectTI11(signalDiff, testIntegrity.mode, input.testSources),
           ...detectTI11Filters(signalDiff, testIntegrity.mode, input.testSources),
-          ...detectTI13(signalDiff, testIntegrity.mode),
+          ...detectTI13(signalDiff, testIntegrity.mode, input.sourceCopies),
           ...detectTI14(signalDiff, {
             configPath: input.configPath,
             repoRoot: input.repoRoot,
@@ -469,6 +487,7 @@ export function check(input: CheckInput): Report {
             ...(input.baseConfigExclude !== undefined && input.headConfigExclude !== undefined
               ? { copies: { base: input.baseConfigExclude, head: input.headConfigExclude } }
               : {}),
+            ...(input.committedConfigCopies === undefined ? {} : { committed: input.committedConfigCopies }),
           }),
           ...detectTI16(signalDiff),
           ...detectTI17(signalDiff, testIntegrity.mode, touched ?? undefined),

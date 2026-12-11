@@ -132,8 +132,8 @@ describe("the docs name the coverage flags TI10 and TI11 read (N1.11)", () => {
     expect(fold(row), "TI11 signal row: block").toMatch(/block[^|]*narrowed coverage scope flag/);
 
     const changelog = read("CHANGELOG.md").split("\n");
-    const start = changelog.indexOf("## [Unreleased]");
-    expect(start, "CHANGELOG has an Unreleased section").toBeGreaterThanOrEqual(0);
+    const start = changelog.indexOf("## [0.13.0] - 2026-12-09");
+    expect(start, "CHANGELOG has a 0.13.0 section").toBeGreaterThanOrEqual(0);
     const rest = changelog.slice(start + 1);
     const end = rest.findIndex((l) => l.startsWith("## ["));
     const unreleased = end === -1 ? rest : rest.slice(0, end);
@@ -143,6 +143,6 @@ describe("the docs name the coverage flags TI10 and TI11 read (N1.11)", () => {
       "no longer reports a widened, reordered or removed coverage scope flag as a removed step",
     ];
     const holding = bullets(unreleased).filter((b) => missingFrom(b, phrases).length === 0);
-    expect(holding.length, "one Unreleased bullet holds every phrase").toBeGreaterThanOrEqual(1);
+    expect(holding.length, "one 0.13.0 bullet holds every phrase").toBeGreaterThanOrEqual(1);
   });
 });

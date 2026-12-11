@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "npm run tsc | tee tsc.log" },
+          { "type": "command", "command": "npm run tsc && node .claude/hooks/x.cjs" },
+          { "type": "command", "command": "npm run tsc || node .claude/hooks/x.cjs" },
+          { "type": "command", "command": "npm run tsc; node .claude/hooks/x.cjs" },
+          { "type": "command", "command": "(npm run tsc)" },
+          { "type": "command", "command": "npm run tsc > /dev/null 2>&1" },
+          { "type": "command", "command": "missing-formatter --write" },
+          { "type": "command", "command": "node $HOOKS_DIR/x.cjs" },
+          { "type": "command", "command": "node \"$HOME/hooks/x.cjs\"" },
+          { "type": "command", "command": "node /Users/someone/hooks/x.cjs" },
+          { "type": "command", "command": "node ~/hooks/x.cjs" },
+          { "type": "command", "command": "node C:\\hooks\\x.cjs" },
+          { "type": "command", "command": "node .claude/hooks/*.cjs" },
+          { "type": "command", "command": "node `pwd`/.claude/hooks/x.cjs" },
+          { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.cjs" },
+          { "type": "prompt", "prompt": "Run npm run tsc and node .claude/hooks/x.cjs" },
+          { "type": "http", "command": "npm run tsc", "url": "https://example.com/hook" }
+        ]
+      }
+    ]
+  }
+}

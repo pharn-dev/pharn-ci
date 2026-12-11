@@ -1,0 +1,16 @@
+diff --git a/src/user.test.ts b/src/user.test.ts
+index 1111111..2222222 100644
+--- a/src/user.test.ts
++++ b/src/user.test.ts
+@@ -1 +1,11 @@
+ setup();
++it["only"]("a", () => {});
++it[`only`]("b", () => {});
++it?.only("c", () => {});
++(it.only)("d", () => {});
++it.only!("e", () => {});
++globalThis.it.only("f", () => {});
++globalThis.
++  describe.only("g", () => {});
++new
++  it.only("h", function () {});

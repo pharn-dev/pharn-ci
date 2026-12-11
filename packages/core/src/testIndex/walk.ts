@@ -4,6 +4,7 @@ import { blockCall } from "./blocks.js";
 import { bodySkipLine } from "./bodySkip.js";
 import type { ConstAlias } from "./constAliases.js";
 import { isLiteralFalse } from "./falseCondition.js";
+import { type FocusMove, focusCall, type TestFocus } from "./focus.js";
 import { importSpecifier, MAX_TEST_IMPORTS } from "./imports.js";
 import { mockCall } from "./mocks.js";
 import { createRunnerNameCollector, type RunnerNames } from "./runnerNames.js";
@@ -64,6 +65,10 @@ export interface WalkResult {
   imports: string[];
   /** The runner names the file imports and calls as globals (see `createRunnerNameCollector`). */
   runner: RunnerNames;
+  /** Every focusing call (`it.only(`, `fit(`, `new it.only(`, …) in source order, one record per call; only TI04 reads it. */
+  focus: TestFocus[];
+  /** The `FocusMove` of each record of `focus`, at the same index. */
+  focusMoves: FocusMove[];
 }
 
 /** The `return` statements seen so far in one function: the smallest end offset. */
@@ -130,6 +135,8 @@ export function walkTestFile(
   const mocks: TestModuleMock[] = [];
   const ranges: LiteralRange[] = [];
   const imports = new Set<string>();
+  const focus: TestFocus[] = [];
+  const focusMoves: FocusMove[] = [];
   const lineOf = (position: number): number => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
 
   const stack: Entry[] = [
@@ -195,6 +202,13 @@ export function walkTestFile(
       if (specifier !== null) imports.add(specifier);
     }
 
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+      const focused = focusCall(node, sourceFile, aliases);
+      if (focused !== null) {
+        focus.push({ kind: focused.kind, name: focused.name, line: lineOf(node.getStart(sourceFile)) });
+        focusMoves.push({ statement: focused.statement });
+      }
+    }
     if (ts.isCallExpression(node)) {
       const parent = node.parent;
       const calleeOfCall = parent !== undefined && ts.isCallExpression(parent) && parent.expression === node;
@@ -307,5 +321,5 @@ export function walkTestFile(
       draft.guarded = "uncalled-function";
     }
   }
-  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result() };
+  return { drafts, mocks, ranges, imports: [...imports], runner: runnerNames.result(), focus, focusMoves };
 }

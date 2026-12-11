@@ -1,5 +1,5 @@
 import { PM_FLAGS, PM_PLAIN_FLAGS, PM_VALUE_FLAG_EQUALS, PM_VALUE_FLAGS } from "./packageManagerFlags.js";
-import { stripComment } from "./yamlLines.js";
+import { stripComment, stripCommentWhole } from "./yamlLines.js";
 
 /**
  * TI11's test-command keys (`ti11.ts`): which parts of a workflow line run tests, and the key each part is compared
@@ -30,8 +30,8 @@ const TEST_COMMAND_PARTS: readonly string[] = [
 const TEST_COMMAND = new RegExp(`^(?:${TEST_COMMAND_PARTS.map((part) => `(?:${part})`).join("|")})`);
 
 /** A line after its comment, a leading `- ` and a `run:` key are removed, with white space collapsed. */
-function commandText(line: string): string {
-  const text = stripComment(line)
+function commandText(line: string, strip: (line: string) => string): string {
+  const text = strip(line)
     .replace(/^-\s+/, "")
     .replace(/^run\s*:\s*/, "");
   return text.replace(/\s+/g, " ").trim();
@@ -99,7 +99,15 @@ function keyOf(part: string): string {
 
 /** The keys of the test parts of a line that runs tests (a `&&` or `;` chain counts part by part), empty when none does. */
 export function testKeysOf(line: string): string[] {
-  const text = commandText(line);
+  return keysOfText(commandText(line, stripComment));
+}
+
+/** `testKeysOf` over the whole line: the same keys, with no cut at 400 characters (a parsed copy's `run` text). */
+export function testKeysOfWhole(line: string): string[] {
+  return keysOfText(commandText(line, stripCommentWhole));
+}
+
+function keysOfText(text: string): string[] {
   if (text === "") return [];
   return text
     .split(/\s*(?:&&|;)\s*/)

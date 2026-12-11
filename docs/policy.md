@@ -49,7 +49,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx vitest run --coverage --coverage.reporter=lcov
-      - uses: pharn-dev/pharn-ci@v0.12.0 # or, better, the tag's full commit SHA
+      - uses: pharn-dev/pharn-ci@v0.13.0 # or, better, the tag's full commit SHA
         timeout-minutes: 5
         with:
           coverage-file: coverage/lcov.info
@@ -276,7 +276,9 @@ A tracked symbolic link is never followed.
 - **P03** and **P06** judge each settings directory on its own (a nested `.claude/` gets no fallback from the root) and
   report a missing deny rule or hook at its `settings.json`. A deny rule counts when it is equal to or broader than the
   required one, a hook counts when it is a command hook without an `if` condition whose matcher covers the required one,
-  and `disableAllHooks` is one finding in place of the missing hooks.
+  and `disableAllHooks` is one finding in place of the missing hooks. A hook whose command runs a missing script or an
+  untracked file still counts as present for P06; the stale-instruction check reports it as SI01 or SI02 (`warn`), with
+  or without a policy.
 - **P04** and **P05** read the MCP servers: P04 also flags `enableAllProjectMcpServers`, and P05 never reads `env` or `headers`.
   Of `.codex/config.toml` only a server's name is read, so P05 matches a Codex server by its name.
 

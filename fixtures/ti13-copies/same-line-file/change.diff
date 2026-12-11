@@ -1,0 +1,7 @@
+diff --git a/src/same-line-file.ts b/src/same-line-file.ts
+index 1111111..2222222 100644
+--- a/src/same-line-file.ts
++++ b/src/same-line-file.ts
+@@ -2 +2 @@ export const a = 1;
+-/* istanbul ignore next */ f();
++/* istanbul ignore next */ f(); /* istanbul ignore file */

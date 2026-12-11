@@ -136,14 +136,23 @@ export function commandsOfLine(text: string): { words: string[]; at: number }[] 
     if (body.startsWith("(")) body = body.slice(1);
     if (body.endsWith(")")) body = body.slice(0, -1);
     const words = splitWords(body);
-    let at = 0;
-    while (at < words.length) {
-      const word = words[at] as string;
-      if (!isAssignment(word) && !WRAPPER_WORDS.has(word)) break;
-      at++;
-    }
-    return { words, at };
+    return { words, at: commandWordAt(words) };
   });
+}
+
+/**
+ * The index of the command word of a command's words: the first after any `NAME=value` assignments and the wrappers
+ * `sudo`, `time` and `env` (equal to `words.length` when there is none). Shared by the instruction files' command lines
+ * and the hook commands of the agent settings files.
+ */
+export function commandWordAt(words: readonly string[]): number {
+  let at = 0;
+  while (at < words.length) {
+    const word = words[at] as string;
+    if (!isAssignment(word) && !WRAPPER_WORDS.has(word)) break;
+    at++;
+  }
+  return at;
 }
 
 /** `[start, length]` of each backtick run of a line. */

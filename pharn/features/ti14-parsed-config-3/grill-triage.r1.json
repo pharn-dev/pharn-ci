@@ -1,0 +1,52 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "dd1aa566fb47e9c67e6b28bf58fb00fdfb844f18e4234d5a6443030ca2e9d3c8",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "The plan carries its reading of the SPEC's identical-signal constraint as an open question (Risks, first bullet) and no stage has answered it, so the build would pin nothing and decide by default. The re-plan should settle it from the SPEC's own text and say which sentence governs: the Assumptions put an added exclusion on the added line that holds it, and AC-4 treats a coverage.file item read as an exclusion as a false finding, which supports the new exclusion's line; the Constraints sentence (identical path, line, severity and detail), read strictly, asks for today's line. It should then plan a core test for the mixed case (one head commit that appends a coverage.file item equal to a known pattern and a real new exclusion) so the chosen line is pinned and the PR can name it. If the planner cannot ground the choice in the SPEC, it is a question for the supervisor, which this stage cannot ask."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "Checked on the live tree this run: parseConfig reads a threshold key with no value as no threshold (packages/core/src/config.ts, the null value is skipped in validateCoverage), so when both copies are known an emptied threshold gives the removed sentence on the base line, where today's detectTI14 gives the cannot-compare sentence on the added line. That follows the SPEC's rule (removed when the base has a threshold and the head has none), so the behaviour can stay, but the plan must name it and test it: a core test with the copies for the emptied case, beside the unchanged result of block-threshold-emptied.diff without the copies; the docs/LIMITS.md wording, whose Threshold-by-line bullet today lists an empty value as a cannot-compare finding; the CHANGELOG line; and the precision-corpus note in Risks, whose claim that only padded or working-tree-only edits differ is wrong for this case."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "The SPEC's never-fail-open constraint asks for a test of each unknown-copy case that shows the finding today's tree gives. The plan shows the finding for the shallow clone, the copy over 1 MiB, the copy that does not parse, the missing field, the rename and the CLI without --base, but a symbolic link at HEAD and a non-UTF-8 head copy stop at the reader's unreadable result, and a missing head object has no test at all. The re-plan should add these three cases to the tests that assert the literal TI14 signal (in ti14-committed-fallback, or through loadConfigInUse and check() together), and say what the missing-object case relies on: the reader in packages/node-io/src/configFile.ts returns absent when cat-file reports the blob missing, so the rule that an absent head with a diff that does not say deleted leaves the field out is what keeps that run on the fallback, and it needs its own assertion."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "Confirmed this run that configDiffState (packages/core/src/gateInputs.ts) gives added for a rename onto the path and deleted for a rename away, so node-io does send the field for renames. The plan already keeps renames off the copies with the guard in detectTI14 and tests it at two levels: the core fallback test with renamed-lowered.diff and copies that would say unchanged, and the AC-11 real-git tests through the CLI and the Action, which fail if a rename onto the path is compared by its copies. What node-io sends is accurate (no file at that path at the merge base); where the one guard sits is a design choice the plan states, and a node-io rename case would add nothing those tests do not show."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "replan",
+      "reason": "The SPEC's Assumptions say a number only a parsed copy gives is written in plain decimal form, and String() writes a threshold below 0.000001 in exponent form. The case needs a padded threshold line with a near-zero value, the finding still fires at the right line and severity, and it is display only, so it is small; but the plan as written does not meet that sentence for an input the config accepts. The re-plan should either say how the two numbers are written so exponent form cannot appear, with one unit test, or state the bound under Risks so the PR and docs/LIMITS.md can name it. Either is a one-line change to the plan."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "proceed",
+      "reason": "The plan passes the new field to detectTI14 only, as text, and leaves the config the check runs with, headConfigExclude, baseConfigExclude and configCopies at today's values (Approach 1); Step 2's node-io test asserts those other fields equal what they are today, and the AC-10 test asserts the report's threshold stays at the merge-base value end to end. That the check's exclusion list comes from the merge-base copy is CORE-95's existing behaviour, which this change does not touch. An exclusion assertion on the AC-7 repository would be a reasonable extra, not something the build needs to meet the SPEC."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "proceed",
+      "reason": "The plan already has both new fields documented: Step 1 gives ConfigInUse.committedConfigCopies a doc comment saying TI14 alone reads it, Step 3 gives CheckInput.committedConfigCopies its doc comment, and Approach 3 says it is documented as TI14-only. Saying in those comments that this head side is HEAD's committed copy while configCopies holds the working tree's is wording the build writes; it changes no step, file or test of the plan."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "proceed",
+      "reason": "The SPEC's recorded decision on the stopped run ti14-parsed-config-2 says the table test passes each scenario's head copy to the fake, with every expectation unchanged, and that the PR explains it; the plan's Step 8 does exactly that. The plan also says what the change adds (Risks, the table-test fake): with headFiles the edited, added and deleted cells go through the copies instead of the fallback, so the existing table then checks the new path against today's expectations. That is the material the AGENTS.md rule 4 explanation needs."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "proceed",
+      "reason": "No input is known that makes parseConfig throw anything other than ConfigError, so this is a robustness margin, not a failing case, and a throw there would fail the run, not pass it. The plan's helper returns null for a copy that does not parse, which is the SPEC's unknown-copy rule. The tree's other parse sites for config text (configOnlyTightens, headExclusions, normalizedPattern, read this run) catch every throw, and a helper written that way still does what the plan's step says, so the build can match them without a change to the plan."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+diff --git a/src/range-to-file.ts b/src/range-to-file.ts
+index 1111111..2222222 100644
+--- a/src/range-to-file.ts
++++ b/src/range-to-file.ts
+@@ -3 +3 @@ a();
+-/* c8 ignore stop */
++/* c8 ignore file */

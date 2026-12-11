@@ -1,0 +1,52 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 1,
+  "findings_sha256": "c09cb48c3404fa4a5e99d77ecc6561a4261652f6bbfd3938f9321f10769bc22d",
+  "dispositions": [
+    {
+      "id": "G1-1",
+      "disposition": "replan",
+      "reason": "Confirmed on the live tree in this stage: the wrapper regex of ifExpression in packages/core/src/signals/ti11.ts took 118 ms, 467 ms and 1863 ms on an if: value with a run of 10,000, 20,000 and 40,000 spaces, so it is quadratic, and neither keyValue nor unquote collapses inner white space, so whole-line mode hands it such a value uncut. The plan moves the helper unchanged and its linearity list leaves it out, which breaks the SPEC constraint that the reading is linear in the copy's length. The re-plan must give the gains rule and the same-run gate a linear if: test for parsed copies (trim, test the two ends, trim the inside) with the same result as today for every value of at most 400 characters, keep the line path's helper as it is, and name the if: test in its linearity claim."
+    },
+    {
+      "id": "G1-2",
+      "disposition": "replan",
+      "reason": "The planned tests grow only run text, while whole-line mode also passes uncut text of if:, continue-on-error, timeout-minutes, a step's name and id, matrix flow lists and the on: flow list to helpers that were bounded by the 400-character cut until now, and G1-1 shows one of them is not linear. The re-plan must add growth cases for those keys to a build-written test file (a ratio, no time budget), one of them on a long if: value. The measured slow shape is a run of white space, and the SPEC asks that growth padding is not white space, giving collapsed run text as its reason; the re-plan must say how it covers that shape inside that constraint, or state that it cannot."
+    },
+    {
+      "id": "G1-3",
+      "disposition": "replan",
+      "reason": "I cannot tell which rule is meant, so this goes back. The SPEC's Assumptions keep a removed step only through a head step that has no counterpart at the merge base, and the plan's pool also takes keys that a paired head step gains, without saying that it differs. The plan's rule is the one that keeps a moved step whose new place pairs it with another base step in the fourth pass (a test step inserted between two uses: steps), which the SPEC's wording would turn into a block. The re-plan must either follow the SPEC's wording or name the difference, the cases each rule decides differently and why it keeps the wider pool, so that the supervisor can decide if the SPEC needs a change."
+    },
+    {
+      "id": "G1-4",
+      "disposition": "proceed",
+      "reason": "An accepted bound of the SPEC. Its Scope fixes the four passes (id, name, run text, place) and its Assumptions pair a step at its place whatever the two steps are called and count a key as gained when the counterpart lacks it, so a pass on the uses: value would change the SPEC and the pinned LIMITS phrase on pairing. The effect is a warn, never a block, and the plan's risk list already says that gains on steps without a true counterpart are listed as corpus differences in the pull request."
+    },
+    {
+      "id": "G1-5",
+      "disposition": "proceed",
+      "reason": "A narrow case that fails closed: it needs a test command longer than 400 characters that moves between a workflow with known copies and one with an unknown copy, and the result is a block, never a miss. A key cut at 400 can only equal a whole key where today's reading, which cuts both, already keeps the step. The line-path file keeps today's cut by the SPEC's never-fail-open constraint, so the plan cannot widen its keys. Naming the case in docs/LIMITS.md is an improvement the build does not need."
+    },
+    {
+      "id": "G1-6",
+      "disposition": "proceed",
+      "reason": "The two readers serve different rules and neither result feeds the other: eventsOf in ti11Callers.ts stays as it is and decides, as today, whether a workflow's added steps may excuse a removal, and layout.events decides the trigger rule. Checked in workflowFilters.ts this stage: a non-empty flow mapping as the value of on: is a refused shape, so that spelling goes to the line path. What is left is an on: line longer than 400 characters, where eventsOf keeps the cut it has today. A sentence on this in the plan would help a reader, and the build does not need it."
+    },
+    {
+      "id": "G1-7",
+      "disposition": "proceed",
+      "reason": "A throw in the new rule code fails check() loudly (a runtime error in the CLI and the Action), which is not a silent pass, and the line rules in ti11.ts are equally unwrapped today. The SPEC asks for never-throws only of the reader and of a failed read. A catch that sends the file to the line path would hide a defect behind a second result, and no failure triggers that addition."
+    },
+    {
+      "id": "G1-8",
+      "disposition": "proceed",
+      "reason": "The SPEC records the decision that the two copies are committed state read from git objects at the merge base and at HEAD, and AC-14 and AC-15 test that through the CLI and the Action. A check against the diff entry cannot be added: AC-2 and AC-3 decide from copies the cut diff no longer matches. TI11's path-filter rule already decides from the same copies without that check. The pinned THREAT-MODEL phrases say where the copies come from; what a direct check() caller passes is its own input, so a label in the plan is a wording improvement only."
+    },
+    {
+      "id": "G1-9",
+      "disposition": "proceed",
+      "reason": "The plan states this bound openly in its risk list and leaves node-io unchanged on purpose. The sentence is a stderr log line, not a report message or a pinned doc phrase, and after the change it is incomplete, not false. Checked this stage: no test or doc pins it, so a later one-string edit in packages/node-io/src/gatherSources.ts is safe, and a re-plan may take it in; the build does not need it."
+    }
+  ]
+}

@@ -48,12 +48,14 @@ const NO_RUN: PythonIndexRun = { available: false, reason: "python-failed", deta
 async function gather(r: Repo, changed: readonly string[]) {
   const io = await import("../src/index.js");
   const gitBatchCalls: string[][] = [];
+  const gitBatchInputs: string[] = [];
   const indexerCalls: { files: PythonSourceFile[]; changed: readonly PythonSourceFile[] | undefined; arity: number }[] =
     [];
   const deps = {
     git: (args: string[]) => io.runGit(r.dir, args),
     gitBatch: (args: string[], input: string) => {
       gitBatchCalls.push(args);
+      gitBatchInputs.push(input);
       return io.runGitBatch(r.dir, args, input);
     },
     indexPython: async (...args: [readonly PythonSourceFile[], (readonly PythonSourceFile[])?]) => {
@@ -73,7 +75,7 @@ async function gather(r: Repo, changed: readonly string[]) {
     log: () => {},
     warn: () => {},
   });
-  return { gathered, gitBatchCalls, indexerCalls };
+  return { gathered, gitBatchCalls, gitBatchInputs, indexerCalls };
 }
 
 let withBoth: Repo;
@@ -121,10 +123,19 @@ describe("CORE-643: the changed Python source files reach the indexer", () => {
   });
 
   it("neither reads a source nor calls the indexer for a changed .py source file and no .py test file", async () => {
-    const { indexerCalls, gitBatchCalls, gathered } = await gather(sourceOnly, ["src/a.test.ts", "pkg/mod.py"]);
+    const { indexerCalls, gitBatchCalls, gitBatchInputs, gathered } = await gather(sourceOnly, [
+      "src/a.test.ts",
+      "pkg/mod.py",
+    ]);
     expect(indexerCalls).toEqual([]);
     expect(gathered.pythonTestIndex).toBeUndefined();
     const control = await gather(sourceOnly, ["src/a.test.ts"]);
-    expect(gitBatchCalls.length).toBe(control.gitBatchCalls.length);
+    // The two extra calls are TI13's read of the changed source file (CORE-426): its check and its read. The TI12 source
+    // read stays absent.
+    expect(gitBatchCalls.length).toBe(control.gitBatchCalls.length + 2);
+    const singleLine = gitBatchInputs.filter(
+      (input) => input.split("\n").filter((line) => line !== "").length === 1 && input.includes(":pkg/mod.py"),
+    );
+    expect(singleLine, "no batch input asks for pkg/mod.py at HEAD alone").toEqual([]);
   });
 });

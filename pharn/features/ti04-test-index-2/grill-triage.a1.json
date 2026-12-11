@@ -1,0 +1,27 @@
+{
+  "schema": "pharn-grill-triage/1",
+  "round": 3,
+  "findings_sha256": "0d9573bdce33c9497f07787defac1b2c507fe8276c04aced7eb0bf5f8c1a9d7c",
+  "dispositions": [
+    {
+      "id": "G3-1",
+      "disposition": "replan",
+      "reason": "The plan's linearity claim is wrong as written and the SPEC states linear time as a Constraint, so the plan must change, not the SPEC. Read this run: nameFromArgument in testIndex/blocks.ts takes the whole argument source, collapses it and only then cuts it to 500 code units, and step 3 calls it once per focusing call, so nested fit(fit(...)) calls cost depth times argument length, bounded only by the 524,288-character and depth-1000 caps. The re-plan must make step 3 build the record's name from a bounded read of the argument (or state another way that keeps the work per call bounded), correct the Approach paragraph that says the time stays linear, add a step 10 case for nested focus calls, and say whether the record's name may then differ from the block index's name for an argument past the bound, since the Approach promises the two are the same text."
+    },
+    {
+      "id": "G3-2",
+      "disposition": "replan",
+      "reason": "The SPEC's never-fail-open Constraint covers an added file whose head index is unknown, and no planned test reaches it: AC-10 pins only compared files, AC-9 only an indexed added file, step 10 only calls the index on inline texts, and the existing unread-added test checks the message, not TI04. docs/LIMITS.md says an added JS/TS test file that cannot be read only warns in block, so the line reader is the one guard there. The re-plan should add a check()-level case, in a test file the plan declares, showing that an added JS/TS test file with a refused head and one with a dropped head each still give the line reader's TI04 for an added focus line, and one for a run where notRun is set."
+    },
+    {
+      "id": "G3-3",
+      "disposition": "proceed",
+      "reason": "Already documented and no worse than today. docs/LIMITS.md (Python section, 'One case is not per file') says that with no interpreter and a modified .py test file the whole comparison stops before any JS/TS file is compared, as an error in block the accept label never lowers; step 11's residual sentence then covers the consequence for TI04, because every file of such a run has an unknown index and keeps the line reader. A cross-reference from the TI04 section would be a small doc improvement the build does not need."
+    },
+    {
+      "id": "G3-4",
+      "disposition": "proceed",
+      "reason": "Accepted by the SPEC: its Assumptions fix the signal's line as the line the index records for a block in the HEAD text, which is the same line map the index's block lines already use for TI03 and report.testIntegrity.changes. The finding still fires for the right file, so nothing fails open; only the line number drifts in a file holding a lone CR, U+2028 or U+2029 before the focus. Naming that in LIMITS is a minor addition the build does not need, and mapping the line to LF lines would be a change beyond this increment."
+    }
+  ]
+}

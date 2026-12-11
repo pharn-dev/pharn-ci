@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--no-warnings",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/x.cjs"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

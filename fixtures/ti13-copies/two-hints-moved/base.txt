@@ -1,0 +1,23 @@
+export const a = 1;
+/* c8 ignore next */ /* c8 ignore next */
+export const b = 2;
+export const w1 = 1;
+export const w2 = 2;
+export const w3 = 3;
+export const w4 = 4;
+export const w5 = 5;
+export const w6 = 6;
+export const w7 = 7;
+export const w8 = 8;
+export const w9 = 9;
+export const w10 = 10;
+export const w11 = 11;
+export const w12 = 12;
+export const w13 = 13;
+export const w14 = 14;
+export const w15 = 15;
+export const w16 = 16;
+export const w17 = 17;
+export const w18 = 18;
+export const w19 = 19;
+export const w20 = 20;

@@ -86,14 +86,14 @@ describe("docs: TI02's subject-gone rule, its parametrize row rule and the super
     expect(superset, "one bullet holds superset, known false block and accept label").toHaveLength(1);
   });
 
-  it("AC-13: the Unreleased CHANGELOG line names CORE-413, TI02 at info for a removed export and the parametrize table with fewer rows; the TI02 rows of docs/output.md and docs/checks/test-integrity.md name info", () => {
+  it("AC-13: the 0.13.0 CHANGELOG line names CORE-413, TI02 at info for a removed export and the parametrize table with fewer rows; the TI02 rows of docs/output.md and docs/checks/test-integrity.md name info", () => {
     const changelog = read("CHANGELOG.md").split("\n");
-    const start = changelog.indexOf("## [Unreleased]");
-    expect(start, "CHANGELOG.md has an [Unreleased] section").toBeGreaterThanOrEqual(0);
+    const start = changelog.indexOf("## [0.13.0] - 2026-12-09");
+    expect(start, "CHANGELOG.md has an [0.13.0] section").toBeGreaterThanOrEqual(0);
     const end = changelog.findIndex((line, i) => i > start && line.startsWith("## ["));
     const unreleased = changelog.slice(start + 1, end < 0 ? changelog.length : end);
     const entries = bullets(unreleased).filter((b) => b.includes("CORE-413"));
-    expect(entries, "one Unreleased entry names CORE-413").toHaveLength(1);
+    expect(entries, "one 0.13.0 entry names CORE-413").toHaveLength(1);
     const entry = entries[0] ?? "";
     expect(entry).toContain("TI02");
     expect(entry).toMatch(/\binfo\b/);

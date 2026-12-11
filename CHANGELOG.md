@@ -9,6 +9,83 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Added
 
+- The stale-instruction check reads the command hooks of `.claude/settings.json` and `.claude/settings.local.json`
+  (root or nested) at `HEAD`, with or without a policy (CORE-627): a hook that runs a missing package-manager script or
+  make target is `SETUP_STALE_SI01`, and one that runs or passes an untracked repository file is `SETUP_STALE_SI02`, at
+  the settings file and the line of the `command` string or `args` element; `warn`, diff-aware, no new code or field.
+  `npm run x` is now compared with the scripts alone, in instruction files too, since npm runs no binary through `run`;
+  `npm run x --if-present` is not compared, since npm then exits 0 without the script.
+
+### Changed
+
+- TI13 counts the coverage-ignore hints in the text of the changed JS/TS and Python source files at the merge base and at
+  HEAD (CORE-426), read from git in a read of its own with the test files' caps, instead of reading the diff lines
+  alone. A hint padded past character 400 or added after 5000 changed lines is now found, a hint the merge base already
+  had is no longer reported again when the change re-indents or respells it in place, and a hint widened in place is
+  reported: from one line to a range or the whole file, from a range to the whole file, or to a larger `ignore next`
+  count. Every Istanbul, V8 and C8 hint of a line is read, so a whole-file hint written after a one-line hint on the
+  same line is reported. A hint moved within the file keeps the diff-line reader's rule: excused in its own spelling,
+  reported when respelled. A file whose copy is unknown (past a cap, or not read) and a diff from the GitHub compare
+  API keep the diff-line reader. No new message code or field; `docs/LIMITS.md` and
+  `docs/THREAT-MODEL.md` row C12 say what is read.
+- TI14 compares the config's committed copies at the merge base and at HEAD (CORE-426), parsed as the config is parsed,
+  instead of reading the diff lines alone. A threshold line padded past the 400-character cap, a value written `080`, an
+  item of `coverage.file` that equals an exclusion pattern and an edit that exists only in the working tree no longer give
+  a wrong finding or hide a real one. Two findings read differently: an emptied `threshold:` is now reported as removed
+  (on the line it had at the merge base) instead of "a value this check cannot compare", and when one change appends a
+  `coverage.file` item equal to an exclusion and a real new exclusion, the finding sits on the new exclusion's line, not
+  the `coverage.file` item. A copy at HEAD that cannot be read (a link, file or submodule on the way, over 1 MiB, not UTF-8,
+  an object the clone does not hold) or does not parse falls back to the diff lines. No new message code or field;
+  `docs/LIMITS.md` and `docs/THREAT-MODEL.md` row C10 say what is read.
+- TI04 (a focused-run marker added to a test file) reads the JS/TS test index (CORE-426): it counts the focusing
+  calls of each kind and own name at the merge base and at `HEAD`, so a focus after another statement, one wrapped over
+  lines, one past the 400-character cap, one a changed alias declaration adds, a second focus of the same kind and name,
+  one written on an added line in place of a removed focus that could not run (under a condition, an operator or a
+  helper's flag), and the callee shapes `it["only"](`, `it?.only(`, `(it.only)(`, `it.only!(`, `globalThis.it.only(` and
+  `new it.only(` are found, and a template literal is not, nor a reformat or a move of a focus that stands as a
+  statement of its own (one under a condition, a loop or an operator whose first line is edited gives TI04). A file whose
+  test index is unknown keeps the line reader; see `docs/LIMITS.md`.
+- TI11 decides a changed workflow from its committed copies at the merge base and at `HEAD` (CORE-426), parsed, instead
+  of the diff lines alone: steps are paired by id, name, `run` text and place, only a step's `run:` text counts as a
+  test command, the events of `on:` are compared, and a `strategy.matrix` list, a `continue-on-error: true`, a
+  disabling `if:` and a `timeout-minutes` of 0 or 1 are read as a job's or a step's own key. A test command padded past
+  the 400-character cap, a file past 5000 lines, text under `env:` or `with:` that names a test command or a trigger,
+  a workflow deleted or renamed out of `.github/workflows/` and an edit that exists only in the working tree no longer
+  hide a finding or give a wrong one; a respelled test command whose step or job gains `continue-on-error: true`, a
+  disabling `if:` or a timeout of 0 or 1 is now a finding, and one whose changed block also adds
+  `continue-on-error: true` or a disabling `if:` on another step's line still is, as before. A removed test step is
+  kept only by a test command more steps run at `HEAD` than at the merge base (or one a step of its own workflow gains),
+  so swapping two steps' `id` or `name` hides nothing, and a workflow the reader cannot parse keeps a removed step of a
+  parsed one only by an added line whose key is `run` (any such line in that file, as in the line reading); a matrix
+  list that shrinks in a job whose id changes is compared with every base list of the same key that lost its job,
+  items are counted once each (quoted white space kept, the mappings of a flow list under `include:` counted, not their
+  commas), and the diff-line matrix rule is a floor. A respelled test command (`pytest` to `python -m pytest`) is no
+  longer the same run when the diff adds or removes a `working-directory:` line in that workflow, a step pairs by its
+  decoded one-line `run:` text, and a removed `pull_request_target` trigger is named as such. A workflow with a copy
+  that cannot be read (no copy read, a copy past a cap, a binary file, a shape the reader refuses) keeps the diff-line
+  reading. No new message code or field;
+  `docs/LIMITS.md`, `docs/THREAT-MODEL.md` residual 14 and `docs/checks/test-integrity.md` say what is read.
+
+### Fixed
+
+- TI14 reports a config renamed off the config path with nothing in its place (`git mv .pharn/ci.yml .pharn/ci.yaml`, a
+  case-only rename to `.pharn/CI.yml`, or a move to another directory) as a removed config when the run has the
+  config's committed copies (the Action, and the CLI with `--base`): a threshold it had is "Coverage threshold removed
+  (it was N)." on the line it had at the merge base. A rename with no edits used to give no TI14 finding, only
+  `CONFIG_CHANGED_IN_DIFF`, and the threshold was gone once merged. When the committed copies and the diff lines
+  disagree (copies given to `check()` that do not match the diff), a lowered or removed threshold, or a pattern added
+  under an `exclude:` key, that the diff lines read is now kept, so the copies never drop a finding (CORE-426). Same
+  message code, severities and detail text.
+- TI14 reads the exclusion items of the config's diff lines as the config reads them, decoding a double-quoted item
+  (`"gen/\u002a\u002a"` is `gen/**`), so rewriting an escaped pattern in plain form, or the other way round, no longer
+  reports "A coverage exclusion was added" (CORE-426).
+
+### Security
+
+## [0.13.0] - 2026-12-09
+
+### Added
+
 - The report has an optional top-level `changes` object (CORE-466): every file of the diff with its added-line ranges
   and its hunk header positions, paths and numbers only, capped at 3000 files, 1000 ranges and 1000 hunks per file and
   2 MiB of its own JSON, and never rendered in the comment or the job summary. The 2 MiB cap bounds `changes`, not the
@@ -122,6 +199,8 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- The repository keeps `pnpm-lock.yaml` as its only lockfile: the stale `package-lock.json`, which npm could install
+  from instead of the pinned pnpm tree, is gone (CORE-424). Contributors only; the Action and CLI are unchanged.
 - A run whose report is over the 5 MiB upload limit only because of `changes` is now uploaded without the list, with the
   `UPLOAD_CHANGES_OMITTED` info message in both the uploaded report and the job's report and an unchanged verdict,
   where before it was not uploaded and got `UPLOAD_TOO_LARGE`; the job's `report.json` keeps `changes`.

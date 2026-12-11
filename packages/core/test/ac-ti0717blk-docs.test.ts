@@ -200,14 +200,14 @@ describe("docs/output.md states the new levels", () => {
 });
 
 describe("CHANGELOG.md records the change", () => {
-  it("AC-13: Unreleased holds a Changed entry naming TI07 at 0.2 % and TI17 at 0.0 % on 1,200 PRs and saying TI06 (0.1 %) and TI12 (0.3 %) stay warn because every finding they produced was false; the precision line no longer says no default level changes", () => {
+  it("AC-13: 0.13.0 holds a Changed entry naming TI07 at 0.2 % and TI17 at 0.0 % on 1,200 PRs and saying TI06 (0.1 %) and TI12 (0.3 %) stay warn because every finding they produced was false; the precision line no longer says no default level changes", () => {
     const unreleased = sectionFrom(
       read("CHANGELOG.md"),
-      (line) => line === "## [Unreleased]",
-      (line) => line.startsWith("## [") && line !== "## [Unreleased]",
+      (line) => line === "## [0.13.0] - 2026-12-09",
+      (line) => line.startsWith("## [") && line !== "## [0.13.0] - 2026-12-09",
     );
     const changedAt = unreleased.indexOf("### Changed");
-    expect(changedAt, "an Unreleased ### Changed heading").toBeGreaterThan(0);
+    expect(changedAt, "a 0.13.0 ### Changed heading").toBeGreaterThan(0);
     let changedEnd = changedAt + 1;
     while (changedEnd < unreleased.length && !(unreleased[changedEnd] as string).startsWith("### ")) changedEnd++;
     const changed = listItems(unreleased.slice(changedAt + 1, changedEnd));
@@ -226,7 +226,7 @@ describe("CHANGELOG.md records the change", () => {
 
     const outsideChanged = [...unreleased.slice(0, changedAt), ...unreleased.slice(changedEnd)];
     const precision = listItems(outsideChanged).filter((e) => e.includes("CORE-618") && e.includes("PRECISION.md"));
-    expect(precision.length, "the Unreleased CORE-618 precision line").toBeGreaterThan(0);
+    expect(precision.length, "the 0.13.0 CORE-618 precision line").toBeGreaterThan(0);
     for (const line of precision) {
       expect(line, "the precision line does not say no default level changes").not.toMatch(/no default level changes/i);
     }

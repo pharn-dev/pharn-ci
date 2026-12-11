@@ -5,6 +5,7 @@ import {
   type StaleInstructionSources,
   scanAgentSetup,
   staleInstructionPaths,
+  staleSettingsPaths,
 } from "@pharn-ci/core";
 import { readAgentConfigSources } from "./agentConfigSources.js";
 import { batchCheck, batchRead, type GitBatchDeps } from "./gitBlobs.js";
@@ -42,13 +43,16 @@ async function readBlobs(
 }
 
 /**
- * What the stale-instruction signals (SI01 to SI03) read, or undefined when the repository has no instruction file:
- * the instruction files at HEAD (the inventory's instruction kinds, at most 50, through `readAgentConfigSources` and its
- * caps), and the root `package.json` and `Makefile` at HEAD and, when the change touches them and the run's `revisions`
- * are given, at their merge base. Every read is of committed objects, never the working tree; no commit time is read
- * (SI04, which needed `git log`, is not emitted since CORE-144). A failed manifest read leaves the manifests out (no
- * command is checked); an unreadable instruction set is returned as `{ unavailable }`, which core reads as nothing.
- * Never throws.
+ * What the stale-instruction signals (SI01 to SI03) read, or undefined when the repository has no instruction file and
+ * no agent settings file: the instruction files at HEAD (the inventory's instruction kinds, at most 50, through
+ * `readAgentConfigSources` and its caps), the agent settings files at HEAD for their command hooks (CORE-627:
+ * `staleSettingsPaths`, at most 50, in a batch call of their own with the same reader and caps, and only when the
+ * change touches a settings file or a root manifest or deletes or renames a file; `settings` is absent otherwise, and
+ * when none is tracked), and the root `package.json` and `Makefile` at HEAD and, when the change touches them and the
+ * run's `revisions` are given, at their merge base. Every read is of committed objects, never the working tree, and a
+ * tracked symlink is read as its link text, never followed; no commit time is read (SI04, which needed `git log`, is
+ * not emitted since CORE-144). A failed manifest read leaves the manifests out (no command is checked); an unreadable
+ * instruction or settings set is returned as `{ unavailable }`, which core reads as nothing. Never throws.
  */
 export async function readStaleInstructionSources(
   deps: StaleInstructionGitDeps,
@@ -56,11 +60,27 @@ export async function readStaleInstructionSources(
 ): Promise<StaleInstructionSources | undefined> {
   const agentSetup = scanAgentSetup(options.repoFiles);
   const paths = staleInstructionPaths(agentSetup);
-  if (paths.length === 0) return undefined;
-  const instructions = await readAgentConfigSources({ gitBatch: deps.gitBatch }, paths);
+  // The settings files are read only when the change can make one of their hooks stale (core reports a hook only
+  // then): it touches a settings file or a root manifest, or deletes or renames a file.
+  const allSettings = staleSettingsPaths(options.repoFiles);
+  const settingsSet = new Set(allSettings);
+  const hookCanGoStale = options.diff.some(
+    (file) =>
+      file.status === "deleted" ||
+      file.status === "renamed" ||
+      settingsSet.has(file.path) ||
+      (MANIFESTS as readonly string[]).includes(file.path),
+  );
+  const settingsPaths = hookCanGoStale ? allSettings : [];
+  if (paths.length === 0 && settingsPaths.length === 0) return undefined;
+  const instructions =
+    paths.length === 0 ? { files: [], dropped: [] } : await readAgentConfigSources({ gitBatch: deps.gitBatch }, paths);
   if ("unavailable" in instructions) return { instructions };
 
   const sources: StaleInstructionSources = { instructions };
+  if (settingsPaths.length > 0) {
+    sources.settings = await readAgentConfigSources({ gitBatch: deps.gitBatch }, settingsPaths);
+  }
   const tracked = new Set(options.repoFiles);
   const touched = (path: string) => options.diff.some((file) => file.path === path || file.oldPath === path);
   try {

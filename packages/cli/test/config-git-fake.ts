@@ -14,6 +14,12 @@ export type BaseEntry = string | { symlink: string };
 export interface FakeBaseOptions {
   /** The files at the merge base, by repo-relative path. */
   files: Record<string, BaseEntry>;
+  /**
+   * The files in HEAD's committed tree (CORE-426), by repo-relative path. Absent: every `<HEAD_OID>:` lookup is
+   * `missing`, the root included, so a read at HEAD is unreadable and TI14 stays on the diff lines. Given: HEAD's root and
+   * every directory are answered like the merge base's, so a config HEAD lacks reads as no entry.
+   */
+  headFiles?: Record<string, BaseEntry>;
   /** Makes `git merge-base` fail, as with no common history or a shallow clone. */
   noMergeBase?: boolean;
 }
@@ -73,6 +79,8 @@ function buildTree(files: Record<string, BaseEntry>) {
  */
 export function fakeConfigGit(options: FakeBaseOptions, fallback: (args: string[]) => Promise<string>) {
   const { objects, paths } = buildTree(options.files);
+  const headTree = options.headFiles === undefined ? undefined : buildTree(options.headFiles);
+  if (headTree !== undefined) for (const [oid, object] of headTree.objects) objects.set(oid, object);
   const batchInputs: string[] = [];
   const git = async (args: string[]): Promise<string> => {
     if (args[0] === "rev-parse" && args.includes("--verify")) {
@@ -90,7 +98,9 @@ export function fakeConfigGit(options: FakeBaseOptions, fallback: (args: string[
     if (args.join(" ") === "cat-file --batch-check") {
       const out = lines.map((line) => {
         const at = line.indexOf(":");
-        const oid = at !== -1 && line.slice(0, at) === MERGE_BASE_OID ? paths.get(line.slice(at + 1)) : undefined;
+        const revision = at === -1 ? "" : line.slice(0, at);
+        const tree = revision === MERGE_BASE_OID ? paths : revision === HEAD_OID ? headTree?.paths : undefined;
+        const oid = tree?.get(line.slice(at + 1));
         const object = oid === undefined ? undefined : objects.get(oid);
         return object === undefined ? `${line} missing\n` : `${oid} ${object.type} ${object.bytes.length}\n`;
       });

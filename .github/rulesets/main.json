@@ -49,16 +49,20 @@
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           {
-            "context": "ci"
+            "context": "ci",
+            "integration_id": 15368
           },
           {
-            "context": "Action pins"
+            "context": "Action pins",
+            "integration_id": 15368
           },
           {
-            "context": "gitleaks"
+            "context": "gitleaks",
+            "integration_id": 15368
           },
           {
-            "context": "Analyze (javascript-typescript)"
+            "context": "Analyze (javascript-typescript)",
+            "integration_id": 15368
           },
           {
             "context": "Socket Security: Project Report",

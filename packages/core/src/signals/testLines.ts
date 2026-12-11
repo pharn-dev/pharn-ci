@@ -5,12 +5,25 @@
  * comment, a string, `if (x) this.skip()`, `solver.fit(x)`) is not read.
  */
 
-import { isJsName, isJsTestHead, isWordCode, JS_HEADS, JS_ONLY_HEADS, JS_SKIP_HEADS, wordEnd } from "../jsTestNames.js";
+import {
+  isJsName,
+  isJsTestHead,
+  isWordCode,
+  JS_HEADS,
+  JS_ONLY_HEADS,
+  JS_ONLY_WORD,
+  JS_SKIP_HEADS,
+  JS_SKIP_WORDS,
+  type JsToken,
+  jsMemberToken,
+  wordEnd,
+} from "../jsTestNames.js";
 import { sourceLanguage } from "../sourceLanguage.js";
 import type { TailTriggerTable } from "./tailTriggers.js";
 
-// The one JS/TS test-name grammar lives in `../jsTestNames.ts`, shared with the test index and copied nowhere.
-export { isJsName, isJsTestHead };
+// The one JS/TS test-name grammar and member-token rule live in `../jsTestNames.ts`, shared with the test index and
+// copied nowhere.
+export { isJsName, isJsTestHead, JS_ONLY_WORD, type JsToken };
 
 /** The language a test file's one-line forms are read in. */
 export type TestLanguage = "jsts" | "python" | "go";
@@ -83,8 +96,6 @@ export function argName(arg: string, python = false): string {
   return (stringContent(arg, python) ?? arg).slice(0, MAX_NAME);
 }
 
-export type JsToken = "skip" | "only" | "todo" | "fails" | "skipIf" | "runIf" | "none";
-
 export interface JsTestLine {
   /** `call` is a test call (`it(`, `describe.only(`, `xit(`); `this-skip` is `this.skip(`. */
   kind: "call" | "this-skip";
@@ -98,17 +109,6 @@ export interface JsTestLine {
   name: string;
   /** For `skipIf` and `runIf`, the first argument of the first call (the condition); else the empty string. */
   condition: string;
-}
-
-/** The `.word` modifiers that skip a JS/TS test (or run it only under a condition), as `tokenOf` reads them. */
-const JS_SKIP_WORDS: readonly JsToken[] = ["skip", "todo", "fails", "skipIf", "runIf"];
-/** The `.word` modifier that focuses a JS/TS test, as `tokenOf` reads it (TI04 reads the token). */
-export const JS_ONLY_WORD = "only";
-
-function tokenOf(word: string): JsToken {
-  if (word === JS_ONLY_WORD) return JS_ONLY_WORD;
-  const token = JS_SKIP_WORDS.find((skip) => skip === word);
-  return token ?? "none";
 }
 
 /**
@@ -154,7 +154,7 @@ function parseLiteralJsTestCall(text: string): JsTestLine | null {
   while (line.charAt(i) === ".") {
     const end = wordEnd(line, i + 1);
     if (end === i + 1) return null;
-    if (token === "none") token = tokenOf(line.slice(i + 1, end));
+    if (token === "none") token = jsMemberToken(line.slice(i + 1, end));
     i = end;
   }
   while (isSpace(line.charAt(i))) i++;

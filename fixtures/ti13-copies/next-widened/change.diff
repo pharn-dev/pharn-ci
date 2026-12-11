@@ -1,0 +1,7 @@
+diff --git a/src/next-widened.ts b/src/next-widened.ts
+index 1111111..2222222 100644
+--- a/src/next-widened.ts
++++ b/src/next-widened.ts
+@@ -2 +2 @@ export const a = 1;
+-/* c8 ignore next 2 */
++/* c8 ignore next 500 */

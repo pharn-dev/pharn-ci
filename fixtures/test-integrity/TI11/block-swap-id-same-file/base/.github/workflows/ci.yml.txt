@@ -1,0 +1,18 @@
+on:
+  pull_request:
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - id: unit
+        run: npm test
+        env:
+          CI: true
+      - id: lint
+        run: npm run lint
+        env:
+          CI: true
+  windows:
+    runs-on: windows-latest
+    steps:
+      - run: npm test

@@ -132,31 +132,61 @@ see [`THREAT-MODEL.md`](./THREAT-MODEL.md).
 
 ### What TI14 misses
 
-TI14 reads the added and removed lines of the pharn-ci config in use, one line at a time. The local diff is
-`--unified=0`, so there are no context lines.
+TI14 compares the config's committed copies at the merge base and at HEAD (CORE-426): the CLI with `--base` and the
+Action read both from git objects, parse them as the config is parsed, and report a threshold the head copy lowers or
+drops and a `coverage.exclude` pattern only the head copy has. An edit that exists only in the working tree changes
+nothing, and a line padded past the kept-line cap, a threshold written `080` or an item of `coverage.file` that equals an
+exclusion no longer matters. The diff lines still say which line a finding sits on.
 
-- **No context lines.** A bare `- item` line added to a list cannot be tied to its key. It counts as an exclusion
-  only when it follows an added `exclude:` key line in the same hunk, or when its value is one of the exclusion
-  patterns the check was given or, when the check ran with the config's copy at the merge base, one of the
-  `coverage.exclude` patterns of the copy the change leaves (CORE-95). So a pattern also given by the workflow input
-  can make an item added to `coverage.file` read as an exclusion, and an exclusion appended to a list is missed when
-  neither names it (a copy the change leaves that does not parse names none).
-- **Two copies compared.** When the CLI or the Action has both copies, TI14 also compares the `coverage.exclude` lists
-  of the config's copy at the merge base and the copy the change leaves, so an added exclusion is found whatever the
-  length of the line, even when the line is padded past the kept-line cap. Both copies here means the copy at the merge
-  base (or none for a config the change adds, an empty list) and a copy the change leaves that parses. It falls back to
-  the diff lines alone when there is no readable copy at the merge base, when the copy the change leaves does not parse,
-  is gone or has no list, and when a diff reaches `check()` without them. There is at most one exclusion finding per
-  config, the diff-line one when both rules fire.
+TI14 falls back to reading the added and removed lines of the config, one line at a time, in these cases: a copy at HEAD
+that cannot be read or does not parse (a symbolic link, a file or a submodule on the way to the config at HEAD, a blob
+over 1 MiB, text that is not UTF-8, or an object the clone does not hold), an unreadable copy at the merge base (a
+shallow checkout, a link), a diff given to `check()` without the copies, a config renamed onto or off the config path (off it
+only while another file takes its place at HEAD), a run without `--base`, and a binary config. The fallback never reads "nothing changed". The local diff is
+`--unified=0`, so there are no context lines. The misses below apply only when it falls back to the diff lines, except
+where one says otherwise.
+
+- **No context lines.** Only when it falls back to the diff lines: a bare `- item` line added to a list cannot be tied
+  to its key. It counts as an exclusion only when it follows an added `exclude:` key line in the same hunk, or when its
+  value is one of the exclusion patterns the check was given or, when the check ran with the config's copy at the merge
+  base, one of the `coverage.exclude` patterns of the copy the change leaves (CORE-95). So a pattern also given by the
+  workflow input can make an item added to `coverage.file` read as an exclusion (an item of `coverage.file` read as an
+  exclusion), and an exclusion appended to a list is missed when neither names it (a list item that cannot be tied to
+  its key; a copy the change leaves that does not parse names none).
+- **Two copies compared.** In the fallback, when the CLI or the Action has both working-tree copies, TI14 also
+  compares the `coverage.exclude` lists of the config's copy at the merge base and the copy the change leaves (the
+  working tree's), so an added exclusion is found whatever the length of the line, even when the line is padded past the
+  kept-line cap. Both copies here means the copy at the merge base (or none for a config the change adds, an empty list)
+  and a copy the change leaves that parses. It does not apply when the committed copies decide. There is at most one
+  exclusion finding per config, the diff-line one when both rules fire.
+- **The diff lines still count.** When the committed copies decide and the diff lines read a threshold lowered or
+  removed, or a pattern added in an `exclude: [..]` list or under an added `exclude:` key, that the copies do not show
+  (copies given to `check()` that do not match the diff), the diff-line finding is kept: the copies never drop a finding
+  the diff lines give. A bare list item that only a known pattern makes an exclusion, and a threshold the line reader
+  cannot compare, are not kept; the copies settle those. An exclusion item in the diff lines is read as the config
+  reads it, a double-quoted item decoded (`"gen/\u002a\u002a"` is `gen/**`), so an escaped pattern rewritten in plain
+  form, or the other way round, is no new pattern.
+- **Where a finding sits.** When the committed copies decide, an exclusion finding is on the line that holds a new
+  pattern: the added line of the first new pattern, else the first added `exclude:` line. A `coverage.file` item that
+  equals an exclusion pattern is not that line, so with such an item and a real new exclusion in one change the finding
+  moves to the new exclusion's line. A number only a parsed copy gives (a threshold whose line was padded) is written in
+  plain decimal form, the shortest that reads back as the same number, so trailing zeros are dropped (`92.50` is
+  `92.5`) and more than about 17 significant digits are rounded.
 - **What it reports applies later.** Since 0.12.0 a change that edits the config is checked with the config at the
   merge base, so a looser setting TI14 reports does not loosen this pull request's own check; it applies to every pull
   request after this one merges, which is what the finding asks the reviewer to confirm.
 - **Threshold by line.** Only a plain decimal number on a `threshold:` line counts, read as the config reads it:
   the key and the value may be quoted, a double-quoted value is decoded (`"\u0037\u0030"` is 70), and any number of
   decimals is read. A value moved onto another key, and a threshold set by the workflow input (which the config can
-  only raise, and which is out of the diff's reach) are not seen. A config renamed with no edits shows no lines. A removed threshold
-  whose replacement the line cannot be read as a plain number (an empty value, a value padded past the 400-character
-  kept-line cap) is a finding too: TI14 fails closed rather than guess what the config read.
+  only raise, and which is out of the diff's reach) are not seen. A config renamed with no edits shows no lines, so
+  the fallback gives it no threshold finding; with the committed copies, a config renamed off the config path with
+  nothing in its place (to `ci.yaml`, `CI.yml` or another directory, none of which pharn-ci reads) is compared as a
+  deleted one, so a threshold it had is a removed threshold, on the line it had at the merge base. In the
+  fallback, a removed threshold whose replacement the line cannot be read as a plain number (an empty value, a value
+  padded past the 400-character kept-line cap, a padded threshold line) is a finding too: TI14 fails closed rather than
+  guess what the config read. When the committed copies decide, the copies are compared as numbers, so a padded value
+  that went up gives no finding, and an emptied `threshold:` (no value, so no threshold) is a removed threshold,
+  reported on the line it had at the merge base.
 - **A binary config.** A config that git shows as binary (a `-diff` or `binary` attribute in `.gitattributes`, or
   non-text content) and that the change modifies, renames or deletes is one finding with a fixed sentence and no line
   number, because the diff shows no line to read. An added binary config gives nothing; a text diff of an added config
@@ -165,6 +195,10 @@ TI14 reads the added and removed lines of the pharn-ci config in use, one line a
   space or a tab, as YAML says. A `#` after any other Unicode space (U+00A0, U+3000, U+FEFF, ...) is not a comment
   to YAML, and the config refuses it with an error naming the character, so `threshold: 50<U+00A0># lowered` can no
   longer set a gate TI14 does not see.
+- **The config path is matched exactly.** TI14 and `CONFIG_CHANGED_IN_DIFF` find the config in the diff by its exact
+  repo-relative path, case included. A `config` input or `--config` that names `.pharn/CI.yml` on a case-insensitive file
+  system while git holds `.pharn/ci.yml` reads the file but gives neither for an edit to it. The operator sets that
+  input, not the pull request; name the config as git stores it.
 - **Any new pattern counts.** An exclusion that swaps one generated directory for another is reported like one that
   hides source; the finding is a prompt for a reviewer, and the exclusion's pattern is not judged.
 - **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8). A diff that reaches
@@ -173,26 +207,60 @@ TI14 reads the added and removed lines of the pharn-ci config in use, one line a
 
 ### What TI11 misses
 
-TI11 reads the added and removed lines of workflow files (`.github/workflows/*.yml` and `*.yaml`) the same way. Its
-path-filter rule (below) also reads both copies of each changed workflow.
+TI11 compares the triggers, jobs and steps of each changed workflow's committed copies at the merge base and at `HEAD`
+(`.github/workflows/*.yml` and `*.yaml`). The copies are read from git objects and never from the working tree, under
+the caps of the path-filter read (below), and a text the diff reader cuts (a line past 400 characters, a file past 5000
+lines) hides nothing in them. It matches a step inside its job by id, then name, then `run` text, then place. TI11
+reads the diff lines only for a workflow with an unknown copy: no copy read (the compare-API diff, `pr-number` mode, a
+shallow checkout), a copy past a size cap, a binary file, a copy the sources dropped, or a shape the reader refuses
+(anchors, aliases, tags, merge keys, a second document, tab indentation, a flow or a quoted scalar that does not
+close). The rest of this list says what each reading misses, and says which reading it describes.
 
-- **No context lines.** An added `continue-on-error: true`, `if:` or `timeout-minutes` line cannot be tied to a test
-  step or to the job it sits in, which is why those rules are `warn` in every mode but `off`. An `if:` other than a
-  literal false or an event-name test, a job-level condition written another way and a timeout of 2 minutes are not
-  seen.
+- **An unknown copy.** A workflow with an unknown copy keeps every miss of the line reading: the diff-line bullets below
+  (a removed step excused by a matching line elsewhere in the diff, the position of a line in its hunk, a flag line
+  that cannot be tied to a step) describe it, and the other copies of the same diff are still decided from their
+  parsed copies. A workflow renamed out of `.github/workflows/` with no edit whose merge-base copy is unknown gives no
+  finding, because it has no diff line to read; one whose merge-base copy is known is judged from that copy (a removed
+  trigger and a removed step), under the entry's new path, and so is a deleted workflow.
+- **Gains are a job's or a step's own key.** `continue-on-error`, `if` and `timeout-minutes` are read only as a job's or
+  a step's own key, and a gain is a key the node has that its counterpart lacks with the same value. A job whose id
+  changes has no counterpart, so such a key it already had is reported as added; so is the key of a step moved into
+  another job. An `if:` other than a literal false or an event-name test, a job-level condition written another way and
+  a timeout of 2 minutes are not seen. These rules are `warn` in every mode but `off`. In the line reading of an
+  unknown copy an added line cannot be tied to a test step or to the job it sits in.
 - **A binary workflow.** A workflow file that git shows as binary (a `-diff` or `binary` attribute in
-  `.gitattributes`, or non-text content) has no diff line to read, and TI11 reads only diff lines. Whether the PR adds,
+  `.gitattributes`, or non-text content) has no text to read, and TI11 reads only text. Whether the PR adds,
   changes, renames or deletes it, it is one finding with a fixed sentence and no line number, at the mode's level. A
   long-standing attribute on a workflow therefore blocks every PR that touches that file; the accept label clears it.
+- **Steps are paired, not lines.** A step with no counterpart by id, name or `run` text is paired with the step at its
+  place in the job, so a test step replaced by another step gives the changed-command sentence, and a step with no
+  id, name or `run` text that stands where a deleted test step stood is paired with it. Only a step's `run` text is a
+  test command: text under a step's `with:` is not read, so a test command an action runs from an input is not seen,
+  and a package list under `with:` or a block of text under `env:` never keeps or loses a step. Command text inside a
+  step's script (a heredoc) still counts as a test command, a command folded over several lines in a `>` block and one
+  continued with a backslash at the end of a line are read line by line, as the line reading reads them, so a flag on a
+  continuation line is not part of the key. A removed test step is kept by a test command that more steps of a
+  changed workflow run at HEAD than at the merge base (a count per workflow file, so swapping two steps' `id` or `name`
+  keeps nothing), or, in its own workflow, by another step that gains the command in its `run` text, whether or not that
+  step has a counterpart (a step of the same job first, each gain making up one loss).
 - **Test commands by name.** A removed command counts only if it is a package-manager test script (`npm test`,
   `npm t`, `pnpm -r test`, `pnpm --filter core test`, `yarn test:unit`, ...), `vitest`, `jest`, `mocha` or
   `playwright test` (directly or through `npx`, `pnpm`, `pnpm exec`, `yarn`, `bunx` or `bun x`), `node --test`,
   `bun test`, `deno test`, `pytest`, `python -m pytest`, `python -m unittest`, `tox` or `nox` (directly or through
   `uv`, `poetry`, `pipenv`, `pdm`, `hatch` or `rye run`) or `go test`, alone or in a `&&`/`;` chain. A script run
   another way (`make check`, a shell script, a task runner such as `turbo run test` or `nx test`) is not seen.
-- **Moved steps.** A test command removed from one place and added anywhere in the workflow files of the same diff
-  counts as moved, even into a job that never runs on pull requests. A step added to a local reusable workflow under
-  `.github/workflows/` that the same diff adds or changes (one whose top-level `on:` names `workflow_call` and none of
+- **Moved steps.** A test step removed from one place whose command is added on the `run` line of a step in any
+  changed workflow of the same diff counts as moved: a step moved into a job that does not run on pull requests still
+  counts as moved. For a workflow with an unknown copy the added lines of the diff decide, a matching line elsewhere in
+  the diff excuses a removed step there, and a line that is no step (a block of text under `env:`, a `with:` input)
+  can excuse it too. A step removed from a workflow whose copies are read is kept only by a command more steps of a
+  read workflow run at `HEAD`, or by an added line whose key is `run` (or a line of the block an added `run: |` or
+  `run: >` opens) in a workflow with an unknown copy: its other added lines keep nothing there, since a pull request
+  decides which copies are unknown (one YAML anchor is enough). The line is keyed on the word `run` anywhere in that
+  file, not on a step's `run:`, so an `env:` variable or a `with:` input named `run`, or a `run:` line inside an `env:`
+  or `with:` block scalar, still keeps the step, as in the line reading. A command added inside such a workflow's
+  `run: |` block below an unchanged `run:` line keeps nothing, a known false block. A step added to a local reusable
+  workflow under `.github/workflows/` that the same diff adds or changes (one whose top-level `on:` names `workflow_call` and none of
   `pull_request`, `pull_request_target` or `push`) counts only when a job calls it (`uses: ./.github/workflows/test.yml`)
   in a workflow TI11 can read: an added line of the diff, or the head copy of a changed workflow. Moved into a reusable
   workflow that no readable job calls, the step is a removal and blocks; when the only caller is a workflow the diff
@@ -249,12 +317,17 @@ path-filter rule (below) also reads both copies of each changed workflow.
   `--cov=<value>` (`pytest` to `pytest --cov=tests`) still passes TI11 when the value leaves the changed source out;
   the changed lines then have no coverage data for the diff coverage gate to grade. One removed command is compared with
   at most 16 added commands that differ from it only in such flags; past that it is a removal.
-- **A test command changed in place.** A removed test command that has an added line at its position in the same
-  changed block (the same number of unchanged lines before it in the hunk, the n-th removed line with the n-th added
-  one) is judged by the pair, not by the keys. When TI11 cannot read the pair as the same test run it gives one finding
+- **A test command changed in place.** A removed test command whose step has a counterpart (matched by id, name, `run`
+  text or place) is judged by the pair, not by the keys. For a workflow with an unknown copy the pair is the added line
+  at its position in the same changed block (the same number of unchanged lines before it in the hunk, the n-th removed
+  line with the n-th added one). When TI11 cannot read the pair as the same test run it gives one finding
   at the mode's level, at the removed command's line, with its own sentence:
   `A step's test command was changed to one pharn-ci cannot read as the same test run.`
-  A command that is removed with nothing at its position keeps the removed-step sentence.
+  A command that is removed with no counterpart keeps the removed-step sentence. A respelled test command is a finding
+  where its step or its job gains `continue-on-error: true`, a disabling `if:` or a timeout of 0 or 1, so the excuse
+  below is withdrawn there. It is one too, for a parsed copy as for an unknown one, where its changed block in the diff
+  (the changed lines at its position in the hunk) also adds `continue-on-error: true` or a disabling `if:` on any line,
+  a neighbouring step's included.
   - **What passes.** Both lines are one-line `run:` steps with plain tokens, and both read as the same run: the same
     runner with the same arguments in the same order, and every report flag of the removed command (exactly
     `--coverage`, `--cov`, and `--coverage.reporter=`, `--cov=`, `--cov-report=`, `--junitxml=` and `--reporter=` with a
@@ -271,12 +344,17 @@ path-filter rule (below) also reads both copies of each changed workflow.
     shell operator (`&&`, `;`, `|`, `||`), a dropped report flag or a changed report flag value, a command that
     narrows coverage (`--coverage.exclude=src`), `vitest watch` against `vitest run`, a multi-line `run:` block, a step with
     a `working-directory` (the step's own key or a `defaults.run` of the job or workflow), a line inserted before the
-    new command (the pair shifts), a file cut at the diff reader's line bounds, and a changed block that also adds
-    `continue-on-error: true` or a disabling `if:`. With the diff from the compare API (the compare-API fallback) no
+    new command (the pair shifts; in the line reading of an unknown copy only, because a parsed copy pairs the steps by
+    id, name, `run` text and place), a file cut at the diff reader's line bounds, and a step or a job that gains
+    `continue-on-error: true`, a disabling `if:` or a `timeout-minutes` of 0 or 1 (and, in both readings, a changed block
+    that also adds `continue-on-error: true` or a disabling `if:`). With the diff from the compare API (the compare-API fallback) no
     workflow or script text is read, so a script respelling blocks there; a respelling that reads no script
     (`pytest` to `python -m pytest`) still passes.
-  - **The gates.** A script respelling blocks in a pull request that also touches a root package-manager config file
-    (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `pnpm-workspace.yaml`, anything under `.yarn/`) or whose
+  - **The gates.** Any respelling, a direct one (`pytest` to `python -m pytest`) included, blocks when the diff adds or
+    removes a `working-directory:` line anywhere in the same workflow (a step's, a job's or a `defaults.run`), since
+    the command may then run another directory's tests. A script respelling blocks in a pull request that also
+    touches a root package-manager config file (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`,
+    `pnpm-workspace.yaml`, anything under `.yarn/`) or whose
     workflow names an `npm_config_`, `yarn_` or `pnpm_config_` setting, because those change what the script runs. A
     bare `pnpm` or `yarn` before a runner is read only when the root scripts can be read and none is named after the
     runner. A `uv run`, `poetry run` or `python -m` respelling blocks in a pull request that also touches, at any
@@ -318,13 +396,30 @@ path-filter rule (below) also reads both copies of each changed workflow.
   job, removing its script and renaming a test file are exactly what a change that stops CI from running its tests
   would do, and nothing the pull request carries may loosen this block. Use the [accept label](action.md#accept-label)
   for a real move.
-- **Triggers by token.** A removed `pull_request` or `pull_request_target` is excused when any added line of the same
-  file names either. The `on` key may be quoted (`"on":`). On a workflow read in full, other filters are not judged
-  (`branches`, `tags`, a `push` filter, and a pull request `paths` or `paths-ignore` filter that does not match every
-  path; the path-filter bullet says what a workflow that could not be read in full blocks on), and a workflow that
-  drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler workflow).
-- **Matrix by one-line list.** Only a flow list (`[18, 20, 22]`) that shrinks on the same key counts; a block list
-  loses no entry here, and `branches`, `paths`, `types` and `runs-on` lists are not read as matrices.
+- **Triggers by token.** TI11 compares the events of the top-level `on:` of the two copies, in every spelling the
+  reader follows (a scalar, a flow list, block keys, block items; a flow mapping with content on the `on:` line is a
+  shape the reader refuses, so that copy is read by its diff lines): removing one of `pull_request` and
+  `pull_request_target` is a finding even where the other stays or is added, in every spelling of `on:`, and a line
+  elsewhere in the file that names the event (an `env:` key, a `with:` input) excuses nothing. Only in the line reading
+  of a workflow with an unknown copy is a removed `pull_request` or `pull_request_target` excused when any added line of
+  the same file names either, by token. The `on` key may be quoted (`"on":`). On a workflow read in full, other filters
+  are not judged (`branches`, `tags`, a `push` filter, and a pull request `paths` or `paths-ignore` filter that does not
+  match every path; the path-filter bullet says what a workflow that could not be read in full blocks on), and a
+  workflow that drops its `pull_request` trigger is a block even when it never ran tests (a release or labeler
+  workflow). A value of `on:` written as a block scalar names no event, so a copy that writes it loses its events.
+- **Matrix lists.** A list directly under `strategy.matrix`, a flow list (`[18, 20, 22]`) or a block list, that has
+  fewer distinct items than the same key had at the merge base is a `warn` (items are compared unquoted, so
+  `[22, '22', "22"]` is one); a `exclude:` list that shrinks warns too, though it means more combinations, and a matrix
+  written as a flow mapping or an expression holds no list. A list outside `strategy.matrix` (`branches`, `paths`,
+  `types`, `runs-on`, a `with:` input) is no matrix. A list whose job has no counterpart, or whose counterpart has no
+  list under that key (a renamed job, swapped job ids), is compared with every base list of the same key that lost its
+  job the same way, and warns when it has fewer items than the largest. So a list of another renamed or deleted job can
+  give a `warn` too. The line reading's rule is a floor: a one-line flow list under `strategy.matrix` that the diff
+  removes and one of the same key it adds with fewer distinct items warn even where the copies pair them otherwise (a
+  job keeping its id with a longer list while the tests move to a new job). An `exclude:` list that grows, which does
+  narrow the matrix, gives nothing, and neither does a list replaced by a scalar (`node: [18, 20]` to `node: 20`). In
+  the line reading of a workflow with an unknown copy only a one-line flow list that shrinks on the same key counts,
+  and a block list is not read.
 - **Needs policy.** A required-check job renamed and a `paths-ignore` widened over source need the list of required
   checks and the source paths from the app policy; they land with the policy work (E5), not here.
 - **Path filters on pull request triggers.** TI11 blocks a `pull_request` or `pull_request_target` filter that the pull
@@ -359,7 +454,9 @@ path-filter rule (below) also reads both copies of each changed workflow.
   `shallow checkout`), with a base copy over a cap (more than 200 modified workflow files, or a copy over 512 KiB),
   or with a base copy the reader refuses (anchors, for instance, which an earlier merge can bring in). With such a
   base and a readable HEAD, only an added filter line counts.
-- **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8).
+- **The diff text is capped, the copies are not.** The line reading of a workflow with an unknown copy reads the kept
+  diff text, at 5000 lines per file and 400 characters per line (section 8). A parsed copy is read whole, so the
+  caps hide nothing in it.
 
 ### What TI02 misses
 
@@ -526,7 +623,7 @@ Both readings give one finding per line, the stronger one kept.
   alias named like a word either reader already reads (`const it = test.skip`, `const suite = context`), which is never
   read, so that an alias cannot change a literal reading; a side whose text is unavailable or that the test index
   refused, where only literal spellings are read; and a focus that only a changed alias declaration adds, because
-  TI04 reads call lines only (a skip added that way is caught by the pair reading). The name is counted on
+  TI04 reads call lines only in a file whose index is unknown (a skip added that way is caught by the pair reading). The name is counted on
   each side's own text. So a change that only removes another binding of the name reads a skip the base already had as added: an extra
   finding at the test's line, for a skip that was already there. A change that only adds another binding lists the tests
   under the alias call as renamed in the tests-changed summary, and gives no finding. A call wrapped over lines is read
@@ -657,20 +754,67 @@ Both readings give one finding per line, the stronger one kept.
 
 ### What TI04 misses
 
-TI04 reads the added and removed lines of JS/TS test files the same way.
+TI04 compares the focus the JS/TS test index records at the merge base and at `HEAD`, counted per kind and name. A
+focusing call (`it.only(`, `describe.only(`, `test.describe.only(`, bare `fit(` and `fdescribe(`, spelled literally or
+through a same-file top-level `const` alias) at `HEAD` beyond the merge base's count of focusing calls of the same kind
+and name is a signal at the line where the call starts, an added line first: the kind is a test or a suite, and the
+name is the call's own name, never the path of its suites. So a focus that only moved, or whose suite was renamed,
+gives none, and a second focus of the same kind and name gives one even when the merge base's never runs (dead code, a
+helper called with its flag off, a skipped suite). On top of that count, a focusing call that starts on a line the
+change adds is a signal, unless a merge-base focus of the same kind and name started on a removed line and stood as a
+statement of its own (at the top level or directly in a function body, not under a condition, a loop or an operator):
+that is a move, a reformat or an edit of a focus that was already there. So a focus
+that never ran (`false && it.only(`, a helper's flag, a commented-out or unfocused alias) dropped while a live one of
+the same kind and name is written gives one. A form after another statement on a line, a call wrapped over
+lines, a line past the 400-character cap and a marker an alias declaration adds are all read, because the index reads
+the whole file. So are the callee shapes `it?.only(`, `it.only?.(`, `it["only"](`, `` it[`only`]( ``, `(it.only)(`,
+`it.only!(`, `(it as any).only(`, a `globalThis.` prefix (`globalThis.it.only(`) and `new it.only(`, wherever the
+lines break. The kept diff lines are read
+only for a file whose base or head index is unknown (a side the index refused, or the sources dropped or did not hold,
+or an added file whose head is unreadable), by the line reader that follows.
 
-- **Forms at the start of a line.** `.only` is recognised only on a test call at the start of a line after white space,
-  so a marker after another statement on the same line, or in a call built through a helper, is missed. A bare `fit(`
-  at the start of a line is read as the Jasmine `fit`; a test helper that happens to be named `fit` and is called at
-  the start of a line fires. A focus through a same-file top-level `const` alias (`const f = it.only; f("a", ...)`) is
-  read under the TI03 rule above, and a focus that only a changed alias declaration adds is missed.
+- **What the index does not read.** The index parses by file extension, so a runner that compiles `.ts` as TSX reads a
+  file the index read another way. A focus inside text run through `eval` or `new Function` is not a call in the
+  tree, and nor is one in V8's HTML-like comments. A focus that never ran but stood as a statement of its own, in a
+  function that never runs, or after a return, removed while a live focus of the same kind and name is written, reads
+  as a move and gives none: whether a call stands alone is judged up to the nearest function only. So a skipped suite,
+  a helper nobody calls, `if (false) { describe("s", () => { it.only(...) }) }`, an IIFE behind `false &&`,
+  `for (const x of []) { describe("s", () => { it.only(...) }) }`, `[].forEach(() => { it.only(...) })` and a focus
+  after `return;` all hide the new one (a focus directly in the loop's body, with no function between, does not stand
+  alone and hides nothing). A side the index parsed with up to ten syntax errors is decided by the index, through TypeScript's error
+  recovery, so whether a focus call exists there is TypeScript's reading (an unterminated template literal before the
+  call, which no runner can load either, a `module { }` block, a one-line `#{ }` record). The callee shapes the index
+  does not read, though each can run as a focus: a word written with an escape, a comma callee (`(0, it.only)(`), an
+  element access whose key is not a literal, a prefix other than `globalThis.` (`global.`, `window.`, `self.`; no
+  runner exposes `vi.it` or `jest.it`), a destructured `const { only } = it`, an imported alias, and a call or tagged
+  template inside the chain (a tagged-template `each`). The name of a focusing call is read from at most 2000
+  characters of its argument's source, so a focused block whose argument is longer and whose name changes only past
+  that point reads as the same block. The signal line is TypeScript's line, which also counts a lone CR, U+2028 and
+  U+2029 as line breaks, so in a file holding one before the focus the line is later than the one git shows.
+- **False positives.** In an indexed file a call to a function named `fit` or `fdescribe` anywhere in the code (a test
+  helper, `expect(fit(points))`) gives TI04 unless the base had as many of the same kind and name; in a file with an
+  unknown index it fires only at the start of a line, as before. A focus through an alias is read under the TI03 rule
+  above, whose binding count is made on each side's own text, so a change that only removes another binding of the
+  alias name (a parameter, a second declaration) reads a focus the base already had through that alias as added, and
+  TI04 fires at the call's line for a focus that was already there. A change that only adds another binding gives no
+  finding. A local object named like a test head called through a focus shape, such as `(test as any).only("x")` on a
+  `const test = { only }`, gives TI04, as `test.only(` on it does in either reader. A focus written in place of a
+  removed one under an operator or a condition gives TI04 even when the new call is just as dead. A focus the base
+  already had gives TI04 when a change edits the line where its call starts and the call does not stand as a statement
+  of its own: a comment-only edit on `if (true) it.only(...)`, a re-indent inside a `for`, an edit on the first line of
+  `it.only(...).timeout(5000)`, a focus inside `try`, or `return it.only(...)`, because a removed base call that does
+  not stand alone accounts for nothing.
+- **A file with an unknown index keeps the line reader's misses.** `.only` is recognised only on a test call at the
+  start of a line after white space, so a marker after another statement on the same line, or in a call built through
+  a helper, is missed; a removed line of the same file with the same name excuses an added one, so an `.only` copied
+  from one test to another of the same name is missed; a focus that only a changed alias declaration adds is missed,
+  because only call lines are read; and the kept text is capped at 5000 lines per file and 400 characters per line
+  (section 8). A compared `.py` test file with no Python interpreter stops the whole comparison (see "Python
+  parity"), so every JS/TS test file of that change has an unknown index.
 - **JS/TS only.** Python (`pytest -k`, `-m`) and Go (`-run`, `t.Parallel` filters) have no marker in the source that this
   reads, so a Python or Go test file never gives TI04. `.only` written in a file that is not a test file, or in a
   JSON fixture, is not read.
-- **No context lines.** A marker that was already there is excused when a removed line of the same file has the same
-  name, so an `.only` copied from one test to another of the same name is missed.
-- **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8); at most 20 signals are
-  given per file.
+- **At most 20 signals are given per file.**
 
 ### What TI05 misses
 
@@ -1361,7 +1505,9 @@ and no JSON parser.
 
 ### What TI13 misses
 
-TI13 reads the added and removed lines of JS/TS and Python source files that are not test files.
+TI13 reads the text of the JS/TS and Python source files the change adds, modifies or renames, that are not test files,
+at the merge base and at `HEAD`, and counts the coverage-ignore hints in each copy. For a file whose base or head copy is
+unknown it reads the added and removed lines of the diff instead.
 
 - **Other tools' markers.** Only the Istanbul, V8 and C8 ignore hints in a comment and the coverage.py no-cover pragma
   (`# pragma: no cover`, `#pragma nocover` and the other spellings its default pattern reads) are read. `node:coverage` hints, `# pragma: no branch`, a custom `exclude_lines` pattern, `.coveragerc` and `.nycrc`
@@ -1369,10 +1515,51 @@ TI13 reads the added and removed lines of JS/TS and Python source files that are
 - **Markers in test files.** A file that is a test file by name (section 1) gives nothing, and so does any file that is
   not JS/TS or Python.
 - **A marker inside a string fires,** because the scan sees a comment start in the text of the line, not the syntax. A
-  marker on a later line of a block comment (without its own comment start) is missed.
-- **Moves and one-to-one matching.** A removed marker of the same text accounts for one added marker of the same file; a
-  marker moved to another file reads as added. The text is compared after lower-casing and collapsing white space
-  (for the Python pragma, after removing white space and the colon, so `no cover` and `nocover` are one marker).
+  marker on a later line of a block comment (without its own comment start) is missed. With both copies read, every
+  Istanbul, V8 and C8 hint of a line is read, so a whole-file hint written after a one-line hint on the same line is
+  found. In the diff-line reader (a file whose copy is unknown), two hints on one line count as one: only the first hint
+  of a line is read, so a second hint on the same line can hide a wider one. A Python line is read once, however many
+  pragmas it holds, as coverage.py reads it.
+- **Line endings.** A copy is split into lines at line feeds only. A file whose lines end in a carriage return alone, or
+  in U+2028 or U+2029 (which JavaScript also reads as line ends), reads as fewer, longer lines. The JS/TS hints on such a
+  line are still read, but their line numbers, and so whether the change added them, are wrong; a Python line gives only
+  its first pragma. git also reads a file with carriage-return-only line ends as one line, so the whole file is one line
+  of one hunk, and a hint moved and respelled inside it reads as rewritten in place and is not found.
+- **Counting per family and per reach.** With both copies read, the hints are counted per family (Istanbul, V8, C8 or
+  the Python pragma) and per reach: one line or branch, `next` with a count, a range (`start` or `stop`), the whole file,
+  or another word. A head hint that no base hint of the same family and reach accounts for is a finding, and a base
+  `next` hint accounts for a head one only when its count is at least as large. A hint that is respelled or re-indented
+  in place is not found again. A hint the base already held and the change widened in place is found: from one line to a
+  range or the whole file, from a range to the whole file, or to a larger `next` count (`next 2` to `next 500`). One
+  narrowed from a whole file or a range to one line is found too, because the count of its new reach rose; a smaller
+  `next` count is not. A hint removed at the same place of the same change block (hunk) as an added one of the same
+  family and reach (the same offset from the hunk's first line on each side) excuses it whatever the text, as a line
+  rewritten in place; a hunk can span the whole file (a reformat, a line-ending change), and the offset keeps a far move
+  inside it from counting as a rewrite. A hint removed elsewhere in the same file excuses an added one only when their
+  markers read the same after lower-casing and collapsing white space, as the diff-line reader rules, so a hint moved
+  within a file in the same spelling is not found, and one moved and respelled (`//` for `/*`) is. The first hint of a
+  line is excused only by the first hint of a removed line, so a removed line holding two hints excuses one moved hint,
+  as in the diff-line reader. When the diff's hunk headers are not exact change blocks, only the marker rule applies,
+  and a hint respelled in place is found again, as the diff-line reader finds it: through the CLI and the Action that
+  happens only past 1000 hunks in one file, because they read the copies only with their own `--unified=0` diff; a diff
+  with context lines matters only to a caller that passes `check()` its own diff and copies. A hint moved to another
+  file reads as added.
+- **A range widened without a new hint.** Removing an `ignore stop` and keeping its `ignore start` makes the range run to
+  the end of the file, and nothing is reported: the count of a reach cannot rise by a removal. Rewriting an
+  `ignore stop` as `ignore start` (the range then has no end), or moving an `ignore stop` further down so the range covers
+  more lines, is not reported either: the hints of a range are counted, not paired, and the lines between them are not
+  compared.
+- **A source file git shows as binary.** A JS/TS or Python source file that git shows as binary gives no TI13, although
+  the copies are read from the blobs, which ignore how git classes a file (section 6). git shows a file as binary when
+  `.gitattributes` gives it a `-diff` or `binary` attribute, and also when a NUL byte sits in its first 8000 bytes with
+  no attribute at all: a NUL inside a comment is valid JavaScript, so a `.ts` file holding one and an
+  `/* istanbul ignore file */` gives no TI13 with no `.gitattributes` change.
+- **A file whose copy is unknown.** A file whose base or head copy is unknown (it passed a cap of the read, was not a
+  blob or was not read, or git could not be read) is decided from the kept lines of the diff, as before: a removed marker
+  of the same text accounts for one added marker of the same file, the text compared after lower-casing and collapsing
+  white space (for the Python pragma, after removing white space and the colon, so `no cover` and `nocover` are one
+  marker). The same holds for every file when the diff did not come from local git (the GitHub compare API, the
+  Action's PR-number mode): the copies are read from local git only.
 - **A line-level hint in a new file is `warn`.** In a file the change adds (the diff shows it as new, not as a rename), a
   marker that reaches one line or one branch is `warn` in every mode: the Python pragma (coverage.py has no whole-file
   form), and an Istanbul, V8 or C8 hint whose word after `ignore` is `next` without a count, `if` or `else`. The code
@@ -1381,8 +1568,10 @@ TI13 reads the added and removed lines of JS/TS and Python source files that are
   added to an existing file keeps the mode's level. A pragma on a line that opens a block (`def`, `class`, `if`)
   leaves the whole block out of coverage, and `ignore next` before a function leaves the function out; in a new file
   that is still `warn`.
-- **Kept text is capped** at 5000 lines per file and 400 characters per line (section 8); at most 20 signals are
-  given per file. A diff that reaches `check()` already parsed without kept text yields no TI13.
+- **Caps.** The fallback for a file whose copy is unknown reads kept text, capped at 5000 lines per file and 400
+  characters per line (section 8), so a hint past those caps in such a file is not seen, and the report names the file
+  with `TEST_INTEGRITY_TEXT_TRUNCATED`. At most 20 signals are given per file. A diff that reaches `check()` already
+  parsed without kept text yields no TI13.
 
 ### What TI08 misses
 
@@ -1536,13 +1725,15 @@ file and runs no test. It is a warning in every mode and never fails the check.
 
 The test-integrity signals that ship today (TI01, TI02, TI03, TI04, TI05, TI06, TI07, TI08, TI09, TI10, TI11, TI12,
 TI13, TI14, TI16 and TI17; TI15 is not emitted) read the added and removed lines of the diff, in files they recognise by name; TI02, TI05,
-TI06, TI07 and TI12 also read the text of the JavaScript, TypeScript and Python test files the change modifies, and TI09
-the text of the test-runner config files it touches, at the merge base and at `HEAD`. They do not run tests or read a file that the diff does not touch, and they judge the strength of an
+TI06, TI07 and TI12 also read the text of the JavaScript, TypeScript and Python test files the change modifies, TI09
+the text of the test-runner config files it touches, and TI13 the text of the JavaScript, TypeScript and Python source
+files the change adds, modifies or renames, at the merge base and at `HEAD`. They do not run tests or read a file that the diff does not touch, and they judge the strength of an
 assertion only from a fixed table of matchers (TI06). The accept label records that a reviewer who is not the author
 signed off a block finding. It cannot show that the reviewer read the tests, and it never adds a check. What each signal
 misses is listed under its own "What TIxx misses" heading above, and the accept label's limits under "What the accept
-label misses". A file whose changed lines run past 5000 is read only up to that point; the
-report names it with `TEST_INTEGRITY_TEXT_TRUNCATED` (section 8).
+label misses". A file whose changed lines run past 5000 is read only up to that point by the signals that read its diff
+lines; TI13 reads the whole text of a source file whose two copies are read; and the report still names the file with
+`TEST_INTEGRITY_TEXT_TRUNCATED` (section 8).
 
 The benchmark for what is not seen is Skylos's list of nine ways to hide a failing test. The nine cases are reproduced
 in vitest under `fixtures/skylos-nine/` and pinned by tests. The signals of v0.11.0 catch **8 of 9**.
@@ -2019,11 +2210,13 @@ instruction file that went old next to the code it describes is not reported. Wh
   targets, and only for instruction files that apply to the whole repository. A nested `package.json` in a monorepo,
   scripts defined in a workspace package, a non-root `Makefile`, a `Taskfile`, a `justfile`, `turbo` or `nx` tasks,
   `composer`, `cargo`, `poetry` and `npx` commands are not compared. A command with a workspace flag (`--filter`, `-w`,
-  `-r`, `--prefix`, `-C`) or after a `cd` is skipped.
+  `-r`, `--prefix`, `-C`) or after a `cd` is skipped, and so is `npm run x --if-present`, since npm then exits 0
+  when there is no `x` script (pnpm passes the flag after the script name to the script, and yarn has no such flag).
 - **Builtins and binaries are guessed.** pnpm's and yarn's own commands and a fixed list of common binaries
   (`tsc`, `eslint`, `vitest`, ...) plus every dependency name are never called missing scripts, so `pnpm misspelled`
   is reported only when it is none of those. `npm run x`, `bun run x`, `pnpm run x` and `yarn run x` always name a
-  script. A `Makefile` with an `include`, a pattern rule (`%`) or a target built from a variable is not judged.
+  script, but only `npm run x` is compared with the scripts alone: pnpm, yarn and bun can run a dependency's binary
+  through `run`, so for them a binary name is still never a missing script. A `Makefile` with an `include`, a pattern rule (`%`) or a target built from a variable is not judged.
 - **Script names with unusual characters are skipped.** A script or target with a character outside letters, digits and
   `. _ - + / : @` is not compared, and a path with a space or a non-ASCII character is not read.
 - **Paths are matched by name, not by meaning.** A token counts as present when it is a tracked file or directory from
@@ -2054,6 +2247,21 @@ instruction file that went old next to the code it describes is not reported. Wh
   reports nothing; a failed manifest read leaves SI01 out.
 - **The org policy does not set these levels yet.** `test_integrity.signals` and the policy rules do not name SI01 to
   SI03, so a policy cannot raise them to `error`.
+- **Hook commands are read only when plain.** SI01 and SI02 read the command hooks of `.claude/settings.json` and
+  `.claude/settings.local.json` (root or nested, at most 50 files, 500 hooks each), and a shell-form command only when
+  it is one plain command. A pipe, `&&`, `||`, `;`, a subshell, a redirect, a glob, a backtick, a backslash, a comment,
+  an open quote or any variable but `CLAUDE_PROJECT_DIR` makes the whole command name nothing, so `npm run tsc | tee
+  log` or `node $HOOKS/x.cjs` is missed; so is a command longer than 4096 characters or 64 words. A bare binary on the
+  `PATH` (`eslint --fix`, `missing-tool`) is never called missing: the `PATH` is not known. An absolute path
+  (`/Users/...`, `C:\...`) or a `~/` path in a hook is not read, so a hook pointing at a file outside the repository is
+  never reported. A word without a known extension counts only when anchored on `${CLAUDE_PROJECT_DIR}` or `./`
+  (`bin/run-hook` alone is missed), the arguments of `touch`, `mkdir`, `rm`, `cp`, `mv`, `ln`, `tee`, `echo` and
+  `printf` are not read, and paths under build output, `.env` files, `.local` names and paths through an untracked dot
+  directory are skipped as for instruction files. A script run from a subdirectory (`cd x && pnpm y`, `pnpm --filter`)
+  and a nested settings file's commands are not compared with any `package.json`. The command is never run, an `if`
+  condition is not evaluated (a guarded hook is read like any other), and the `http`, `mcp_tool`, `prompt` and
+  `agent` handlers, `statusLine` and Codex `.codex/hooks.json` hooks are not read (Codex hooks wait for the Codex
+  setup kinds, CORE-461). P06 is unchanged: a required hook whose command is stale still counts as present.
 
 ## Prompt-injection scan
 
@@ -2876,13 +3084,15 @@ that added it. What those numbers cannot tell:
 
 ## 8. Size limits
 
-Which inputs have a size limit, what it is, and what you see when it is passed. Four reads have caps
+Which inputs have a size limit, what it is, and what you see when it is passed. These reads have caps
 set by pharn-ci: the text of the test and test-config files (the last bullet), the text of the changed
-workflow files (read with the same caps, for TI11's path filters and, under a policy, P13), the text of
+workflow files (read with the same caps, for TI11 and, under a policy, P13), the text of
 the JavaScript and TypeScript source modules a change modifies beside a JS/TS test file it removes a line
-of (read with the same caps, for TI02's subject-gone rule), and the manifests and lockfiles dependency
-safety reads (100 files, 32 MiB per file and per side). Every other input is limited by git, Node or
-GitHub alone.
+of (read with the same caps, for TI02's subject-gone rule), the text of the changed Python source files at
+`HEAD` (read with the same caps, for TI12, when a Python test file is indexed), the text of the changed
+JS/TS and Python source files at the merge base and at `HEAD` (read with the same caps, in a read of its
+own, for TI13), and the manifests and lockfiles dependency safety reads (100 files, 32 MiB per file and
+per side). Every other input is limited by git, Node or GitHub alone.
 
 - **The diff.** From local git (the CLI, and the Action when the checkout has the base) it is read
   line by line as git writes it, with no fixed limit. Memory holds the changed paths and their added
@@ -2890,7 +3100,9 @@ GitHub alone.
   per file and 400 characters per line (`textTruncated` marks a file cut at 5000 lines, `textLineCut` one with a cut
   line, below). The pytest config files
   (`pytest.ini`, `pyproject.toml`, `setup.cfg` and `tox.ini`) keep their text too, for TI08. A finding past the cut is not
-  seen. When a signal reads the cut file (a test file in JS/TS, Python or Go, a workflow, a modified `package.json`, a
+  seen. TI13 is the exception for a JavaScript, TypeScript or Python source file whose text at the merge base and at
+  `HEAD` is read (the opening paragraph): it counts the hints in that text, so a hint past the cut is still seen, and
+  `TEST_INTEGRITY_TEXT_TRUNCATED` still names the cut file. When a signal reads the cut file (a test file in JS/TS, Python or Go, a workflow, a modified `package.json`, a
   pytest config file, a source file or the pharn-ci config) and the file is not deleted, the report adds `TEST_INTEGRITY_TEXT_TRUNCATED`
   naming it (`warn`, or an error in mode `block` for every file it names, not only a modified test file), so a change
   cannot pass in silence by padding a file past the cut. A cut generated file that a signal reads (a generated source
@@ -2958,10 +3170,11 @@ GitHub alone.
   `setup.cfg`, `tox.ini`, `conftest.py`, `package.json` and `.coveragerc`, by basename at any depth) that the change touches: the
   base side at the merge base, the head side at `HEAD`. Three caps apply to each side, with fixed values that no input,
   flag or config key changes: at most 200 files, at most 524288 bytes (512 KiB) per file, and at most 16777216 bytes
-  (16 MiB) in all. TI11's path-filter rule reads both copies of each changed workflow file (the base copy at a
-  rename's old path) in a read of its own with the same three caps. So a change that also touches workflow files can
-  make the job hold up to another 16 MiB per side, and a workflow copy dropped past a cap is judged from the diff
-  alone (`docs/LIMITS.md`, What TI11 misses). TI02's subject-gone rule reads the base and head copies of the
+  (16 MiB) in all. TI11 reads both copies of each changed workflow file (the base copy at a rename's old path, and the
+  base copy of a workflow the change deletes or renames out of the folder) in a read of its own with the same three
+  caps. So a change that also touches workflow files can make the job hold up to another 16 MiB per side, and a
+  workflow copy dropped past a cap is judged from the diff lines alone (`docs/LIMITS.md`, What TI11 misses). The copy
+  is read whole: the 400-character and 5000-line caps of the kept diff text do not apply to it. TI02's subject-gone rule reads the base and head copies of the
   JavaScript and TypeScript source modules the change modifies, when it also modifies a JS/TS test file and removes a
   line of it, in a read of their own with the same three caps, only from a diff read from local git and in every mode
   but `off`. So such a change can make the job hold up to another 16 MiB per side, and a module dropped past a cap

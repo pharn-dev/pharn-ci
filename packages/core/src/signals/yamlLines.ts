@@ -27,11 +27,15 @@ export function findComment(line: string): { start: number; lookalike: number } 
   return { start: -1, lookalike };
 }
 
+/** The whole line without a trailing `# comment` (see `findComment`), trimmed: no cut at `MAX_LINE`. */
+export function stripCommentWhole(line: string): string {
+  const { start } = findComment(line);
+  return (start === -1 ? line : line.slice(0, start)).trim();
+}
+
 /** The line without a trailing `# comment` (see `findComment`), cut at `MAX_LINE` and trimmed. */
 export function stripComment(line: string): string {
-  const text = line.slice(0, MAX_LINE);
-  const { start } = findComment(text);
-  return (start === -1 ? text : text.slice(0, start)).trim();
+  return stripCommentWhole(line.slice(0, MAX_LINE));
 }
 
 /** A scalar without one pair of matching surrounding quotes, trimmed. */
@@ -76,7 +80,15 @@ export function indentOf(line: string): number {
  * The key may be quoted (`"threshold": 30`, `'exclude':`), as the config reader allows; it is returned unquoted.
  */
 export function keyValue(line: string): { key: string; value: string; indent: number } | null {
-  const text = stripComment(line);
+  return keyValueOf(stripComment(line), line);
+}
+
+/** `keyValue` over the whole line, with no cut at `MAX_LINE`. For a line of at most `MAX_LINE` characters it is `keyValue`. */
+export function keyValueWhole(line: string): { key: string; value: string; indent: number } | null {
+  return keyValueOf(stripCommentWhole(line), line);
+}
+
+function keyValueOf(text: string, line: string): { key: string; value: string; indent: number } | null {
   const match = /^(-\s+)?([A-Za-z0-9_.-]+|"[^"]*"|'[^']*')\s*:(?:\s+(.*))?$/.exec(text);
   if (match === null) return null;
   const rawKey = match[2] as string;
@@ -87,15 +99,29 @@ export function keyValue(line: string): { key: string; value: string; indent: nu
   };
 }
 
-/** The scalar of a `- item` line (comment stripped, unquoted), or null when the line is not a list item. */
-export function listItem(line: string): string | null {
-  const text = stripComment(line);
-  if (!/^-\s+\S/.test(text)) return null;
-  return unquote(text.slice(1));
+/**
+ * The scalar of a `- item` line (comment stripped, read by `decode`: unquoted by default, `scalarText` to read it as the
+ * config reader does), or null when the line is not a list item.
+ */
+export function listItem(line: string, decode: (value: string) => string = unquote): string | null {
+  return listItemOf(stripComment(line), decode);
 }
 
-/** The items of a one-line flow list `[a, "b"]` as trimmed unquoted strings, or null when the text is not one. */
-export function flowItems(value: string): string[] | null {
+/** `listItem` over the whole line, with no cut at `MAX_LINE`. */
+export function listItemWhole(line: string, decode: (value: string) => string = unquote): string | null {
+  return listItemOf(stripCommentWhole(line), decode);
+}
+
+function listItemOf(text: string, decode: (value: string) => string): string | null {
+  if (!/^-\s+\S/.test(text)) return null;
+  return decode(text.slice(1));
+}
+
+/**
+ * The items of a one-line flow list `[a, "b"]` as trimmed strings read by `decode` (unquoted by default, `scalarText` to
+ * read them as the config reader does), or null when the text is not one.
+ */
+export function flowItems(value: string, decode: (value: string) => string = unquote): string[] | null {
   const text = value.trim();
   if (!text.startsWith("[") || !text.endsWith("]")) return null;
   const items: string[] = [];
@@ -109,12 +135,12 @@ export function flowItems(value: string): string[] | null {
       quote = ch;
       current += ch;
     } else if (ch === ",") {
-      items.push(unquote(current));
+      items.push(decode(current));
       current = "";
     } else {
       current += ch;
     }
   }
-  items.push(unquote(current));
+  items.push(decode(current));
   return items.filter((item) => item !== "");
 }

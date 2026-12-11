@@ -1,0 +1,8 @@
+import { describe, it, test, expect } from "vitest";
+const f = it.only;
+describe.skip("old", () => {
+  f("b", () => {});
+});
+describe("s", () => {
+  it("b", () => {});
+});

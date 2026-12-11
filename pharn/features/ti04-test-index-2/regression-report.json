@@ -1,0 +1,148 @@
+{
+  "base": "25245fe61856a2affda23ee38ce04e98caf90d21",
+  "inside": [
+    "CHANGELOG.md",
+    "docs/LIMITS.md",
+    "docs/THREAT-MODEL.md",
+    "packages/action/dist/index.js",
+    "packages/core/src/check.ts",
+    "packages/core/src/jsTestNames.ts",
+    "packages/core/src/signals/testLines.ts",
+    "packages/core/src/signals/testPairs.ts",
+    "packages/core/src/signals/ti04.ts",
+    "packages/core/src/testIndex/constAliases.ts",
+    "packages/core/src/testIndex/indexTestFile.ts",
+    "packages/core/src/testIndex/walk.ts",
+    "fixtures/test-integrity/TI04/block-index-after-statement/base/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/block-index-after-statement/change.diff",
+    "fixtures/test-integrity/TI04/block-index-after-statement/head/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/block-index-alias-declaration-only/base/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/block-index-alias-declaration-only/change.diff",
+    "fixtures/test-integrity/TI04/block-index-alias-declaration-only/head/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/block-index-alias-other-binding-removed/base/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/block-index-alias-other-binding-removed/change.diff",
+    "fixtures/test-integrity/TI04/block-index-alias-other-binding-removed/head/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/block-index-wrapped-call/base/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/block-index-wrapped-call/change.diff",
+    "fixtures/test-integrity/TI04/block-index-wrapped-call/head/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/pass-index-focus-reformatted/base/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/pass-index-focus-reformatted/change.diff",
+    "fixtures/test-integrity/TI04/pass-index-focus-reformatted/head/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/pass-index-template-literal/base/src/user.test.ts.txt",
+    "fixtures/test-integrity/TI04/pass-index-template-literal/change.diff",
+    "fixtures/test-integrity/TI04/pass-index-template-literal/head/src/user.test.ts.txt",
+    "packages/cli/test/ac-ti04idx-cli.test.ts",
+    "packages/core/src/testIndex/focus.ts",
+    "packages/core/test/ac-ti04idx-added-fallback.test.ts",
+    "packages/core/test/ac-ti04idx-added.test.ts",
+    "packages/core/test/ac-ti04idx-alias-decl.test.ts",
+    "packages/core/test/ac-ti04idx-caps.test.ts",
+    "packages/core/test/ac-ti04idx-docs.test.ts",
+    "packages/core/test/ac-ti04idx-fallback.test.ts",
+    "packages/core/test/ac-ti04idx-forms.test.ts",
+    "packages/core/test/ac-ti04idx-growth.test.ts",
+    "packages/core/test/ac-ti04idx-identity.test.ts",
+    "packages/core/test/ac-ti04idx-literals.test.ts",
+    "packages/core/test/test-index-focus.test.ts",
+    "packages/core/test/ti04-index-fixtures.test.ts",
+    "pharn/features/ti04-test-index-2/AC-TESTS.lock.json",
+    "pharn/features/ti04-test-index-2/AC-TESTS.md",
+    "pharn/features/ti04-test-index-2/BUILD.md",
+    "pharn/features/ti04-test-index-2/GRILL.a1.md",
+    "pharn/features/ti04-test-index-2/GRILL.md",
+    "pharn/features/ti04-test-index-2/GRILL.r1.a1.md",
+    "pharn/features/ti04-test-index-2/GRILL.r1.md",
+    "pharn/features/ti04-test-index-2/GRILL.r2.a1.md",
+    "pharn/features/ti04-test-index-2/PLAN.a1.md",
+    "pharn/features/ti04-test-index-2/PLAN.md",
+    "pharn/features/ti04-test-index-2/PLAN.r1.a1.md",
+    "pharn/features/ti04-test-index-2/PLAN.r1.md",
+    "pharn/features/ti04-test-index-2/PLAN.r2.a1.md",
+    "pharn/features/ti04-test-index-2/SPEC.a1.md",
+    "pharn/features/ti04-test-index-2/SPEC.md",
+    "pharn/features/ti04-test-index-2/SUPERVISOR.a1.json",
+    "pharn/features/ti04-test-index-2/grill-findings.a1.json",
+    "pharn/features/ti04-test-index-2/grill-findings.json",
+    "pharn/features/ti04-test-index-2/grill-findings.r1.a1.json",
+    "pharn/features/ti04-test-index-2/grill-findings.r1.json",
+    "pharn/features/ti04-test-index-2/grill-findings.r2.a1.json",
+    "pharn/features/ti04-test-index-2/grill-triage.a1.json",
+    "pharn/features/ti04-test-index-2/grill-triage.json",
+    "pharn/features/ti04-test-index-2/grill-triage.r1.a1.json",
+    "pharn/features/ti04-test-index-2/grill-triage.r1.json",
+    "pharn/features/ti04-test-index-2/grill-triage.r2.a1.json"
+  ],
+  "outside_gates": {
+    "build": {
+      "base": 0,
+      "head": 0
+    },
+    "test": {
+      "base": 0,
+      "head": 0
+    }
+  },
+  "regressions": [],
+  "pre_existing": [],
+  "verdict": "no-regressions",
+  "gate_run": {
+    "base": {
+      "stamp_sha256": "4a72f482502055f24fb8c6cea2ecdafe99ae6897df2052be5a5647511046ae92",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "346242e83fbf2cb1a8de5ee50b509830478363d379ef276bcfb6436a42a156e4"
+      }
+    },
+    "head": {
+      "stamp_sha256": "898ece8003917ac9c048dd7306544b56919cb76e81a7c7b966928590bff98104",
+      "source": "discover",
+      "fingerprint": {
+        "algo": "worktree-fingerprint/3+sha256",
+        "final": "7c33b83fd55c37ccda85bf8fe0501263f619fee9f210fa584b7614a103ba5580"
+      }
+    }
+  },
+  "base_evidence": {
+    "reused": false,
+    "miss": "no-record",
+    "requirement_sha256": "efec385f5cca85e82e691a80f43f2e0700c5c69addf16ca82eda84d6887948c2",
+    "recorded": true,
+    "source": "fresh",
+    "entry": {
+      "used": false,
+      "miss": "gate-missing",
+      "offer_sha256": null,
+      "entry_stamp_sha256": null,
+      "base": null,
+      "run": {
+        "command": "pharn-loop",
+        "marker_sha256": "cc2205d1c7efd47baf695a3d6c013bc3ebad674557e0c290579d27f6e07d0476"
+      },
+      "reused_ids": [],
+      "no_files_ids": [],
+      "ignored_ids": []
+    }
+  },
+  "pre_run_snapshot": {
+    "status": "applied",
+    "unchanged": []
+  },
+  "head_install": {
+    "state": "not-checked",
+    "why": "unmeasured-family",
+    "family": "pnpm",
+    "lockfile": null,
+    "counts": {
+      "changed": 0,
+      "missing": 0,
+      "extraneous": 0,
+      "missing_unchecked": 0
+    }
+  },
+  "base_source": "explicit",
+  "base_install": {
+    "declared_in": "pharn.config.json#regress.install",
+    "value": "pnpm"
+  }
+}

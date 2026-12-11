@@ -1,0 +1,17 @@
+diff --git a/src/user.test.ts b/src/user.test.ts
+index 1111111..2222222 100644
+--- a/src/user.test.ts
++++ b/src/user.test.ts
+@@ -1,10 +1,9 @@
+ import { describe, it, test, expect } from "vitest";
+ function maybeOnly(focus, title, fn) {
+-  if (focus) it.only(title, fn);
+-  else it(title, fn);
++  it(title, fn);
+ }
+ maybeOnly(false, "a", () => {});
+ const cases = [{ title: "x" }, { title: "y" }];
+ for (const { title } of cases) {
+-  it(title, () => {});
++  it.only(title, () => {});
+ }

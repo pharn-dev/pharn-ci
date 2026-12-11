@@ -1,0 +1,9 @@
+import { describe, it, test, expect } from "vitest";
+function maybeOnly(focus, title, fn) {
+  it(title, fn);
+}
+maybeOnly(false, "a", () => {});
+const cases = [{ title: "x" }, { title: "y" }];
+for (const { title } of cases) {
+  it.only(title, () => {});
+}

@@ -1,0 +1,11 @@
+diff --git a/src/user.test.ts b/src/user.test.ts
+index 1111111..2222222 100644
+--- a/src/user.test.ts
++++ b/src/user.test.ts
+@@ -1,5 +1,4 @@
+ import { describe, it, test, expect } from "vitest";
+ describe("s", () => {
+-  false && it.only("b", () => {});
+-  it("b", () => {});
++  it.only("b", () => {});
+ });

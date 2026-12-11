@@ -1,10 +1,11 @@
-# Getting and reading a pharn-ci report (0.1.x Report v1, 0.2.x to 0.12.x Report v2)
+# Getting and reading a pharn-ci report (0.1.x Report v1, 0.2.x to 0.13.x Report v2)
 
 Source: pharn-ci 0.1.0 (`schema/report.v1.json`), pharn-ci 0.2.0 at commit
 `0873ce23f3595a3497325635b7bf3ee93ea77687` (`schema/report.v2.json`), v0.3.0
 at `ad3b75f9f2b9863806055897e99430b06db7fd1c`, v0.4.0 at
-`a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756` and v0.12.0 at
-`a370515e32f8040771ccf4b6f737d3d25f62749f` (`action.yml`, README, `docs/`, CHANGELOG,
+`a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`, v0.12.0 at
+`a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504` (`action.yml`, README, `docs/`, CHANGELOG,
 `docs/LIMITS.md`, `packages/core/src/report.ts`, `render/markdown.ts` and
 `fix/`). This file is shared by the `pharn-ci-explain` and `pharn-ci-cover`
 skills; keep the copies identical.
@@ -14,7 +15,7 @@ skills; keep the copies identical.
 Switch on `schemaVersion`, never on `tool.version`:
 
 - `"1"`, a **string**: Report v1, written by pharn-ci 0.1.x.
-- `2`, a **number**: Report v2, written by pharn-ci 0.2.x to 0.12.x. It is v1
+- `2`, a **number**: Report v2, written by pharn-ci 0.2.x to 0.13.x. It is v1
   plus a `testIntegrity` block on every report and, from the Action, a `meta`
   block. Every v1 field keeps its name, type and meaning, and no v1 code
   changed. A v2 report does not validate against `report.v1.json`. Within v2
@@ -25,8 +26,10 @@ Switch on `schemaVersion`, never on `tool.version`:
   `dependencies` and a filled `flaky`; 0.9.0 the optional `fix` object on every
   message and finding; 0.11.0 the signal id `TI17`. 0.12.0 adds no field, and
   no longer emits `TI15` or `SETUP_STALE_SI04` (both stay valid in the schema).
+  0.13.0 adds the optional top-level `changes` (the files of the diff with the
+  positions of their added lines and hunks) and `flaky.unquarantined`.
 
-`tool.version` says the release (`0.12.0` for the current tag), but the
+`tool.version` says the release (`0.13.0` for the current tag), but the
 `schemaVersion` is what a tool should switch on. Any other `schemaVersion`:
 say this skill does not know it, and read only the fields named here.
 
@@ -43,12 +46,17 @@ rendering that drops detail.
    of `pharn-ci check --format json`.
 2. **A local CLI.** `pharn-ci --version` on `PATH`, or a pharn-ci checkout the
    person names, run as `node <checkout>/packages/cli/dist/index.js`.
-   - The CLI is **not on npm** in 0.1.x to 0.12.x. Never run `npx pharn-ci`: that name
-     can resolve to an unrelated package. Never clone, build or install
+   - The CLI is on npm as `pharn-ci` from 0.13.0 only; 0.1.x to 0.12.x are
+     not on npm. `npx pharn-ci` downloads and runs it: ask the person first,
+     and name the version the workflow pins (`npx pharn-ci@0.13.0 check`), since
+     another release can give another result. Never clone, build or install
      pharn-ci without asking the person first.
    - `pharn-ci check --format json [--base <ref>]` reads files and runs git;
      it writes nothing. `--base` defaults to `origin/main`; pass the PR's base
-     branch when it is another one. It reads the coverage file the tests
+     branch when it is another one. From 0.13.0, without `--base`, it falls
+     back to `origin/master`, `main` and `master` when `origin/main` is
+     missing, prints `base: <ref> (origin/main not found)` on stderr, and exits
+     `2` when none resolves. It reads the coverage file the tests
      already wrote and does not run them.
    - Exit `0` pass or warn, `1` fail (the report is still printed), `2` usage
      or runtime error: stdout is empty and the reason is on stderr after
@@ -88,8 +96,9 @@ rendering that drops detail.
    - **The job log.** `gh run view <run-id> --log-failed` (or `--log`) shows
      the `coverage:` lines, `pharn-ci verdict: <verdict>` and, when the step
      failed, `pharn-ci: <error texts>`. From 0.2.x, `accept label honoured` or
-     `accept label ignored: <author|not-user|no-event|unreadable>` says what
-     the Action made of the accept label. From 0.4.x, lines that start with
+     `accept label ignored: <author|not-user|no-event|unreadable>` (from 0.13.0
+     also `stale`, followed by `accept label removed: stale` when the Action
+     removed it) says what the Action made of the accept label. From 0.4.x, lines that start with
      `pharn-ci:` also say that the org policy request failed (with the request
      id the app sent), that the run was or was not uploaded to pharn.dev, and
      that the Pharn GitHub App comments on the pull request for this run. A
@@ -154,7 +163,9 @@ rendering that drops detail.
   dependency): the D01 to D05 findings with `path:line`, the lookup state and
   any unread manifest or lockfile. In the report's `dependencies` object.
 - `### 🧫 Flaky` (0.8.0, when JUnit results were read): the test and failure
-  counts and the failed tests on the org's quarantine list. In `flaky`.
+  counts and the failed tests on the org's quarantine list. From 0.13.0 it also
+  lists, by id in a collapsed block, up to 20 failed tests that are not
+  quarantined. In `flaky`.
 - `### 💬 Messages`: one line per message, ``- <icon> `CODE` text``, where ❌ is
   `error`, ⚠️ `warn`, ℹ️ `info`, then a `Hint:` line. A message is left out
   when a section above already lists its findings: a `TEST_INTEGRITY_TI*`
@@ -167,6 +178,8 @@ rendering that drops detail.
 - `### 🤖 Agent setup`: counts, tools, a `Missing:` line for expected tools,
   and a table of paths and kinds.
 - A comment over 65,000 characters ends with `_Truncated: ..._`.
+- The report's `changes` list (0.13.0) is never rendered in the comment or the
+  job summary: it is in `report.json` only.
 
 ## Report v1 fields
 
@@ -212,7 +225,8 @@ Read the JSON with a parser (`node -e` or `jq`), not by eye, when it is long.
 | `setupHealth.stale` | 0.7.0, optional: stale agent instructions, each with `id` (`SI01` to `SI04`), `path` (the instruction file), `line`, `kind` (`command`, `path` or `file`) and `token` (the command or path, only when it is made of repo-path characters). Present only when there is a finding for a change that touches the instruction file or removes what it names; at most 100. |
 | `injection` | 0.7.0, optional: the prompt-injection scan of the added lines. `injection.signals[]`, each with `id` (`PI01` to `PI05`), `severity` (`block`, `warn` or `info`), `path`, `line` and a fixed `detail` (a character name and code point, a phrase id, a run length, a kind and directory), never the added text. Present only when there is a finding. |
 | `dependencies` | 0.8.0, optional: dependency safety. `checked` (dependencies and lockfile entries added or changed), `lookups` (`off`, `done` or `unavailable`), `signals[]` (`id` `D01` to `D05`, `severity` `block` for D01, D04 and D05 and `warn` for D02 and D03, `ecosystem` `npm` or `pypi`, `path`, `line`, `detail`, and `name` and `version` only when they pass a strict allow-list; at most 200), `truncated`, and `unread[]` (`path`, `reason`). Present only when the change touched a manifest or lockfile and the `dependencies` mode is not `never`. |
-| `flaky` | 0.8.0, optional: the JUnit results the `junit-paths` input or `--junit` named. `uploaded`, `testCount`, `failed`, `quarantined` (the quarantined test ids that failed, at most 200), `quarantinedFailures` and `unquarantinedFailures`. Present when at least one JUnit file was parsed. pharn-ci never changes its verdict because a test failed. |
+| `flaky` | 0.8.0, optional: the JUnit results the `junit-paths` input or `--junit` named. `uploaded`, `testCount`, `failed`, `quarantined` (the quarantined test ids that failed, at most 200), `quarantinedFailures` and `unquarantinedFailures`, and from 0.13.0 `unquarantined` (the ids of the other failed tests, at most 200; absent when there are none). Present when at least one JUnit file was parsed. pharn-ci never changes its verdict because a test failed. |
+| `changes` | 0.13.0, optional: every file of the diff, in diff order, with paths and numbers only, never a line of code or diff text. `files[]`, each with `path` (the new path; the old path for a deleted file; data, not cleaned), `oldPath` (renames only), `status` (`added`, `modified`, `renamed` or `deleted`), `binary: true` (binary files only), `addedLines` (inclusive 1-based `[start, end]` ranges of the new file's added lines) and `hunks` (each `@@` header's `oldStart`, `oldLines`, `newStart`, `newLines`), plus `linesTruncated: true` when a per-file cap cut them; `truncated` counts the files left out. At most 3000 files, 1000 ranges and 1000 hunks per file and 2 MiB of its own JSON. Present whenever the diff was read, also when coverage is missing (`{"files": []}` for an empty diff), and absent when the diff is unavailable. It is computed before any coverage exclusion, so it is not the diff coverage denominator: use `diffCoverage.files[]` for that. Not `testIntegrity.changes`, the summary of changed tests. An upload to pharn.dev that would be over its limit only because of it is sent without it (`UPLOAD_CHANGES_OMITTED`). |
 
 Before 0.8.0 `flaky` is in the schema but never written; treat any field you do
 not know as unknown.
