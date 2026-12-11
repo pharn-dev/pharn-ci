@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // Pins for the 2026-11-01 review that are not document wording. (CORE-133: the README, SECURITY, THREAT-MODEL,
-// LIMITS, action.yml description, MARKETPLACE and AGENTS.md wording checks moved out.)
+// LIMITS, action.yml description, AGENTS.md wording checks moved out.)
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (path: string) => readFileSync(`${ROOT}${path}`, "utf8");

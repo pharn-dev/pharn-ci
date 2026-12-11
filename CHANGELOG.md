@@ -18,6 +18,8 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
+- pharn-ci is no longer listed on the GitHub Marketplace (CORE-787). Nothing in the Action changed because of this:
+  workflows keep using `uses: pharn-dev/pharn-ci@<version>`, and no tag or release was moved or deleted.
 - TI13 counts the coverage-ignore hints in the text of the changed JS/TS and Python source files at the merge base and at
   HEAD (CORE-426), read from git in a read of its own with the test files' caps, instead of reading the diff lines
   alone. A hint padded past character 400 or added after 5000 changed lines is now found, a hint the merge base already
