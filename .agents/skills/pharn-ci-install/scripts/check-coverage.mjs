@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Check a repository's coverage output the way pharn-ci (0.1.x to 0.13.x) will read it, before pharn-ci runs in CI:
+// Check a repository's coverage output the way pharn-gate (0.1.x to 0.13.x) will read it, before pharn-gate runs in CI:
 // which report auto-discovery would pick, the format of each file, whether its paths match tracked files,
 // and the coverage root they look relative to. Node core only; reads files and runs read-only git commands,
 // writes nothing.
@@ -11,7 +11,7 @@
 // would choose is checked. Prints one JSON object on stdout; exit 0. Usage errors: message on stderr, exit 2.
 // When git cannot run (missing, or blocked by a sandbox), the directory holding .git is taken as the
 // repository root and files on disk stand in for tracked files; the output says so ("git": false).
-// This mirrors pharn-ci's rules; it is not pharn-ci, and the CI run decides.
+// This mirrors pharn-gate's rules; it is not pharn-gate, and the CI run decides.
 
 import { execFileSync } from "node:child_process";
 import { closeSync, constants as fsConstants, existsSync, fstatSync, openSync, readdirSync, readSync, realpathSync } from "node:fs";
@@ -25,19 +25,19 @@ const USAGE =
 export class UsageError extends Error {}
 
 // <shared:coverage>
-// This block is byte-identical in pharn-ci-cover/scripts/check-lines.mjs and
-// pharn-ci-install/scripts/check-coverage.mjs (tests/shared-block.test.mjs checks it). It needs `closeSync`,
+// This block is byte-identical in pharn-gate-cover/scripts/check-lines.mjs and
+// pharn-gate-install/scripts/check-coverage.mjs (tests/shared-block.test.mjs checks it). It needs `closeSync`,
 // `fsConstants` (node:fs `constants`), `existsSync`, `fstatSync`, `openSync` and `readSync` from node:fs, `path`
 // from node:path and a `UsageError` class from the file around it. It ends with the shared:read-file routine and the
-// 256 MiB cap the two helpers read a coverage file with (pharn-ci itself streams a coverage file and has no cap).
+// 256 MiB cap the two helpers read a coverage file with (pharn-gate itself streams a coverage file and has no cap).
 //
-// Ported from pharn-ci 0.1.0 (a88e62a8febf5cd9a77b8e0252cd060c3b94782c, Apache-2.0): packages/core/src/paths.ts,
+// Ported from pharn-gate 0.1.0 (a88e62a8febf5cd9a77b8e0252cd060c3b94782c, Apache-2.0): packages/core/src/paths.ts,
 // coverage/xml.ts, coverage/detect.ts, coverage/lcov.ts, coverage/cobertura.ts and coverage/merge.ts, so a
-// coverage file is detected, read and mapped to repository paths the way pharn-ci does it. These files are
-// unchanged in pharn-ci 0.13.0 (ac9a52e8f238c7756fe7dcde6b32034bf6452504), apart from opt-in scanXml options
+// coverage file is detected, read and mapped to repository paths the way pharn-gate does it. These files are
+// unchanged in pharn-gate 0.13.0 (ac9a52e8f238c7756fe7dcde6b32034bf6452504), apart from opt-in scanXml options
 // in coverage/xml.ts that the coverage readers do not use, and the opt-in literalBackslashes option of
 // coverage/lcov.ts and coverage/cobertura.ts (0.12.0, CORE-101), which this block does not port: it reads every
-// backslash in a coverage path as a separator, as pharn-ci before 0.12.0 did, so a tracked file whose name holds
+// backslash in a coverage path as a separator, as pharn-gate before 0.12.0 did, so a tracked file whose name holds
 // a backslash is not matched here.
 
 // --- paths (paths.ts) ---
@@ -106,7 +106,7 @@ export function joinCoverageRoot(p, coverageRoot) {
   return normalizePath(`${coverageRoot}/${p}`);
 }
 
-/** pharn-ci's coverage-root rule (config.ts parseCoverageRoot): repo-relative, "/" separators, no "..". */
+/** pharn-gate's coverage-root rule (config.ts parseCoverageRoot): repo-relative, "/" separators, no "..". */
 export function parseCoverageRoot(value) {
   const reject = (reason) => {
     throw new UsageError(`--coverage-root "${value}" ${reason}`);
@@ -365,7 +365,7 @@ export function detectCoverageFormat(text) {
 
 // --- lcov (lcov.ts): SF, DA and end_of_record; hits for a line are summed across records ---
 
-/** { map: Map<path, Map<line, hits>>, skipped } with paths mapped as pharn-ci maps them. */
+/** { map: Map<path, Map<line, hits>>, skipped } with paths mapped as pharn-gate maps them. */
 export function parseLcov(text, { repoRoot, coverageRoot } = {}) {
   const map = new Map();
   let current;
@@ -603,7 +603,7 @@ export function findGitRoot(cwd) {
 const MAX_COVERAGE_BYTES = 256 * 1024 * 1024;
 
 // <shared:read-file>
-// Byte-identical in all four pharn-ci helper scripts (tests/shared-block.test.mjs checks it). It needs
+// Byte-identical in all four pharn-gate helper scripts (tests/shared-block.test.mjs checks it). It needs
 // `closeSync`, `fsConstants` (node:fs `constants`), `fstatSync`, `openSync` and `readSync` from node:fs and a
 // `UsageError` class from the file around it.
 
@@ -652,10 +652,10 @@ export function hasGlobSyntax(entry) {
   return /[*?[\]{}]/.test(entry);
 }
 
-/** The most characters a glob may have after trimming (pharn-ci 0.11.0 and later, config.ts MAX_EXCLUDE_PATTERN_CHARS). */
+/** The most characters a glob may have after trimming (pharn-gate 0.11.0 and later, config.ts MAX_EXCLUDE_PATTERN_CHARS). */
 export const MAX_GLOB_CHARS = 1024;
 
-/** pharn-ci's glob rules (config.ts parseExcludePattern); returns the pattern without leading "./". */
+/** pharn-gate's glob rules (config.ts parseExcludePattern); returns the pattern without leading "./". */
 export function parseGlob(pattern) {
   let start = 0;
   const trimmed = pattern.trim();
@@ -818,7 +818,7 @@ export const COVERAGE_DISCOVERY_CANDIDATES = Object.freeze([
 
 const GLOB_CANDIDATE = "**/coverage.cobertura.xml";
 
-/** One candidate kind with matches is found, several are ambiguous (pharn-ci fails the step), none is not-found. */
+/** One candidate kind with matches is found, several are ambiguous (pharn-gate fails the step), none is not-found. */
 export function chooseDiscoveredCoverage(paths) {
   const present = new Set(paths);
   const matchesGlob = compileGlob(GLOB_CANDIDATE);
@@ -889,11 +889,11 @@ function suggestRoot(unmatched, repoFiles, coverageRoot) {
 // --- the check, on plain inputs ------------------------------------------------------------------------
 
 /**
- * What pharn-ci would make of these coverage entries. `repo` is { repoRoot, files, tracked } where `files`
+ * What pharn-gate would make of these coverage entries. `repo` is { repoRoot, files, tracked } where `files`
  * lists the repository's files (tracked ones, or files on disk when git cannot run) and `tracked` says which.
  * `isIgnored(rels)` answers, in one call for all coverage files, whether git ignores each path: one true, false
  * or null (unknown) per path, in order. Discovery runs only without entries; with entries it is "not-run", as
- * pharn-ci does not use it then. Codes are pharn-ci's own message codes, in the order pharn-ci decides them;
+ * pharn-gate does not use it then. Codes are pharn-gate's own message codes, in the order pharn-gate decides them;
  * `blocking` is the one that stops diff coverage being measured.
  */
 export function checkCoverage({ entries, coverageRoot, format = "auto" }, repo, { listDir, readText, isIgnored }) {
@@ -901,7 +901,7 @@ export function checkCoverage({ entries, coverageRoot, format = "auto" }, repo, 
   const notes = [];
   const discovery = entries.length > 0 ? { kind: "not-run", files: [] } : discoverCoverage(listDir);
   if (discovery.kind === "over-limit") {
-    notes.push(`auto-discovery went over pharn-ci's ${discovery.limit} limit, so pharn-ci would fail the step; set coverage.file`);
+    notes.push(`auto-discovery went over pharn-gate's ${discovery.limit} limit, so pharn-gate would fail the step; set coverage.file`);
   }
 
   let from;
@@ -921,7 +921,7 @@ export function checkCoverage({ entries, coverageRoot, format = "auto" }, repo, 
         matches = walkGlob(parseGlob(entry), listDir, budget);
       } catch (err) {
         if (!(err instanceof WalkLimitError)) throw err;
-        throw new UsageError(`--coverage "${entry}" went over pharn-ci's glob ${err.limit} limit; pharn-ci would fail the step`);
+        throw new UsageError(`--coverage "${entry}" went over pharn-gate's glob ${err.limit} limit; pharn-gate would fail the step`);
       }
       if (matches.length === 0) names.push({ name: entry, missing: true });
       for (const m of matches) names.push({ name: m, missing: false });
@@ -933,7 +933,7 @@ export function checkCoverage({ entries, coverageRoot, format = "auto" }, repo, 
     else if (discovery.kind !== "found") blocking = "COVERAGE_FILE_MISSING";
   }
 
-  // pharn-ci checks every file exists before it reads any, then stops at the first unreadable one.
+  // pharn-gate checks every file exists before it reads any, then stops at the first unreadable one.
   const coverage = [];
   const maps = [];
   let skipped = 0;
@@ -1157,7 +1157,7 @@ export function run(argv, { cwd = process.cwd(), git = realGit } = {}) {
   const opts = parseCli(argv);
   if (opts.help) return { help: USAGE };
   const repo = locateRepo(cwd, git);
-  // Only a file that does not exist is missing, as in pharn-ci; any other failure to read one ends the run.
+  // Only a file that does not exist is missing, as in pharn-gate; any other failure to read one ends the run.
   const readText = (name) => {
     try {
       return readRegularFile(path.resolve(repo.repoRoot, name), MAX_COVERAGE_BYTES, `coverage file ${name}`);

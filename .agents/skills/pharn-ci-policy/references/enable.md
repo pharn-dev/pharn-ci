@@ -1,12 +1,12 @@
-# Turning a policy on (pharn-ci 0.4.x to 0.13.x)
+# Turning a policy on (pharn-gate 0.4.x to 0.13.x)
 
-Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
+Source: pharn-gate v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
 v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
 `ac9a52e8f238c7756fe7dcde6b32034bf6452504`: README and `docs/policy.md` ("Org policy",
 "Policy mode", "Upload to pharn.dev", "Action reference"), CHANGELOG and
-`docs/LIMITS.md`. pharn-ci 0.1.x to 0.3.x have no `policy` input and read no
+`docs/LIMITS.md`. pharn-gate 0.1.x to 0.3.x have no `policy` input and read no
 policy. The `policy` input and its values are unchanged from 0.4.0 to 0.13.0.
-From 0.13.0 pharn-ci's quick start and example workflows no longer grant
+From 0.13.0 pharn-gate's quick start and example workflows no longer grant
 `id-token: write`: the org policy and the upload are opt-in, and granting the
 permission is the step that turns them on.
 
@@ -92,13 +92,13 @@ path. Because the pull request carries the file, it can only tighten:
 
 A pull request that edits the policy file it is graded by raises `POLICY_P09`
 at `block`, whatever the edit does, so change the policy in a pull request of
-its own (pharn-ci 0.12.0's `docs/policy.md`, "Changing a `file:` policy").
+its own (pharn-gate 0.12.0's `docs/policy.md`, "Changing a `file:` policy").
 Offer CODEOWNERS for the policy file and for `.github/workflows/`, since the
 `policy` and `app-url` inputs are the workflow's.
 
 ## Policy mode
 
-With a policy in force, pharn-ci reads, as committed at `HEAD` and never
+With a policy in force, pharn-gate reads, as committed at `HEAD` and never
 following a symbolic link:
 
 - `.claude/settings.json` and `.claude/settings.local.json`, at the root and in

@@ -5,7 +5,7 @@
 //   LICENSE       a byte copy of the repository's
 //   README.md     a byte copy of packages/cli/npm-README.md
 //   package.json  generated: name pharn-gate, the version and description of packages/cli/package.json, bin pharn-gate
-//                 and the pharn-ci alias kept until 1.0, no scripts, no private key and no dependencies
+//                 and the pharn-gate alias kept until 1.0, no scripts, no private key and no dependencies
 // The bundle is packages/cli/dist/index.js (resolved from this script's location) unless --bundle <path> names one,
 // resolved against the current directory. <dir> is created when missing and must be empty.
 // Exit codes: 0 staged, 1 an input file is missing or unusable (the bundle, its shebang, or a tracked input),
@@ -90,7 +90,7 @@ const manifest = {
   repository: { type: "git", url: "git+https://github.com/pharn-dev/pharn-gate.git" },
   license: "Apache-2.0",
   type: "module",
-  bin: { "pharn-gate": "index.js", "pharn-ci": "index.js" },
+  bin: { "pharn-gate": "index.js", "pharn-gate": "index.js" },
   files: ["index.js", "LICENSE", "README.md"],
   engines: { node: ">=24" },
 };

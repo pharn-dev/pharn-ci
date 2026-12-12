@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Check a pharn-ci org policy document against policy.v1.json before it is committed or served, offline:
+// Check a pharn-gate org policy document against policy.v1.json before it is committed or served, offline:
 // an unknown key, a wrong type, a missing `version` or a value outside its bounds is named by its JSON Pointer.
 // Node core only (no network, no npm packages); reads the policy file and the schema, writes nothing.
 //
 //   node check-policy.mjs <policy.json> [--schema <schema.json>]
 //
-// scripts/policy.v1.json is a byte copy of pharn-ci 0.13.0's schema/policy.v1.json, unchanged since 0.12.0 (sha256
+// scripts/policy.v1.json is a byte copy of pharn-gate 0.13.0's schema/policy.v1.json, unchanged since 0.12.0 (sha256
 // a9272db9565d6c950322f8e0738200d28db308ac7b8fa890a84fa9707c021cd2), which adds `dependencies.lookup`,
 // `dependencies.allowed_hosts`, `test_integrity.signals.TI17` and the `injection` object to 0.4.0's. The validator implements exactly the JSON Schema keywords that file uses and
 // refuses (exit 2) a schema that uses another one.
@@ -13,7 +13,7 @@
 // Exit 0: valid. Exit 1: invalid, one stdout line per problem as `<JSON Pointer>: <reason>`. Exit 2: a usage
 // error, an unreadable file, a file that is not JSON, a file over 1 MiB, or an unsupported schema keyword.
 //
-// This is an advisory pre-check: it mirrors the schema, and pharn-ci's own validation decides in CI (a
+// This is an advisory pre-check: it mirrors the schema, and pharn-gate's own validation decides in CI (a
 // duplicate key, for one, is not detected here). A message names the path and the rule, never a value from the
 // document.
 import { closeSync, constants as fsConstants, fstatSync, openSync, readSync, realpathSync } from "node:fs";
@@ -30,7 +30,7 @@ const MAX_SEGMENT_CODE_POINTS = 64;
 export class UsageError extends Error {}
 
 // <shared:read-file>
-// Byte-identical in all four pharn-ci helper scripts (tests/shared-block.test.mjs checks it). It needs
+// Byte-identical in all four pharn-gate helper scripts (tests/shared-block.test.mjs checks it). It needs
 // `closeSync`, `fsConstants` (node:fs `constants`), `fstatSync`, `openSync` and `readSync` from node:fs and a
 // `UsageError` class from the file around it.
 
@@ -324,8 +324,8 @@ export function main(argv, io = IO) {
     const doc = readPolicy(file);
     const problems = validatePolicy(doc, schema);
     if (problems.length === 0) {
-      const label = schemaFile === undefined ? "policy.v1.json, pharn-ci 0.13.0" : path.basename(schemaFile);
-      io.stdout(`ok — ${file} is a valid pharn-ci policy (${label})\n`);
+      const label = schemaFile === undefined ? "policy.v1.json, pharn-gate 0.13.0" : path.basename(schemaFile);
+      io.stdout(`ok — ${file} is a valid pharn-gate policy (${label})\n`);
       return 0;
     }
     io.stdout(`${problems.map((p) => `${p.path === "" ? "(whole document)" : p.path}: ${p.message}`).join("\n")}\n`);

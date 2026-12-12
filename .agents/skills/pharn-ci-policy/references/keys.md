@@ -1,11 +1,11 @@
-# Policy keys, rules and default levels (pharn-ci 0.4.x to 0.13.x)
+# Policy keys, rules and default levels (pharn-gate 0.4.x to 0.13.x)
 
-Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
+Source: pharn-gate v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
 v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
 `ac9a52e8f238c7756fe7dcde6b32034bf6452504`: `schema/policy.v1.json`
 (the bundled `scripts/policy.v1.json` is a byte copy of v0.13.0's, unchanged from v0.12.0), README and `docs/policy.md` ("Org
 policy", "P13", "P14", "Prompt-injection scan", "Dependency safety", "Flaky
-tests and JUnit results", "Config"), CHANGELOG and `docs/LIMITS.md`. pharn-ci
+tests and JUnit results", "Config"), CHANGELOG and `docs/LIMITS.md`. pharn-gate
 0.1.x to 0.3.x read no policy. The schema closes every object
 (`additionalProperties: false`), bounds every list at 1000 items and every
 string, and requires only `version`.
@@ -112,7 +112,7 @@ Policy mode settings and rule severities.
 
 | Key | Meaning |
 | --- | ------- |
-| `policy.required` | In an app policy, `true` makes agent settings files that could not be read (so P02 to P06 did not run) a `POLICY_SETTINGS_INVALID` error instead of a warning. It does not make a policy that could not be fetched block the check: only the workflow input `policy: required` does that (P10). Not allowed from a `file:` policy (named in `POLICY_OVERRIDE_IGNORED`). pharn-ci 0.12.0's schema and docs state this; earlier docs described it as making an unavailable policy block. |
+| `policy.required` | In an app policy, `true` makes agent settings files that could not be read (so P02 to P06 did not run) a `POLICY_SETTINGS_INVALID` error instead of a warning. It does not make a policy that could not be fetched block the check: only the workflow input `policy: required` does that (P10). Not allowed from a `file:` policy (named in `POLICY_OVERRIDE_IGNORED`). pharn-gate 0.12.0's schema and docs state this; earlier docs described it as making an unavailable policy block. |
 | `policy.rules` | A severity per rule id `P01` to `P14`. Applied to P01 to P09 and P11 from 0.4.0, and to P13 and P14 from 0.6.0; P10 cannot be overridden, and P12 is accepted and not enforced. |
 
 ### `agents`

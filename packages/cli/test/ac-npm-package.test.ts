@@ -74,7 +74,7 @@ describe("node scripts/npm-package.mjs <dir> stages the npm package pharn-gate",
       const manifest = stagedManifest();
       expect(manifest.name).toBe("pharn-gate");
       expect(manifest.version).toBe(cliVersion());
-      expect(manifest.bin).toEqual({ "pharn-gate": "index.js", "pharn-ci": "index.js" });
+      expect(manifest.bin).toEqual({ "pharn-gate": "index.js", "pharn-gate": "index.js" });
       expect(manifest.type).toBe("module");
       expect((manifest.engines as Record<string, unknown> | undefined)?.node).toBe(">=24");
       expect(manifest.license).toBe("Apache-2.0");

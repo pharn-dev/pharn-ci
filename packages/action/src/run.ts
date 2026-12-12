@@ -61,13 +61,13 @@ import { parseUploadInput } from "./upload-input.js";
 export const COMMENT_MARKER = "<!-- pharn-gate -->";
 
 /** Previous marker accepted when matching an existing comment from before the rename, so open PRs keep one comment. */
-const LEGACY_COMMENT_MARKER = "<!-- pharn-ci -->";
+const LEGACY_COMMENT_MARKER = "<!-- pharn-gate -->";
 
 /** Start of the second comment line, which names the workflow and job that own the comment. */
 const SCOPE_LINE_PREFIX = "<!-- pharn-gate scope:";
 
 /** Previous scope-line prefix accepted alongside SCOPE_LINE_PREFIX when matching an existing comment. */
-const LEGACY_SCOPE_LINE_PREFIX = "<!-- pharn-ci scope:";
+const LEGACY_SCOPE_LINE_PREFIX = "<!-- pharn-gate scope:";
 
 function hasOwnMarker(body: string | null | undefined): boolean {
   return body?.startsWith(COMMENT_MARKER) === true || body?.startsWith(LEGACY_COMMENT_MARKER) === true;

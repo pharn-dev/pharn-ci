@@ -380,7 +380,7 @@ describe("the accept label leaves the existing signals, hints, golden outputs an
       // fix-hints (H6): report.json now carries a `fix` on each message; it is taken out too, so its base bytes stay pinned.
       // CORE-124 pinned the logo line's raw URL to a commit SHA instead of `main` on purpose: it is folded back too.
       // CORE-140 made each hint its code's fix.hint on purpose: the hint lines are folded back too.
-      // CORE-788 renamed `pharn-ci` to `pharn-gate` on purpose: fold the name back so every other byte stays pinned.
+      // CORE-788 renamed `pharn-gate` to `pharn-gate` on purpose: fold the name back so every other byte stays pinned.
       const asAtBase =
         name === "report.md"
           ? foldRenameToBase(foldHintsToBase(foldIntegrityColumn(foldCoverageBar(foldLogoPin(bytes.toString("utf8"))))))

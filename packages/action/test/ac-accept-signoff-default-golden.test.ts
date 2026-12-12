@@ -38,7 +38,7 @@ describe("a default Action run's report is the golden report", () => {
     expect(
       createHash("sha256")
         // CORE-466: the golden also gained the top-level `changes`; it is taken out as well.
-        // CORE-788: `tool.name` moved from "pharn-ci" to "pharn-gate"; fold it back so every other byte stays pinned.
+        // CORE-788: `tool.name` moved from "pharn-gate" to "pharn-gate"; fold it back so every other byte stays pinned.
         .update(foldToolNameJsonToBase(withoutFixJson(withoutChangesJson(golden.toString("utf8")))))
         .digest("hex"),
     ).toBe(GOLDEN_AT_BASE);

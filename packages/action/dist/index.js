@@ -32779,7 +32779,7 @@ function usesPharnGate(value) {
   const rest = text.slice(slash + 1);
   const end = rest.search(/[@/]/);
   const repo = end === -1 ? rest : rest.slice(0, end);
-  return repo === "pharn-gate" || repo === "pharn-ci";
+  return repo === "pharn-gate" || repo === "pharn-gate";
 }
 function setupAction(value) {
   const match = /^(actions\/setup-[A-Za-z0-9._-]+)@([A-Za-z0-9._/-]+)$/.exec(value.trim());
@@ -57728,9 +57728,9 @@ function parseUploadInput(value) {
 
 // src/run.ts
 var COMMENT_MARKER = "<!-- pharn-gate -->";
-var LEGACY_COMMENT_MARKER = "<!-- pharn-ci -->";
+var LEGACY_COMMENT_MARKER = "<!-- pharn-gate -->";
 var SCOPE_LINE_PREFIX = "<!-- pharn-gate scope:";
-var LEGACY_SCOPE_LINE_PREFIX = "<!-- pharn-ci scope:";
+var LEGACY_SCOPE_LINE_PREFIX = "<!-- pharn-gate scope:";
 function hasOwnMarker(body) {
   return body?.startsWith(COMMENT_MARKER) === true || body?.startsWith(LEGACY_COMMENT_MARKER) === true;
 }

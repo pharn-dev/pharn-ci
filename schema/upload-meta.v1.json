@@ -31,7 +31,7 @@
       "additionalProperties": false,
       "required": ["name", "version"],
       "properties": {
-        "name": { "enum": ["pharn-ci", "pharn-gate"] },
+        "name": { "enum": ["pharn-gate", "pharn-gate"] },
         "version": { "description": "The pharn-gate version that wrote the bundle.", "type": "string", "minLength": 1 }
       }
     },

@@ -125,7 +125,7 @@ migration.
 | --- | ------- |
 | `docs[]` | `{rel, action}` for the root `THREAT-MODEL.md` and `LIMITS.md`. `delete`: still exactly as pharn wrote it; deleted once its `pharn/` copy lands. `keep-edited`: the person edited it; kept, listed under `ORPHANED`. `unverifiable`: pharn cannot prove it wrote it; kept. `absent`: not there. |
 | `moves[]` | `{from, to, action}`: `memory-bank/` -> `pharn/memory-bank/`, `pharn.spec-template.md` -> `pharn/spec-template.md` (a directory ends in `/`). `move`: moved after a backup (the files are in `plan.backups`). `conflict`: `to` already exists; nothing is moved or merged. `refused-symlink`: it, or the way to `to`, is a symbolic link. `unreadable`: cannot be read or is the wrong type. `absent`: not there. `conflict`, `refused-symlink` and `unreadable` make the real run exit 1 after everything else it did. Empty below pharn-oss SKILLS 7. |
-| `scratchNotice` | `true` when the old `.pharn/` holds anything but pharn-ci's `ci.yml`; always `false` below pharn-oss SKILLS 7. The CLI never moves or deletes `.pharn/`. |
+| `scratchNotice` | `true` when the old `.pharn/` holds anything but pharn-gate's `ci.yml`; always `false` below pharn-oss SKILLS 7. The CLI never moves or deletes `.pharn/`. |
 | `gitignoreHints[]` | Replacement lines for the old entries `.gitignore` names: `pharn/.run/` for `.pharn/`, `pharn/.backup/` for `.pharn-backup`, `pharn/.lock*` for `.pharn.lock`. Empty when it names none, and below pharn-oss SKILLS 7. On CLI 0.16.0+ the CLI adds `pharn/.run/` and `pharn/.backup/` itself (`plan.gitignore`), leaving `pharn/.lock*` for the person to paste; before 0.16.0 all the hints are theirs to paste. |
 
 ## `pharn list --json`

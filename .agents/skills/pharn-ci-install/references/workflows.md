@@ -1,6 +1,6 @@
-# Workflow and config templates (pharn-ci 0.13.0)
+# Workflow and config templates (pharn-gate 0.13.0)
 
-From pharn-ci 0.13.0's README, `docs/action.md`, `action.yml` and `examples/workflows/`, at its
+From pharn-gate 0.13.0's README, `docs/action.md`, `action.yml` and `examples/workflows/`, at its
 release commit `ac9a52e8f238c7756fe7dcde6b32034bf6452504` (tag `v0.13.0`). Copy
 the pins exactly; they are the only ones this skill writes.
 
@@ -8,7 +8,7 @@ the pins exactly; they are the only ones this skill writes.
 
 | Action | Pin |
 | ------ | --- |
-| pharn-ci | `pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0` |
+| pharn-gate | `pharn-dev/pharn-gate@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0` |
 | checkout | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` |
 | Node | `actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0` |
 | Python | `actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0` |
@@ -24,7 +24,7 @@ line and say so. Never a tag (`@v4`), a branch or a short SHA.
 ## `.pharn/ci.yml`
 
 ```yaml
-# pharn-ci settings. The pharn-ci Action and `pharn-ci check` both read this file.
+# pharn-gate settings. The pharn-gate Action and `pharn-gate check` both read this file.
 coverage:
   file: coverage/lcov.info
   threshold: 80
@@ -54,10 +54,10 @@ coverage:
   `TEST_INTEGRITY_TI14` (a new coverage exclusion): a warning in mode `warn`,
   a failing check in mode `block`.
 
-## New workflow: `.github/workflows/pharn-ci.yml`
+## New workflow: `.github/workflows/pharn-gate.yml`
 
 ```yaml
-name: pharn-ci
+name: pharn-gate
 on:
   pull_request:
     # With test-integrity: block, also run when the accept label changes:
@@ -68,16 +68,16 @@ permissions:
   contents: read
   pull-requests: write
   # The org policy and the upload to pharn.dev are opt-in: each needs the id-token
-  # permission (write) on this job. See pharn-ci's docs/policy.md and docs/upload.md.
+  # permission (write) on this job. See pharn-gate's docs/policy.md and docs/upload.md.
 
 # One run per PR at a time, so pushes do not race on the sticky comment. The github.ref
 # fallback gives each merge-queue entry its own group, since merge_group has no PR number.
 concurrency:
-  group: pharn-ci-${{ github.event.pull_request.number || github.ref }}
+  group: pharn-gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  pharn-ci:
+  pharn-gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,34 +90,34 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run test:coverage
-      - id: pharn-ci
-        uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
+      - id: pharn-gate
+        uses: pharn-dev/pharn-gate@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           test-integrity: warn # or block; never in .pharn/ci.yml
-      # report.json for pharn-ci-explain and pharn-ci-cover: the comment cuts long lists.
-      - if: always() && steps.pharn-ci.outputs.report-path != ''
+      # report.json for pharn-gate-explain and pharn-gate-cover: the comment cuts long lists.
+      - if: always() && steps.pharn-gate.outputs.report-path != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pharn-ci-report
-          path: ${{ steps.pharn-ci.outputs.report-path }}
+          name: pharn-gate-report
+          path: ${{ steps.pharn-gate.outputs.report-path }}
 ```
 
-- `fetch-depth: 0` lets pharn-ci diff against the PR base locally; a shallow
+- `fetch-depth: 0` lets pharn-gate diff against the PR base locally; a shallow
   checkout falls back to the API and can end in `DIFF_UNAVAILABLE`, and from
   0.13.0 a pull request that edits `.pharn/ci.yml` on it fails with
   `CONFIG_BASE_UNREADABLE` in every mode.
 - The comment under `permissions:` says how the org policy and the upload are
   turned on; the template grants no `id-token: write` (see
   [Org policy](#org-policy-only-when-asked)).
-- pharn-ci 0.13.0's own quick start also runs on `push` to the default branch,
+- pharn-gate 0.13.0's own quick start also runs on `push` to the default branch,
   with `github.sha` in the concurrency group and `cancel-in-progress` only for
   `pull_request`, so each merge leaves a run. This template stays on
   `pull_request`; add the `push` run only when the person asks, from
-  pharn-ci's `docs/action.md` ("Runs on the default branch"): a `fail`
+  pharn-gate's `docs/action.md` ("Runs on the default branch"): a `fail`
   verdict then fails the default branch too unless the step sets
   `fail-on-verdict: ${{ github.event_name != 'push' }}`.
-- The pharn-ci step's input is `test-integrity`; every other setting is in
+- The pharn-gate step's input is `test-integrity`; every other setting is in
   `.pharn/ci.yml`. The one other input this skill writes is `junit-paths`, and
   only when the person asks or the repository already writes JUnit XML (see
   [JUnit results](#junit-results-only-when-asked-or-already-there)). A
@@ -133,7 +133,7 @@ jobs:
   - .NET: `setup-dotnet` with `dotnet-version`.
   - Rust: `rustup component add llvm-tools-preview`, then `install-action`
     with `tool: cargo-llvm-cov`.
-- Required checks are named after the job: a new workflow adds a `pharn-ci`
+- Required checks are named after the job: a new workflow adds a `pharn-gate`
   check, which the person can make required in their ruleset.
 
 ## Existing test job
@@ -157,20 +157,20 @@ only:
 4. Two steps at the end:
 
 ```yaml
-      - id: pharn-ci
+      - id: pharn-gate
         if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && matrix.node == 24
-        uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
+        uses: pharn-dev/pharn-gate@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           test-integrity: warn
-      - if: always() && steps.pharn-ci.outputs.report-path != ''
+      - if: always() && steps.pharn-gate.outputs.report-path != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pharn-ci-report
-          path: ${{ steps.pharn-ci.outputs.report-path }}
+          name: pharn-gate-report
+          path: ${{ steps.pharn-gate.outputs.report-path }}
 ```
 
-- The event condition keeps pharn-ci off `push`: on a push it would gate the
+- The event condition keeps pharn-gate off `push`: on a push it would gate the
   branch against the previous commit.
 - The matrix condition picks one leg (drop it when there is no matrix): the
   legs share one sticky comment and one artifact name.
@@ -179,7 +179,7 @@ only:
 - Change nothing else: triggers, `paths` filters, the matrix, other steps.
   Adding `labeled` and `unlabeled` to the `pull_request` trigger for the
   accept label re-runs this whole job on every label change: ask first.
-- Replacing `npm test` with `npm run test:coverage` (or any command pharn-ci
+- Replacing `npm test` with `npm run test:coverage` (or any command pharn-gate
   does not read as a test command) shows up on the setup PR as
   `TEST_INTEGRITY_TI11`, "A step that runs tests was removed from a
   workflow": a warning in mode `warn`, a failing check in mode `block`. Where
@@ -191,13 +191,13 @@ only:
 
 A fork PR's `pull_request` token cannot comment. The comment comes from a
 second workflow on `workflow_run`, which runs from the default branch and never
-runs PR code. The first workflow uploads before pharn-ci gates, so a failing
+runs PR code. The first workflow uploads before pharn-gate gates, so a failing
 gate still gets its comment.
 
-`.github/workflows/pharn-ci.yml`:
+`.github/workflows/pharn-gate.yml`:
 
 ```yaml
-name: pharn-ci
+name: pharn-gate
 on: pull_request
 
 permissions:
@@ -218,24 +218,24 @@ jobs:
         run: echo "$PR_NUMBER" > pr-number
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pharn-ci-input
+          name: pharn-gate-input
           path: |
             coverage/lcov.info
             pr-number
-      - uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
+      - uses: pharn-dev/pharn-gate@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           comment: false
           test-integrity: warn
 ```
 
-`.github/workflows/pharn-ci-comment.yml`:
+`.github/workflows/pharn-gate-comment.yml`:
 
 ```yaml
-name: pharn-ci comment
+name: pharn-gate comment
 on:
   workflow_run:
-    workflows: [pharn-ci]
+    workflows: [pharn-gate]
     types: [completed]
 
 permissions:
@@ -254,26 +254,26 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: pharn-ci-input
-          path: ${{ runner.temp }}/pharn-ci-input
+          name: pharn-gate-input
+          path: ${{ runner.temp }}/pharn-gate-input
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       # Keep digits only. The artifact is attacker-controlled: never put its text into a script.
       - id: pr
         env:
-          PR_FILE: ${{ runner.temp }}/pharn-ci-input/pr-number
+          PR_FILE: ${{ runner.temp }}/pharn-gate-input/pr-number
         run: echo "number=$(tr -dc '0-9' < "$PR_FILE" | head -c 10)" >> "$GITHUB_OUTPUT"
-      - uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
+      - uses: pharn-dev/pharn-gate@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
-          coverage-file: ${{ runner.temp }}/pharn-ci-input/coverage/lcov.info
+          coverage-file: ${{ runner.temp }}/pharn-gate-input/coverage/lcov.info
           pr-number: ${{ steps.pr.outputs.number }}
           head-sha: ${{ github.event.workflow_run.head_sha }}
           fail-on-verdict: false # the first workflow already gates
           test-integrity: warn # the same mode as the first workflow
 ```
 
-- `workflows: [pharn-ci]` must equal the first workflow's `name:`.
+- `workflows: [pharn-gate]` must equal the first workflow's `name:`.
 - With `test-integrity: block`, give both workflows `block`, and write the
   first workflow's trigger as a mapping so that applying the accept label
   re-runs it:
@@ -295,7 +295,7 @@ jobs:
   README says a manifest or lockfile read from a diff that is not local git is
   listed in `dependencies.unread` with one `DEPENDENCY_CHECK_INCOMPLETE`
   warning. The first workflow is where dependency safety runs in full.
-- pharn-ci reads the PR's diff and files through the API in this mode and
+- pharn-gate reads the PR's diff and files through the API in this mode and
   fails when the PR head is not `head-sha`. It cannot tell whether the
   coverage file is what the tests produced: the first workflow's verdict is
   the gate.
@@ -303,12 +303,12 @@ jobs:
   after the setup PR merges. First-time contributors' runs may need a
   maintainer's approval first.
 - Never `pull_request_target`: it gives a fork's PR a write token, and
-  checking out the PR there runs fork code with it. pharn-ci also refuses to
+  checking out the PR there runs fork code with it. pharn-gate also refuses to
   measure on it (`DIFF_UNAVAILABLE`).
 
 ## Test integrity and the accept label
 
-pharn-ci 0.2.x and later (0.13.0 included) check every PR for changes that weaken the tests: a
+pharn-gate 0.2.x and later (0.13.0 included) check every PR for changes that weaken the tests: a
 test file deleted (TI01), a test removed from a file that stays (TI02), a skip
 added (TI03), `.only`/`fit` added (TI04), a test emptied of its assertions
 (TI05), a test script weakened (TI10), CI no longer running tests (TI11), a
@@ -320,7 +320,7 @@ pass (TI06 to TI09, TI12, TI15 to TI17; 0.12.0 no longer emits TI15, and
 from 0.13.0 TI07, TI17, a skip call at the top of an existing test's body
 (TI03) and an assertion moved under `if (false)` (TI06) block in mode
 `block`). From
-0.12.0, in `test-integrity: block`, a test file pharn-ci could not read fails
+0.12.0, in `test-integrity: block`, a test file pharn-gate could not read fails
 the check too (`TEST_INTEGRITY_INDEX_UNAVAILABLE`), so a Python project needs
 `python3` 3.8 or newer on the runner. Each
 finding asks for a reviewer to look; most have an ordinary reason. From
@@ -336,7 +336,7 @@ failure, so a setup PR that adds source shows it.
 - **`off`**: no check. Never write it.
 
 The mode is an Action input, not a `.pharn/ci.yml` key, because the PR under
-review carries `.pharn/ci.yml`: pharn-ci lets `test_integrity.mode` there only
+review carries `.pharn/ci.yml`: pharn-gate lets `test_integrity.mode` there only
 make the check stricter than the input (a looser value is ignored with
 `TEST_INTEGRITY_MODE_IGNORED`). The workflow is where the floor is set, which
 is why CODEOWNERS on `.github/workflows/` matters.
@@ -392,9 +392,9 @@ input out.
 
 ```yaml
       - run: npm test -- --reporters=default --reporters=jest-junit   # writes junit.xml
-      - id: pharn-ci
+      - id: pharn-gate
         if: ${{ !cancelled() }}   # also after a failed test step
-        uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
+        uses: pharn-dev/pharn-gate@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
           test-integrity: warn
@@ -416,7 +416,7 @@ input out.
 
 ## Dependency safety (the `dependencies` input)
 
-pharn-ci 0.8.0 and later check the dependencies a pull request **adds or
+pharn-gate 0.8.0 and later check the dependencies a pull request **adds or
 changes**, never the whole tree, in npm manifests and lockfiles and in Python
 requirements, `pyproject.toml`, `poetry.lock` and `uv.lock`. The `dependencies`
 input takes three values, and any other value fails the step:
@@ -448,7 +448,7 @@ input takes three values, and any other value fails the step:
   it, and then say what it switches off.
 
 The CLI makes no network call, so locally `lookup` runs as `auto`. What the
-check misses is in pharn-ci's `docs/LIMITS.md`, Dependency safety.
+check misses is in pharn-gate's `docs/LIMITS.md`, Dependency safety.
 
 ### Private registries
 
@@ -459,7 +459,7 @@ until its host is allowed. A registry set only outside the lockfile (`.npmrc`,
 `.yarnrc.yml`, pip configuration) is not seen by D05 for pnpm and yarn berry,
 but the person should still hear about it.
 
-Since 0.10.0 the pharn-ci step takes the allow-list as the
+Since 0.10.0 the pharn-gate step takes the allow-list as the
 `dependency-allowed-hosts` input:
 
 ```yaml
@@ -474,7 +474,7 @@ Since 0.10.0 the pharn-ci step takes the allow-list as the
 - A URL on an allowed host still has to be `https` with no user name, password
   or port, or it stays D05. A sibling such as `evil.npm.corp.example` is not
   the host.
-- pharn-ci never calls an allowed host and never looks up a package resolved
+- pharn-gate never calls an allowed host and never looks up a package resolved
   from one in a public registry.
 - `.pharn/ci.yml` refuses `dependencies.allowed_hosts`, and a `file:` policy may
   not set it: the pull request can edit both. An app policy's
@@ -496,7 +496,7 @@ no workflow written yet:
    person confirms the host name or names the right one: write only a host
    they confirmed, and say that its URLs must be `https` with no credentials or
    port. An org on pharn.dev can put the same host in its app policy instead
-   (`dependencies.allowed_hosts`; drafting it is the `pharn-ci-policy` skill's
+   (`dependencies.allowed_hosts`; drafting it is the `pharn-gate-policy` skill's
    job).
 2. `dependencies: auto` as it is (write no line). D05 then blocks every PR
    that adds or changes a dependency a lockfile records from the private
@@ -510,14 +510,14 @@ Never offer, or invent, an option this reference does not list.
 
 ## Upgrading an existing setup
 
-An existing pharn-ci workflow (a `uses: pharn-dev/pharn-ci@` line, a SHA with
+An existing pharn-gate workflow (a `uses: pharn-dev/pharn-gate@` line, a SHA with
 a `# vX.Y.Z` comment or a tag) is updated, not duplicated. Before changing
-anything, compare its version with the version of this reference's pharn-ci
+anything, compare its version with the version of this reference's pharn-gate
 pin:
 
 - Equal: say the setup is current, and stop.
 - Newer: say the setup is ahead of what this version of the skill describes,
-  change nothing, and say that updating the pharn-ci plugin gets a skill that
+  change nothing, and say that updating the pharn-gate plugin gets a skill that
   knows that release. Never move a pin to an older release or offer to, even
   when the newer release is one you cannot confirm.
 - Unreadable (a SHA with no `# vX.Y.Z` comment, or a branch): say so, and ask
@@ -525,7 +525,7 @@ pin:
 - Older: change that `uses:` line to this reference's pin, and nothing else
   unless the person asks.
 
-For an older pin, say what the move brings, from pharn-ci's CHANGELOG, for the
+For an older pin, say what the move brings, from pharn-gate's CHANGELOG, for the
 versions it crosses:
 
 | The pin is older than | Behaviour change the upgrade brings |
@@ -534,7 +534,7 @@ versions it crosses:
 | 0.7.0 | PI01 is an error by default: a PR that adds a zero-width character, a bidi override or isolate, a tag character or a stray byte order mark now fails the check where it passed (test files, `fixtures/`, `__fixtures__/` and `testdata/` are exempt). A PR that changes JS/TS source without a test importing it gets a `warn` verdict where it got `pass` (`TESTS_NOT_EXERCISING_CHANGES`); it never fails the check. |
 | 0.8.0 | Dependency safety runs by default (`dependencies: auto`) and D04 and D05 are errors: a PR that changes a manifest's dependencies without its lockfile, or adds a git, URL or local-file dependency, now fails the check where it passed. `dependencies: never` gets the old behaviour back. |
 | 0.11.0 | A PR that adds an assertion that always passes gets a `warn` verdict where it got `pass` (`TEST_INTEGRITY_TI17`); it never fails the check unless an org policy sets TI17 to `block`. An exclusion or coverage-file glob longer than 1,024 characters now fails the run. With no diff, `DIFF_UNAVAILABLE` is reported first, so a run under a threshold or `test-integrity: block` fails on it even when the coverage file is also missing. PI01 now flags tag characters after a black flag emoji unless they spell a subdivision flag. With an org policy that sets `forbidden_permissions`, `allowed_mcp_servers` or `forbidden_mcp_servers` at block, a shallow checkout or `pr-number` run now fails with `POLICY_SETTINGS_INVALID`. |
-| 0.12.0 | Breaking: a PR that edits `.pharn/ci.yml` (or the `config` input's file) is checked with the config at the merge base, and the edit applies after merge; on a shallow checkout that copy cannot be read and `CONFIG_CHANGED_IN_DIFF` fails the run under a threshold or in `block` (use `fetch-depth: 0`, as these templates do). Under a threshold, a PR that adds or edits a tracked coverage report (`COVERAGE_FILE_TRACKED`), or changes a covered file the diff shows as binary, now fails. In `test-integrity: block`, a test file pharn-ci could not read now fails the check (`TEST_INTEGRITY_INDEX_UNAVAILABLE`, which the accept label lowers), and TI01, TI03, TI05, TI09 and TI10 catch more. Dependency safety reads more lockfile and manifest spellings and fails on a file it cannot read (`DEPENDENCY_CHECK_INCOMPLETE`), and an instruction or Markdown file cut for size fails the injection scan (`INJECTION_TEXT_TRUNCATED`). A PR that changes Python source without a test importing it gets a `warn` (`TESTS_NOT_EXERCISING_CHANGES`). |
+| 0.12.0 | Breaking: a PR that edits `.pharn/ci.yml` (or the `config` input's file) is checked with the config at the merge base, and the edit applies after merge; on a shallow checkout that copy cannot be read and `CONFIG_CHANGED_IN_DIFF` fails the run under a threshold or in `block` (use `fetch-depth: 0`, as these templates do). Under a threshold, a PR that adds or edits a tracked coverage report (`COVERAGE_FILE_TRACKED`), or changes a covered file the diff shows as binary, now fails. In `test-integrity: block`, a test file pharn-gate could not read now fails the check (`TEST_INTEGRITY_INDEX_UNAVAILABLE`, which the accept label lowers), and TI01, TI03, TI05, TI09 and TI10 catch more. Dependency safety reads more lockfile and manifest spellings and fails on a file it cannot read (`DEPENDENCY_CHECK_INCOMPLETE`), and an instruction or Markdown file cut for size fails the injection scan (`INJECTION_TEXT_TRUNCATED`). A PR that changes Python source without a test importing it gets a `warn` (`TESTS_NOT_EXERCISING_CHANGES`). |
 | 0.13.0 | In `test-integrity: block`, TI07 (an expected value edited to match a source change), TI17 (an assertion that always passes), a skip call at the top of an existing test's body (TI03) and an assertion moved under `if (false)` (TI06) now fail the check, and TI02, TI03, TI09, TI10, TI11 and TI17 catch more (a `paths-ignore: ['**']` filter, a coverage scope narrowed in a config or by a flag, a value compared with itself); `TEST_INTEGRITY_TEXT_TRUNCATED` is an error for every file it names. The accept label lowers each of these, but from 0.13.0 it stops counting after a push: the Action removes a stale label and a reviewer applies it again. A PR that edits, deletes or renames `.pharn/ci.yml` while its merge-base copy cannot be read (a shallow checkout) fails with `CONFIG_BASE_UNREADABLE` in every mode, which the label does not lower. PI01 flags more invisible characters and blocks. With an org policy, P04 and P05 also read the MCP servers of `.codex/config.toml`. |
 
 Between those rows nothing changes a verdict: 0.9.0 added the `fix` objects
@@ -553,13 +553,13 @@ Also, from the 0.5.0 summary: the input `fail-on-threshold` is renamed
 (with a warning) when both are set. In an existing workflow, tell the person
 and rename it only when they say yes; a new file never carries the old name.
 
-## `pharn-ci test` (optional, never written by default)
+## `pharn-gate test` (optional, never written by default)
 
 For a team that wants a failure caused only by quarantined flaky tests not to
-fail the job, the pharn-ci CLI can wrap the test command:
+fail the job, the pharn-gate CLI can wrap the test command:
 
 ```bash
-pharn-ci test --junit 'reports/*.xml' --quarantine-file quarantine.json -- npx vitest run
+pharn-gate test --junit 'reports/*.xml' --quarantine-file quarantine.json -- npx vitest run
 ```
 
 It runs the command without a shell, reads the JUnit files and exits `0` when
@@ -569,8 +569,8 @@ test is on the `--quarantine-file` list (a JSON array of test ids,
 exits with the command's own code. `--dry-run` prints what would run. It makes
 no network call.
 
-- From 0.13.0 the CLI is on npm as `pharn-ci`; 0.12.x and earlier are built
-  from pharn-ci's source (`pnpm install && pnpm build`). `npx pharn-ci`
+- From 0.13.0 the CLI is on npm as `pharn-gate`; 0.12.x and earlier are built
+  from pharn-gate's source (`pnpm install && pnpm build`). `npx pharn-gate`
   downloads and runs it, so never run it, and install or build nothing,
   without asking.
 - A quarantine file the pull request can edit lets the pull request quarantine
@@ -595,14 +595,14 @@ updates:
 
 ## Org policy (only when asked)
 
-pharn-ci 0.4.x and later can apply an org policy: one gate for every repository of an
+pharn-gate 0.4.x and later can apply an org policy: one gate for every repository of an
 organization, which a pull request cannot loosen. Offer this section only when
 the person wants an org policy; the templates above carry no `policy` input and
 no `id-token: write`, and a repository without a policy runs exactly as before.
 The policy document itself, its keys and its rules are the
-`pharn-ci-policy` skill's business.
+`pharn-gate-policy` skill's business.
 
-The `policy` input of the pharn-ci step takes four values:
+The `policy` input of the pharn-gate step takes four values:
 
 - `auto` (the default): fetch the org policy from the pharn.dev app, only when
   the job grants `id-token: write`. A repository with no app policy, or a job

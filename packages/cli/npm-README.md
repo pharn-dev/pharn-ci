@@ -11,7 +11,7 @@ npx pharn-gate check
 
 pharn-gate needs Node 24 or later. It reads your coverage report and the git history of the repository it runs in, and it
 makes no network call of its own. The CLI exits 0 on pass or warn, 1 on fail and 2 on a usage or runtime error. The
-package also provides the `pharn-ci` command alias until 1.0, replacing the deprecated `pharn-ci` npm package.
+package also provides the `pharn-gate` command alias until 1.0, replacing the deprecated `pharn-gate` npm package.
 
 `npm audit signatures` checks only the packages installed in the project it runs in, so to verify a copy, install the
 same version in a project (`npm install --save-dev pharn-gate@<version>`) and run `npm audit signatures` there. A version

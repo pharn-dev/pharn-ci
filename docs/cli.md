@@ -12,7 +12,7 @@ The CLI needs Node 24 or later. `npx` fetches the package from the npm registry,
 the CLI itself makes no network call. `npm audit signatures` checks only the packages installed in the project it runs
 in, so to verify a copy, install the same version in a project (`npm install --save-dev pharn-gate@<version>`) and run
 `npm audit signatures` there ([SECURITY.md](../SECURITY.md#security-surface)). The `pharn-gate` package also keeps the
-`pharn-ci` command alias until 1.0; the old `pharn-ci` npm package is deprecated with its published versions left on npm.
+`pharn-gate` command alias until 1.0; the old `pharn-gate` npm package is deprecated with its published versions left on npm.
 
 ## Build from source
 

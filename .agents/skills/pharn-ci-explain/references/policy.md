@@ -1,14 +1,14 @@
-# Org policy (pharn-ci 0.4.x to 0.13.x)
+# Org policy (pharn-gate 0.4.x to 0.13.x)
 
-Source: pharn-ci v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
+Source: pharn-gate v0.4.0 at commit `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`,
 v0.12.0 at `a370515e32f8040771ccf4b6f737d3d25f62749f` and v0.13.0 at
 `ac9a52e8f238c7756fe7dcde6b32034bf6452504`: README, `docs/policy.md` ("Org policy", "P13",
 "P14", "Policy mode", "Agent PRs", "Prompt-injection scan", "Dependency safety",
 "Flaky tests and JUnit results"), CHANGELOG, `schema/report.v2.json`,
 `schema/policy.v1.json`, `packages/core/src/policy/` and `docs/LIMITS.md`.
-pharn-ci 0.1.x to 0.3.x read no policy. The other message codes are in
+pharn-gate 0.1.x to 0.3.x read no policy. The other message codes are in
 [codes.md](codes.md), the report's fields in [report.md](report.md), and writing
-a policy document is the `pharn-ci-policy` skill's job.
+a policy document is the `pharn-gate-policy` skill's job.
 
 An org policy sets one gate for every repository of an organization, so a pull
 request cannot loosen it. It is a JSON document (`schema/policy.v1.json`) that the
@@ -101,16 +101,16 @@ that lost an entry, a wider allowlist): the stricter base value applies.
 
 ### `POLICY_KEYS_UNKNOWN` (warn)
 
-0.12.0. The app policy holds keys or ids this version of pharn-ci does not know
+0.12.0. The app policy holds keys or ids this version of pharn-gate does not know
 (a newer signal id, rule, response key or `setup.expect` tool), so they were
 skipped and the rest of the policy applies; before 0.12.0 such a policy was
 dropped whole (`POLICY_UNAVAILABLE`). At most once per report; the text names up
 to 20 keys, sorted, each cut to 64 characters, and counts the rest. Only an app
 policy: a `file:` policy with an unknown key still fails the run.
 
-- Look at: the pharn-ci version the workflow pins, against the keys named.
-- Fix: update the pharn-ci pin to a release that knows the keys (the
-  `pharn-ci-install` skill), or ask the policy owner. The message is not about the
+- Look at: the pharn-gate version the workflow pins, against the keys named.
+- Fix: update the pharn-gate pin to a release that knows the keys (the
+  `pharn-gate-install` skill), or ask the policy owner. The message is not about the
   change.
 
 ### `POLICY_P02` (error)
@@ -229,7 +229,7 @@ agent pull request that widens what an agent may do. For each agent settings
 file (`.claude/settings.json`, `.claude/settings.local.json`), MCP config
 (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`), workflow
 (`.github/workflows/*.yml`) and CODEOWNERS file the diff adds, modifies,
-renames or deletes, pharn-ci compares the merge base with HEAD and reports one
+renames or deletes, pharn-gate compares the merge base with HEAD and reports one
 violation per file, naming the widening in fixed words: an `allow` rule added, a
 `deny` rule removed, `defaultMode` set or changed, an `additionalDirectories`
 entry added, a hook removed or rewritten, `disableAllHooks` or
@@ -279,12 +279,12 @@ diff fails closed.
 See [codes.md](codes.md): the evidence could not be read in full, so the PR counts
 as an agent PR for P11.
 
-### `POLICY_SETTINGS_INVALID` (warn; error for a file pharn-ci could not read)
+### `POLICY_SETTINGS_INVALID` (warn; error for a file pharn-gate could not read)
 
 Rules P02 to P06 could not fully use an agent settings or MCP file, or did not run:
 the files were not read, a file was dropped, unparseable, or has an entry the grammar
-does not know. `warn`, but `error` for a file pharn-ci could not read or a problem a
-required list depends on, because a file pharn-ci could not read counts against the
+does not know. `warn`, but `error` for a file pharn-gate could not read or a problem a
+required list depends on, because a file pharn-gate could not read counts against the
 policy. Settings that were not read at all (a shallow checkout, `pr-number` mode) are
 an error when the policy requires a deny rule or hook at block, and from 0.11.0 also
 when it sets `forbidden_permissions` (P02), `allowed_mcp_servers` (P04) or
@@ -330,7 +330,7 @@ unknown author, commits that cannot be listed, more than 250 commits, or an edit
 - **P02 to P06 are text guards, not a security boundary.** They compare rules with
   rules, never with what a command does: a `Bash(curl:*)` deny does not stop
   `/usr/bin/curl` or `sh -c`, and sandboxing is the boundary. Say so when a
-  finding is read as proof of safety, and read `docs/LIMITS.md` in pharn-ci for what
+  finding is read as proof of safety, and read `docs/LIMITS.md` in pharn-gate for what
   they miss.
 - **Precedence.** The app policy beats the workflow inputs, which beat
   `.pharn/ci.yml`. Since 0.6.0 `coverage.threshold` (the larger applies),

@@ -8,20 +8,20 @@ import { buildUploadMeta, type UploadMeta } from "../src/upload/meta.js";
 import { fixture } from "./helpers.js";
 import { expectValidReport, validateReport, validateReportV1 } from "./schema.js";
 
-// CORE-788: schema/report.v2.json and schema/upload-meta.v1.json accept both "pharn-ci" and "pharn-gate" in
+// CORE-788: schema/report.v2.json and schema/upload-meta.v1.json accept both "pharn-gate" and "pharn-gate" in
 // tool.name so uploads from old and new releases validate; runtime emits "pharn-gate"; schema/report.v1.json stays
-// frozen at "pharn-ci".
+// frozen at "pharn-gate".
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const readRoot = (path: string) => readFileSync(new URL(path, `file://${ROOT}`), "utf8");
 
-describe("CORE-788: schemas accept both pharn-ci and pharn-gate in tool.name", () => {
-  it("schema/report.v2.json accepts tool.name pharn-gate and legacy pharn-ci and rejects other values", () => {
+describe("CORE-788: schemas accept both pharn-gate and pharn-gate in tool.name", () => {
+  it("schema/report.v2.json accepts tool.name pharn-gate and legacy pharn-gate and rejects other values", () => {
     const golden = JSON.parse(fixture("golden/report.json")) as Report;
     expect(golden.tool.name).toBe("pharn-gate");
     expectValidReport(golden);
 
-    const legacy: Report = { ...golden, tool: { ...golden.tool, name: "pharn-ci" } };
+    const legacy: Report = { ...golden, tool: { ...golden.tool, name: "pharn-gate" } };
     expectValidReport(legacy);
     expect(renderMarkdown(legacy)).toContain(legacy.tool.version);
 
@@ -33,14 +33,14 @@ describe("CORE-788: schemas accept both pharn-ci and pharn-gate in tool.name", (
     );
   });
 
-  it("schema/upload-meta.v1.json accepts tool.name pharn-gate and legacy pharn-ci and rejects other values", () => {
+  it("schema/upload-meta.v1.json accepts tool.name pharn-gate and legacy pharn-gate and rejects other values", () => {
     const ajv = new Ajv2020({ strict: true, allErrors: true, validateFormats: false });
     const validateMeta = ajv.compile(JSON.parse(readRoot("schema/upload-meta.v1.json")));
     const golden = JSON.parse(fixture("upload/bundle-golden/meta.json")) as UploadMeta;
     expect(golden.tool.name).toBe("pharn-gate");
     expect(validateMeta(golden), JSON.stringify(validateMeta.errors)).toBe(true);
 
-    const legacy: UploadMeta = { ...golden, tool: { ...golden.tool, name: "pharn-ci" } };
+    const legacy: UploadMeta = { ...golden, tool: { ...golden.tool, name: "pharn-gate" } };
     expect(validateMeta(legacy), JSON.stringify(validateMeta.errors)).toBe(true);
 
     for (const badName of ["pharn", "pharn-check", "", "PHARN-GATE"]) {
@@ -60,11 +60,11 @@ describe("CORE-788: schemas accept both pharn-ci and pharn-gate in tool.name", (
     expect(validateMeta(built), JSON.stringify(validateMeta.errors)).toBe(true);
   });
 
-  it("schema/report.v1.json stays frozen at tool.name pharn-ci", () => {
+  it("schema/report.v1.json stays frozen at tool.name pharn-gate", () => {
     const golden = JSON.parse(fixture("golden/report.json")) as Record<string, unknown>;
     const v1Report = {
       schemaVersion: "1",
-      tool: { ...(golden.tool as Record<string, unknown>), name: "pharn-ci" },
+      tool: { ...(golden.tool as Record<string, unknown>), name: "pharn-gate" },
       verdict: golden.verdict,
       diffCoverage: golden.diffCoverage,
       agentSetup: golden.agentSetup,

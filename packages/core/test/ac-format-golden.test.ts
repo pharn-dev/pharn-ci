@@ -126,7 +126,7 @@ describe("golden reports and the coverage format", () => {
     const partialAt = markdownLines.findIndex((line) => line.includes(`\`${partialCode}\``));
     expect(markdownLines[partialAt + 1]).toMatch(/^ {2}- Hint: \S/);
     // The pinned hash predates Report v2, whose only markdown change is the footer's schema version.
-    // CORE-788 renamed `pharn-ci` to `pharn-gate` on purpose; fold the name back so every other byte stays pinned.
+    // CORE-788 renamed `pharn-gate` to `pharn-gate` on purpose; fold the name back so every other byte stays pinned.
     const markdownWithoutMessage = foldRenameToBase(
       markdownLines
         .filter((_, index) => index !== partialAt && index !== partialAt + 1)
@@ -158,7 +158,7 @@ describe("golden reports and the coverage format", () => {
       languages: [],
     });
     // CORE-466: `changes` is taken out with `testIntegrity`; it is newer than the v1 shape the hash pins.
-    // CORE-788: `tool.name` moved from "pharn-ci" to "pharn-gate"; fold it back so every other byte stays pinned.
+    // CORE-788: `tool.name` moved from "pharn-gate" to "pharn-gate"; fold it back so every other byte stays pinned.
     const {
       testIntegrity: _testIntegrity,
       changes: _changes,

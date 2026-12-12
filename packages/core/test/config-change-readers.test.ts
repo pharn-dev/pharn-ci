@@ -144,7 +144,7 @@ describe("readWorkflowLayout", () => {
   it("recognises the pharn-gate action under any owner and refuses a similar name", () => {
     for (const value of [
       "pharn-dev/pharn-gate@v0.12.0",
-      "pharn-dev/pharn-ci@v0.13.0",
+      "pharn-dev/pharn-gate@v0.13.0",
       "my-org/pharn-gate@abc123",
       "o/pharn-gate/sub@v1",
       "./",

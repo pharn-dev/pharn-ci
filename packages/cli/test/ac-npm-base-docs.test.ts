@@ -210,7 +210,7 @@ describe("CHANGELOG.md", () => {
     expect(items.length, "Unreleased or a release section has an Added list naming CORE-418").toBeGreaterThan(0);
 
     const npm = items.findIndex(
-      (item) => item.includes("CORE-418") && /\bnpm\b/.test(item) && item.includes("pharn-ci") && /publish/i.test(item),
+      (item) => item.includes("CORE-418") && /\bnpm\b/.test(item) && item.includes("pharn-gate") && /publish/i.test(item),
     );
     const fallback = items.findIndex(
       (item) =>
@@ -220,7 +220,7 @@ describe("CHANGELOG.md", () => {
         /(?<![\w/-])master(?![\w/-])/.test(item) &&
         item.includes("origin/main"),
     );
-    expect(npm, "an entry says the CLI is published to npm as pharn-ci").toBeGreaterThanOrEqual(0);
+    expect(npm, "an entry says the CLI is published to npm as pharn-gate").toBeGreaterThanOrEqual(0);
     expect(fallback, "an entry names the fallback to origin/master, main and master").toBeGreaterThanOrEqual(0);
     expect(fallback).not.toBe(npm);
   });

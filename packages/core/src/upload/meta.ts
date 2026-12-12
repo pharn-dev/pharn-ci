@@ -6,7 +6,7 @@ import type { Report, ReportMeta } from "../report.js";
  */
 export interface UploadMeta {
   schemaVersion: 1;
-  tool: { name: "pharn-ci" | "pharn-gate"; version: string };
+  tool: { name: "pharn-gate" | "pharn-gate"; version: string };
   createdAt: string;
   event: ReportMeta["event"];
   repository: string;

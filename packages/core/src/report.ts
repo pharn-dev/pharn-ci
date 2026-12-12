@@ -25,7 +25,7 @@ import { cutCodeUnits, replaceUnsafeChars } from "./text.js";
  */
 export interface Report {
   schemaVersion: 2;
-  tool: { name: "pharn-ci" | "pharn-gate"; version: string };
+  tool: { name: "pharn-gate" | "pharn-gate"; version: string };
   verdict: Verdict;
   diffCoverage: ReportDiffCoverage | null;
   agentSetup: {

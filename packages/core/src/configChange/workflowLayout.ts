@@ -59,7 +59,7 @@ export interface WorkflowStep {
   runBlock: boolean;
   /** The one-line `run:` or a line of the `run:` block is read as a test command by TI11. */
   test: boolean;
-  /** The step's `uses:` names a local copy of the pharn-gate action or a repository called `pharn-gate` (or `pharn-ci`). */
+  /** The step's `uses:` names a local copy of the pharn-gate action or a repository called `pharn-gate` (or `pharn-gate`). */
   pharnGate: boolean;
   /** The step's `uses:` is `actions/setup-<name>@<ref>` (see `setupAction`), else null. */
   setup: SetupAction | null;
@@ -119,7 +119,7 @@ const MAX_LINE = 400;
 const GUARDED: WorkflowLineLocation = { kind: "guarded" };
 const WORKFLOW: WorkflowLineLocation = { kind: "workflow" };
 
-/** Whether a `uses:` value (unquoted, any case) names the pharn-gate action: a local copy, or a repository `pharn-gate` (or `pharn-ci`). */
+/** Whether a `uses:` value (unquoted, any case) names the pharn-gate action: a local copy, or a repository `pharn-gate` (or `pharn-gate`). */
 export function usesPharnGate(value: string): boolean {
   const text = value.trim().toLowerCase();
   if (text.startsWith("./")) return true;
@@ -130,7 +130,7 @@ export function usesPharnGate(value: string): boolean {
   const rest = text.slice(slash + 1);
   const end = rest.search(/[@/]/);
   const repo = end === -1 ? rest : rest.slice(0, end);
-  return repo === "pharn-gate" || repo === "pharn-ci";
+  return repo === "pharn-gate" || repo === "pharn-gate";
 }
 
 /**

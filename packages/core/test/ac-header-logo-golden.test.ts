@@ -62,7 +62,7 @@ describe("renderMarkdown(): the golden report opens with the logo line", () => {
       foldCallout(foldTestIntegrity(foldIntegrityColumn(foldCoverageBar(lines.slice(2).join("\n"))))),
     );
     expect(rendered).toContain("· report schema v2");
-    // CORE-788 renamed `pharn-ci` to `pharn-gate` on purpose; fold the name back so every other byte stays pinned.
+    // CORE-788 renamed `pharn-gate` to `pharn-gate` on purpose; fold the name back so every other byte stays pinned.
     const rest = foldRenameToBase(rendered.replace("· report schema v2", "· report schema v1"));
     expect(createHash("sha256").update(rest).digest("hex")).toBe(GOLDEN_MD_BEFORE_SHA256);
   });

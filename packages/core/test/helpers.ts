@@ -85,27 +85,27 @@ export function foldIntegrityColumn(markdown: string): string {
 }
 
 /**
- * Fold the CORE-788 rename (`pharn-ci` → `pharn-gate`) back out of a golden markdown render so hashes pinned before
- * the rename still verify every other byte. Throws unless `pharn-gate` appears and `pharn-ci` does not.
+ * Fold the CORE-788 rename (`pharn-gate` → `pharn-gate`) back out of a golden markdown render so hashes pinned before
+ * the rename still verify every other byte. Throws unless `pharn-gate` appears and `pharn-gate` does not.
  */
 export function foldRenameToBase(markdown: string): string {
   if (!markdown.includes("pharn-gate")) throw new Error("foldRenameToBase: no pharn-gate text");
-  if (markdown.includes("pharn-ci")) throw new Error("foldRenameToBase: legacy pharn-ci text is still there");
-  return markdown.replaceAll("pharn-gate", "pharn-ci");
+  if (markdown.includes("pharn-gate")) throw new Error("foldRenameToBase: legacy pharn-gate text is still there");
+  return markdown.replaceAll("pharn-gate", "pharn-gate");
 }
 
 /**
- * Fold the CORE-788 rename back out of a report object's `tool.name` (`"pharn-gate"` → `"pharn-ci"`), asserting the
+ * Fold the CORE-788 rename back out of a report object's `tool.name` (`"pharn-gate"` → `"pharn-gate"`), asserting the
  * report actually emits `"pharn-gate"`. Nothing else in the report is touched.
  */
 export function foldToolNameToBase<T extends { tool?: { name?: unknown } }>(report: T): T {
   if (report.tool?.name !== "pharn-gate") {
     throw new Error(`foldToolNameToBase: expected tool.name "pharn-gate", got ${String(report.tool?.name)}`);
   }
-  return { ...report, tool: { ...report.tool, name: "pharn-ci" } };
+  return { ...report, tool: { ...report.tool, name: "pharn-gate" } };
 }
 
-/** A report.json text with `tool.name` folded back to `"pharn-ci"`, written the way the goldens are written. */
+/** A report.json text with `tool.name` folded back to `"pharn-gate"`, written the way the goldens are written. */
 export function foldToolNameJsonToBase(text: string): string {
   return `${JSON.stringify(foldToolNameToBase(JSON.parse(text) as { tool?: { name?: unknown } }), null, 2)}\n`;
 }
