@@ -2,9 +2,9 @@
 
 ## Run coverage the way CI does
 
-Use the command from the workflow step that runs before `pharn-dev/pharn-ci`,
+Use the command from the workflow step that runs before `pharn-dev/pharn-gate`,
 with the same working directory, so the local report has the same paths and
-format as CI's. Typical forms (pharn-ci reads lcov and Cobertura XML):
+format as CI's. Typical forms (pharn-gate reads lcov and Cobertura XML):
 
 | Ecosystem | Command | Report |
 | --------- | ------- | ------ |
@@ -26,9 +26,9 @@ differ on which lines they count: V8-based tools (vitest's v8 provider, Node's
 test runner) count most lines of a function body, closing braces included;
 istanbul, coverage.py and llvm-cov count statements. One test that takes a
 branch therefore often covers several listed lines at once. Lines the tool does
-not count are not in the report and not in pharn-ci's denominator.
+not count are not in the report and not in pharn-gate's denominator.
 
-pharn-ci only checks that a line ran. The tests you write must also check the
+pharn-gate only checks that a line ran. The tests you write must also check the
 result, or they add coverage without adding a test:
 
 - Call the code through its public interface: the module's exports, a route
@@ -73,12 +73,12 @@ from the measurement:
 - Coverage tool configuration that narrows what is measured: `coverage.exclude`
   in vitest, `coveragePathIgnorePatterns` in jest, `omit` in `.coveragerc`,
   `--test-coverage-exclude`, and the like.
-- pharn-ci settings: `threshold`, `exclude`, `coverage-root`, `coverage-file`,
+- pharn-gate settings: `threshold`, `exclude`, `coverage-root`, `coverage-file`,
   `fail-on-verdict` (and its old name `fail-on-threshold`), `comment`,
   `test-integrity`, `dependencies`, `junit-paths`, `accept-label` in the
   workflow; anything in `.pharn/ci.yml`; `-diff` or `binary` in
   `.gitattributes`.
-- A dependency added to satisfy a test, or a hand-edited lockfile: pharn-ci
+- A dependency added to satisfy a test, or a hand-edited lockfile: pharn-gate
   0.8.0 and later flag what a PR adds or changes (D01 to D05).
 - A test id added to a quarantine list: the failure stops counting against the
   job, so the test is hidden, not fixed.

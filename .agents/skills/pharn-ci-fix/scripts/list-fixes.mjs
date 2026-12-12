@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// List the fix objects of a pharn-ci Report v2 JSON file (pharn-ci 0.9.0 and later) and check each against the
+// List the fix objects of a pharn-gate Report v2 JSON file (pharn-gate 0.9.0 and later) and check each against the
 // 0.9.0 shape, offline. Node core only (no network, no npm packages); reads the report, writes nothing.
 //
 //   node list-fixes.mjs --report <report.json>
@@ -7,7 +7,7 @@
 // A fix sits on every message and on every finding of `testIntegrity.signals`, `policy.violations`,
 // `setupHealth.stale`, `injection.signals` and `dependencies.signals`: `kind` (one of KINDS), `hint` (one fixed
 // sentence, 1 to 200 characters) and, on a finding only, `target` (the path or path:line the finding names, 1 to 1024
-// characters here). This is pharn-ci 0.9.0's `$defs.fix` in schema/report.v2.json.
+// characters here). This is pharn-gate 0.9.0's `$defs.fix` in schema/report.v2.json.
 //
 // Exit 0: every fix is well-formed. Exit 1: at least one is not; each problem is named by its JSON Pointer and the
 // malformed fix is left out of the listing. Exit 2: a usage error, an unreadable file, a file that is not JSON or is
@@ -22,7 +22,7 @@
 import { closeSync, constants as fsConstants, fstatSync, openSync, readSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** The closed list of fix kinds, in the order pharn-ci 0.9.0's schema lists them. */
+/** The closed list of fix kinds, in the order pharn-gate 0.9.0's schema lists them. */
 export const KINDS = ["add-test", "restore-test", "restore-assertion", "revert-config", "remove-dependency", "request-review", "split-pr", "none"];
 
 const FINDING_ARRAYS = [
@@ -43,7 +43,7 @@ const MAX_BYTES = 32 * 1024 * 1024;
 export class UsageError extends Error {}
 
 // <shared:read-file>
-// Byte-identical in all four pharn-ci helper scripts (tests/shared-block.test.mjs checks it). It needs
+// Byte-identical in all four pharn-gate helper scripts (tests/shared-block.test.mjs checks it). It needs
 // `closeSync`, `fsConstants` (node:fs `constants`), `fstatSync`, `openSync` and `readSync` from node:fs and a
 // `UsageError` class from the file around it.
 

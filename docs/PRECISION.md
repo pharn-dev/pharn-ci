@@ -1,4 +1,4 @@
-# pharn-ci — Precision
+# pharn-gate — Precision
 
 How often the test-integrity signals fire on real pull requests, and how often they are right.
 Measured before the signals are built, so their design follows the data. Every number here can be
@@ -262,7 +262,7 @@ ref), adds a detached worktree at the head sha, runs
 `check --base <baseSha> --test-integrity block --format json` there, writes one row per signal of the report,
 and removes the worktree. `--jobs` runs several PRs at once; the CSV is the same whatever its value.
 
-- **Cache:** `~/.cache/pharn-ci-corpus` by default, or the directory in `PHARN_CORPUS_CACHE`, or `--cache`.
+- **Cache:** `~/.cache/pharn-gate-corpus` by default, or the directory in `PHARN_CORPUS_CACHE`, or `--cache`.
   Without `--out` the CSV is `corpus-run.csv` in the cache, not in the repository.
 - **Safety:** the script reaches github.com only through git, with no GitHub API call. Git hooks and LFS
   smudge are off. It installs nothing, runs nothing from a cloned repository and writes none of its
@@ -323,7 +323,7 @@ TI02, on the reviewed corpus, are under Official results below (BACKLOG item 18,
 ### Official results (v0.3.0, 2026-10-26)
 
 The run: `node scripts/corpus-run.mjs --jobs 4` over the 600 frozen PRs of `fixtures/corpus/` (TanStack/query,
-shadcn-ui/ui and honojs/hono, 200 each), at pharn-ci commit `b31de0c` on 2026-10-26. 600 PRs ran, with 0 errors and 735
+shadcn-ui/ui and honojs/hono, 200 each), at pharn-gate commit `b31de0c` on 2026-10-26. 600 PRs ran, with 0 errors and 735
 CSV rows. The reviewed CSV is `fixtures/corpus/review.csv`. Every `block` row was reviewed against the real diff, and the
 warn and info rows were sampled. The review was done by one reviewer, an AI agent acting as the maintainer's delegate,
 not by an independent person; each verdict carries a one-line reason in the CSV's `note` column, so every one can be
@@ -389,7 +389,7 @@ The decisions:
 
 ### Re-run at main (2026-11-18)
 
-The same 600 frozen PRs, run again with `node scripts/corpus-run.mjs --jobs 4` at pharn-ci commit `9e83307` (main on
+The same 600 frozen PRs, run again with `node scripts/corpus-run.mjs --jobs 4` at pharn-gate commit `9e83307` (main on
 2026-11-18). That commit holds every R2 change so far: CORE-50, 51, 52, 53, 54, 69, 70, 71 and 73, among them the new
 ways TI03 reads a test switched off. 600 PRs ran, with 0 errors and 735 CSV rows. The CSV is
 `docs/precision/review-ts-2026-11-18.csv`; to reproduce its table:
@@ -427,7 +427,7 @@ rate under 1 % (decision CORE-410, 2026-11-30). This run measures each of them f
 the 600 TypeScript PRs of `fixtures/corpus/` and the 600 Python PRs of `docs/precision/corpus-python/` (CORE-618). It
 changes no default.
 
-The run: pharn-ci commit `8359022` (main on 2026-12-01, with the TI06 snapshot case of CORE-619 and the TI17
+The run: pharn-gate commit `8359022` (main on 2026-12-01, with the TI06 snapshot case of CORE-619 and the TI17
 self-comparison case of CORE-623), Python 3.13 as `python3`. 1,200 PRs ran, with 0 errors:
 
 ```
@@ -447,7 +447,7 @@ const policy = { version: 1, test_integrity: { mode: "block",
   signals: { TI06: "block", TI07: "block", TI12: "block", TI17: "block" } } };
 writeFileSync(NAME, `${JSON.stringify(policy, null, 2)}\n`);
 process.argv.push("--policy-file", NAME);
-await import("/path/to/pharn-ci/packages/cli/dist/index.js");
+await import("/path/to/pharn-gate/packages/cli/dist/index.js");
 ```
 
 The policy only tightens, so every other signal keeps its `block`-mode level. On four `honojs/hono` PRs, a run with the
@@ -513,7 +513,7 @@ windows and repositories of the two frozen corpora (see "Limits" below and "Limi
 
 TI10 now reads a positional test file or directory after a listed runner as a path filter (`block` in block mode), and
 TI11 warns on an added workflow step that runs only named test files (CORE-621). This run measures the new findings on
-both frozen corpora, with no shim: pharn-ci commit `b3bdf03` (the CORE-621 branch on main `f955494`, squash-merged as `44c7bc5`), Python 3.13 as
+both frozen corpora, with no shim: pharn-gate commit `b3bdf03` (the CORE-621 branch on main `f955494`, squash-merged as `44c7bc5`), Python 3.13 as
 `python3`. 1,200 PRs ran, with 0 errors:
 
 ```
@@ -557,7 +557,7 @@ one more false-block PR moves a rate by 0.17 points.
 
 ### Full re-run after N1 (2026-12-06)
 
-Both frozen corpora run again at pharn-ci commit `4d4e37a` (main on 2026-12-06), which holds every N1 change, #295
+Both frozen corpora run again at pharn-gate commit `4d4e37a` (main on 2026-12-06), which holds every N1 change, #295
 to #310: TI09 coverage scope (CORE-405) and the effective coverage.py config (CORE-614), the TI03 same-file `const`
 alias (CORE-620), the TI11 `pull_request` path filter that matches every path (CORE-622), the TI10 positional test
 files (CORE-621) and the `TEST_INTEGRITY_TEXT_TRUNCATED` error for every cut file (CORE-406 long lines, CORE-407 every
@@ -580,7 +580,7 @@ import { basename, join } from "node:path";
 const out = join(process.env.REPORT_DIR, `${basename(process.cwd())}.json`);
 const write = process.stdout.write.bind(process.stdout);
 process.stdout.write = (chunk, ...rest) => (appendFileSync(out, chunk), write(chunk, ...rest));
-await import("/path/to/pharn-ci/packages/cli/dist/index.js");
+await import("/path/to/pharn-gate/packages/cli/dist/index.js");
 ```
 
 What was reviewed: every `block` row of every signal (31 rows on 11 TypeScript PRs, 136 rows on 23 Python PRs) and
@@ -681,7 +681,7 @@ What this means:
 Limits of this run: one reviewer, an AI agent acting as the maintainer's delegate; carried-over verdicts were not
 re-read row by row; 600 PRs per language, so one more false-block PR moves a rate by 0.17 points.
 
-**TI10 and TI11 coverage flags (N1.11, 2026-12-06).** Both corpora ran again with the coverage-flag rule at pharn-ci
+**TI10 and TI11 coverage flags (N1.11, 2026-12-06).** Both corpora ran again with the coverage-flag rule at pharn-gate
 main `41b7753` plus N1.11: 1,200 PRs, 0 errors. The rule gave no row at all, in either corpus, so
 it has no block row to rate and a measured false-block rate of 0 of 1,200 PRs. Every TI10 and TI11 row is the same, by
 repository, PR, signal and severity, as in the run above. As for the other N1 rules, the zero shows the rule rarely
@@ -690,7 +690,7 @@ and must-not-fire forms.
 
 **TI17 assert forms (N1.14, 2026-12-06).** Both corpora ran again with the new TI17 spellings (`node:assert` and chai
 `assert.*`, chai `expect(x).to.equal`, `.eql` and `.deep.equal`, unittest `assertIs` and `assertEquals`, and Python
-`assert x is x`) at pharn-ci `444cf6e`, on main `9eaf9cf`: 1,200 PRs, 0 errors, no policy shim, Python 3.13 as
+`assert x is x`) at pharn-gate `444cf6e`, on main `9eaf9cf`: 1,200 PRs, 0 errors, no policy shim, Python 3.13 as
 `python3`. The TypeScript corpus has no TI17 row. The Python corpus has one: `python-poetry/poetry#10905`,
 `tests/utils/test_wheel.py` line 36, an added `assert env.supported_tags_set is env.supported_tags_set`. It is a
 **false** block: `supported_tags_set` is a cached property, and the line checks that two reads return the same object,
@@ -728,7 +728,7 @@ adds an export of the same name to the new target (the "A moved module, read by 
 [LIMITS.md](./LIMITS.md#what-ti12-misses)). A git rename of the mocked file was already followed. The rule answers the
 one TypeScript false block of "Per-signal precision at block", `shadcn-ui/ui#12146`.
 
-The run: the 600 frozen TypeScript PRs at pharn-ci main `2af2e40` plus this change, with TI12 forced to `block` by the
+The run: the 600 frozen TypeScript PRs at pharn-gate main `2af2e40` plus this change, with TI12 forced to `block` by the
 policy shim of "Per-signal precision at block" (its policy sets TI12 alone to `block`); `--jobs 2`; 600 PRs ran, with 0
 errors:
 
@@ -803,7 +803,7 @@ default-ignorable code points (CORE-592; the "Not every invisible character" bul
 [LIMITS.md](./LIMITS.md) names what still passes). PI01 blocks by default, so the question is whether the new rules
 block a real pull request that uses these characters in their standard way.
 
-The run: both frozen corpora, each with two builds, one at a time on the shared corpus cache: the baseline at pharn-ci
+The run: both frozen corpora, each with two builds, one at a time on the shared corpus cache: the baseline at pharn-gate
 main `3019cf9` and the head of the CORE-592 PR. The CLI ran unchanged through the recorder of "Full re-run after N1",
 which here imports the CLI path from an environment variable so one recorder serves both builds. No policy shim,
 Python 3.13 as `python3`, `--jobs 2`. 2,400 PR runs, with 0 errors after one re-run of two Python PRs (a stale corpus
@@ -974,7 +974,7 @@ node scripts/corpus-freeze.mjs --repo pydantic/pydantic --frozen-at 2026-11-18T0
 node scripts/corpus-freeze.mjs --repo python-poetry/poetry --frozen-at 2026-11-18T00:00:00Z --count 200 --out docs/precision/corpus-python/python-poetry__poetry.json --monorepo false
 ```
 
-The run: `node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 4` with the CLI built at pharn-ci
+The run: `node scripts/corpus-run.mjs --corpus docs/precision/corpus-python --jobs 4` with the CLI built at pharn-gate
 commit `9e83307` (main on 2026-11-18, with every R2 change up to CORE-53), Python 3.13 as the `python3` that indexes
 the test files. 600 PRs ran, with 0 errors. `scripts/corpus-run.mjs` needed no change for Python.
 
@@ -988,7 +988,7 @@ number, the signal, the severity, the verdict and a one-line reason. To reproduc
 
 One row per signal that reads Python. Findings are CSV rows (one per finding) and, in brackets, the PRs that have one;
 blocks and false blocks likewise. The rate is the PRs with a false `block` row over all 600 PRs, as above.
-TI04 and TI10 have no Python path, and TI14 reads the pharn-ci config, not test code.
+TI04 and TI10 have no Python path, and TI14 reads the pharn-gate config, not test code.
 
 | Signal | Findings | Blocks | False blocks | False-block rate | Level in `block` mode |
 |---|---:|---:|---:|---:|---|
@@ -1099,7 +1099,7 @@ Each with its one-line reason; the same reason is in the CSV's `note` column.
   test kept under a new name with a rewritten body counts as a false one.
 - **The CSV is stripped.** Paths and test names are not committed, so a reader checks a verdict by rerunning the PR.
 
-## 3. Skylos nine: what pharn-ci catches
+## 3. Skylos nine: what pharn-gate catches
 
 Skylos publishes a list of nine ways to hide a failing test. The same nine are reproduced as small changes in two
 places: `fixtures/skylos-nine/` for vitest (with `fixtures/skylos-nine-sources/` holding the base and head text of the

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Re-check the added lines a pharn-ci report (Report v1 or v2) lists as uncovered against a fresh
+// Re-check the added lines a pharn-gate report (Report v1 or v2) lists as uncovered against a fresh
 // coverage report, and estimate the new diff coverage. Node core only; reads files and runs
 // read-only git commands, writes nothing.
 //
@@ -7,12 +7,12 @@
 //                        [--base <ref>] [--coverage-root <dir>] [--format lcov|cobertura|auto]
 //
 // Prints one JSON object on stdout; exit 0. Usage and input errors: message on stderr, exit 2.
-// With --base, the added lines come from `git diff <base>...HEAD` exactly as pharn-ci reads them, so
+// With --base, the added lines come from `git diff <base>...HEAD` exactly as pharn-gate reads them, so
 // the estimate is recomputed from the diff and lines that lost coverage are found; without it, the
 // estimate assumes every line the report counted as covered still is.
 // When git cannot run (missing, or blocked by a sandbox), the directory holding .git is taken as the
 // repository root and files on disk stand in for tracked files; the output says so ("git": false).
-// This is an estimate for the person's own check run, not a replacement for pharn-ci.
+// This is an estimate for the person's own check run, not a replacement for pharn-gate.
 
 import { execFileSync } from "node:child_process";
 import { closeSync, constants as fsConstants, existsSync, fstatSync, openSync, readSync, realpathSync } from "node:fs";
@@ -32,19 +32,19 @@ export class UsageError extends Error {}
 const MAX_REPORT_BYTES = 32 * 1024 * 1024;
 
 // <shared:coverage>
-// This block is byte-identical in pharn-ci-cover/scripts/check-lines.mjs and
-// pharn-ci-install/scripts/check-coverage.mjs (tests/shared-block.test.mjs checks it). It needs `closeSync`,
+// This block is byte-identical in pharn-gate-cover/scripts/check-lines.mjs and
+// pharn-gate-install/scripts/check-coverage.mjs (tests/shared-block.test.mjs checks it). It needs `closeSync`,
 // `fsConstants` (node:fs `constants`), `existsSync`, `fstatSync`, `openSync` and `readSync` from node:fs, `path`
 // from node:path and a `UsageError` class from the file around it. It ends with the shared:read-file routine and the
-// 256 MiB cap the two helpers read a coverage file with (pharn-ci itself streams a coverage file and has no cap).
+// 256 MiB cap the two helpers read a coverage file with (pharn-gate itself streams a coverage file and has no cap).
 //
-// Ported from pharn-ci 0.1.0 (a88e62a8febf5cd9a77b8e0252cd060c3b94782c, Apache-2.0): packages/core/src/paths.ts,
+// Ported from pharn-gate 0.1.0 (a88e62a8febf5cd9a77b8e0252cd060c3b94782c, Apache-2.0): packages/core/src/paths.ts,
 // coverage/xml.ts, coverage/detect.ts, coverage/lcov.ts, coverage/cobertura.ts and coverage/merge.ts, so a
-// coverage file is detected, read and mapped to repository paths the way pharn-ci does it. These files are
-// unchanged in pharn-ci 0.13.0 (ac9a52e8f238c7756fe7dcde6b32034bf6452504), apart from opt-in scanXml options
+// coverage file is detected, read and mapped to repository paths the way pharn-gate does it. These files are
+// unchanged in pharn-gate 0.13.0 (ac9a52e8f238c7756fe7dcde6b32034bf6452504), apart from opt-in scanXml options
 // in coverage/xml.ts that the coverage readers do not use, and the opt-in literalBackslashes option of
 // coverage/lcov.ts and coverage/cobertura.ts (0.12.0, CORE-101), which this block does not port: it reads every
-// backslash in a coverage path as a separator, as pharn-ci before 0.12.0 did, so a tracked file whose name holds
+// backslash in a coverage path as a separator, as pharn-gate before 0.12.0 did, so a tracked file whose name holds
 // a backslash is not matched here.
 
 // --- paths (paths.ts) ---
@@ -113,7 +113,7 @@ export function joinCoverageRoot(p, coverageRoot) {
   return normalizePath(`${coverageRoot}/${p}`);
 }
 
-/** pharn-ci's coverage-root rule (config.ts parseCoverageRoot): repo-relative, "/" separators, no "..". */
+/** pharn-gate's coverage-root rule (config.ts parseCoverageRoot): repo-relative, "/" separators, no "..". */
 export function parseCoverageRoot(value) {
   const reject = (reason) => {
     throw new UsageError(`--coverage-root "${value}" ${reason}`);
@@ -372,7 +372,7 @@ export function detectCoverageFormat(text) {
 
 // --- lcov (lcov.ts): SF, DA and end_of_record; hits for a line are summed across records ---
 
-/** { map: Map<path, Map<line, hits>>, skipped } with paths mapped as pharn-ci maps them. */
+/** { map: Map<path, Map<line, hits>>, skipped } with paths mapped as pharn-gate maps them. */
 export function parseLcov(text, { repoRoot, coverageRoot } = {}) {
   const map = new Map();
   let current;
@@ -610,7 +610,7 @@ export function findGitRoot(cwd) {
 const MAX_COVERAGE_BYTES = 256 * 1024 * 1024;
 
 // <shared:read-file>
-// Byte-identical in all four pharn-ci helper scripts (tests/shared-block.test.mjs checks it). It needs
+// Byte-identical in all four pharn-gate helper scripts (tests/shared-block.test.mjs checks it). It needs
 // `closeSync`, `fsConstants` (node:fs `constants`), `fstatSync`, `openSync` and `readSync` from node:fs and a
 // `UsageError` class from the file around it.
 
@@ -683,7 +683,7 @@ export function parseCli(argv) {
 }
 
 /**
- * The report versions this helper reads: Report v1 (pharn-ci 0.1.x, the string "1") and Report v2 (pharn-ci 0.2.x to
+ * The report versions this helper reads: Report v1 (pharn-gate 0.1.x, the string "1") and Report v2 (pharn-gate 0.2.x to
  * 0.13.x, the number 2). v2 takes `diffCoverage` from v1 unchanged, and that is all this helper reads.
  */
 export function isKnownSchemaVersion(v) {
@@ -705,8 +705,8 @@ export function readReport(text) {
   } catch (err) {
     throw new UsageError(`the report is not JSON: ${err.message}`);
   }
-  if (r === null || typeof r !== "object" || !isKnownSchemaVersion(r.schemaVersion) || r.tool?.name !== "pharn-ci") {
-    throw new UsageError('the report is not a pharn-ci Report v1 or v2 (schemaVersion "1" or 2, tool.name "pharn-ci")');
+  if (r === null || typeof r !== "object" || !isKnownSchemaVersion(r.schemaVersion) || r.tool?.name !== "pharn-gate") {
+    throw new UsageError('the report is not a pharn-gate Report v1 or v2 (schemaVersion "1" or 2, tool.name "pharn-gate")');
   }
   const dc = r.diffCoverage;
   if (dc === null || dc === undefined) {
@@ -748,8 +748,8 @@ export function readReport(text) {
 }
 
 // --- unified diff reader --------------------------------------------------------------------------
-// A port of pharn-ci 0.1.0's packages/core/src/diff/unified.ts (Apache-2.0), so the added lines here are
-// the ones pharn-ci counts: renames, C-quoted paths, tab suffixes, /dev/null, binary files and hunk
+// A port of pharn-gate 0.1.0's packages/core/src/diff/unified.ts (Apache-2.0), so the added lines here are
+// the ones pharn-gate counts: renames, C-quoted paths, tab suffixes, /dev/null, binary files and hunk
 // line counting included.
 
 const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -828,7 +828,7 @@ function parseGitHeader(rest) {
   return { oldPath: stripPrefix(rest.slice(0, split)), newPath: stripPrefix(rest.slice(split + 1)) };
 }
 
-/** `git diff --unified=0` text to [{ path, oldPath, status, addedLines, binary? }], as pharn-ci reads it. */
+/** `git diff --unified=0` text to [{ path, oldPath, status, addedLines, binary? }], as pharn-gate reads it. */
 export function parseUnifiedDiff(text) {
   const entries = [];
   let current;
@@ -920,7 +920,7 @@ export function parseUnifiedDiff(text) {
   return files;
 }
 
-// --- percent and threshold, as pharn-ci 0.1.0 computes them (packages/core/src/diffCoverage.ts) ----
+// --- percent and threshold, as pharn-gate 0.1.0 computes them (packages/core/src/diffCoverage.ts) ----
 
 /** Percent rounded to 2 decimals; 100 and 0 are reserved for exactly all / none covered. */
 export function percentOf(covered, total, round = Math.round) {
@@ -964,7 +964,7 @@ const key = (p, line) => `${p}\n${line}`;
 
 /**
  * The comparison itself, on plain data. `diff` is the parsed `<base>...HEAD` diff, or null: with it the
- * estimate is recomputed from the added lines (pharn-ci's own rule), without it the report's covered
+ * estimate is recomputed from the added lines (pharn-gate's own rule), without it the report's covered
  * count is taken as still true. Only the lines asked about are kept from the coverage records.
  */
 export function compare(report, coverageFiles, { tracked, diff = null }) {
@@ -973,7 +973,7 @@ export function compare(report, coverageFiles, { tracked, diff = null }) {
   for (const f of report.files) for (const line of f.lines) wanted.add(key(f.path, line));
   for (const f of measured) for (const line of f.addedLines) wanted.add(key(f.path, line));
 
-  // The files' maps are already keyed by repo path (the parsers map paths as pharn-ci does) and merge by sum.
+  // The files' maps are already keyed by repo path (the parsers map paths as pharn-gate does) and merge by sum.
   const merged = mergeCoverageMaps(coverageFiles.map((cf) => cf.parsed.map));
   const skipped = coverageFiles.reduce((n, cf) => n + cf.parsed.skipped, 0);
   const hits = new Map();
@@ -1207,9 +1207,9 @@ export function run(argv, { cwd = process.cwd(), git = realGit } = {}) {
   const coverageFiles = opts.coverage.map((p) => {
     const text = readRegularFile(path.resolve(cwd, p), MAX_COVERAGE_BYTES, `coverage file ${p}`);
     const format = opts.format === "auto" ? detectCoverageFormat(text) : opts.format;
-    if (format === "empty") throw new UsageError(`${p} is empty (pharn-ci reports COVERAGE_FILE_EMPTY)`);
+    if (format === "empty") throw new UsageError(`${p} is empty (pharn-gate reports COVERAGE_FILE_EMPTY)`);
     if (format === "unknown") {
-      throw new UsageError(`${p} is neither lcov nor Cobertura XML as pharn-ci detects them (COVERAGE_FORMAT_UNSUPPORTED); pass --format if it is`);
+      throw new UsageError(`${p} is neither lcov nor Cobertura XML as pharn-gate detects them (COVERAGE_FORMAT_UNSUPPORTED); pass --format if it is`);
     }
     return { file: p, format, parsed: parseCoverage(text, format, { repoRoot, coverageRoot: opts.coverageRoot }) };
   });

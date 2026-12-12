@@ -1,15 +1,15 @@
 ---
-name: pharn-ci-policy
-description: Draft or check a pharn-ci org policy, the JSON that pharn-ci 0.4.x to 0.13.x apply over a repository's settings (0.3.x and earlier read none) - coverage floor, test-integrity severities, agent and MCP rules, protected paths and agent PR size caps (rules P01 to P14). Validates it offline with a bundled checker and says how to turn it on. Use when asked to write, draft, review or validate an org or team policy. Not for explaining a policy finding (pharn-ci-explain) or setup (pharn-ci-install).
+name: pharn-gate-policy
+description: Draft or check a pharn-gate org policy, the JSON that pharn-gate 0.4.x to 0.13.x apply over a repository's settings (0.3.x and earlier read none) - coverage floor, test-integrity severities, agent and MCP rules, protected paths and agent PR size caps (rules P01 to P14). Validates it offline with a bundled checker and says how to turn it on. Use when asked to write, draft, review or validate an org or team policy. Not for explaining a policy finding (pharn-gate-explain) or setup (pharn-gate-install).
 compatibility: Node.js >=22 for scripts/check-policy.mjs
 ---
 
-# pharn-ci-policy
+# pharn-gate-policy
 
-Writes a pharn-ci org policy with the person and checks it before anything
+Writes a pharn-gate org policy with the person and checks it before anything
 runs. A policy sets one gate for every repository of an organization: it
 is applied over the workflow inputs and `.pharn/ci.yml`, so a pull request cannot
-loosen it. pharn-ci 0.4.0 (release commit
+loosen it. pharn-gate 0.4.0 (release commit
 `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`) is the first version that reads
 one; 0.1.x, 0.2.x and 0.3.x ignore it. Written for 0.4.x to 0.13.x, up to
 v0.13.0 (commit `ac9a52e8f238c7756fe7dcde6b32034bf6452504`): 0.6.0 adds rules
@@ -33,7 +33,7 @@ by default, so a `file:` policy that sets them to `warn` is not applied there
 - Checking a draft: `scripts/check-policy.mjs` in this skill's directory, Node
   core only, no network. Resolve this skill's absolute directory and run it by
   that path: `node <skill-dir>/scripts/check-policy.mjs <policy.json>`. It
-  validates against `scripts/policy.v1.json`, a byte copy of pharn-ci 0.13.0's
+  validates against `scripts/policy.v1.json`, a byte copy of pharn-gate 0.13.0's
   `schema/policy.v1.json` (unchanged from 0.12.0). A document valid there that uses only keys of the
   0.4.0 schema is also valid for 0.4.x to 0.10.x; `injection` needs 0.7.x or
   later, `dependencies.lookup` 0.8.x or later, `dependencies.allowed_hosts`
@@ -65,7 +65,7 @@ Draft only what the person asks for. Find out, one topic at a time:
 - whether the org wants dependency lookups on (`dependencies.lookup`), higher
   minimums for a package's age or downloads, or prompt-injection phrases or
   severities (`injection.phrases`, `injection.signals`);
-- which pharn-ci release the repositories run, since a key newer than that
+- which pharn-gate release the repositories run, since a key newer than that
   release fails its validation;
 - an existing policy file: read it first, and change only what the person named.
 
@@ -108,7 +108,7 @@ document, or exits 1 with one `<JSON Pointer>: <reason>` line per problem
 `/coverage/threshold: must be a number`). Fix what it names and run it again,
 and quote its final output in your answer. Exit 2 is a usage or input problem
 (an unreadable file, not a regular file, not JSON, over 1 MiB). The checker is advisory: it mirrors
-the schema, and pharn-ci's own validation decides in CI (it does not detect a
+the schema, and pharn-gate's own validation decides in CI (it does not detect a
 duplicate key, for one).
 
 ## 4. Say how to turn it on

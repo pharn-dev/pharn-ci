@@ -200,7 +200,7 @@ names:
   asked to "just fix it": name the two paths and leave it to them.
 - **Old scratch** (`scratchNotice: true`): `.pharn/` holds more than `ci.yml`.
   Scratch now lives in `pharn/.run/`; the old contents are theirs to delete,
-  and `.pharn/ci.yml` must stay if they use pharn-ci, which reads it there. The
+  and `.pharn/ci.yml` must stay if they use pharn-gate, which reads it there. The
   CLI never deletes `.pharn/`, and neither do you.
 - **`.gitignore`** (`gitignoreHints[]`): it names the old paths. On CLI 0.16.0
   and later the CLI itself adds `pharn/.run/` and `pharn/.backup/`, so of the

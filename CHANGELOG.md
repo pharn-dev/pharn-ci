@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to pharn-ci are recorded here. The format follows
+All notable changes to pharn-gate are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). Before 1.0, a breaking change bumps the minor version.
 Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md).
@@ -18,11 +18,24 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ### Changed
 
-- pharn-ci is no longer listed on the GitHub Marketplace (CORE-787). Nothing in the Action changed because of this:
-  workflows keep using `uses: pharn-dev/pharn-ci@<version>`, and no tag or release was moved or deleted.
+- Renamed the product, Action, CLI, npm package and private workspace packages from `pharn-gate` to `pharn-gate`
+  (CORE-788):
+  - **Report & upload schemas:** `schema/report.v2.json` and `schema/upload-meta.v1.json` accept both `"pharn-gate"` and
+    `"pharn-gate"` in `tool.name` (so `pharn-app` and downstream validators accept uploads from both old and new
+    releases), and reports and `meta.json` now write `tool.name: "pharn-gate"`. `schema/report.v1.json` and the schema
+    `$id` URIs under `https://pharn.dev/schemas/ci/` are unchanged.
+  - **npm & CLI:** the CLI package is now `pharn-gate` with the `pharn-gate` command and keeps the `pharn-gate` command
+    alias until 1.0; the old `pharn-gate` npm package is deprecated with its published versions intact.
+  - **Sticky PR comments:** the Action now writes `<!-- pharn-gate -->` / `<!-- pharn-gate scope: ... -->` markers and
+    also matches existing `<!-- pharn-gate -->` / `<!-- pharn-gate scope: ... -->` comments so open pull requests keep one
+    comment across the rename.
+  - **Unchanged:** `.pharn/ci.yml`, every Action input and output, every CLI flag, every report message code and signal
+    id, and all check behaviour.
+- pharn-gate is no longer listed on the GitHub Marketplace (CORE-787). Nothing in the Action changed because of this:
+  workflows keep using `uses: pharn-dev/pharn-gate@<version>`, and no tag or release was moved or deleted.
 - The repository no longer tracks the maintainer's PHARN workflow install again (`pharn/`, `pharn.config.json`,
   `pharn.records.json` and the PHARN Claude Code commands, agents, hooks and settings), so
-  `uses: pharn-dev/pharn-ci@...` downloads about 6.8 MB less (a 12.7 MB archive becomes 5.9 MB). No Action, CLI or
+  `uses: pharn-dev/pharn-gate@...` downloads about 6.8 MB less (a 12.7 MB archive becomes 5.9 MB). No Action, CLI or
   report behavior changed; `.pharn/ci.yml` stays as this repository's own check config.
 - TI13 counts the coverage-ignore hints in the text of the changed JS/TS and Python source files at the merge base and at
   HEAD (CORE-426), read from git in a read of its own with the test files' caps, instead of reading the diff lines
@@ -99,7 +112,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   [`docs/output.md`](docs/output.md#changed-files).
 - The Flaky section lists the failed tests that are not quarantined, at most 20 by id in a collapsed block, and the
   report holds up to 200 of their ids in the new optional `flaky.unquarantined` (CORE-419).
-- The CLI is published to npm as `pharn-ci` (CORE-418): `npx pharn-ci check` runs it without a build from source, from
+- The CLI is published to npm as `pharn-gate` (CORE-418): `npx pharn-gate check` runs it without a build from source, from
   the first release published to npm. `scripts/npm-package.mjs` stages the package (the bundle, `LICENSE`, a README and
   a `package.json` with no scripts and no dependencies); `docs/RELEASING.md` has the one-time setup and
   `docs/THREAT-MODEL.md` row G3 the supply-chain surface.
@@ -245,11 +258,11 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   what a default-branch run compares, that it posts no comment and is uploaded with `event: push`, that a `fail`
   verdict fails it by default and that `fail-on-verdict: ${{ github.event_name != 'push' }}` makes it report only;
   `docs/LIMITS.md` names what it misses (a first push, a force push, a squash merge). No behaviour changes.
-- `CONFIG_CHANGED_IN_DIFF` is a note (`info`) when every edit it names is one pharn-ci can read as harmless (CORE-415):
+- `CONFIG_CHANGED_IN_DIFF` is a note (`info`) when every edit it names is one pharn-gate can read as harmless (CORE-415):
   a config edit that only tightens (a threshold raised, exclusions removed, `test_integrity.mode` moved toward
-  `block`, run with the merge-base copy), and a workflow edit outside `on:`, every `permissions:` key, the pharn-ci
+  `block`, run with the merge-base copy), and a workflow edit outside `on:`, every `permissions:` key, the pharn-gate
   step and the test steps, or one that only appends report flags to the test command, with no TI10, TI11 or TI14
-  finding in the run. In a job that runs tests or holds the pharn-ci step, only a `with:` value or the ref of a step
+  finding in the run. In a job that runs tests or holds the pharn-gate step, only a `with:` value or the ref of a step
   that uses `actions/setup-<name>` in both copies may change (a `node-version` bump); an added or removed step, a
   changed `run:` step, a checkout `ref:`, an `env:` line or another action keeps the warning, and so do that job's
   job-level lines and the workflow-level lines of its workflow. A job that calls a reusable workflow keeps the warning
@@ -261,7 +274,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   position in the same changed block is no finding when both read as the same test run (`npm test` to
   `npx vitest run --coverage`, `pytest` to `python -m pytest`, `npm test` to `npm run test:coverage` through the root
   `package.json` at HEAD), and otherwise one finding at the mode's level with a sentence of its own, "A step's test
-  command was changed to one pharn-ci cannot read as the same test run." A command removed with nothing at its position
+  command was changed to one pharn-gate cannot read as the same test run." A command removed with nothing at its position
   keeps the removed-step sentence. A `vitest` with no subcommand reads as `vitest run` (`vitest watch` does not). A
   `uv run`, `poetry run` or `python -m` respelling is no excuse when the diff also touches a Python project, lock or
   tool config file or adds a root-level Python module. The workflow read now also takes the root `package.json` at
@@ -323,7 +336,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   Action bundle) is read by no test-integrity signal and is no longer named in `TEST_INTEGRITY_TEXT_TRUNCATED`; the new
   `info` message `TEST_INTEGRITY_VENDORED_SKIPPED` names it. A long line only on the removed side no longer counts for
   the 400-character cut (CORE-603).
-- A pull request that edits, deletes or renames away the pharn-ci config while its copy at the merge base cannot be
+- A pull request that edits, deletes or renames away the pharn-gate config while its copy at the merge base cannot be
   read now fails with the new error `CONFIG_BASE_UNREADABLE`, whatever the threshold, the `test-integrity` mode or the
   org policy. Before, in mode `warn` with no threshold input, it ran on no config with only a warning. The usual cause
   is the Action on the default depth-1 checkout: set `fetch-depth: 0` on `actions/checkout`. A base copy that is not a
@@ -331,7 +344,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   change that makes it one is merged. The accept label does not lower it. `CONFIG_CHANGED_IN_DIFF` is unchanged
   (CORE-408).
 - `TEST_INTEGRITY_TEXT_TRUNCATED` is now an error in mode `block` for every file it names (a workflow, a source file, a
-  modified or renamed `package.json`, a pytest config file, the pharn-ci config, an added test file), not only for a
+  modified or renamed `package.json`, a pytest config file, the pharn-gate config, an added test file), not only for a
   modified test file. The accept label still lowers it to a warning, and mode `warn` keeps it a warning (CORE-407).
 - A file a test-integrity signal reads, with a changed line longer than 400 characters that holds more than whitespace
   past character 400, is now named in `TEST_INTEGRITY_TEXT_TRUNCATED` (an error in mode `block`, lowered by the accept
@@ -387,7 +400,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   the label lowers a finding: on a block finding of every signal whose registry entry says `block`, on every finding
   of the signals that say `always` (TI02, TI03, TI05, TI09, TI10 and TI13, as before), and on a per-file
   `TEST_INTEGRITY_INDEX_UNAVAILABLE` or a `TEST_INTEGRITY_TEXT_TRUNCATED` error. The did-not-run error and anything
-  the label never lowers name no label. No new message code or field; a local `pharn-ci check` still cannot preview
+  the label never lowers name no label. No new message code or field; a local `pharn-gate check` still cannot preview
   the accepted verdict (`docs/LIMITS.md`).
 - TI12 no longer reports a `vi.mock` or `jest.mock` that already existed at base and only followed a moved module
   (CORE-644): when the same test file mocked another changed or deleted source file at base, no longer mocks it, and
@@ -427,7 +440,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   whose match lies past the bound is reported, where the old index (which counted 256 posting entries) could sometimes
   still find it: a TI02 at the mode's level, and a deleted test file holding such a test stays at the mode's level for
   TI01. The accept label clears such a block when the test was in fact renamed or moved. See `docs/LIMITS.md`.
-- A test file that pharn-ci could not read now fails `test-integrity: block` instead of warning (CORE-351). In mode
+- A test file that pharn-gate could not read now fails `test-integrity: block` instead of warning (CORE-351). In mode
   `warn` nothing changes. Each case is a per-file `TEST_INTEGRITY_INDEX_UNAVAILABLE` error that the accept label lowers
   to a warning; the whole-run error for a modified `.py` test file with no Python interpreter (`python-not-found`)
   stays and the label never lowers it. The cases:
@@ -527,18 +540,18 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   workflow are unchanged. An exception inside the upload no longer fails the step under debug logging (`RUNNER_DEBUG=1`): it is logged by its
   error class and the upload ends `failed`, as in every other run. The policy response's `etag`, `updatedAt` and
   `settings.redactMessages` are optional and not read.
-- `pharn-ci test` trusts only a JUnit file this run wrote (CORE-121). After a failed command it exited `0` when every
+- `pharn-gate test` trusts only a JUnit file this run wrote (CORE-121). After a failed command it exited `0` when every
   failed test in the matched JUnit files was quarantined, also when a file was left by an earlier run, a cache or a
   commit, so a command that crashed before any test ran could exit `0`. Now it records each matched file's
   modification time and sha256 before the command starts; after a non-zero exit, a file with both unchanged is stale,
   the command's own code is kept, and one stderr line names the stale files. A file rewritten with the same bytes (a
   new time) or with new bytes (the old time) is fresh. A command that exits `0` still exits `0`.
 - The Action no longer adopts a marker comment written by a bot that wrote the pull request (CORE-120). With a token
-  whose login is unknown (the default `GITHUB_TOKEN`, an App installation token), any bot's comment with pharn-ci's
-  marker and scope line counted as pharn-ci's own, so a coding agent that opened the pull request could post one and
-  edit the report pharn-ci wrote into it. Now a bot that is the pull request's author, or the author or committer of
+  whose login is unknown (the default `GITHUB_TOKEN`, an App installation token), any bot's comment with pharn-gate's
+  marker and scope line counted as pharn-gate's own, so a coding agent that opened the pull request could post one and
+  edit the report pharn-gate wrote into it. Now a bot that is the pull request's author, or the author or committer of
   one of its commits, is never adopted, and when the author or the commits cannot all be read only
-  `github-actions[bot]` is; pharn-ci posts its own comment instead and never edits or deletes the other one.
+  `github-actions[bot]` is; pharn-gate posts its own comment instead and never edits or deletes the other one.
   `github-actions[bot]` is still adopted, also on a pull request a workflow opened. A known login is unchanged.
 - Docs: the policy docs say what each key does today (CORE-125). The `policy.required` description says it makes
   unreadable agent settings files an error in an app policy, and that only the `policy: required` input makes a policy
@@ -627,7 +640,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   D05. Stricter: a repository that adds such a source or index gets a D05 on that pull request. No new message code and
   no schema change.
 - Docs: the README is down from about 1,665 lines to about 250 and doubles as the Marketplace page (CORE-137): what
-  pharn-ci is, a complete workflow checked in a sandbox repository, one paragraph per check, the most-used inputs, and
+  pharn-gate is, a complete workflow checked in a sandbox repository, one paragraph per check, the most-used inputs, and
   what leaves the job. The reference chapters moved to `docs/` with their text unchanged: the Action reference
   (`docs/action.md`), the CLI (`docs/cli.md`), the config (`docs/config.md`), Report v2 and the message codes
   (`docs/output.md`), the org policy (`docs/policy.md`), one page per check under `docs/checks/`, and an index in
@@ -670,7 +683,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   (`git rm --cached <path>`) and let the test run write it. A tracked report the diff leaves alone, or a run with no
   threshold, still gets the warning. A repository that commits regenerated coverage in its pull requests must untrack
   the file, or every such pull request now fails under a threshold.
-- **Breaking:** a pull request that edits the pharn-ci config in use is checked with the config as it is at the merge
+- **Breaking:** a pull request that edits the pharn-gate config in use is checked with the config as it is at the merge
   base; the edit applies after merge, as with CODEOWNERS (CORE-95). This holds for `.pharn/ci.yml` and for the file the
   `config` input or `--config` names. A PR could add `coverage.exclude: ["**"]` to its own config and pass with a
   threshold in force; now its own edits to `coverage.exclude`, `coverage.file`, `coverage.root`, `coverage.threshold`,
@@ -686,14 +699,14 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   Their headers name what fails it by default: a secret in an agent config file (S01-S09), invisible Unicode (PI01),
   a dependency from outside the registry (D05), a dependency change the lockfile does not record (D04) and a run
   error, and say that `threshold` adds the diff-coverage gate. They now grant `id-token: write`, as the README quick
-  start does, with the same one-line comment: it lets pharn-ci fetch the org policy and upload the redacted report to
-  pharn.dev, and without it pharn-ci makes no call to pharn.dev. They pin `pharn-dev/pharn-ci` to the full commit SHA
+  start does, with the same one-line comment: it lets pharn-gate fetch the org policy and upload the redacted report to
+  pharn.dev, and without it pharn-gate makes no call to pharn.dev. They pin `pharn-dev/pharn-gate` to the full commit SHA
   of `v0.11.0`, like every other action in them.
 - Docs: the README's Safety model, `SECURITY.md`'s Security surface and `docs/MARKETPLACE.md` (the Marketplace
   listing text) now name the registry lookups among the Action's network calls (CORE-126): with the `dependencies`
   mode `lookup` (the input, `dependencies.lookup: true` in `.pharn/ci.yml`, or an org policy), one `GET` per added
   unscoped package to `registry.npmjs.org`, `api.npmjs.org` or `pypi.org`, sending only the package name. They said
-  pharn-ci calls only GitHub and pharn.dev. No behaviour change.
+  pharn-gate calls only GitHub and pharn.dev. No behaviour change.
 - Fixed: an agent instruction file named like a test file is scanned for prompt injection (CORE-93). The default
   name exemptions `**/*.test.*` and `**/*.spec.*` no longer apply to the instruction kinds PI04 reads, so hidden
   Unicode or a hidden instruction in `.cursor/rules/a.test.mdc` or `.claude/commands/x.spec.md` now gives PI01 to
@@ -712,9 +725,9 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   `expect` are merged; `setup.require`, `test_integrity.mode` and the dependency minimums only tighten), and so does
   the comment in this repo's `.pharn/ci.yml`. The README, and the `accept-label` input description in `action.yml`,
   say an app policy's `test_integrity.accept_label` replaces the input's name. The Skylos sentence names v0.11.0, the
-  message-code table gains the seven `DEPENDENCY_*` codes, the skills table lists all five pharn-ci skills (0.1.x to
-  0.9.x), the secret redaction helpers are called internal (`@pharn-ci/core` is private), the development table lists
-  `packages/node-io`, and the `@pharn-ci/core` package description says Report v2. The `github-token` input row says
+  message-code table gains the seven `DEPENDENCY_*` codes, the skills table lists all five pharn-gate skills (0.1.x to
+  0.9.x), the secret redaction helpers are called internal (`@pharn-gate/core` is private), the development table lists
+  `packages/node-io`, and the `@pharn-gate/core` package description says Report v2. The `github-token` input row says
   the agent-PR commit list is read on every run that has a pull request, not only on `pull_request` runs.
 - Docs: the README quick start gains "Make untested files count" (CORE-102): the setting that makes vitest
   (`coverage.include`), jest (`collectCoverageFrom`) and pytest-cov (`[tool.coverage.run] source`) list a new source
@@ -746,7 +759,7 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
   allow_module_level=True)` (one `warn` finding in every mode). Names in the index are cut to 500 characters, so one
   very long class name no longer pushes the index output past its 64 MiB cap and makes the index unavailable. This can
   add block findings on Python PRs that switch an existing test off these ways (`docs/LIMITS.md`).
-- Fixed: a test file, `package.json`, workflow file or pharn-ci config that git shows as binary (a `-diff` or `binary`
+- Fixed: a test file, `package.json`, workflow file or pharn-gate config that git shows as binary (a `-diff` or `binary`
   attribute in `.gitattributes`, or non-text content) is no longer skipped silently (CORE-50). A deleted or renamed-away
   JS/TS, Python or Go test file is TI01 at the mode's level, a modified or renamed JS/TS or Python one makes
   `TEST_INTEGRITY_INDEX_UNAVAILABLE` an error in `block` (an added one is named there as a warning), and a binary
@@ -894,12 +907,12 @@ Releases are cut by a maintainer; see [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ## [0.9.1] - 2026-11-08
 
-A release-process fix so pharn-ci can be listed on the GitHub Marketplace. The Action is unchanged from 0.9.0 apart from its version number.
+A release-process fix so pharn-gate can be listed on the GitHub Marketplace. The Action is unchanged from 0.9.0 apart from its version number.
 
 ### Changed
 
 - The release workflow now creates each GitHub Release as a draft, which the maintainer publishes with the
-  Marketplace box ticked, so pharn-ci can be listed on the GitHub Marketplace (immutable releases lock a published
+  Marketplace box ticked, so pharn-gate can be listed on the GitHub Marketplace (immutable releases lock a published
   release, and v0.9.0 could not be listed). The tag is still created at the verified commit; nothing in the Action
   changed.
 
@@ -925,7 +938,7 @@ pull request adds or changes: offline and on by default, D04 flags lockfile drif
 repository, a URL outside the npm and PyPI registries or a local file; with `dependencies: lookup` the Action also asks
 the registries whether an added package exists (D01), is young (D02) or is rarely downloaded (D03). Flaky tests: the new
 `junit-paths` input (CLI `--junit`) reads the JUnit XML the test step wrote, fills the report's `flaky` object and a
-🧫 Flaky comment section and applies the org's quarantine list, and the new `pharn-ci test` command runs a test command
+🧫 Flaky comment section and applies the org's quarantine list, and the new `pharn-gate test` command runs a test command
 and exits 0 when only quarantined tests failed; test results never change the verdict. A behaviour change: dependency
 safety runs by default (`dependencies: auto`) and D04 and D05 are errors, so a pull request that changes a manifest's
 dependencies without its lockfile, or adds a git, URL or local-file dependency, now fails the check where it passed;
@@ -946,7 +959,7 @@ adds the new message codes; no field, input or code was removed or renamed.
   response is now applied unless the org policy sets `flaky.quarantine: false`; test results never change the
   verdict. A run upload also carries `junit/results.xml`, rebuilt from the parsed cases with failure messages redacted
   and cut to 2 KB (never the file, never `system-out` or `system-err`), unless the org sets `settings.uploadJunit:
-  false`; `sizes.junit` is no longer always 0. The new `pharn-ci test [--junit <glob>]... [--quarantine-file <path>]
+  false`; `sizes.junit` is no longer always 0. The new `pharn-gate test [--junit <glob>]... [--quarantine-file <path>]
   [--dry-run] -- <command>` runs a test command without a shell and exits 0 when it failed only because of quarantined
   tests, otherwise with the command's own code. A test id is `<classname>::<name>` (README, Flaky tests and JUnit
   results).
@@ -1009,7 +1022,7 @@ policy, for the stale-instruction signals (Security below). Report v2 gains the 
   code and the optional field; nothing was removed or renamed.
 - Stale agent instructions, signals SI01 to SI04: on a change that touches an agent instruction file (`CLAUDE.md`,
   `AGENTS.md`, `.cursor/rules`, `.github/copilot-instructions.md` and the other instruction kinds), or that deletes,
-  renames or removes what one names, pharn-ci reports a backticked command whose script is not in the root
+  renames or removes what one names, pharn-gate reports a backticked command whose script is not in the root
   `package.json` or whose target is not in the root `Makefile` (SI01, `SETUP_STALE_SI01`), a backticked path that is not
   tracked (SI02), a linked or `@`-imported file that is not tracked (SI03), all `warn`, and an instruction file last
   changed more than 90 days before HEAD's commit that names a file the change edits (SI04, `info`). Report v2 gains the
@@ -1046,7 +1059,7 @@ pull request that changes more files or lines than the org policy's `agents.max_
 it is opt-in, so a policy that sets neither sees no change. A behaviour change: a stricter `coverage.threshold` or
 `setup.require: true` in `.pharn/ci.yml` now applies over a looser `threshold` input (or `--threshold`) or
 `require-agent-setup: false`; to get the looser value back, lower it in `.pharn/ci.yml` itself. An added test file
-pharn-ci cannot read is now named in the `TEST_INTEGRITY_INDEX_UNAVAILABLE` warning instead of dropped. Report v2 gains
+pharn-gate cannot read is now named in the `TEST_INTEGRITY_INDEX_UNAVAILABLE` warning instead of dropped. Report v2 gains
 the two message codes; no field, input or code was removed or renamed.
 
 ### Added
@@ -1081,7 +1094,7 @@ the two message codes; no field, input or code was removed or renamed.
   raises the threshold over a config value that was in force names `config` in `POLICY_OVERRIDE_IGNORED`. The file,
   root and format inputs still replace the config's, and exclusions are still the config's plus the input's. No new
   message code and no schema change.
-- An added test file pharn-ci cannot read (the test index refuses it as `syntax-error-heavy`, `too-deep` or
+- An added test file pharn-gate cannot read (the test index refuses it as `syntax-error-heavy`, `too-deep` or
   `parser-threw`, its text was dropped or missing at HEAD, or there is no Python index for a `.py` file) is now named in
   `TEST_INTEGRITY_INDEX_UNAVAILABLE` with its reason code, in a sentence of its own after the TI02 and TI05 one: "The
   tests in these added test files could not be read, so they are not checked: …". It was dropped with no trace, so
@@ -1126,7 +1139,7 @@ renamed `fail-on-verdict`; the old name still works, with a warning. Some warnin
   `packages/action/src/vendored-typescript-pin.ts`. A file that does not match the pin fails the step with an error
   naming the file and both hashes, and nothing is reported. A run that parses no test file never reads it. The CLI
   still inlines the parser. No schema change and no new message code. See `docs/THREAT-MODEL.md`, G1.
-- One source for three text rules in `@pharn-ci/core` (`text.ts`): the code-unit comparator `byCodeUnit` (about 50
+- One source for three text rules in `@pharn-gate/core` (`text.ts`): the code-unit comparator `byCodeUnit` (about 50
   copies, in core, node-io and the tests, are gone), the surrogate-safe cut `cutCodeUnits` (the `…` inside the limit,
   an option for a cut without it, never inside a surrogate pair) and `utf8ByteLength`. No limit number, message code
   or schema changes. Two byte-level effects: a TI09 value (`base`/`head`) is now cut to at most 80 code units, `…`
@@ -1148,13 +1161,13 @@ renamed `fail-on-verdict`; the old name still works, with a warning. Some warnin
     SHA as `base-ref` is no longer also tried as `origin/<sha>`.
   - The warning for a truncated PR-head file list in `pr-number` mode names what may miss files: the agent setup scan,
     the secret scan and the org policy's forbidden-file rule (P08) (48). `docs/THREAT-MODEL.md` residual 36 records
-    why a bot's marker comment still counts as pharn-ci's own when the token's login is unknown: no API names an
+    why a bot's marker comment still counts as pharn-gate's own when the token's login is unknown: no API names an
     installation token's own login.
   - An unexpected exception in the upload is still `failed` with the reason `internal` and never changes the check,
     and its log line now names the error class (never its message); with debug logging (`RUNNER_DEBUG=1`) it then
     fails the step with the message, so it can be found (28). A `413` from the app is still read without its body:
     the app's API defines none, so `maxBytes` stays `null` (29, `docs/LIMITS.md`).
-  - Not changed: finding 39 (the two test-sources tests `vi.mock("@pharn-ci/core")`) is dropped. The mock is a pinned
+  - Not changed: finding 39 (the two test-sources tests `vi.mock("@pharn-gate/core")`) is dropped. The mock is a pinned
     spy-through to the real `check()`; replacing it would delete the test that pins it, which TI02 correctly blocks.
 
 - Docs and metadata (second review, 2026-11-01): README says nothing phones home only without `id-token: write`, the
@@ -1227,7 +1240,7 @@ renamed `fail-on-verdict`; the old name still works, with a warning. Some warnin
   now also refused when it holds a line or paragraph separator (U+2028, U+2029). No schema change and no new message
   code.
 - A `pull_request_target` run is never uploaded to pharn.dev: it asks for no upload token and sends nothing, and
-  `meta.upload.status` is `skipped` (pharn-ci refuses to measure its base-branch checkout, so the app would record a
+  `meta.upload.status` is `skipped` (pharn-gate refuses to measure its base-branch checkout, so the app would record a
   run that measured nothing). The report, comment, summary, verdict and policy request are unchanged. No schema change.
 - The install hint (`Install the Pharn GitHub App …`) now also ends the PR comment and the job summary when the org
   policy request is answered `404`, for example with `upload: never`; a run whose policy request and upload both get
@@ -1260,7 +1273,7 @@ renamed `fail-on-verdict`; the old name still works, with a warning. Some warnin
   written, the numbers the docs and tests cite. No code change.
 - `*.test.mts`, `*.spec.mts`, `*.test.cts` and `*.spec.cts` files are test files, so TI01, TI03, TI04 and the other
   test-file signals read them, and TI13 no longer fires in them (review 2026-11-01, finding 13). The eight JS/TS
-  extensions are one exported list, `JS_TS_EXTENSIONS` in `@pharn-ci/core`, that every site derives from.
+  extensions are one exported list, `JS_TS_EXTENSIONS` in `@pharn-gate/core`, that every site derives from.
 
 - After a successful upload to pharn.dev, the PR comment an earlier run of the same workflow and job left is updated
   to one line pointing to the run on pharn.dev, instead of keeping its old verdict beside the Pharn GitHub App's
@@ -1319,10 +1332,10 @@ renamed `fail-on-verdict`; the old name still works, with a warning. Some warnin
   request was the only thing sent to Pharn and that nothing else was; a new row lists the run upload's two `POST`
   requests to the `app-url` origin and their body fields, the `PUT` of `report.json` and `meta.json` to the signed
   storage URL, every `meta.json` field (including `commentUrl`), how `report.json` is redacted and capped, the one
-  retry, that the first request goes out before pharn-ci knows whether the Pharn GitHub App is installed, and how to
+  retry, that the first request goes out before pharn-gate knows whether the Pharn GitHub App is installed, and how to
   turn it off. The README's security section now says that table lists what goes to pharn.dev too. Documentation
   only.
-- A bug in pharn-ci's own code no longer reads as bad input (review finding 28). The test-file index, the JS and JSON
+- A bug in pharn-gate's own code no longer reads as bad input (review finding 28). The test-file index, the JS and JSON
   test-config readers and the Python output mapper caught every exception and reported it as `parser-threw`,
   `too-deep`, `syntax-error`, `invalid-json` or `bad-output`, and the policy validator and `indexPythonTestSources`
   turned it into an invalid policy or `python-failed`; a fault in them now escapes and fails the run (Action step
@@ -1352,7 +1365,7 @@ the one 0.3.0 produced; nothing was removed or renamed. See **Security** for the
   PR. Metadata only: the verdict, the messages, the comment and the exit code do not change. In core: `detectAgentPr`,
   `parseCoAuthorTrailers`, `agentPrMetaFields`, `withAgentPrMeta`, `KNOWN_AGENTS` and `DEFAULT_AGENT_LABELS`.
 - `schema/policy.v1.json`: the JSON Schema (draft 2020-12) for version 1 of the policy document, the file that will
-  tell pharn-ci what "safe to merge" means for a repository, shared with the pharn.dev app. A pure validator in core
+  tell pharn-gate what "safe to merge" means for a repository, shared with the pharn.dev app. A pure validator in core
   (`validatePolicy`, and `parsePolicyJson` for JSON text) checks a document against it: it never throws, never
   repeats a value from the document in an error, and bounds its work on any input. The org policy entry below is
   what reads it.
@@ -1375,7 +1388,7 @@ the one 0.3.0 produced; nothing was removed or renamed. See **Security** for the
   could not be scanned are named in the unscanned code (`error` when a drop could hide a secret). Report v2 only gains
   codes; the message-code description in `schema/report.v2.json` names them. In the Action, the files are read only for
   a diff from the local checkout; in PR-number mode and for a compare-API diff the message says nothing was read.
-- A redaction module in `@pharn-ci/core`: `findSecretSpans`, `redactSecrets`, `truncateUtf8`, `redactMessage` and
+- A redaction module in `@pharn-gate/core`: `findSecretSpans`, `redactSecrets`, `truncateUtf8`, `redactMessage` and
   `MESSAGE_MAX_BYTES`. Nothing outside check A7 uses it yet.
 - Upload of the run to pharn.dev. The Action takes an `upload` input (`auto` or `never`, default `auto`) and sets a
   `run-url` output. With `auto`, a job that grants `id-token: write` and an organization that installed the Pharn
@@ -1547,7 +1560,7 @@ Report v2 with two optional fields added.
   usable interpreter the touched Python test files are named in `TEST_INTEGRITY_INDEX_UNAVAILABLE` (warn) with a reason
   code (`python-not-found`, `python-too-old`), the signals that compare test text skip them, and the diff-only signals
   still run. The repository's own tests that need `python3` now fail, instead of skipping, when it is missing.
-- pharn-ci now reads the base and head text of the test and test-config files a change touches from local git. When
+- pharn-gate now reads the base and head text of the test and test-config files a change touches from local git. When
   that fails on git, the CLI writes one stderr line and the Action one log line naming the failed git step.
 - The diff reader now keeps the text of `pytest.ini`, `pyproject.toml`, `setup.cfg` and `tox.ini`, and a cut one is
   named in `TEST_INTEGRITY_TEXT_TRUNCATED`.
@@ -1593,7 +1606,7 @@ Report v2 with two optional fields added.
   integrity" section lists the findings. Test files are now recognized by the spec's globs: `.test.` and `.spec.`
   with a JavaScript or TypeScript extension, `.e2e.ts`, `.pw.ts`, `test_*.py`, `*_test.py`, `*_test.go` and the
   `test`, `tests` and `__tests__` directories. `TEST_FILES_DELETED` is unchanged and now uses the same detection.
-- Signal **TI14**, diff-coverage exclusions widened: a change to the pharn-ci config in use (`.pharn/ci.yml`, or the
+- Signal **TI14**, diff-coverage exclusions widened: a change to the pharn-gate config in use (`.pharn/ci.yml`, or the
   `config` input) that lowers or removes `coverage.threshold`, or adds a coverage exclusion, is reported in
   `testIntegrity.signals` and in one `TEST_INTEGRITY_TI14` message, `block` in mode `block`, `warn` in the default
   mode. Raising a threshold, removing an exclusion and unrelated settings never fire. `CONFIG_CHANGED_IN_DIFF` is
@@ -1629,7 +1642,7 @@ Report v2 with two optional fields added.
   `TEST_INTEGRITY_TI13` message, `block` in mode `block`, `warn` in the default mode. An added Istanbul, V8 or C8
   ignore hint in a comment of a JS/TS file, or a `# pragma: no cover` in a Python file, that is not a test file fires;
   a marker that was already there (an edit, a move) never does.
-- The unified-diff parser keeps the text of added and removed lines per hunk for test files, the pharn-ci config in
+- The unified-diff parser keeps the text of added and removed lines per hunk for test files, the pharn-gate config in
   use, workflow files, every `package.json` and the JavaScript, TypeScript and Python source files (at most 5000 lines
   per file, 400 characters per line; `textTruncated` marks a cut file), for the signals that read line text. `readDiffChunks` takes an optional `{ configPath, repoRoot }` so a custom
   config path works through the stream as it does through `check()`.
@@ -1652,10 +1665,10 @@ Report v2 with two optional fields added.
   snapshot or data file under a test directory because its text was cut. A hand-made hunk header that starts a side at
   line 0 numbers its lines from 1.
 - The `TEST_INTEGRITY_TEXT_TRUNCATED` message (warn, not in mode `off`): a file that a test-integrity signal reads
-  (a test file, a workflow, a modified `package.json`, a JavaScript, TypeScript or Python source file, or the pharn-ci
+  (a test file, a workflow, a modified `package.json`, a JavaScript, TypeScript or Python source file, or the pharn-gate
   config) has more than 5000 changed lines, so the signals read only the first 5000. The message names those files,
   so a change cannot pass in silence by padding a file past the cut. Deleted files are not named.
-- README: an [Agent skills](docs/agent-skills.md) section on the `pharn-ci` plugin in
+- README: an [Agent skills](docs/agent-skills.md) section on the `pharn-gate` plugin in
   [pharn-dev/skills](https://github.com/pharn-dev/skills) (install, explain a verdict, cover
   uncovered lines), and a pointer to it from the Quick start and the Pharn family table.
 - The Skylos nine benchmark: the nine ways Skylos hides a failing test, reproduced in vitest under
@@ -1685,7 +1698,7 @@ Report v2 with two optional fields added.
 
 ### Added
 
-- GitHub Action and `pharn-ci check` CLI.
+- GitHub Action and `pharn-gate check` CLI.
 - Diff coverage: the share of lines added in the change that the coverage report (lcov or
   Cobertura XML) marks as executed, with an optional, inclusive threshold gate (`threshold` input,
   `--threshold`, `coverage.threshold`).
@@ -1733,12 +1746,12 @@ Report v2 with two optional fields added.
   (F-21). The message names up to five of them; the verdict is unchanged. Test files are recognized by name
   (`.test.`/`.spec.` in the basename, or a `test`, `tests` or `__tests__` directory).
 - Agent setup inventory covers more tools (F-11): 13 new setup kinds, `claude-rule` (`.claude/rules/`), `aider-config`, `conventions-md`, `continue-rules`, `roo-rules`, `amazonq-rules`, `junie-guidelines`, `zed-rules`, `augment-rules`, `kiro-steering`, `goosehints`, `opencode-config` and `gemini-settings`, so the files of Aider, Continue, Roo Code, Amazon Q Developer, Junie, Zed, Augment, Kiro, Goose, OpenCode and Gemini CLI are listed. `agents-md` is now also credited to amp, jules, opencode and zed, and `agentSetup.summary.tools` in Report v1 accepts new tool names within v1 (a lowercase name pattern replaces the closed list).
-- PR-number mode: the `pr-number` and `head-sha` Action inputs let pharn-ci measure and comment on a
+- PR-number mode: the `pr-number` and `head-sha` Action inputs let pharn-gate measure and comment on a
   pull request from a `workflow_run` or `workflow_dispatch` run, with no PR code checked out. The PR,
   its diff and its file list come from the GitHub API (two new read-only calls: get a pull request,
   get a git tree), `pr-number` is validated, and `head-sha` is checked against the PR head. The README
   documents the two-workflow pattern for comments on fork PRs.
-- Three warn-level messages for a change that touches the inputs of its own grade: `CONFIG_CHANGED_IN_DIFF` (the diff edits the pharn-ci config in use or a file under `.github/workflows/`), `COVERAGE_FILE_TRACKED` (the coverage file is a tracked file, so the change can supply its own numbers) and `DIFF_BINARY_COVERED_FILE` (the diff shows a covered source file as binary, e.g. through `-diff` in `.gitattributes`, so its added lines were not measured). They lift a `pass` to `warn` and never fail the check.
+- Three warn-level messages for a change that touches the inputs of its own grade: `CONFIG_CHANGED_IN_DIFF` (the diff edits the pharn-gate config in use or a file under `.github/workflows/`), `COVERAGE_FILE_TRACKED` (the coverage file is a tracked file, so the change can supply its own numbers) and `DIFF_BINARY_COVERED_FILE` (the diff shows a covered source file as binary, e.g. through `-diff` in `.gitattributes`, so its added lines were not measured). They lift a `pass` to `warn` and never fail the check.
 - Several coverage files and globs: the `coverage-file` Action input takes one entry per line, the CLI's `--coverage` flag is repeatable and `coverage.file` in `.pharn/ci.yml` can be a list. Each entry is a path or a glob (`*`, `**`, `?`, relative to the workspace, the current directory or the repo root), so `TestResults/**/coverage.cobertura.xml` and `packages/*/coverage/lcov.info` work. The files are merged with hit counts summed; `auto` detects the format of each file. A glob that finds nothing is `COVERAGE_FILE_MISSING`; a walk stops at 1,000 matched files or 100,000 visited entries, never follows a symbolic link and skips `.git` and `node_modules` unless named.
 - Require agent setup: the `require-agent-setup` Action input, the CLI's `--require-agent-setup` flag and `setup.require` in `.pharn/ci.yml` (off by default) make `NO_AGENT_SETUP_FILES` an error and the verdict `fail` when the repo has no agent setup files.
 - `DIFF_COVERAGE_UNGATED` (info): diff coverage was measured, with its percent in the text, but no
@@ -1759,7 +1772,7 @@ Report v2 with two optional fields added.
 - The PR comment, job summary and CLI markdown now show the overview sentence in a GitHub alert under the verdict heading: `[!CAUTION]` for fail, `[!WARNING]` for warn, `[!TIP]` for pass. Report data and message text are unchanged.
 - The PR comment, job summary and CLI markdown now show the pharn logo (a 48×48 image from the repository's raw `main` URL) above the verdict heading. Report data and message text are unchanged.
 - The PR comment, job summary and CLI markdown have a new look. They open with a branded header (a verdict heading, a one-line overview and a summary table), use emoji section headings with counts, and collapse the changed-files and agent setup tables in `<details>` blocks (the changed-files block is open when diff coverage is below the threshold). They end with a footer naming the tool version, the report schema and the coverage format. Report data and message text are unchanged.
-- Internal refactor: the CLI and the Action share their Node I/O (git, file reads, directory listing) and their coverage-file reading through a private workspace package, `@pharn-ci/node-io`. No user-visible change.
+- Internal refactor: the CLI and the Action share their Node I/O (git, file reads, directory listing) and their coverage-file reading through a private workspace package, `@pharn-gate/node-io`. No user-visible change.
 - Large inputs: the diff and lcov coverage are read line by line (F-15), so a diff is no longer limited by a 256 MiB buffer and lcov no longer by the longest string the engine can build (only one line that long still fails). The CLI and the Action stream git's output and the coverage file instead of reading them whole. Cobertura coverage and the config stay string-based. The limits of each input and what you see when one is passed are in `docs/LIMITS.md` §8 (Size limits).
 - Versioning policy for 0.x (`docs/RELEASING.md`): Action inputs and outputs, CLI flags and message
   codes are never removed before 1.0; a renamed input keeps working under its old name, with a
@@ -1793,7 +1806,7 @@ Report v2 with two optional fields added.
   still fails closed when coverage cannot be measured.
 - The repository no longer tracks the maintainer's PHARN workflow install (`pharn/`,
   `pharn.config.json`, `pharn.records.json` and PHARN's own root `LIMITS.md` and `THREAT-MODEL.md`),
-  so `uses: pharn-dev/pharn-ci@...` downloads about 5 MB less. pharn-ci's own threat model and
+  so `uses: pharn-dev/pharn-gate@...` downloads about 5 MB less. pharn-gate's own threat model and
   limits are [`docs/THREAT-MODEL.md`](./docs/THREAT-MODEL.md) and [`docs/LIMITS.md`](./docs/LIMITS.md).
 
 ### Fixed
@@ -1829,7 +1842,7 @@ Report v2 with two optional fields added.
   paths are compared with the same names wherever it runs. The agent setup inventory of a
   subdirectory run now covers the whole repo.
 - With a GitHub App token, the sticky comment is now found and updated instead of re-posted on every
-  run. Each workflow and job owns its own comment, marked by a `<!-- pharn-ci scope: ... -->` line
+  run. Each workflow and job owns its own comment, marked by a `<!-- pharn-gate scope: ... -->` line
   under the marker, so sibling jobs no longer overwrite each other. Comments from earlier versions
   keep being updated, but a PR whose single comment was shared by two jobs gains one comment for
   the second job after the upgrade.
@@ -1861,7 +1874,7 @@ Report v2 with two optional fields added.
 - PR comments are capped below GitHub's size limit; the job summary keeps the full report.
 - Repository protection: signed, linear, squash-merged `main` behind six required checks;
   immutable `v*` tags; every third-party action pinned to a commit SHA.
-- `SECURITY.md` and `docs/THREAT-MODEL.md` state that pharn-ci has one maintainer: pull requests
+- `SECURITY.md` and `docs/THREAT-MODEL.md` state that pharn-gate has one maintainer: pull requests
   are merged with the `main` ruleset's admin bypass and releases are self-approved, so no second
   person reviews a change; they list what still enforces integrity and the plan for when a second
   maintainer joins. The threat model no longer says `main` takes only reviewed pull requests (F-18).

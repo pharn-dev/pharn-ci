@@ -1,15 +1,15 @@
 ---
-name: pharn-ci-install
-description: Add or update the pharn-ci pull request check (the pharn-dev/pharn-ci GitHub Action) - coverage output from the project's tests, checked locally, a .pharn/ci.yml threshold and a workflow pinned to a full commit SHA. Writes pharn-ci 0.13.0; recognises an existing 0.1.x to 0.13.x setup. Use when asked to set up, add, install, update or wire in pharn-ci, a diff coverage gate or test integrity. Not for explaining a result (pharn-ci-explain), covering lines (pharn-ci-cover) or an org policy (pharn-ci-policy).
+name: pharn-gate-install
+description: Add or update the pharn-gate pull request check (the pharn-dev/pharn-gate GitHub Action) - coverage output from the project's tests, checked locally, a .pharn/ci.yml threshold and a workflow pinned to a full commit SHA. Writes pharn-gate 0.13.0; recognises an existing 0.1.x to 0.13.x setup. Use when asked to set up, add, install, update or wire in pharn-gate, a diff coverage gate or test integrity. Not for explaining a result (pharn-gate-explain), covering lines (pharn-gate-cover) or an org policy (pharn-gate-policy).
 compatibility: Node.js >=22 for scripts/check-coverage.mjs; git optional; the project's own test runner.
 ---
 
-# pharn-ci-install
+# pharn-gate-install
 
-Sets pharn-ci up so its first pull request measures something: coverage the
+Sets pharn-gate up so its first pull request measures something: coverage the
 check can read, settings in one place, and a workflow that is safe to run on
-pull requests. Writes pharn-ci 0.13.0, pinned to its release commit
-`ac9a52e8f238c7756fe7dcde6b32034bf6452504` (tag `v0.13.0`). pharn-ci 0.1.x
+pull requests. Writes pharn-gate 0.13.0, pinned to its release commit
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504` (tag `v0.13.0`). pharn-gate 0.1.x
 (release commit `a88e62a8febf5cd9a77b8e0252cd060c3b94782c`, Report v1) has no
 test integrity and no `test-integrity` input; 0.2.x to 0.13.x write Report v2
 (`schemaVersion` 2). Since 0.8.0 the check also looks at the dependencies a
@@ -17,11 +17,11 @@ pull request adds or changes, on by default (the `dependencies` input, step 5),
 and since 0.10.0 it takes a private registry's host as an allow-list (the
 `dependency-allowed-hosts` input).
 The default templates stay small: no `policy` input and no `id-token: write`,
-as in pharn-ci 0.13.0's own quick start, so a first run makes no call to
+as in pharn-gate 0.13.0's own quick start, so a first run makes no call to
 pharn.dev. The org policy and the upload to pharn.dev are opt-in (step 6).
 
 - Workflow and config templates, with every pin, the `dependencies` input, the
-  private-registry question, what an upgrade changes and `pharn-ci test`:
+  private-registry question, what an upgrade changes and `pharn-gate test`:
   [references/workflows.md](references/workflows.md).
 - Coverage per ecosystem, including untested files and monorepos:
   [references/coverage.md](references/coverage.md).
@@ -40,13 +40,13 @@ something, and point it out to the person.
   Maven files. Which command runs the tests today, and with which package
   manager and lockfile.
 - `.github/workflows/*`:
-  - pharn-ci already there: say so, never add a second one, and stop. Read
+  - pharn-gate already there: say so, never add a second one, and stop. Read
     the pin's version (`# vX.Y.Z` comment, or the tag) and compare it with
     this skill's pin before offering anything, as
     [Upgrading an existing setup](references/workflows.md#upgrading-an-existing-setup)
     says. Equal: say it is current. Newer: say the setup is ahead of what this
     version of the skill describes, change nothing, offer no older pin, and
-    name the pharn-ci plugin update as the way to get a skill that knows that
+    name the pharn-gate plugin update as the way to get a skill that knows that
     release.
     Unreadable (a SHA with no `# vX.Y.Z` comment, or a branch): say so and
     ask. Older: offer to update that setup, and say what the update changes,
@@ -122,7 +122,7 @@ Follow [references/coverage.md](references/coverage.md) for the runner:
   [--coverage <file>]... [--coverage-root <dir>]` with the entries you will
   put in `coverage.file`, relative to the repository root. It prints one JSON
   object:
-  - `codes`: pharn-ci's own message codes for this coverage
+  - `codes`: pharn-gate's own message codes for this coverage
     (`COVERAGE_FILE_MISSING`, `COVERAGE_FILE_EMPTY`,
     `COVERAGE_FORMAT_UNSUPPORTED`, `COVERAGE_PATHS_UNMATCHED`,
     `COVERAGE_PATHS_PARTIALLY_UNMATCHED`, `COVERAGE_LINES_SKIPPED`,
@@ -144,7 +144,7 @@ Follow [references/coverage.md](references/coverage.md) for the runner:
     behind a symlinked directory such as Bazel's `bazel-out`; check that path
     by hand.
   - `discovery`: `{"kind": "not-run", "files": []}` whenever `--coverage` is
-    given, since pharn-ci does not use auto-discovery while `coverage.file` is
+    given, since pharn-gate does not use auto-discovery while `coverage.file` is
     set.
   - `paths.untrackedOnDisk`: paths of files not committed yet; they match
     once committed.
@@ -159,7 +159,7 @@ Follow [references/coverage.md](references/coverage.md) for the runner:
 
 ## 4. `.pharn/ci.yml`
 
-The one place for settings: the Action and a local `pharn-ci check` both read
+The one place for settings: the Action and a local `pharn-gate check` both read
 it, and an Action input would silently override it. Template in
 [references/workflows.md](references/workflows.md). Two exceptions: leave
 `test_integrity` out (the mode is a workflow input, step 5) and leave
@@ -181,21 +181,21 @@ From [references/workflows.md](references/workflows.md):
 - **No test job on pull requests yet:** the new workflow template: `on:
   pull_request` (plus `merge_group` with a merge queue), `contents: read` and
   `pull-requests: write`, the concurrency group, checkout with `fetch-depth:
-  0`, the toolchain and coverage command, the pharn-ci step and the report
+  0`, the toolchain and coverage command, the pharn-gate step and the report
   upload.
 - **An existing job already runs the tests on pull requests:** extend that
   job instead of running the tests twice, with only the edits the reference
-  lists. pharn-ci runs on `pull_request` (and `merge_group`) only, never on
+  lists. pharn-gate runs on `pull_request` (and `merge_group`) only, never on
   `push`, and on one matrix leg. Ask when the job's permissions or steps make
   an edit unclear.
 - **Fork PRs should get the comment:** the two-workflow `workflow_run`
   pattern. Never `pull_request_target`, even when asked: say why (it would
-  run fork code with a write token, and pharn-ci refuses to measure there).
+  run fork code with a write token, and pharn-gate refuses to measure there).
   The comment workflow writes `fail-on-verdict: false`, because the first
   workflow already gates.
-- The pharn-ci step gets `test-integrity: warn` in every template. It is an
+- The pharn-gate step gets `test-integrity: warn` in every template. It is an
   input and not a `.pharn/ci.yml` key because the PR under review carries
-  `.pharn/ci.yml`: pharn-ci lets the config only make the check stricter than
+  `.pharn/ci.yml`: pharn-gate lets the config only make the check stricter than
   the input, so the floor lives in the workflow. Mention `block`: block
   findings then fail the check until fixed or signed off with the accept label
   (step 6). Write `block` only when the person asks for it, and never `off`.
@@ -206,7 +206,7 @@ From [references/workflows.md](references/workflows.md):
   first workflow's `on: pull_request` becomes the mapping with those `types`
   (the fork section of the reference shows it); the comment workflow follows
   it and reads the label through `pr-number`.
-- `junit-paths` goes on the pharn-ci step only when the person asks or
+- `junit-paths` goes on the pharn-gate step only when the person asks or
   step 1 found that the repository already produces JUnit XML, with the path
   its test step writes. It never changes the verdict.
   [JUnit results](references/workflows.md#junit-results-only-when-asked-or-already-there)
@@ -254,11 +254,11 @@ From [references/workflows.md](references/workflows.md):
     accepted PR still fails there in `block`.
   The token permission it needs (`pull-requests: read` or `issues: read`) is
   already in the templates.
-- `pharn-ci test -- <command>`, only as an option, for a team that wants a
+- `pharn-gate test -- <command>`, only as an option, for a team that wants a
   test failure caused only by quarantined flaky tests not to fail the job. It
-  needs the pharn-ci CLI (on npm as `pharn-ci` from 0.13.0, built from
-  pharn-ci's source before) and a quarantine file the pull request cannot edit, and it changes what fails the job; the reference's
-  [`pharn-ci test`](references/workflows.md#pharn-ci-test-optional-never-written-by-default)
+  needs the pharn-gate CLI (on npm as `pharn-gate` from 0.13.0, built from
+  pharn-gate's source before) and a quarantine file the pull request cannot edit, and it changes what fails the job; the reference's
+  [`pharn-gate test`](references/workflows.md#pharn-gate-test-optional-never-written-by-default)
   section has what to tell them. Write nothing for it unless they ask.
 - Leave the agent setup inputs (`setup.require`, `setup.expect`) off unless
   asked.
@@ -272,7 +272,7 @@ From [references/workflows.md](references/workflows.md):
     from 0.13.0 the uploaded report also holds the paths of the changed
     files and the positions of their added lines, as numbers, never their
     text. The permission is the opt-in step: the templates leave it out;
-  - drafting the policy document is the `pharn-ci-policy` skill's job.
+  - drafting the policy document is the `pharn-gate-policy` skill's job.
   Add `policy:` or `id-token: write` to a workflow only after they say yes.
 
 ## 7. Report
@@ -289,7 +289,7 @@ Your answer names:
   blocks, and which one the workflow runs (`auto` unless the person chose
   otherwise);
 - the test-integrity mode you wrote, and why it is a workflow input and not a
-  `.pharn/ci.yml` key: the pull request carries `.pharn/ci.yml`, so pharn-ci
+  `.pharn/ci.yml` key: the pull request carries `.pharn/ci.yml`, so pharn-gate
   lets `test_integrity.mode` there only make the check stricter than the
   input, and the floor has to live in the workflow. Then what `block` would
   change (with `warn`) or how the accept label works (with `block`);
@@ -298,7 +298,7 @@ Your answer names:
   🔍 Test integrity section. That section reads `No test-integrity findings
   (mode: warn)` unless the setup:
   - writes `coverage.exclude`: `TEST_INTEGRITY_TI14` (a new exclusion);
-  - in an existing job, replaces `npm test` (or another test command pharn-ci
+  - in an existing job, replaces `npm test` (or another test command pharn-gate
     reads) with a coverage script: `TEST_INTEGRITY_TI11` ("A step that runs
     tests was removed").
   Both are warnings in mode `warn` and fail the check in mode `block`. Adding
@@ -313,8 +313,8 @@ Your answer names:
 - Use `on: pull_request_target`, check out a PR's head with a write token, or
   put text from an artifact or PR into a `run:` script.
 - Write a tag, branch or short-SHA pin.
-- Move an existing pharn-ci pin to an older release.
-- Run `npx pharn-ci` (it downloads the CLI, which is on npm only from
+- Move an existing pharn-gate pin to an older release.
+- Run `npx pharn-gate` (it downloads the CLI, which is on npm only from
   0.13.0), or install, download, build or upgrade anything without asking.
 - Creating, applying, removing or asking for the accept label through `gh`, the API
   or any other tool. Done with the person's token, applying it would record
@@ -327,8 +327,8 @@ Your answer names:
   question; write `dependencies: lookup` without the person's yes; write
   `fail-on-threshold` (the deprecated name of `fail-on-verdict`).
 - Write `junit-paths` for a repository with no JUnit output the person did
-  not ask about, or change a test command to `pharn-ci test` unasked.
+  not ask about, or change a test command to `pharn-gate test` unasked.
 - Edit a lockfile by hand.
-- Weaken an existing check while wiring pharn-ci in: no removed steps,
+- Weaken an existing check while wiring pharn-gate in: no removed steps,
   triggers, matrix entries or tests.
 - Commit, push, open a PR or change repository settings.

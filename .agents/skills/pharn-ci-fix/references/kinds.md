@@ -1,8 +1,8 @@
 # The eight fix kinds
 
-pharn-ci 0.9.0 gives every message and every finding one `kind` from a closed
+pharn-gate 0.9.0 gives every message and every finding one `kind` from a closed
 list, and one fixed `hint` sentence for its message code or signal id. Both
-come from two fixed tables in pharn-ci's core
+come from two fixed tables in pharn-gate's core
 (`packages/core/src/fix/table.ts`); they are never written by a model and
 never look at the code. So a hint says what kind of change fixes a finding
 when the finding is real, never whether it is real, and two findings of one id
@@ -19,7 +19,7 @@ Add tests that run the changed code. You write tests, nothing else: the change
 under review stays as it is, and so do the gate, the coverage settings and the
 existing tests.
 
-- `DIFF_COVERAGE_BELOW_THRESHOLD`: follow `pharn-ci-cover`'s method for the
+- `DIFF_COVERAGE_BELOW_THRESHOLD`: follow `pharn-gate-cover`'s method for the
   listed uncovered lines (re-check them, report what tests cannot reach). This
   skill does not repeat it.
 - `TESTS_NOT_EXERCISING_CHANGES`: add or change tests that import the changed
@@ -89,7 +89,7 @@ operational messages (a coverage file that is missing or empty, a diff that was
 unavailable, a policy that could not be fetched, a JUnit file that was refused)
 and the signals no code change fixes (P01, P07, P10, SI01 to SI04). You change
 no code for it. Say what the hint asks the person to check, and for the verdict
-use `pharn-ci-explain`. SI01 to SI03 point at an agent instruction file that
+use `pharn-gate-explain`. SI01 to SI03 point at an agent instruction file that
 names something missing: offer to update the instruction, and make that edit
 only when the person asks for it.
 
@@ -99,11 +99,11 @@ only when the person asks for it.
 - A hint never proves a fix was made or was right. The next run's report is the
   only check.
 - A message has no `target`; a message that names several files points at none.
-- P12 has no entry: pharn-ci produces no P12 finding.
-- A report that did not go through pharn-ci's `check()` (the accept label and
+- P12 has no entry: pharn-gate produces no P12 finding.
+- A report that did not go through pharn-gate's `check()` (the accept label and
   the upload outcome rebuild some messages) may have fewer fixes. An entry with
   no `fix` is counted in the helper's `withoutFix`; read its code with
-  `pharn-ci-explain`.
-- A `kind` this list does not hold comes from a newer pharn-ci. The helper
+  `pharn-gate-explain`.
+- A `kind` this list does not hold comes from a newer pharn-gate. The helper
   reports it as a problem: treat that entry as having no fix, and say the skill
   needs an update.

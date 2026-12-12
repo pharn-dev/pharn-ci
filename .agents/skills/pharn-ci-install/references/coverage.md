@@ -1,6 +1,6 @@
-# Coverage output per ecosystem (pharn-ci 0.1.0 to 0.13.0)
+# Coverage output per ecosystem (pharn-gate 0.1.0 to 0.13.0)
 
-pharn-ci reads lcov and Cobertura XML only, decides which by the first 1 KiB
+pharn-gate reads lcov and Cobertura XML only, decides which by the first 1 KiB
 (`auto`), and matches each file path in the report against the tracked files.
 Use the project's own runner and add only what it needs to write one of these.
 
@@ -23,9 +23,9 @@ Use the project's own runner and add only what it needs to write one of these.
 - A dependency the project does not have yet: ask before adding it, and say
   which file it changes (`package.json` and the lockfile, `pyproject.toml`,
   the test `.csproj`). In CI it can be installed in the workflow instead, as
-  pharn-ci's vitest example does (`npm install --no-save
+  pharn-gate's vitest example does (`npm install --no-save
   @vitest/coverage-v8`), but a dev dependency keeps local runs the same.
-- A dependency the setup PR adds is a dependency pharn-ci 0.8.0 and later
+- A dependency the setup PR adds is a dependency pharn-gate 0.8.0 and later
   checks (the `dependencies` input, `references/workflows.md`): the manifest
   and its lockfile must change together, written by the package manager and
   never by hand, or the setup PR itself shows D04, lockfile drift. A
@@ -69,7 +69,7 @@ lines are not counted at all, and a PR that only adds untested files passes as
 
 ## Auto-discovery
 
-With no `coverage.file`, pharn-ci looks for `coverage/lcov.info`, `lcov.info`,
+With no `coverage.file`, pharn-gate looks for `coverage/lcov.info`, `lcov.info`,
 `coverage.xml`, `coverage/cobertura-coverage.xml` and
 `**/coverage.cobertura.xml`, and fails the step when more than one of those
 exists. This skill always writes `coverage.file`, so discovery does not apply:
